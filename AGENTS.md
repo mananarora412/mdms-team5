@@ -12,6 +12,7 @@ Work only on Phase 1: Foundation and Navigation. Use JSON Server for read-only d
 |---------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
 | `docs/requirements/PHASE_1_REQUIREMENTS.md` | Functional requirements, routes, architecture, shared components, data rules and Git workflow.                                              |
 | `docs/DESIGN_SYSTEM.md`                     | Visual direction, UI conventions, component patterns, responsiveness and accessibility.                                                     |
+| `docs/COMPONENTS.md`                        | Shared reusable component API contracts, props, types, usage patterns and DataTable integration guidelines.                                 |
 | `styles/globals.css`                        | Semantic design tokens, Tailwind CSS v4 theme mappings and shared utilities. Use `src/styles/globals.css` if that is the imported location. |
 
 Before implementing a task:
