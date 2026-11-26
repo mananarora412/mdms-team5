@@ -16,12 +16,15 @@ const db = {
   enterpriseSettings: [],
 };
 
-const zones = ["North", "South", "East", "West"].map((direction, index) => ({
+const cities = ["Mangalore", "Udupi", "Surathkal", "Mulki"];
+const citySlugs = ["mangalore", "udupi", "surathkal", "mulki"];
+const pincodes = ["575001", "576101", "575014", "574154"];
+const zones = cities.map((city, index) => ({
   zoneId: index + 1,
-  zoneName: `${direction} Zone`,
-  location: "Delhi",
-  pincode: ["110001", "110019", "110092", "110015"][index],
-  description: `${direction} Delhi electricity distribution zone`,
+  zoneName: city,
+  location: city,
+  pincode: pincodes[index],
+  description: `${city} electricity distribution zone`,
   status: "Active",
   createdAt: "2026-11-26T09:00:00",
   adminUserId: null,
@@ -31,13 +34,14 @@ db.zones.push(...zones);
 const emails = [];
 for (let zoneIndex = 0; zoneIndex < zones.length; zoneIndex += 1) {
   const zoneNo = zoneIndex + 1;
-  const direction = ["north", "south", "east", "west"][zoneIndex];
+  const city = cities[zoneIndex];
+  const citySlug = citySlugs[zoneIndex];
   const adminId = db.users.length + 1;
   const admin = {
     userId: adminId,
     zoneId: zoneNo,
-    fullName: `${zones[zoneIndex].zoneName} Admin`,
-    email: `mdms.demo.admin.${direction}@example.com`,
+    fullName: `${city} Zone Admin`,
+    email: `mdms.demo.admin.${citySlug}@example.com`,
     phone: `987650000${zoneNo}`,
     role: "ZoneAdmin",
     status: "Active",
@@ -49,7 +53,7 @@ for (let zoneIndex = 0; zoneIndex < zones.length; zoneIndex += 1) {
 
   for (let customerNo = 1; customerNo <= 12; customerNo += 1) {
     const userId = db.users.length + 1;
-    const customerEmail = `mdms.demo.${direction}${String(customerNo).padStart(2, "0")}@example.com`;
+    const customerEmail = `mdms.demo.${citySlug}${String(customerNo).padStart(2, "0")}@example.com`;
     db.users.push({
       userId,
       zoneId: zoneNo,
@@ -76,7 +80,7 @@ for (const user of customers) {
       ownerUserId: user.userId,
       zoneId: user.zoneId,
       meterNumber: `MDMS-${String(user.userId * 10 + suffix).padStart(5, "0")}`,
-      address: `House ${customerNo + user.zoneId * 100}, Street ${customerNo}, Delhi`,
+      address: `House ${customerNo + user.zoneId * 100}, Street ${customerNo}, ${zone.location}`,
       status: customerNo === 12 && suffix === 1 ? "Deactivated" : "Active",
       installedDate: new Date(Date.UTC(2026, 10, 26 - ((user.userId * 3) % 900))).toISOString().slice(0, 10),
       tariffCategory: customerNo % 3 === 0 ? "Commercial" : "Domestic",
@@ -84,6 +88,19 @@ for (const user of customers) {
     });
   }
 }
+
+const enterpriseAdmin = {
+  userId: db.users.length + 1,
+  zoneId: null,
+  fullName: "Enterprise Admin",
+  email: "mdms.demo.enterprise@example.com",
+  phone: "9876500099",
+  role: "EnterpriseAdmin",
+  status: "Active",
+  createdAt: "2026-11-26T09:00:00",
+};
+db.users.push(enterpriseAdmin);
+emails.push(enterpriseAdmin.email);
 
 const monthStart = new Date(Date.UTC(2025, 10, 1));
 for (const user of customers) {
