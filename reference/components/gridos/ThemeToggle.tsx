@@ -1,0 +1,33 @@
+import { Moon, Sun } from "lucide-react";
+
+import { useTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
+
+/** Two-position pill. Visual state is driven by the `.dark` class, so it never flashes. */
+export function ThemeToggle({ className }: { className?: string }) {
+  const { theme, toggleTheme } = useTheme();
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={theme === "dark"}
+      aria-label="Toggle dark theme"
+      onClick={toggleTheme}
+      className={cn(
+        "relative inline-flex h-8 w-[60px] shrink-0 cursor-pointer items-center rounded-full border border-border bg-muted p-0.5 transition-soft hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className="absolute left-0.5 top-0.5 size-[26px] rounded-full bg-card shadow-card ring-1 ring-border transition-transform duration-200 ease-out-soft dark:translate-x-7"
+      />
+      <span className="relative z-[1] grid size-[26px] place-items-center text-foreground transition-soft dark:text-subtle-foreground">
+        <Sun className="size-3.5" strokeWidth={1.9} />
+      </span>
+      <span className="relative z-[1] grid size-[26px] place-items-center text-subtle-foreground transition-soft dark:text-foreground">
+        <Moon className="size-3.5" strokeWidth={1.9} />
+      </span>
+    </button>
+  );
+}
