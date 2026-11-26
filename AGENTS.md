@@ -31,6 +31,7 @@ The requirements govern scope and behavior; the design system governs visual int
 - Use one shared `AppLayout` with role-configured navigation, a persistent theme switch and the shared Profile and Settings page.
 - Use the shared Axios instance in `src/services/http.ts` and typed feature service functions. No Axios calls inside JSX. Type data shapes and props; avoid `any`.
 - Reuse the existing dependencies and conventions. Add only dependencies necessary for the assigned task. Avoid unrelated refactors and speculative abstractions.
+- Whenever a shared component is created or its public API or behavior is modified, update `docs/COMPONENTS.md` as part of the same task. Document its purpose, import path, props, types, usage patterns, relevant behavior and integration constraints. Keep the documentation concise and consistent with the actual implementation.
 
 ## UI consistency
 
@@ -62,3 +63,5 @@ Verify the changed behavior against the relevant requirements and design system.
 Fix task-related failures; report unrelated failures rather than expanding scope. Stop once the assigned acceptance criteria and relevant checks are complete.
 
 Report concisely what changed, verification results (passed, failed or not run), and any remaining blockers or shared changes requiring coordination.
+
+Ensure `docs/COMPONENTS.md` is updated for any new or modified shared component contracts before completing the task.
