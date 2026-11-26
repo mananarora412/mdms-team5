@@ -1,154 +1,300 @@
-import Dashboard from "../features/end-user/pages/Dashboard";
+import { lazy } from "react";
 import {
   createBrowserRouter,
   Navigate,
 } from "react-router-dom";
 
+import { RoleLayout } from "./RoleLayout";
+import { RouteErrorElement } from "./RouteErrorElement";
+import { PlaceholderView } from "./PlaceholderView";
+import { NotFoundPage, MaintenancePage, AccessDeniedPage } from "./UtilityPages";
 import { ROUTES } from "./routePaths";
 
-// Temporary component for testing routes
-interface PlaceholderPageProps {
-  title: string;
-}
+// Auth Pages
+const LoginPage = lazy(() => import("../features/auth/pages/LoginPage"));
+const ForgotPasswordPage = lazy(() => import("../features/auth/pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("../features/auth/pages/ResetPasswordPage"));
 
-const PlaceholderPage = ({ title }: PlaceholderPageProps) => {
-  return (
-    <div style={{ padding: "30px" }}>
-      <h1>{title}</h1>
-      <p>This page is under development.</p>
-    </div>
-  );
-};
+// Lazy-loaded pages where available
+const Dashboard = lazy(() => import("../features/end-user/pages/Dashboard"));
 
-// Application routes
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <Navigate to={ROUTES.LOGIN} replace />,
-  },
+    errorElement: <RouteErrorElement />,
+    children: [
+      {
+        index: true,
+        element: <Navigate to={ROUTES.LOGIN} replace />,
+      },
 
-  // Authentication
-  {
-    path: ROUTES.LOGIN,
-    element: <PlaceholderPage title="Login" />,
-  },
-  {
-    path: ROUTES.FORGOT_PASSWORD,
-    element: <PlaceholderPage title="Forgot Password" />,
-  },
-  {
-    path: ROUTES.RESET_PASSWORD,
-    element: <PlaceholderPage title="Reset Password" />,
-  },
+      // Authentication Screens (Stand-alone layout)
+      {
+        path: ROUTES.LOGIN,
+        element: <LoginPage />,
+      },
+      {
+        path: ROUTES.FORGOT_PASSWORD,
+        element: <ForgotPasswordPage />,
+      },
+      {
+        path: ROUTES.RESET_PASSWORD,
+        element: <ResetPasswordPage />,
+      },
 
-  // End User
-  {
-    path: ROUTES.USER.DASHBOARD,
-    element: <Dashboard />,
-  },
-  {
-    path: ROUTES.USER.BILLS,
-    element: <PlaceholderPage title="Bills and Payments" />,
-  },
-  {
-    path: ROUTES.USER.BILL_DETAILS,
-    element: <PlaceholderPage title="Bill Details" />,
-  },
-  {
-    path: ROUTES.USER.METER_DATA,
-    element: <PlaceholderPage title="Meter Data" />,
-  },
-  {
-    path: ROUTES.USER.ALERTS,
-    element: <PlaceholderPage title="User Alerts" />,
-  },
+      // End-user Role Shell & Nested Routes
+      {
+        path: "/user",
+        element: <RoleLayout role="end-user" />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to={ROUTES.USER.DASHBOARD} replace />,
+          },
+          {
+            path: "dashboard",
+            element: <Dashboard />,
+          },
+          {
+            path: "bills",
+            element: (
+              <PlaceholderView
+                title="Bills & Payments"
+                subtitle="View monthly electricity bills, payment records, and payment options."
+              />
+            ),
+          },
+          {
+            path: "bills/:billId",
+            element: (
+              <PlaceholderView
+                title="Bill Details"
+                subtitle="Detailed breakdown of monthly consumption, tariff calculations, and daily readings."
+              />
+            ),
+          },
+          {
+            path: "meter-data",
+            element: (
+              <PlaceholderView
+                title="Meter Data"
+                subtitle="Hourly, daily, and monthly smart meter telemetry and comparison charts."
+              />
+            ),
+          },
+          {
+            path: "alerts",
+            element: (
+              <PlaceholderView
+                title="Alerts & Notifications"
+                subtitle="High consumption notices, billing updates, and scheduled maintenance alerts."
+              />
+            ),
+          },
+        ],
+      },
 
-  // Zone Admin
-  {
-    path: ROUTES.ZONE.DASHBOARD,
-    element: <PlaceholderPage title="Zone Dashboard" />,
-  },
-  {
-    path: ROUTES.ZONE.METERS,
-    element: <PlaceholderPage title="Meter Management" />,
-  },
-  {
-    path: ROUTES.ZONE.METER_DETAILS,
-    element: <PlaceholderPage title="Meter Details" />,
-  },
-  {
-    path: ROUTES.ZONE.USERS,
-    element: <PlaceholderPage title="User Management" />,
-  },
-  {
-    path: ROUTES.ZONE.REPORTS,
-    element: <PlaceholderPage title="Zone Reports" />,
-  },
-  {
-    path: ROUTES.ZONE.ALERTS,
-    element: <PlaceholderPage title="Zone Alerts" />,
-  },
-  {
-    path: ROUTES.ZONE.SETTINGS,
-    element: <PlaceholderPage title="Zone Settings" />,
-  },
+      // Zone Admin Role Shell & Nested Routes
+      {
+        path: "/zone",
+        element: <RoleLayout role="zone-admin" />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to={ROUTES.ZONE.DASHBOARD} replace />,
+          },
+          {
+            path: "dashboard",
+            element: (
+              <PlaceholderView
+                title="Zone Dashboard"
+                subtitle="Overview of zone smart meters, consumer load trends, and operational alerts."
+              />
+            ),
+          },
+          {
+            path: "meters",
+            element: (
+              <PlaceholderView
+                title="Meter Management"
+                subtitle="Manage meters in the assigned zone, track statuses, and register new units."
+              />
+            ),
+          },
+          {
+            path: "meters/:meterId",
+            element: (
+              <PlaceholderView
+                title="Meter Details"
+                subtitle="Telemetry logs, customer ownership, tariff category, and operational health."
+              />
+            ),
+          },
+          {
+            path: "users",
+            element: (
+              <PlaceholderView
+                title="User Management"
+                subtitle="Manage consumers within the zone, their connected meters, and profile details."
+              />
+            ),
+          },
+          {
+            path: "reports",
+            element: (
+              <PlaceholderView
+                title="Reports & Analytics"
+                subtitle="Zone-wide energy consumption trends, peak load analysis, and exportable reports."
+              />
+            ),
+          },
+          {
+            path: "alerts",
+            element: (
+              <PlaceholderView
+                title="Zone Alerts"
+                subtitle="Review and triage abnormal consumption, power outages, and tamper warnings."
+              />
+            ),
+          },
+          {
+            path: "settings",
+            element: (
+              <PlaceholderView
+                title="Zone Settings"
+                subtitle="Configure threshold parameters, notification channels, and operational limits."
+              />
+            ),
+          },
+        ],
+      },
 
-  // Enterprise
-  {
-    path: ROUTES.ENTERPRISE.DASHBOARD,
-    element: <PlaceholderPage title="Enterprise Dashboard" />,
-  },
-  {
-    path: ROUTES.ENTERPRISE.ZONES,
-    element: <PlaceholderPage title="Zone Management" />,
-  },
-  {
-    path: ROUTES.ENTERPRISE.ZONE_DETAILS,
-    element: <PlaceholderPage title="Zone Details" />,
-  },
-  {
-    path: ROUTES.ENTERPRISE.METERS,
-    element: <PlaceholderPage title="Enterprise Meter Management" />,
-  },
-  {
-    path: ROUTES.ENTERPRISE.USERS,
-    element: <PlaceholderPage title="Enterprise User Management" />,
-  },
-  {
-    path: ROUTES.ENTERPRISE.REPORTS,
-    element: <PlaceholderPage title="Enterprise Reports" />,
-  },
-  {
-    path: ROUTES.ENTERPRISE.ALERTS,
-    element: <PlaceholderPage title="Enterprise Alerts" />,
-  },
-  {
-    path: ROUTES.ENTERPRISE.AUDIT_LOGS,
-    element: <PlaceholderPage title="Audit Logs" />,
-  },
-  {
-    path: ROUTES.ENTERPRISE.SETTINGS,
-    element: <PlaceholderPage title="Enterprise Settings" />,
-  },
+      // Enterprise Role Shell & Nested Routes
+      {
+        path: "/enterprise",
+        element: <RoleLayout role="enterprise" />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to={ROUTES.ENTERPRISE.DASHBOARD} replace />,
+          },
+          {
+            path: "dashboard",
+            element: (
+              <PlaceholderView
+                title="Enterprise Dashboard"
+                subtitle="Cross-zone infrastructure monitoring, aggregate energy consumption, and high-priority alarms."
+              />
+            ),
+          },
+          {
+            path: "zones",
+            element: (
+              <PlaceholderView
+                title="Zone Management"
+                subtitle="Manage electricity distribution zones, assigned admins, and regional coverage."
+              />
+            ),
+          },
+          {
+            path: "zones/:zoneId",
+            element: (
+              <PlaceholderView
+                title="Zone Details"
+                subtitle="Detailed zone operational statistics, regional meters, and consumer base."
+              />
+            ),
+          },
+          {
+            path: "meters",
+            element: (
+              <PlaceholderView
+                title="Meter Management"
+                subtitle="Global meter directory across all distribution zones with filtering and analytics."
+              />
+            ),
+          },
+          {
+            path: "users",
+            element: (
+              <PlaceholderView
+                title="User & Role Management"
+                subtitle="Supervisory overview of system administrators, zone admins, and consumer accounts."
+              />
+            ),
+          },
+          {
+            path: "reports",
+            element: (
+              <PlaceholderView
+                title="Reports & Analytics"
+                subtitle="Cross-zone comparative analytics, long-term consumption trends, and performance metrics."
+              />
+            ),
+          },
+          {
+            path: "alerts",
+            element: (
+              <PlaceholderView
+                title="Enterprise Alerts"
+                subtitle="Centralized alert console tracking anomalies, critical faults, and system health."
+              />
+            ),
+          },
+          {
+            path: "audit-logs",
+            element: (
+              <PlaceholderView
+                title="Audit Logs"
+                subtitle="Immutable log of user actions, administrative configuration updates, and security events."
+              />
+            ),
+          },
+          {
+            path: "settings",
+            element: (
+              <PlaceholderView
+                title="Enterprise Settings"
+                subtitle="Organization-wide policies, default threshold values, and security preferences."
+              />
+            ),
+          },
+        ],
+      },
 
-  // Shared pages
-  {
-    path: ROUTES.PROFILE,
-    element: <PlaceholderPage title="Profile" />,
-  },
-  {
-    path: ROUTES.MAINTENANCE,
-    element: <PlaceholderPage title="Maintenance" />,
-  },
-  {
-    path: ROUTES.ACCESS_DENIED,
-    element: <PlaceholderPage title="Access Denied" />,
-  },
+      // Shared authenticated pages wrapped in RoleLayout (defaults to end-user if opened directly)
+      {
+        path: ROUTES.PROFILE,
+        element: <RoleLayout role="end-user" />,
+        children: [
+          {
+            index: true,
+            element: (
+              <PlaceholderView
+                title="Profile & Settings"
+                subtitle="Shared preferences, user credentials, security keys, and notification channels."
+              />
+            ),
+          },
+        ],
+      },
 
-  // 404 Page
-  {
-    path: "*",
-    element: <PlaceholderPage title="404 - Page Not Found" />,
+      // Utility Pages
+      {
+        path: ROUTES.MAINTENANCE,
+        element: <MaintenancePage />,
+      },
+      {
+        path: ROUTES.ACCESS_DENIED,
+        element: <AccessDeniedPage />,
+      },
+
+      // Catch-all 404
+      {
+        path: "*",
+        element: <NotFoundPage />,
+      },
+    ],
   },
 ]);
 
