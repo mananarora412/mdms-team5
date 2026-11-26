@@ -208,8 +208,6 @@ public partial class MdmsDbContext : DbContext
                 .HasMaxLength(20)
                 .IsUnicode(false)
                 .HasDefaultValue("Active");
-            entity.Property(e => e.ZoneId).IsRequired();
-
             entity.HasOne(d => d.Zone).WithMany(p => p.Users)
                 .HasForeignKey(d => d.ZoneId)
                 .OnDelete(DeleteBehavior.ClientSetNull)

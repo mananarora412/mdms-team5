@@ -4,7 +4,7 @@
     SQL Server 2022+
 
     Creates:
-      4 zones, 4 zone admins, 48 customers, 60 meters,
+      4 zones, 1 enterprise admin, 4 zone admins, 48 customers, 60 meters,
       576 monthly bills, daily BillDays for every bill,
       24 hourly meter readings, 24 alerts, 20 notifications,
       40 audit logs, 4 zone settings, 1 enterprise setting.
@@ -38,12 +38,12 @@ BEGIN TRY
     INSERT INTO dbo.Zones
         (ZoneName, Location, Pincode, Description, Status, CreatedAt)
     VALUES
-        (N'North Zone', N'Delhi', '110001', N'North Delhi electricity distribution zone', 'Active', SYSDATETIME()),
-        (N'South Zone', N'Delhi', '110019', N'South Delhi electricity distribution zone', 'Active', SYSDATETIME()),
-        (N'East Zone',  N'Delhi', '110092', N'East Delhi electricity distribution zone',  'Active', SYSDATETIME()),
-        (N'West Zone',  N'Delhi', '110015', N'West Delhi electricity distribution zone',  'Active', SYSDATETIME());
+        (N'Mangalore', N'Mangalore', '575001', N'Mangalore electricity distribution zone', 'Active', SYSDATETIME()),
+        (N'Udupi', N'Udupi', '576101', N'Udupi electricity distribution zone', 'Active', SYSDATETIME()),
+        (N'Surathkal', N'Surathkal', '575014', N'Surathkal electricity distribution zone',  'Active', SYSDATETIME()),
+        (N'Mulki', N'Mulki', '574154', N'Mulki electricity distribution zone',  'Active', SYSDATETIME());
 
-    /* 2. Four admins and 12 customers per zone */
+    /* 2. One zone admin and 12 customers per zone */
     INSERT INTO dbo.Users
         (ZoneId, FullName, Email, Phone, Role, Status, CreatedAt)
     SELECT
@@ -58,51 +58,21 @@ BEGIN TRY
     CROSS APPLY
     (
         VALUES
-            (N'North Zone Admin', N'mdms.demo.admin.north@example.com', '9876500001', 'ZoneAdmin'),
-            (N'North Customer 01', N'mdms.demo.north01@example.com', '9876500101', 'Consumer'),
-            (N'North Customer 02', N'mdms.demo.north02@example.com', '9876500102', 'Consumer'),
-            (N'North Customer 03', N'mdms.demo.north03@example.com', '9876500103', 'Consumer'),
-            (N'North Customer 04', N'mdms.demo.north04@example.com', '9876500104', 'Consumer'),
-            (N'North Customer 05', N'mdms.demo.north05@example.com', '9876500105', 'Consumer'),
-            (N'North Customer 06', N'mdms.demo.north06@example.com', '9876500106', 'Consumer'),
-            (N'North Customer 07', N'mdms.demo.north07@example.com', '9876500107', 'Consumer'),
-            (N'North Customer 08', N'mdms.demo.north08@example.com', '9876500108', 'Consumer'),
-            (N'North Customer 09', N'mdms.demo.north09@example.com', '9876500109', 'Consumer'),
-            (N'North Customer 10', N'mdms.demo.north10@example.com', '9876500110', 'Consumer'),
-            (N'North Customer 11', N'mdms.demo.north11@example.com', '9876500111', 'Consumer'),
-            (N'North Customer 12', N'mdms.demo.north12@example.com', '9876500112', 'Consumer')
+            (N'Mangalore Zone Admin', N'mdms.demo.admin.mangalore@example.com', '9876500001', 'ZoneAdmin'),
+            (N'Mangalore Customer 01', N'mdms.demo.mangalore01@example.com', '9876500101', 'Consumer'),
+            (N'Mangalore Customer 02', N'mdms.demo.mangalore02@example.com', '9876500102', 'Consumer'),
+            (N'Mangalore Customer 03', N'mdms.demo.mangalore03@example.com', '9876500103', 'Consumer'),
+            (N'Mangalore Customer 04', N'mdms.demo.mangalore04@example.com', '9876500104', 'Consumer'),
+            (N'Mangalore Customer 05', N'mdms.demo.mangalore05@example.com', '9876500105', 'Consumer'),
+            (N'Mangalore Customer 06', N'mdms.demo.mangalore06@example.com', '9876500106', 'Consumer'),
+            (N'Mangalore Customer 07', N'mdms.demo.mangalore07@example.com', '9876500107', 'Consumer'),
+            (N'Mangalore Customer 08', N'mdms.demo.mangalore08@example.com', '9876500108', 'Consumer'),
+            (N'Mangalore Customer 09', N'mdms.demo.mangalore09@example.com', '9876500109', 'Consumer'),
+            (N'Mangalore Customer 10', N'mdms.demo.mangalore10@example.com', '9876500110', 'Consumer'),
+            (N'Mangalore Customer 11', N'mdms.demo.mangalore11@example.com', '9876500111', 'Consumer'),
+            (N'Mangalore Customer 12', N'mdms.demo.mangalore12@example.com', '9876500112', 'Consumer')
     ) AS v(FullName, Email, Phone, Role)
-    WHERE z.ZoneName = N'North Zone';
-
-    INSERT INTO dbo.Users
-        (ZoneId, FullName, Email, Phone, Role, Status, CreatedAt)
-    SELECT
-        z.ZoneId,
-        v.FullName,
-        v.Email,
-        v.Phone,
-        v.Role,
-        'Active',
-        SYSDATETIME()
-    FROM dbo.Zones AS z
-    CROSS APPLY
-    (
-        VALUES
-            (N'South Zone Admin', N'mdms.demo.admin.south@example.com', '9876500002', 'ZoneAdmin'),
-            (N'South Customer 01', N'mdms.demo.south01@example.com', '9876500201', 'Consumer'),
-            (N'South Customer 02', N'mdms.demo.south02@example.com', '9876500202', 'Consumer'),
-            (N'South Customer 03', N'mdms.demo.south03@example.com', '9876500203', 'Consumer'),
-            (N'South Customer 04', N'mdms.demo.south04@example.com', '9876500204', 'Consumer'),
-            (N'South Customer 05', N'mdms.demo.south05@example.com', '9876500205', 'Consumer'),
-            (N'South Customer 06', N'mdms.demo.south06@example.com', '9876500206', 'Consumer'),
-            (N'South Customer 07', N'mdms.demo.south07@example.com', '9876500207', 'Consumer'),
-            (N'South Customer 08', N'mdms.demo.south08@example.com', '9876500208', 'Consumer'),
-            (N'South Customer 09', N'mdms.demo.south09@example.com', '9876500209', 'Consumer'),
-            (N'South Customer 10', N'mdms.demo.south10@example.com', '9876500210', 'Consumer'),
-            (N'South Customer 11', N'mdms.demo.south11@example.com', '9876500211', 'Consumer'),
-            (N'South Customer 12', N'mdms.demo.south12@example.com', '9876500212', 'Consumer')
-    ) AS v(FullName, Email, Phone, Role)
-    WHERE z.ZoneName = N'South Zone';
+    WHERE z.ZoneName = N'Mangalore';
 
     INSERT INTO dbo.Users
         (ZoneId, FullName, Email, Phone, Role, Status, CreatedAt)
@@ -118,21 +88,21 @@ BEGIN TRY
     CROSS APPLY
     (
         VALUES
-            (N'East Zone Admin', N'mdms.demo.admin.east@example.com', '9876500003', 'ZoneAdmin'),
-            (N'East Customer 01', N'mdms.demo.east01@example.com', '9876500301', 'Consumer'),
-            (N'East Customer 02', N'mdms.demo.east02@example.com', '9876500302', 'Consumer'),
-            (N'East Customer 03', N'mdms.demo.east03@example.com', '9876500303', 'Consumer'),
-            (N'East Customer 04', N'mdms.demo.east04@example.com', '9876500304', 'Consumer'),
-            (N'East Customer 05', N'mdms.demo.east05@example.com', '9876500305', 'Consumer'),
-            (N'East Customer 06', N'mdms.demo.east06@example.com', '9876500306', 'Consumer'),
-            (N'East Customer 07', N'mdms.demo.east07@example.com', '9876500307', 'Consumer'),
-            (N'East Customer 08', N'mdms.demo.east08@example.com', '9876500308', 'Consumer'),
-            (N'East Customer 09', N'mdms.demo.east09@example.com', '9876500309', 'Consumer'),
-            (N'East Customer 10', N'mdms.demo.east10@example.com', '9876500310', 'Consumer'),
-            (N'East Customer 11', N'mdms.demo.east11@example.com', '9876500311', 'Consumer'),
-            (N'East Customer 12', N'mdms.demo.east12@example.com', '9876500312', 'Consumer')
+            (N'Udupi Zone Admin', N'mdms.demo.admin.udupi@example.com', '9876500002', 'ZoneAdmin'),
+            (N'Udupi Customer 01', N'mdms.demo.udupi01@example.com', '9876500201', 'Consumer'),
+            (N'Udupi Customer 02', N'mdms.demo.udupi02@example.com', '9876500202', 'Consumer'),
+            (N'Udupi Customer 03', N'mdms.demo.udupi03@example.com', '9876500203', 'Consumer'),
+            (N'Udupi Customer 04', N'mdms.demo.udupi04@example.com', '9876500204', 'Consumer'),
+            (N'Udupi Customer 05', N'mdms.demo.udupi05@example.com', '9876500205', 'Consumer'),
+            (N'Udupi Customer 06', N'mdms.demo.udupi06@example.com', '9876500206', 'Consumer'),
+            (N'Udupi Customer 07', N'mdms.demo.udupi07@example.com', '9876500207', 'Consumer'),
+            (N'Udupi Customer 08', N'mdms.demo.udupi08@example.com', '9876500208', 'Consumer'),
+            (N'Udupi Customer 09', N'mdms.demo.udupi09@example.com', '9876500209', 'Consumer'),
+            (N'Udupi Customer 10', N'mdms.demo.udupi10@example.com', '9876500210', 'Consumer'),
+            (N'Udupi Customer 11', N'mdms.demo.udupi11@example.com', '9876500211', 'Consumer'),
+            (N'Udupi Customer 12', N'mdms.demo.udupi12@example.com', '9876500212', 'Consumer')
     ) AS v(FullName, Email, Phone, Role)
-    WHERE z.ZoneName = N'East Zone';
+    WHERE z.ZoneName = N'Udupi';
 
     INSERT INTO dbo.Users
         (ZoneId, FullName, Email, Phone, Role, Status, CreatedAt)
@@ -148,23 +118,59 @@ BEGIN TRY
     CROSS APPLY
     (
         VALUES
-            (N'West Zone Admin', N'mdms.demo.admin.west@example.com', '9876500004', 'ZoneAdmin'),
-            (N'West Customer 01', N'mdms.demo.west01@example.com', '9876500401', 'Consumer'),
-            (N'West Customer 02', N'mdms.demo.west02@example.com', '9876500402', 'Consumer'),
-            (N'West Customer 03', N'mdms.demo.west03@example.com', '9876500403', 'Consumer'),
-            (N'West Customer 04', N'mdms.demo.west04@example.com', '9876500404', 'Consumer'),
-            (N'West Customer 05', N'mdms.demo.west05@example.com', '9876500405', 'Consumer'),
-            (N'West Customer 06', N'mdms.demo.west06@example.com', '9876500406', 'Consumer'),
-            (N'West Customer 07', N'mdms.demo.west07@example.com', '9876500407', 'Consumer'),
-            (N'West Customer 08', N'mdms.demo.west08@example.com', '9876500408', 'Consumer'),
-            (N'West Customer 09', N'mdms.demo.west09@example.com', '9876500409', 'Consumer'),
-            (N'West Customer 10', N'mdms.demo.west10@example.com', '9876500410', 'Consumer'),
-            (N'West Customer 11', N'mdms.demo.west11@example.com', '9876500411', 'Consumer'),
-            (N'West Customer 12', N'mdms.demo.west12@example.com', '9876500412', 'Consumer')
+            (N'Surathkal Zone Admin', N'mdms.demo.admin.surathkal@example.com', '9876500003', 'ZoneAdmin'),
+            (N'Surathkal Customer 01', N'mdms.demo.surathkal01@example.com', '9876500301', 'Consumer'),
+            (N'Surathkal Customer 02', N'mdms.demo.surathkal02@example.com', '9876500302', 'Consumer'),
+            (N'Surathkal Customer 03', N'mdms.demo.surathkal03@example.com', '9876500303', 'Consumer'),
+            (N'Surathkal Customer 04', N'mdms.demo.surathkal04@example.com', '9876500304', 'Consumer'),
+            (N'Surathkal Customer 05', N'mdms.demo.surathkal05@example.com', '9876500305', 'Consumer'),
+            (N'Surathkal Customer 06', N'mdms.demo.surathkal06@example.com', '9876500306', 'Consumer'),
+            (N'Surathkal Customer 07', N'mdms.demo.surathkal07@example.com', '9876500307', 'Consumer'),
+            (N'Surathkal Customer 08', N'mdms.demo.surathkal08@example.com', '9876500308', 'Consumer'),
+            (N'Surathkal Customer 09', N'mdms.demo.surathkal09@example.com', '9876500309', 'Consumer'),
+            (N'Surathkal Customer 10', N'mdms.demo.surathkal10@example.com', '9876500310', 'Consumer'),
+            (N'Surathkal Customer 11', N'mdms.demo.surathkal11@example.com', '9876500311', 'Consumer'),
+            (N'Surathkal Customer 12', N'mdms.demo.surathkal12@example.com', '9876500312', 'Consumer')
     ) AS v(FullName, Email, Phone, Role)
-    WHERE z.ZoneName = N'West Zone';
+    WHERE z.ZoneName = N'Surathkal';
 
-    /* 3. Link each zone to its admin */
+    INSERT INTO dbo.Users
+        (ZoneId, FullName, Email, Phone, Role, Status, CreatedAt)
+    SELECT
+        z.ZoneId,
+        v.FullName,
+        v.Email,
+        v.Phone,
+        v.Role,
+        'Active',
+        SYSDATETIME()
+    FROM dbo.Zones AS z
+    CROSS APPLY
+    (
+        VALUES
+            (N'Mulki Zone Admin', N'mdms.demo.admin.mulki@example.com', '9876500004', 'ZoneAdmin'),
+            (N'Mulki Customer 01', N'mdms.demo.mulki01@example.com', '9876500401', 'Consumer'),
+            (N'Mulki Customer 02', N'mdms.demo.mulki02@example.com', '9876500402', 'Consumer'),
+            (N'Mulki Customer 03', N'mdms.demo.mulki03@example.com', '9876500403', 'Consumer'),
+            (N'Mulki Customer 04', N'mdms.demo.mulki04@example.com', '9876500404', 'Consumer'),
+            (N'Mulki Customer 05', N'mdms.demo.mulki05@example.com', '9876500405', 'Consumer'),
+            (N'Mulki Customer 06', N'mdms.demo.mulki06@example.com', '9876500406', 'Consumer'),
+            (N'Mulki Customer 07', N'mdms.demo.mulki07@example.com', '9876500407', 'Consumer'),
+            (N'Mulki Customer 08', N'mdms.demo.mulki08@example.com', '9876500408', 'Consumer'),
+            (N'Mulki Customer 09', N'mdms.demo.mulki09@example.com', '9876500409', 'Consumer'),
+            (N'Mulki Customer 10', N'mdms.demo.mulki10@example.com', '9876500410', 'Consumer'),
+            (N'Mulki Customer 11', N'mdms.demo.mulki11@example.com', '9876500411', 'Consumer'),
+            (N'Mulki Customer 12', N'mdms.demo.mulki12@example.com', '9876500412', 'Consumer')
+    ) AS v(FullName, Email, Phone, Role)
+    WHERE z.ZoneName = N'Mulki';
+
+    /* 3. Enterprise admin (not assigned to a single zone) */
+    INSERT INTO dbo.Users
+        (ZoneId, FullName, Email, Phone, Role, Status, CreatedAt)
+    VALUES
+        (NULL, N'Enterprise Admin', N'mdms.demo.enterprise@example.com', '9876500099', 'EnterpriseAdmin', 'Active', SYSDATETIME());
+
+    /* 4. Link each zone to its admin */
     UPDATE z
     SET AdminUserId = u.UserId
     FROM dbo.Zones AS z
@@ -172,15 +178,15 @@ BEGIN TRY
         ON u.Email = CONCAT(
             N'mdms.demo.admin.',
             CASE z.ZoneName
-                WHEN N'North Zone' THEN N'north'
-                WHEN N'South Zone' THEN N'south'
-                WHEN N'East Zone'  THEN N'east'
-                WHEN N'West Zone'  THEN N'west'
+                WHEN N'Mangalore' THEN N'mangalore'
+                WHEN N'Udupi' THEN N'udupi'
+                WHEN N'Surathkal'  THEN N'surathkal'
+                WHEN N'Mulki'  THEN N'mulki'
             END,
             N'@example.com'
         );
 
-    /* 4. Create one meter for every customer, plus 12 extra meters */
+    /* 5. Create one meter for every customer, plus 12 extra meters */
     ;WITH CustomerList AS
     (
         SELECT
@@ -205,14 +211,14 @@ BEGIN TRY
         mr.UserId,
         mr.ZoneId,
         CONCAT('MDMS-', RIGHT('00000' + CAST(mr.UserId * 10 + mr.MeterSuffix AS varchar(10)), 5)),
-        CONCAT(N'House ', mr.CustomerNo + (mr.ZoneId * 100), N', Street ', mr.CustomerNo, N', Delhi'),
+        CONCAT(N'House ', mr.CustomerNo + (mr.ZoneId * 100), N', Street ', mr.CustomerNo, N', ', CASE mr.ZoneId WHEN 1 THEN N'Mangalore' WHEN 2 THEN N'Udupi' WHEN 3 THEN N'Surathkal' ELSE N'Mulki' END),
         CASE WHEN mr.CustomerNo = 12 AND mr.MeterSuffix = 1 THEN 'Deactivated' ELSE 'Active' END,
         DATEADD(DAY, -((mr.UserId * 3) % 900), CONVERT(date, SYSDATETIME())),
         CASE WHEN mr.CustomerNo % 3 = 0 THEN 'Commercial' ELSE 'Domestic' END,
         CAST(1000 + (mr.UserId * 37) AS decimal(18,2))
     FROM MeterRows AS mr;
 
-    /* 5. Twelve monthly bills per customer: Nov 2025 through Oct 2026 */
+    /* 6. Twelve monthly bills per customer: Nov 2025 through Oct 2026 */
     ;WITH MonthOffsets AS
     (
         SELECT v.MonthOffset
@@ -240,7 +246,7 @@ BEGIN TRY
     CROSS JOIN MonthOffsets AS mo
     WHERE u.Role = 'Consumer';
 
-    /* 6. One daily BillDays row for every calendar day of every bill */
+    /* 7. One daily BillDays row for every calendar day of every bill */
     ;WITH DayNumbers AS
     (
         SELECT TOP (31)
@@ -280,7 +286,7 @@ BEGIN TRY
         BillId, ReadingDate, MeterReading, Consumption, Cost
     FROM DailyWithReading;
 
-    /* 7. At least 24 hourly readings for one meter over one complete day */
+    /* 8. At least 24 hourly readings for one meter over one complete day */
     DECLARE @SampleMeterId int =
     (
         SELECT TOP (1) MeterId
@@ -313,7 +319,7 @@ BEGIN TRY
     )
     WHERE MeterId = @SampleMeterId;
 
-    /* 8. Twenty-four alerts, distributed across meters and zones */
+    /* 9. Twenty-four alerts, distributed across meters and zones */
     ;WITH NumberedMeters AS
     (
         SELECT
@@ -346,7 +352,7 @@ BEGIN TRY
     INNER JOIN dbo.Zones AS z ON z.ZoneId = nm.ZoneId
     WHERE nm.rn <= 24;
 
-    /* 9. Twenty notifications for customers */
+    /* 10. Twenty notifications for customers */
     ;WITH NumberedCustomers AS
     (
         SELECT
@@ -371,7 +377,7 @@ BEGIN TRY
     FROM NumberedCustomers AS nc
     WHERE nc.rn <= 20;
 
-    /* 10. Forty audit log entries */
+    /* 11. Forty audit log entries */
     ;WITH NumberedUsers AS
     (
         SELECT
@@ -404,7 +410,7 @@ BEGIN TRY
     INNER JOIN NumberedUsers AS nu
         ON nu.rn = ((ln.rn - 1) % nu.total_users) + 1;
 
-    /* 11. One settings row per zone */
+    /* 12. One settings row per zone */
     INSERT INTO dbo.ZoneSettings
         (ZoneId, HighConsumptionThreshold, LowConsumptionThreshold,
          AbnormalReadingFrequency, InactiveMeterDuration,
@@ -419,7 +425,7 @@ BEGIN TRY
         0
     FROM dbo.Zones AS z;
 
-    /* 12. Enterprise-wide settings */
+    /* 13. Enterprise-wide settings */
     INSERT INTO dbo.EnterpriseSettings
         (DataRetentionPeriod, AutoLogoutTimer, AuditLogRetention,
          TimeZone, DefaultLanguage, Currency,
@@ -439,9 +445,10 @@ BEGIN CATCH
 END CATCH;
 
 
-/* 13. Verify row counts */
+/* 14. Verify row counts */
 SELECT
     (SELECT COUNT(*) FROM dbo.Zones) AS TotalZones,
+    (SELECT COUNT(*) FROM dbo.Users WHERE Role = 'EnterpriseAdmin') AS TotalEnterpriseAdmins,
     (SELECT COUNT(*) FROM dbo.Users WHERE Role = 'ZoneAdmin') AS TotalZoneAdmins,
     (SELECT COUNT(*) FROM dbo.Users WHERE Role = 'Consumer') AS TotalCustomers,
     (SELECT COUNT(*) FROM dbo.Meters) AS TotalMeters,

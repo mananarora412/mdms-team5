@@ -17,7 +17,7 @@ run it. The seed script also checks that the active database is `MDMS_DB`.
 
 ## Sample data
 
-The seed script creates four zones, one zone admin and 12 customers per zone,
+The seed script creates four zones, one enterprise admin, one zone admin and 12 customers per zone,
 meters, 12 monthly bills per customer, daily bill rows, hourly meter readings,
 alerts, notifications, audit logs, and settings. It uses a transaction and
 skips seeding when it finds an existing `mdms.demo.*@example.com` user.
