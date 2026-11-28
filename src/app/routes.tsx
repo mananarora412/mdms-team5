@@ -20,6 +20,8 @@ const ResetPasswordPage = lazy(() => import("../features/auth/pages/ResetPasswor
 const Dashboard = lazy(() => import("../features/end-user/pages/Dashboard"));
 // eslint-disable-next-line react-refresh/only-export-components
 const ZoneDashboardPage = lazy(() => import("../features/zone/pages/ZoneDashboardPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneMetersPage = lazy(() => import("../features/zone/pages/ZoneMetersPage"));
 
 const router = createBrowserRouter([
   {
@@ -112,12 +114,7 @@ const router = createBrowserRouter([
           },
           {
             path: "meters",
-            element: (
-              <PlaceholderView
-                title="Meter Management"
-                subtitle="Manage meters in the assigned zone, track statuses, and register new units."
-              />
-            ),
+            element: <ZoneMetersPage />,
           },
           {
             path: "meters/:meterId",

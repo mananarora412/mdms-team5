@@ -32,6 +32,8 @@ export interface ZoneMeter {
   installedDate: string;
   tariffCategory: string;
   lastReading: number;
+  lastSynced?: string;
+  dataSource?: string;
 }
 
 export interface MeterReading {

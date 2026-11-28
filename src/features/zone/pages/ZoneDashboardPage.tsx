@@ -125,7 +125,12 @@ export default function ZoneDashboardPage() {
               <FileBarChart className="mr-1.5 size-3.5" />
               Generate Report
             </Button>
-            <Button size="sm" onClick={() => navigate(ROUTES.ZONE.METERS)}>
+            <Button
+              size="sm"
+              onClick={() =>
+                navigate(ROUTES.ZONE.METERS, { state: { openAddMeter: true } })
+              }
+            >
               <Plus className="mr-1.5 size-3.5" />
               Add Meter
             </Button>
