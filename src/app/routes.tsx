@@ -24,6 +24,10 @@ const ZoneDashboardPage = lazy(() => import("../features/zone/pages/ZoneDashboar
 const ZoneMetersPage = lazy(() => import("../features/zone/pages/ZoneMetersPage"));
 // eslint-disable-next-line react-refresh/only-export-components
 const ZoneMeterDetailsPage = lazy(() => import("../features/zone/pages/ZoneMeterDetailsPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneUsersPage = lazy(() => import("../features/zone/pages/ZoneUsersPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneReportsPage = lazy(() => import("../features/zone/pages/ZoneReportsPage"));
 
 const router = createBrowserRouter([
   {
@@ -124,21 +128,11 @@ const router = createBrowserRouter([
           },
           {
             path: "users",
-            element: (
-              <PlaceholderView
-                title="User Management"
-                subtitle="Manage consumers within the zone, their connected meters, and profile details."
-              />
-            ),
+            element: <ZoneUsersPage />,
           },
           {
             path: "reports",
-            element: (
-              <PlaceholderView
-                title="Reports & Analytics"
-                subtitle="Zone-wide energy consumption trends, peak load analysis, and exportable reports."
-              />
-            ),
+            element: <ZoneReportsPage />,
           },
           {
             path: "alerts",
