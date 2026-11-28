@@ -22,6 +22,8 @@ const Dashboard = lazy(() => import("../features/end-user/pages/Dashboard"));
 const ZoneDashboardPage = lazy(() => import("../features/zone/pages/ZoneDashboardPage"));
 // eslint-disable-next-line react-refresh/only-export-components
 const ZoneMetersPage = lazy(() => import("../features/zone/pages/ZoneMetersPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneMeterDetailsPage = lazy(() => import("../features/zone/pages/ZoneMeterDetailsPage"));
 
 const router = createBrowserRouter([
   {
@@ -118,12 +120,7 @@ const router = createBrowserRouter([
           },
           {
             path: "meters/:meterId",
-            element: (
-              <PlaceholderView
-                title="Meter Details"
-                subtitle="Telemetry logs, customer ownership, tariff category, and operational health."
-              />
-            ),
+            element: <ZoneMeterDetailsPage />,
           },
           {
             path: "users",
