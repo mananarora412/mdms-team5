@@ -18,6 +18,8 @@ const ResetPasswordPage = lazy(() => import("../features/auth/pages/ResetPasswor
 
 // Lazy-loaded pages where available
 const Dashboard = lazy(() => import("../features/end-user/pages/Dashboard"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneDashboardPage = lazy(() => import("../features/zone/pages/ZoneDashboardPage"));
 
 const router = createBrowserRouter([
   {
@@ -106,12 +108,7 @@ const router = createBrowserRouter([
           },
           {
             path: "dashboard",
-            element: (
-              <PlaceholderView
-                title="Zone Dashboard"
-                subtitle="Overview of zone smart meters, consumer load trends, and operational alerts."
-              />
-            ),
+            element: <ZoneDashboardPage />,
           },
           {
             path: "meters",
