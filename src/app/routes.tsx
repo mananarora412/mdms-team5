@@ -5,6 +5,7 @@ import {
 } from "react-router-dom";
 
 import { RoleLayout } from "./RoleLayout";
+import { ZoneLayout } from "../features/zone/ZoneLayout";
 import { RouteErrorElement } from "./RouteErrorElement";
 import { PlaceholderView } from "./PlaceholderView";
 import { NotFoundPage, MaintenancePage, AccessDeniedPage } from "./UtilityPages";
@@ -97,7 +98,7 @@ const router = createBrowserRouter([
       // Zone Admin Role Shell & Nested Routes
       {
         path: "/zone",
-        element: <RoleLayout role="zone-admin" />,
+        element: <ZoneLayout />,
         children: [
           {
             index: true,
