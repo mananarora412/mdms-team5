@@ -45,9 +45,12 @@ export interface MeterReading {
 }
 
 export interface ZoneAlert {
+  id?: string;
   alertId: number;
   zoneId: number;
   meterId: number;
+  meterNumber?: string;
+  userId?: number;
   title: string;
   description: string;
   severity: "Critical" | "Warning" | "Info" | string;

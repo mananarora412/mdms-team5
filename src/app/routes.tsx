@@ -28,6 +28,8 @@ const ZoneMeterDetailsPage = lazy(() => import("../features/zone/pages/ZoneMeter
 const ZoneUsersPage = lazy(() => import("../features/zone/pages/ZoneUsersPage"));
 // eslint-disable-next-line react-refresh/only-export-components
 const ZoneReportsPage = lazy(() => import("../features/zone/pages/ZoneReportsPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneAlertsPage = lazy(() => import("../features/zone/pages/ZoneAlertsPage"));
 
 const router = createBrowserRouter([
   {
@@ -136,12 +138,7 @@ const router = createBrowserRouter([
           },
           {
             path: "alerts",
-            element: (
-              <PlaceholderView
-                title="Zone Alerts"
-                subtitle="Review and triage abnormal consumption, power outages, and tamper warnings."
-              />
-            ),
+            element: <ZoneAlertsPage />,
           },
           {
             path: "settings",
