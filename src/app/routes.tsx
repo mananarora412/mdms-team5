@@ -30,6 +30,8 @@ const ZoneUsersPage = lazy(() => import("../features/zone/pages/ZoneUsersPage"))
 const ZoneReportsPage = lazy(() => import("../features/zone/pages/ZoneReportsPage"));
 // eslint-disable-next-line react-refresh/only-export-components
 const ZoneAlertsPage = lazy(() => import("../features/zone/pages/ZoneAlertsPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneSettingsPage = lazy(() => import("../features/zone/pages/ZoneSettingsPage"));
 
 const router = createBrowserRouter([
   {
@@ -142,12 +144,7 @@ const router = createBrowserRouter([
           },
           {
             path: "settings",
-            element: (
-              <PlaceholderView
-                title="Zone Settings"
-                subtitle="Configure threshold parameters, notification channels, and operational limits."
-              />
-            ),
+            element: <ZoneSettingsPage />,
           },
         ],
       },

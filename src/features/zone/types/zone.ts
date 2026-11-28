@@ -59,6 +59,7 @@ export interface ZoneAlert {
 }
 
 export interface ZoneSettings {
+  id?: string;
   settingId: number;
   zoneId: number;
   highConsumptionThreshold: number;
@@ -67,6 +68,7 @@ export interface ZoneSettings {
   inactiveMeterDuration: number;
   emailNotifications: boolean;
   smsNotifications: boolean;
+  updatedAt?: string;
 }
 
 /**
