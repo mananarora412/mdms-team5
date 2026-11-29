@@ -6,7 +6,8 @@ import {
   Search as SearchIcon,
   X,
   type LucideIcon,
-} from "lucide-react";
+} 
+from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "../utils/cn";

@@ -1,6 +1,11 @@
 import type { LucideIcon } from "lucide-react";
 import { Inbox } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  createElement,
+  isValidElement,
+  type ReactNode,
+  type ElementType,
+} from "react";
 
 import { cn } from "../utils/cn";
 
@@ -15,11 +20,30 @@ export interface EmptyStateProps {
 export function EmptyState({
   title,
   description,
-  icon: Icon = Inbox,
+  icon = Inbox,
   action,
   className,
 }: EmptyStateProps) {
-  const isLucideIcon = typeof Icon === "function";
+  const iconProps = {
+    className: "size-6 text-muted-foreground",
+    strokeWidth: 1.5,
+  };
+
+  let renderedIcon: ReactNode;
+
+  if (isValidElement(icon)) {
+    // Icon is already a React element
+    renderedIcon = icon;
+  } else if (
+    typeof icon === "function" ||
+    (typeof icon === "object" && icon !== null && "render" in icon)
+  ) {
+    // Icon is a component (including forwardRef components)
+    renderedIcon = createElement(icon as ElementType, iconProps);
+  } else {
+    // Fall back to the default Inbox icon
+    renderedIcon = createElement(Inbox, iconProps);
+  }
 
   return (
     <div
@@ -29,18 +53,17 @@ export function EmptyState({
       )}
     >
       <div className="mb-3.5 flex size-12 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground shadow-sm">
-        {isLucideIcon ? (
-          <Icon className="size-6 text-muted-foreground" strokeWidth={1.5} />
-        ) : (
-          (Icon as ReactNode)
-        )}
+        {renderedIcon}
       </div>
+
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+
       {description && (
         <p className="mt-1 max-w-sm text-xs text-muted-foreground leading-relaxed">
           {description}
         </p>
       )}
+
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
