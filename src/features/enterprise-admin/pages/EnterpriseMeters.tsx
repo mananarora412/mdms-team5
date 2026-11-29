@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { Gauge, Zap, AlertTriangle, Search, MapPin } from "lucide-react";
+import { Gauge, Zap, AlertTriangle, MapPin } from "lucide-react";
 
 import {
-  PageHeader,
-  StatCard,
   DataTable,
+  EmptyState,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatCard,
   StatusBadge,
 } from "../../../shared/components";
-
-import { Input } from "../../../shared/components/ui/input";
 
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -257,72 +261,67 @@ export default function EnterpriseMeters() {
         />
       </div>
 
-      {/* Filters */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      {/* Meter Table */}
+      <DataTable
+        columns={columns}
+        rows={filteredMeters}
+        getRowKey={(row) => row.id}
+        loading={loading}
+        pageSize={10}
+        showPagination
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search meter, consumer, address..."
+        filters={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={zoneFilter} onValueChange={setZoneFilter}>
+              <SelectTrigger className="w-[155px]" aria-label="Filter by zone">
+                <SelectValue placeholder="All Zones" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Zones</SelectItem>
+                {zones.map((zone) => (
+                  <SelectItem key={zone.id} value={zone.zoneName}>
+                    {zone.zoneName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search meter, consumer, address..."
-              className="pl-9"
-            />
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[145px]" aria-label="Filter by status">
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Statuses</SelectItem>
+                <SelectItem value="Active">Active</SelectItem>
+                <SelectItem value="Inactive">Inactive</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={tariffFilter} onValueChange={setTariffFilter}>
+              <SelectTrigger className="w-[145px]" aria-label="Filter by tariff">
+                <SelectValue placeholder="All Tariffs" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Tariffs</SelectItem>
+                {tariffCategories.map((tariff) => (
+                  <SelectItem key={tariff} value={tariff!}>
+                    {tariff}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-
-          <select
-            value={zoneFilter}
-            onChange={(event) => setZoneFilter(event.target.value)}
-            className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-foreground"
-          >
-            <option value="All">All Zones</option>
-            {zones.map((zone) => (
-              <option key={zone.id} value={zone.zoneName}>
-                {zone.zoneName}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-foreground"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-          </select>
-
-          <select
-            value={tariffFilter}
-            onChange={(event) => setTariffFilter(event.target.value)}
-            className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-foreground"
-          >
-            <option value="All">All Tariffs</option>
-            {tariffCategories.map((tariff) => (
-              <option key={tariff} value={tariff}>
-                {tariff}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Meter Table */}
-        <DataTable
-          columns={columns}
-          rows={filteredMeters}
-          getRowKey={(row) => row.id}
-          loading={loading}
-          pageSize={10}
-          showPagination
-          empty={
-            <div className="py-8 text-center text-sm text-muted-foreground">
-              No meters match your search or filters.
-            </div>
-          }
-        />
-      </div>
+        }
+        empty={
+          <EmptyState
+            icon={Gauge}
+            title="No meters found"
+            description="No smart meters match your current search or filter criteria."
+          />
+        }
+      />
     </div>
   );
 }

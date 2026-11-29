@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 
 import {
-  Activity,
   AlertTriangle,
   Building2,
   Gauge,
   Users,
-  Zap,
 } from "lucide-react";
 
 import {
   PageHeader,
   StatCard,
   ChartCard,
+  ChartTooltipCard,
+  EmptyState,
+  Skeleton,
   StatusBadge,
 } from "../../../shared/components";
 
@@ -185,17 +186,30 @@ export default function EnterpriseDashboard() {
     return (
       <div className="space-y-6">
         <PageHeader
+          eyebrow="Enterprise Overview"
           title="Enterprise Dashboard"
-          subtitle="System-wide electricity distribution overview."
+          subtitle="Monitor zones, meters, users, energy consumption and system alerts across the entire organization."
         />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div
-              key={index}
-              className="panel h-32 animate-pulse bg-muted/30"
-            />
+            <div key={index} className="panel space-y-4 p-4">
+              <div className="flex items-center gap-2">
+                <Skeleton className="size-6 rounded-md" />
+                <Skeleton className="h-3.5 w-24" />
+              </div>
+              <Skeleton className="h-7 w-20" />
+              <Skeleton className="h-3 w-28" />
+            </div>
           ))}
+        </div>
+
+        <div className="panel p-5 space-y-4">
+          <div className="space-y-1.5">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3.5 w-64" />
+          </div>
+          <Skeleton className="h-[300px] w-full rounded-lg" />
         </div>
       </div>
     );
@@ -205,12 +219,17 @@ export default function EnterpriseDashboard() {
     return (
       <div className="space-y-6">
         <PageHeader
+          eyebrow="Enterprise Overview"
           title="Enterprise Dashboard"
-          subtitle="System-wide electricity distribution overview."
+          subtitle="Monitor zones, meters, users, energy consumption and system alerts across the entire organization."
         />
 
-        <div className="panel p-6 text-destructive">
-          {error}
+        <div className="panel">
+          <EmptyState
+            icon={AlertTriangle}
+            title="Unable to load dashboard data"
+            description={error}
+          />
         </div>
       </div>
     );
@@ -268,40 +287,63 @@ export default function EnterpriseDashboard() {
         <div className="h-[300px]">
           {chartData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
+              <BarChart
+                data={chartData}
+                margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
 
                 <XAxis
                   dataKey="time"
-                  tick={{ fontSize: 11 }}
+                  tickLine={false}
+                  axisLine={false}
+                  dy={8}
+                  tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
                 />
 
                 <YAxis
-                  tick={{ fontSize: 11 }}
-                  unit=" kWh"
+                  tickLine={false}
+                  axisLine={false}
+                  width={52}
+                  tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
+                  tickFormatter={(v: number) => `${v}`}
                 />
 
                 <Tooltip
-                  formatter={(value) => [
-                    `${Number(value).toFixed(2)} kWh`,
-                    "Consumption",
-                  ]}
+                  cursor={{ fill: "var(--surface-hover)", opacity: 0.6 }}
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload?.length) return null;
+                    const value = Number(payload[0]?.value ?? 0);
+                    return (
+                      <ChartTooltipCard
+                        title={String(label)}
+                        rows={[
+                          {
+                            label: "Consumption",
+                            value: `${value.toFixed(2)} kWh`,
+                            color: "var(--chart-1)",
+                          },
+                        ]}
+                      />
+                    );
+                  }}
                 />
 
                 <Bar
                   dataKey="consumption"
                   name="Consumption"
-                  radius={[4, 4, 0, 0]}
+                  fill="var(--chart-1)"
+                  radius={[4, 4, 1, 1]}
+                  maxBarSize={30}
                 />
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="flex h-full items-center justify-center text-muted-foreground">
-              No consumption data available
-            </div>
+            <EmptyState
+              title="No consumption data available"
+              description="Hourly meter consumption readings will appear here once recorded."
+              className="h-full"
+            />
           )}
         </div>
       </ChartCard>
@@ -312,65 +354,55 @@ export default function EnterpriseDashboard() {
         title="Zone Overview"
         description="Operational summary of all distribution zones"
       >
-        <div className="space-y-4">
+        <div className="space-y-3">
           {zoneOverview.map((zone) => (
             <div
               key={zone.id}
-              className="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-surface/50 p-4 transition-soft hover:border-border-strong hover:bg-surface-hover sm:grid-cols-[minmax(140px,1.1fr)_2fr_auto] sm:items-center sm:gap-6"
             >
-              <div>
-                <div className="font-medium text-foreground">
+              <div className="min-w-0">
+                <div className="truncate text-[13.5px] font-semibold text-foreground">
                   {zone.zoneName}
                 </div>
 
-                <div className="text-sm text-muted-foreground">
+                <div className="mt-0.5 truncate text-xs text-muted-foreground">
                   {zone.location}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
                 <div>
-                  <div className="text-xs text-muted-foreground">
-                    Meters
-                  </div>
-
-                  <div className="font-semibold">
+                  <div className="eyebrow">Meters</div>
+                  <div className="num mt-0.5 text-[15px] font-semibold text-foreground">
                     {zone.meterCount}
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-xs text-muted-foreground">
-                    Active
-                  </div>
-
-                  <div className="font-semibold">
+                  <div className="eyebrow">Active</div>
+                  <div className="num mt-0.5 text-[15px] font-semibold text-foreground">
                     {zone.activeMeterCount}
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-xs text-muted-foreground">
-                    Users
-                  </div>
-
-                  <div className="font-semibold">
+                  <div className="eyebrow">Users</div>
+                  <div className="num mt-0.5 text-[15px] font-semibold text-foreground">
                     {zone.userCount}
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-xs text-muted-foreground">
-                    Open Alerts
-                  </div>
-
-                  <div className="font-semibold">
+                  <div className="eyebrow">Open Alerts</div>
+                  <div className="num mt-0.5 text-[15px] font-semibold text-foreground">
                     {zone.alertCount}
                   </div>
                 </div>
               </div>
 
-              <StatusBadge status={zone.status} />
+              <div className="sm:justify-self-end">
+                <StatusBadge status={zone.status} />
+              </div>
             </div>
           ))}
         </div>

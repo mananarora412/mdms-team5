@@ -6,20 +6,19 @@ import {
   Users,
   Gauge,
   Zap,
-  MapPin,
   AlertTriangle,
-  Activity,
 } from "lucide-react";
 
 import {
-  PageHeader,
-  StatCard,
+  Button,
   ChartCard,
   DataTable,
+  EmptyState,
+  PageHeader,
+  Skeleton,
+  StatCard,
   StatusBadge,
 } from "../../../shared/components";
-
-import { Button } from "../../../shared/components/ui/button";
 
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -329,14 +328,33 @@ export default function EnterpriseZoneDetails() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-48 animate-pulse rounded bg-muted" />
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-32 rounded-full" />
+        <div className="space-y-2">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-4 w-72" />
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="panel space-y-3 p-5">
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+          <div className="panel space-y-3 p-5">
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[1, 2, 3, 4].map((item) => (
-            <div
-              key={item}
-              className="h-32 animate-pulse rounded-xl bg-muted"
-            />
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="panel space-y-4 p-4">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-7 w-16" />
+              <Skeleton className="h-3 w-28" />
+            </div>
           ))}
         </div>
       </div>
@@ -345,14 +363,22 @@ export default function EnterpriseZoneDetails() {
 
   if (error) {
     return (
-      <div className="space-y-4">
-        <Button variant="outline" onClick={() => navigate(-1)}>
-          <ArrowLeft className="mr-2 size-4" />
+      <div className="space-y-6">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate("/enterprise/zones")}
+        >
+          <ArrowLeft className="mr-1.5 size-3.5" />
           Back to Zones
         </Button>
 
-        <div className="rounded-lg border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive">
-          {error}
+        <div className="panel">
+          <EmptyState
+            icon={AlertTriangle}
+            title="Unable to load zone details"
+            description={error}
+          />
         </div>
       </div>
     );
@@ -360,17 +386,22 @@ export default function EnterpriseZoneDetails() {
 
   if (!selectedZone) {
     return (
-      <div className="space-y-4">
-        <Button variant="outline" onClick={() => navigate("/enterprise/zones")}>
-          <ArrowLeft className="mr-2 size-4" />
+      <div className="space-y-6">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate("/enterprise/zones")}
+        >
+          <ArrowLeft className="mr-1.5 size-3.5" />
           Back to Zones
         </Button>
 
-        <div className="rounded-lg border border-border p-8 text-center">
-          <h2 className="text-lg font-semibold">Zone Not Found</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            The requested zone could not be found.
-          </p>
+        <div className="panel">
+          <EmptyState
+            icon={Building2}
+            title="Zone Not Found"
+            description="The requested distribution zone could not be found."
+          />
         </div>
       </div>
     );
@@ -381,42 +412,51 @@ export default function EnterpriseZoneDetails() {
       {/* Back Button */}
       <Button
         variant="outline"
+        size="sm"
         onClick={() => navigate("/enterprise/zones")}
       >
-        <ArrowLeft className="mr-2 size-4" />
+        <ArrowLeft className="mr-1.5 size-3.5" />
         Back to Zones
       </Button>
 
       {/* Header */}
       <PageHeader
+        eyebrow={`Zone ID: ${selectedZone.zoneId} · ${selectedZone.location}`}
         title={selectedZone.zoneName}
-        subtitle={`${selectedZone.location} • Zone ID: ${selectedZone.zoneId}`}
-        description={selectedZone.description}
-        actions={<StatusBadge status={selectedZone.status} />}
+        subtitle={selectedZone.description}
+        actions={<StatusBadge status={selectedZone.status} size="md" />}
       />
 
       {/* Zone Information */}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div className="panel p-5">
           <div className="mb-4 flex items-center gap-2">
-            <Building2 className="size-5 text-primary" />
-            <h3 className="font-semibold">Zone Information</h3>
+            <span className="grid size-7 place-items-center rounded-md border border-border bg-surface text-primary">
+              <Building2 className="size-4" strokeWidth={1.75} />
+            </span>
+            <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+              Zone Information
+            </h3>
           </div>
 
-          <div className="space-y-3 text-sm">
+          <div className="space-y-3 text-[13px]">
             <div className="flex justify-between gap-4">
               <span className="text-muted-foreground">Zone Name</span>
-              <span className="font-medium">{selectedZone.zoneName}</span>
+              <span className="font-medium text-foreground">
+                {selectedZone.zoneName}
+              </span>
             </div>
 
             <div className="flex justify-between gap-4">
               <span className="text-muted-foreground">Location</span>
-              <span className="font-medium">{selectedZone.location}</span>
+              <span className="font-medium text-foreground">
+                {selectedZone.location}
+              </span>
             </div>
 
             <div className="flex justify-between gap-4">
               <span className="text-muted-foreground">PIN Code</span>
-              <span className="font-medium">
+              <span className="num font-medium text-foreground">
                 {selectedZone.pincode ?? "—"}
               </span>
             </div>
@@ -428,27 +468,37 @@ export default function EnterpriseZoneDetails() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-5">
+        <div className="panel p-5">
           <div className="mb-4 flex items-center gap-2">
-            <Users className="size-5 text-primary" />
-            <h3 className="font-semibold">Zone Administrator</h3>
+            <span className="grid size-7 place-items-center rounded-md border border-border bg-surface text-primary">
+              <Users className="size-4" strokeWidth={1.75} />
+            </span>
+            <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+              Zone Administrator
+            </h3>
           </div>
 
           {zoneAdmin ? (
-            <div className="space-y-3 text-sm">
+            <div className="space-y-3 text-[13px]">
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Name</span>
-                <span className="font-medium">{zoneAdmin.fullName}</span>
+                <span className="font-medium text-foreground">
+                  {zoneAdmin.fullName}
+                </span>
               </div>
 
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Email</span>
-                <span className="font-medium">{zoneAdmin.email ?? "—"}</span>
+                <span className="font-medium text-foreground">
+                  {zoneAdmin.email ?? "—"}
+                </span>
               </div>
 
               <div className="flex justify-between gap-4">
                 <span className="text-muted-foreground">Phone</span>
-                <span className="font-medium">{zoneAdmin.phone ?? "—"}</span>
+                <span className="num font-medium text-foreground">
+                  {zoneAdmin.phone ?? "—"}
+                </span>
               </div>
 
               <div className="flex justify-between gap-4">
@@ -457,7 +507,7 @@ export default function EnterpriseZoneDetails() {
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               No Zone Administrator is currently assigned.
             </p>
           )}
@@ -502,28 +552,34 @@ export default function EnterpriseZoneDetails() {
       >
         <div className="grid gap-6 md:grid-cols-3">
           <div>
-            <p className="text-sm text-muted-foreground">Current Consumption</p>
-            <p className="mt-1 text-2xl font-semibold num">
-              {currentConsumption.toLocaleString()} kWh
+            <p className="eyebrow">Current Consumption</p>
+            <p className="num mt-1.5 text-[24px] font-semibold tracking-[-0.02em] text-foreground">
+              {currentConsumption.toLocaleString()}{" "}
+              <span className="text-[13px] font-medium text-subtle-foreground">
+                kWh
+              </span>
             </p>
           </div>
 
           <div>
-            <p className="text-sm text-muted-foreground">Previous Consumption</p>
-            <p className="mt-1 text-2xl font-semibold num">
-              {previousConsumption.toLocaleString()} kWh
+            <p className="eyebrow">Previous Consumption</p>
+            <p className="num mt-1.5 text-[24px] font-semibold tracking-[-0.02em] text-foreground">
+              {previousConsumption.toLocaleString()}{" "}
+              <span className="text-[13px] font-medium text-subtle-foreground">
+                kWh
+              </span>
             </p>
           </div>
 
           <div>
-            <p className="text-sm text-muted-foreground">Consumption Change</p>
+            <p className="eyebrow">Consumption Change</p>
             <p
-              className={`mt-1 text-2xl font-semibold num ${
+              className={`num mt-1.5 text-[24px] font-semibold tracking-[-0.02em] ${
                 consumptionChange > 0
                   ? "text-destructive"
                   : consumptionChange < 0
                     ? "text-success"
-                    : ""
+                    : "text-foreground"
               }`}
             >
               {consumptionChange > 0 ? "+" : ""}
@@ -545,9 +601,11 @@ export default function EnterpriseZoneDetails() {
           pageSize={8}
           showPagination
           empty={
-            <div className="py-8 text-center text-sm text-muted-foreground">
-              No meters found for this zone.
-            </div>
+            <EmptyState
+              icon={Gauge}
+              title="No meters found"
+              description="No smart meters are currently registered in this zone."
+            />
           }
         />
       </ChartCard>
@@ -564,9 +622,11 @@ export default function EnterpriseZoneDetails() {
           pageSize={5}
           showPagination
           empty={
-            <div className="py-8 text-center text-sm text-muted-foreground">
-              No alerts found for this zone.
-            </div>
+            <EmptyState
+              icon={AlertTriangle}
+              title="No alerts found"
+              description="No alerts or events have been recorded for this zone."
+            />
           }
         />
       </ChartCard>

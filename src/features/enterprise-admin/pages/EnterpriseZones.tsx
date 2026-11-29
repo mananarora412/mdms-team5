@@ -4,20 +4,23 @@ import {
   Building2,
   Users,
   Gauge,
-  Search,
   MapPin,
   Eye,
 } from "lucide-react";
 
 import {
-  PageHeader,
-  StatCard,
+  Button,
   DataTable,
+  EmptyState,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatCard,
   StatusBadge,
 } from "../../../shared/components";
-
-import { Button } from "../../../shared/components/ui/button";
-import { Input } from "../../../shared/components/ui/input";
 
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -218,13 +221,14 @@ export default function EnterpriseZones() {
     {
       key: "actions",
       header: "Actions",
+      align: "right" as const,
       cell: (row: ZoneRow) => (
         <Button
           variant="outline"
           size="sm"
           onClick={() => navigate(`/enterprise/zones/${row.zoneId}`)}
         >
-          <Eye className="mr-1 size-4" />
+          <Eye className="mr-1.5 size-3.5" />
           View
         </Button>
       ),
@@ -276,45 +280,36 @@ export default function EnterpriseZones() {
       </div>
 
       {/* Zone Table */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search zones, locations, admins..."
-              className="pl-9"
-            />
-          </div>
-
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-foreground"
-          >
-            <option value="All">All statuses</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-          </select>
-        </div>
-
-        <DataTable
-          columns={columns}
-          rows={filteredZones}
-          getRowKey={(row) => row.id}
-          loading={loading}
-          pageSize={8}
-          currentPage={1}
-          showPagination={true}
-          empty={
-            <div className="py-8 text-center text-sm text-muted-foreground">
-              No zones match your search.
-            </div>
-          }
-        />
-      </div>
+      <DataTable
+        columns={columns}
+        rows={filteredZones}
+        getRowKey={(row) => row.id}
+        loading={loading}
+        pageSize={8}
+        showPagination
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search zones, locations, admins..."
+        filters={
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[150px]" aria-label="Filter by status">
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="All">All statuses</SelectItem>
+              <SelectItem value="Active">Active</SelectItem>
+              <SelectItem value="Inactive">Inactive</SelectItem>
+            </SelectContent>
+          </Select>
+        }
+        empty={
+          <EmptyState
+            icon={Building2}
+            title="No zones found"
+            description="No distribution zones match your current search or status filter."
+          />
+        }
+      />
     </div>
   );
 }

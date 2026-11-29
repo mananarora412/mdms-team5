@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
+import { Gauge, TrendingUp, Users, Zap } from "lucide-react";
 import {
-  PageHeader,
-  StatCard,
   ChartCard,
   DataTable,
+  EmptyState,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatCard,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -167,30 +174,39 @@ export default function EnterpriseReports() {
     {
       key: "zoneName",
       header: "Zone",
-      cell: (row: (typeof zoneConsumption)[number]) => row.zoneName,
+      cell: (row: (typeof zoneConsumption)[number]) => (
+        <span className="font-medium text-foreground">{row.zoneName}</span>
+      ),
     },
     {
       key: "current",
       header: "Current Consumption",
-      cell: (row: (typeof zoneConsumption)[number]) =>
-        `${formatNumber(row.current)} kWh`,
+      align: "right" as const,
+      cell: (row: (typeof zoneConsumption)[number]) => (
+        <span className="num">{formatNumber(row.current)} kWh</span>
+      ),
     },
     {
       key: "previous",
       header: "Previous Consumption",
-      cell: (row: (typeof zoneConsumption)[number]) =>
-        `${formatNumber(row.previous)} kWh`,
+      align: "right" as const,
+      cell: (row: (typeof zoneConsumption)[number]) => (
+        <span className="num text-muted-foreground">
+          {formatNumber(row.previous)} kWh
+        </span>
+      ),
     },
     {
       key: "change",
       header: "Change",
+      align: "right" as const,
       cell: (row: (typeof zoneConsumption)[number]) => {
         const positive = row.change >= 0;
 
         return (
           <span
-            className={`font-semibold ${
-              positive ? "text-rose-600" : "text-emerald-600"
+            className={`num font-medium ${
+              positive ? "text-destructive" : "text-success"
             }`}
           >
             {positive ? "+" : ""}
@@ -208,23 +224,23 @@ export default function EnterpriseReports() {
         subtitle="Enterprise-wide electricity consumption and infrastructure analytics."
         actions={
           <div className="flex items-center gap-2">
-            <label className="text-sm font-medium text-slate-600">
+            <span className="text-[12.5px] font-medium text-muted-foreground">
               Zone
-            </label>
+            </span>
 
-            <select
-              value={selectedZone}
-              onChange={(event) => setSelectedZone(event.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
-            >
-              <option value="all">All Zones</option>
-
-              {zones.map((zone) => (
-                <option key={zone.zoneId} value={String(zone.zoneId)}>
-                  {zone.zoneName}
-                </option>
-              ))}
-            </select>
+            <Select value={selectedZone} onValueChange={setSelectedZone}>
+              <SelectTrigger className="w-[170px]" aria-label="Filter by zone">
+                <SelectValue placeholder="All Zones" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Zones</SelectItem>
+                {zones.map((zone) => (
+                  <SelectItem key={zone.zoneId} value={String(zone.zoneId)}>
+                    {zone.zoneName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         }
       />
@@ -235,6 +251,7 @@ export default function EnterpriseReports() {
           label="Total Consumption"
           value={loading ? "..." : formatNumber(totalConsumption)}
           unit="kWh"
+          icon={Zap}
           caption="Across selected zones"
           tone="default"
         />
@@ -242,13 +259,15 @@ export default function EnterpriseReports() {
         <StatCard
           label="Consumption Change"
           value={loading ? "..." : `${consumptionChange.toFixed(2)}%`}
+          icon={TrendingUp}
           caption="Compared with previous consumption"
-          tone="alert"
+          tone={consumptionChange > 0 ? "alert" : "default"}
         />
 
         <StatCard
           label="Total Meters"
           value={loading ? "..." : filteredMeters.length}
+          icon={Gauge}
           caption="Meters in selected zones"
           tone="default"
         />
@@ -256,6 +275,7 @@ export default function EnterpriseReports() {
         <StatCard
           label="Total Consumers"
           value={loading ? "..." : consumers.length}
+          icon={Users}
           caption="Consumers in selected zones"
           tone="default"
         />
@@ -266,35 +286,50 @@ export default function EnterpriseReports() {
         title="Zone-wise Consumption"
         description="Comparison of current and previous consumption by zone."
       >
-        <div className="space-y-5 py-2">
+        <div className="mb-4 flex items-center gap-4 text-[11.5px] text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-[3px] bg-chart-2" />
+            Current
+          </span>
+
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-[3px] bg-chart-5" />
+            Previous
+          </span>
+        </div>
+
+        <div className="space-y-5 py-1">
           {zoneConsumption.map((zone) => {
             const maxValue = Math.max(zone.current, zone.previous, 1);
 
             return (
               <div key={zone.zoneName} className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-semibold text-slate-700">
+                  <span className="text-[13px] font-medium text-foreground">
                     {zone.zoneName}
                   </span>
 
-                  <span className="text-sm text-slate-500">
-                    {formatNumber(zone.current)} kWh
+                  <span className="num text-[13px] font-semibold text-foreground">
+                    {formatNumber(zone.current)}{" "}
+                    <span className="text-[11px] font-normal text-subtle-foreground">
+                      kWh
+                    </span>
                   </span>
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2.5 overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full bg-blue-500 transition-all"
+                      className="h-full rounded-full bg-chart-2 transition-soft"
                       style={{
                         width: `${(zone.current / maxValue) * 100}%`,
                       }}
                     />
                   </div>
 
-                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full bg-slate-400 transition-all"
+                      className="h-full rounded-full bg-chart-5 transition-soft"
                       style={{
                         width: `${(zone.previous / maxValue) * 100}%`,
                       }}
@@ -302,25 +337,13 @@ export default function EnterpriseReports() {
                   </div>
                 </div>
 
-                <div className="flex justify-between text-xs text-slate-500">
+                <div className="num flex justify-between text-[11.5px] text-muted-foreground">
                   <span>Current: {formatNumber(zone.current)} kWh</span>
                   <span>Previous: {formatNumber(zone.previous)} kWh</span>
                 </div>
               </div>
             );
           })}
-        </div>
-
-        <div className="mt-4 flex gap-4 text-xs text-slate-500">
-          <span className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
-            Current
-          </span>
-
-          <span className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-            Previous
-          </span>
         </div>
       </ChartCard>
 
@@ -334,6 +357,12 @@ export default function EnterpriseReports() {
           rows={zoneConsumption}
           getRowKey={(row) => row.zoneName}
           loading={loading}
+          empty={
+            <EmptyState
+              title="No consumption data"
+              description="Zone consumption comparison data will appear here."
+            />
+          }
         />
       </ChartCard>
 
@@ -362,19 +391,19 @@ export default function EnterpriseReports() {
 
                 return (
                   <div key={zone.zoneId}>
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-medium text-slate-700">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="text-[13px] font-medium text-foreground">
                         {zone.zoneName}
                       </span>
 
-                      <span className="text-sm text-slate-500">
+                      <span className="num text-[12.5px] text-muted-foreground">
                         {count} meters
                       </span>
                     </div>
 
-                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-indigo-500"
+                        className="h-full rounded-full bg-chart-1 transition-soft"
                         style={{ width: `${percentage}%` }}
                       />
                     </div>
@@ -409,19 +438,19 @@ export default function EnterpriseReports() {
 
                 return (
                   <div key={zone.zoneId}>
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-medium text-slate-700">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="text-[13px] font-medium text-foreground">
                         {zone.zoneName}
                       </span>
 
-                      <span className="text-sm text-slate-500">
+                      <span className="num text-[12.5px] text-muted-foreground">
                         {count} consumers
                       </span>
                     </div>
 
-                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-emerald-500"
+                        className="h-full rounded-full bg-chart-4 transition-soft"
                         style={{ width: `${percentage}%` }}
                       />
                     </div>

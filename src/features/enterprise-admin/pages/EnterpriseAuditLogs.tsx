@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
+import { Activity, CheckCircle2, ShieldAlert, XCircle } from "lucide-react";
 import {
-  PageHeader,
-  StatCard,
-  DataTable,
   ChartCard,
+  DataTable,
+  EmptyState,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatCard,
+  StatusBadge,
+  type BadgeTone,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -26,18 +35,18 @@ type Zone = {
   zoneName: string;
 };
 
-const getStatusStyle = (status?: string) => {
+const getStatusTone = (status?: string): BadgeTone => {
   switch (status?.toLowerCase()) {
     case "success":
-      return "bg-green-100 text-green-700";
+      return "success";
     case "failed":
-      return "bg-red-100 text-red-700";
+      return "danger";
     case "denied":
-      return "bg-orange-100 text-orange-700";
+      return "primary";
     case "warning":
-      return "bg-amber-100 text-amber-700";
+      return "warning";
     default:
-      return "bg-slate-100 text-slate-700";
+      return "neutral";
   }
 };
 
@@ -134,26 +143,26 @@ export default function EnterpriseAuditLogs() {
     {
       label: "Success",
       count: successCount,
-      color: "bg-green-500",
-      text: "text-green-600",
+      color: "bg-success",
+      text: "text-success",
     },
     {
       label: "Failed",
       count: failedCount,
-      color: "bg-red-500",
-      text: "text-red-600",
+      color: "bg-destructive",
+      text: "text-destructive",
     },
     {
       label: "Denied",
       count: deniedCount,
-      color: "bg-orange-500",
-      text: "text-orange-600",
+      color: "bg-primary",
+      text: "text-primary",
     },
     {
       label: "Warning",
       count: warningCount,
-      color: "bg-amber-500",
-      text: "text-amber-600",
+      color: "bg-warning",
+      text: "text-warning",
     },
   ];
 
@@ -163,8 +172,10 @@ export default function EnterpriseAuditLogs() {
       header: "User",
       cell: (row: AuditLog) => (
         <div>
-          <p className="font-semibold text-slate-800">{row.userName}</p>
-          <p className="mt-1 text-xs text-slate-500">User ID: {row.userId}</p>
+          <p className="font-medium text-foreground">{row.userName}</p>
+          <p className="num mt-0.5 text-xs text-muted-foreground">
+            User ID: {row.userId}
+          </p>
         </div>
       ),
     },
@@ -172,9 +183,9 @@ export default function EnterpriseAuditLogs() {
       key: "userRole",
       header: "Role",
       cell: (row: AuditLog) => (
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+        <StatusBadge tone="neutral" dot={false} size="sm">
           {row.userRole}
-        </span>
+        </StatusBadge>
       ),
     },
     {
@@ -196,31 +207,33 @@ export default function EnterpriseAuditLogs() {
       key: "action",
       header: "Action",
       cell: (row: AuditLog) => (
-        <span className="font-medium text-slate-800">{row.action}</span>
+        <span className="font-medium text-foreground">{row.action}</span>
       ),
     },
     {
       key: "resource",
       header: "Resource",
-      cell: (row: AuditLog) => row.resource || "—",
+      cell: (row: AuditLog) => (
+        <span className="text-muted-foreground">{row.resource || "—"}</span>
+      ),
     },
     {
       key: "status",
       header: "Status",
       cell: (row: AuditLog) => (
-        <span
-          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${getStatusStyle(
-            row.status,
-          )}`}
-        >
-          {row.status}
-        </span>
+        <StatusBadge tone={getStatusTone(row.status)}>
+          <span className="capitalize">{row.status}</span>
+        </StatusBadge>
       ),
     },
     {
       key: "timestamp",
       header: "Timestamp",
-      cell: (row: AuditLog) => formatDate(row.timestamp),
+      cell: (row: AuditLog) => (
+        <span className="num text-muted-foreground">
+          {formatDate(row.timestamp)}
+        </span>
+      ),
     },
   ];
 
@@ -236,6 +249,7 @@ export default function EnterpriseAuditLogs() {
         <StatCard
           label="Total Activities"
           value={loading ? "..." : auditLogs.length}
+          icon={Activity}
           caption="Recorded audit events"
           tone="default"
         />
@@ -243,6 +257,7 @@ export default function EnterpriseAuditLogs() {
         <StatCard
           label="Successful"
           value={loading ? "..." : successCount}
+          icon={CheckCircle2}
           caption="Successfully completed"
           tone="default"
         />
@@ -250,6 +265,7 @@ export default function EnterpriseAuditLogs() {
         <StatCard
           label="Failed"
           value={loading ? "..." : failedCount}
+          icon={XCircle}
           caption="Failed operations"
           tone="alert"
         />
@@ -257,6 +273,7 @@ export default function EnterpriseAuditLogs() {
         <StatCard
           label="Denied"
           value={loading ? "..." : deniedCount}
+          icon={ShieldAlert}
           caption={`${warningCount} warning events`}
           tone="alert"
         />
@@ -275,26 +292,26 @@ export default function EnterpriseAuditLogs() {
             return (
               <div
                 key={item.label}
-                className="rounded-xl border border-slate-100 p-4"
+                className="rounded-xl border border-border bg-surface/50 p-4"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-600">
+                  <span className="text-[12.5px] font-medium text-muted-foreground">
                     {item.label}
                   </span>
 
-                  <span className={`text-2xl font-bold ${item.text}`}>
+                  <span className={`num text-2xl font-semibold ${item.text}`}>
                     {item.count}
                   </span>
                 </div>
 
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
                   <div
-                    className={`h-full rounded-full ${item.color}`}
+                    className={`h-full rounded-full ${item.color} transition-soft`}
                     style={{ width: `${percentage}%` }}
                   />
                 </div>
 
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="num mt-2 text-xs text-muted-foreground">
                   {percentage.toFixed(1)}% of all activities
                 </p>
               </div>
@@ -304,71 +321,67 @@ export default function EnterpriseAuditLogs() {
       </ChartCard>
 
       {/* Audit Log Management */}
-      <ChartCard
-        title="Audit Log Management"
-        description="Search and filter enterprise activity records."
-      >
-        {/* Filters */}
-        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <input
-            type="text"
-            placeholder="Search user, action, resource..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
+      <DataTable
+        columns={columns}
+        rows={filteredLogs}
+        getRowKey={(row: AuditLog) => row.id}
+        loading={loading}
+        pageSize={10}
+        showPagination
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search user, action, resource..."
+        filters={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <SelectTrigger className="w-[155px]" aria-label="Filter by role">
+                <SelectValue placeholder="All Roles" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Roles</SelectItem>
+                <SelectItem value="EnterpriseAdmin">Enterprise Admin</SelectItem>
+                <SelectItem value="ZoneAdmin">Zone Admin</SelectItem>
+                <SelectItem value="Consumer">Consumer</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[145px]" aria-label="Filter by status">
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="Success">Success</SelectItem>
+                <SelectItem value="Failed">Failed</SelectItem>
+                <SelectItem value="Denied">Denied</SelectItem>
+                <SelectItem value="Warning">Warning</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={zoneFilter} onValueChange={setZoneFilter}>
+              <SelectTrigger className="w-[160px]" aria-label="Filter by zone">
+                <SelectValue placeholder="All Zones" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Zones</SelectItem>
+                <SelectItem value="null">Enterprise-wide</SelectItem>
+                {zones.map((zone) => (
+                  <SelectItem key={zone.zoneId} value={String(zone.zoneId)}>
+                    {zone.zoneName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        }
+        empty={
+          <EmptyState
+            icon={Activity}
+            title="No audit logs found"
+            description="No audit log entries match your current search or filter criteria."
           />
-
-          <select
-            value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-          >
-            <option value="all">All Roles</option>
-            <option value="EnterpriseAdmin">Enterprise Admin</option>
-            <option value="ZoneAdmin">Zone Admin</option>
-            <option value="Consumer">Consumer</option>
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-          >
-            <option value="all">All Statuses</option>
-            <option value="Success">Success</option>
-            <option value="Failed">Failed</option>
-            <option value="Denied">Denied</option>
-            <option value="Warning">Warning</option>
-          </select>
-
-          <select
-            value={zoneFilter}
-            onChange={(event) => setZoneFilter(event.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-          >
-            <option value="all">All Zones</option>
-            <option value="null">Enterprise-wide</option>
-
-            {zones.map((zone) => (
-              <option key={zone.zoneId} value={String(zone.zoneId)}>
-                {zone.zoneName}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Table */}
-        <DataTable
-          columns={columns}
-          rows={filteredLogs}
-          getRowKey={(row: AuditLog) => row.id}
-          loading={loading}
-        />
-
-        <div className="mt-4 text-sm text-slate-500">
-          Showing {filteredLogs.length} of {auditLogs.length} audit logs
-        </div>
-      </ChartCard>
+        }
+      />
     </div>
   );
 }

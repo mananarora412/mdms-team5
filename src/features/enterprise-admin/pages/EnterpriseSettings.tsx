@@ -1,8 +1,19 @@
 import { useEffect, useState } from "react";
+import { Clock, Database, Save, ShieldCheck } from "lucide-react";
 import {
-  PageHeader,
-  StatCard,
+  Button,
   ChartCard,
+  Input,
+  Label,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  StatCard,
+  Switch,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -113,14 +124,36 @@ export default function EnterpriseSettings() {
 
   if (loading) {
     return (
-      <div className="p-6">
-        <p className="text-gray-500">Loading enterprise settings...</p>
+      <div className="space-y-6">
+        <PageHeader
+          title="Enterprise Settings"
+          subtitle="Configure organization-wide settings and preferences."
+        />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="panel space-y-3 p-4">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-7 w-20" />
+            </div>
+          ))}
+        </div>
+        <div className="panel space-y-4 p-5">
+          <Skeleton className="h-5 w-40" />
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="space-y-2">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6">
       <PageHeader
         title="Enterprise Settings"
         subtitle="Configure organization-wide settings and preferences."
@@ -132,18 +165,21 @@ export default function EnterpriseSettings() {
           label="Data Retention"
           value={settings.dataRetentionPeriod}
           unit="days"
+          icon={Database}
         />
 
         <StatCard
           label="Auto Logout"
           value={settings.autoLogoutTimer}
           unit="minutes"
+          icon={Clock}
         />
 
         <StatCard
           label="Audit Log Retention"
           value={settings.auditLogRetention}
           unit="days"
+          icon={ShieldCheck}
         />
       </div>
 
@@ -154,14 +190,15 @@ export default function EnterpriseSettings() {
       >
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {/* Data retention */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
+          <div className="space-y-2">
+            <Label htmlFor="dataRetentionPeriod">
               Data Retention Period (Days)
-            </label>
+            </Label>
 
-            <input
+            <Input
+              id="dataRetentionPeriod"
               type="number"
-              min="1"
+              min={1}
               value={settings.dataRetentionPeriod}
               onChange={(e) =>
                 handleChange(
@@ -169,19 +206,19 @@ export default function EnterpriseSettings() {
                   Number(e.target.value)
                 )
               }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
             />
           </div>
 
           {/* Auto logout */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
+          <div className="space-y-2">
+            <Label htmlFor="autoLogoutTimer">
               Auto Logout Timer (Minutes)
-            </label>
+            </Label>
 
-            <input
+            <Input
+              id="autoLogoutTimer"
               type="number"
-              min="1"
+              min={1}
               value={settings.autoLogoutTimer}
               onChange={(e) =>
                 handleChange(
@@ -189,19 +226,19 @@ export default function EnterpriseSettings() {
                   Number(e.target.value)
                 )
               }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
             />
           </div>
 
           {/* Audit retention */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
+          <div className="space-y-2">
+            <Label htmlFor="auditLogRetention">
               Audit Log Retention (Days)
-            </label>
+            </Label>
 
-            <input
+            <Input
+              id="auditLogRetention"
               type="number"
-              min="1"
+              min={1}
               value={settings.auditLogRetention}
               onChange={(e) =>
                 handleChange(
@@ -209,74 +246,71 @@ export default function EnterpriseSettings() {
                   Number(e.target.value)
                 )
               }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
             />
           </div>
 
           {/* Timezone */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Time Zone
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="timeZone">Time Zone</Label>
 
-            <select
+            <Select
               value={settings.timeZone}
-              onChange={(e) =>
-                handleChange("timeZone", e.target.value)
-              }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
+              onValueChange={(value) => handleChange("timeZone", value)}
             >
-              <option value="Asia/Kolkata">Asia/Kolkata (India)</option>
-              <option value="UTC">UTC</option>
-              <option value="Asia/Dubai">Asia/Dubai</option>
-              <option value="Europe/London">Europe/London</option>
-              <option value="America/New_York">
-                America/New_York
-              </option>
-              <option value="Asia/Singapore">Asia/Singapore</option>
-            </select>
+              <SelectTrigger id="timeZone">
+                <SelectValue placeholder="Select time zone" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Asia/Kolkata">Asia/Kolkata (India)</SelectItem>
+                <SelectItem value="UTC">UTC</SelectItem>
+                <SelectItem value="Asia/Dubai">Asia/Dubai</SelectItem>
+                <SelectItem value="Europe/London">Europe/London</SelectItem>
+                <SelectItem value="America/New_York">America/New_York</SelectItem>
+                <SelectItem value="Asia/Singapore">Asia/Singapore</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Language */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Default Language
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="defaultLanguage">Default Language</Label>
 
-            <select
+            <Select
               value={settings.defaultLanguage}
-              onChange={(e) =>
-                handleChange("defaultLanguage", e.target.value)
-              }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
+              onValueChange={(value) => handleChange("defaultLanguage", value)}
             >
-              <option value="English">English</option>
-              <option value="Hindi">Hindi</option>
-              <option value="Kannada">Kannada</option>
-              <option value="Tamil">Tamil</option>
-              <option value="Telugu">Telugu</option>
-            </select>
+              <SelectTrigger id="defaultLanguage">
+                <SelectValue placeholder="Select language" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="English">English</SelectItem>
+                <SelectItem value="Hindi">Hindi</SelectItem>
+                <SelectItem value="Kannada">Kannada</SelectItem>
+                <SelectItem value="Tamil">Tamil</SelectItem>
+                <SelectItem value="Telugu">Telugu</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Currency */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Currency
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="currency">Currency</Label>
 
-            <select
+            <Select
               value={settings.currency}
-              onChange={(e) =>
-                handleChange("currency", e.target.value)
-              }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
+              onValueChange={(value) => handleChange("currency", value)}
             >
-              <option value="INR">INR - Indian Rupee</option>
-              <option value="USD">USD - US Dollar</option>
-              <option value="EUR">EUR - Euro</option>
-              <option value="GBP">GBP - British Pound</option>
-              <option value="AED">AED - UAE Dirham</option>
-            </select>
+              <SelectTrigger id="currency">
+                <SelectValue placeholder="Select currency" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="INR">INR - Indian Rupee</SelectItem>
+                <SelectItem value="USD">USD - US Dollar</SelectItem>
+                <SelectItem value="EUR">EUR - Euro</SelectItem>
+                <SelectItem value="GBP">GBP - British Pound</SelectItem>
+                <SelectItem value="AED">AED - UAE Dirham</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </ChartCard>
@@ -286,54 +320,52 @@ export default function EnterpriseSettings() {
         title="Notification Settings"
         description="Choose which notification channels are enabled."
       >
-        <div className="space-y-5">
+        <div className="space-y-4">
           {/* Email */}
-          <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface/50 p-4">
             <div>
-              <h3 className="font-medium text-gray-900">
+              <Label
+                htmlFor="emailNotifications"
+                className="text-[13.5px] font-medium text-foreground"
+              >
                 Email Notifications
-              </h3>
+              </Label>
 
-              <p className="text-sm text-gray-500">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Receive enterprise notifications through email.
               </p>
             </div>
 
-            <input
-              type="checkbox"
+            <Switch
+              id="emailNotifications"
               checked={settings.emailNotifications}
-              onChange={(e) =>
-                handleChange(
-                  "emailNotifications",
-                  e.target.checked
-                )
+              onCheckedChange={(checked) =>
+                handleChange("emailNotifications", checked)
               }
-              className="h-5 w-5 cursor-pointer"
             />
           </div>
 
           {/* SMS */}
-          <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface/50 p-4">
             <div>
-              <h3 className="font-medium text-gray-900">
+              <Label
+                htmlFor="smsNotifications"
+                className="text-[13.5px] font-medium text-foreground"
+              >
                 SMS Notifications
-              </h3>
+              </Label>
 
-              <p className="text-sm text-gray-500">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Receive enterprise notifications through SMS.
               </p>
             </div>
 
-            <input
-              type="checkbox"
+            <Switch
+              id="smsNotifications"
               checked={settings.smsNotifications}
-              onChange={(e) =>
-                handleChange(
-                  "smsNotifications",
-                  e.target.checked
-                )
+              onCheckedChange={(checked) =>
+                handleChange("smsNotifications", checked)
               }
-              className="h-5 w-5 cursor-pointer"
             />
           </div>
         </div>
@@ -341,26 +373,23 @@ export default function EnterpriseSettings() {
 
       {/* Messages */}
       {successMessage && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-700">
+        <div className="rounded-xl border border-success/25 bg-success-soft p-4 text-[13px] font-medium text-success">
           {successMessage}
         </div>
       )}
 
       {errorMessage && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+        <div className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-[13px] font-medium text-destructive">
           {errorMessage}
         </div>
       )}
 
       {/* Save button */}
       <div className="flex justify-end">
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button onClick={handleSave} disabled={saving}>
+          <Save className="mr-1.5 size-3.5" />
           {saving ? "Saving..." : "Save Settings"}
-        </button>
+        </Button>
       </div>
     </div>
   );

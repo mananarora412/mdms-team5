@@ -3,18 +3,21 @@ import {
   Users,
   ShieldCheck,
   UserRound,
-  Search,
   MapPin,
 } from "lucide-react";
 
 import {
-  PageHeader,
-  StatCard,
   DataTable,
+  EmptyState,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatCard,
   StatusBadge,
 } from "../../../shared/components";
-
-import { Input } from "../../../shared/components/ui/input";
 
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -178,9 +181,9 @@ export default function EnterpriseUsers() {
       sortable: true,
       sortValue: (row: UserRow) => row.role,
       cell: (row: UserRow) => (
-        <span className="rounded-md border border-border px-2 py-1 text-xs">
+        <StatusBadge tone="neutral" dot={false} size="sm">
           {row.role}
-        </span>
+        </StatusBadge>
       ),
     },
     {
@@ -253,73 +256,68 @@ export default function EnterpriseUsers() {
         />
       </div>
 
-      {/* Search and Filters */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      {/* Users Table */}
+      <DataTable
+        columns={columns}
+        rows={filteredUsers}
+        getRowKey={(row) => row.id}
+        loading={loading}
+        pageSize={10}
+        showPagination
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search name, email, or phone..."
+        filters={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <SelectTrigger className="w-[150px]" aria-label="Filter by role">
+                <SelectValue placeholder="All Roles" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Roles</SelectItem>
+                {roles.map((role) => (
+                  <SelectItem key={role} value={role}>
+                    {role}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search name, email, or phone..."
-              className="pl-9"
-            />
+            <Select value={zoneFilter} onValueChange={setZoneFilter}>
+              <SelectTrigger className="w-[155px]" aria-label="Filter by zone">
+                <SelectValue placeholder="All Zones" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Zones</SelectItem>
+                {zones.map((zone) => (
+                  <SelectItem key={zone.id} value={zone.zoneName}>
+                    {zone.zoneName}
+                  </SelectItem>
+                ))}
+                <SelectItem value="Enterprise">Enterprise</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[145px]" aria-label="Filter by status">
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Statuses</SelectItem>
+                <SelectItem value="Active">Active</SelectItem>
+                <SelectItem value="Inactive">Inactive</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-
-          <select
-            value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value)}
-            className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-foreground"
-          >
-            <option value="All">All Roles</option>
-            {roles.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={zoneFilter}
-            onChange={(event) => setZoneFilter(event.target.value)}
-            className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-foreground"
-          >
-            <option value="All">All Zones</option>
-            {zones.map((zone) => (
-              <option key={zone.id} value={zone.zoneName}>
-                {zone.zoneName}
-              </option>
-            ))}
-            <option value="Enterprise">Enterprise</option>
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            className="h-9 rounded-md border border-border bg-surface px-3 text-sm text-foreground"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-          </select>
-        </div>
-
-        {/* Users Table */}
-        <DataTable
-          columns={columns}
-          rows={filteredUsers}
-          getRowKey={(row) => row.id}
-          loading={loading}
-          pageSize={10}
-          showPagination
-          empty={
-            <div className="py-8 text-center text-sm text-muted-foreground">
-              No users match your search or filters.
-            </div>
-          }
-        />
-      </div>
+        }
+        empty={
+          <EmptyState
+            icon={Users}
+            title="No users found"
+            description="No user accounts match your current search or filter criteria."
+          />
+        }
+      />
     </div>
   );
 }
