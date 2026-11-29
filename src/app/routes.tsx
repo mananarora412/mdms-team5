@@ -18,6 +18,11 @@ const ResetPasswordPage = lazy(() => import("../features/auth/pages/ResetPasswor
 
 // Lazy-loaded pages where available
 const Dashboard = lazy(() => import("../features/end-user/pages/Dashboard"));
+const BillsPage = lazy(() => import("../features/end-user/pages/BillsPage"));
+const BillDetailsPage = lazy(() => import("../features/end-user/pages/BillDetailsPage"));
+const MeterDataPage = lazy(() => import("../features/end-user/pages/MeterDataPage"));
+const AlertsPage = lazy(() => import("../features/end-user/pages/AlertsPage"));
+const ProfilePage = lazy(() => import("../features/end-user/pages/ProfilePage"));
 // eslint-disable-next-line react-refresh/only-export-components
 const ZoneDashboardPage = lazy(() => import("../features/zone/pages/ZoneDashboardPage"));
 // eslint-disable-next-line react-refresh/only-export-components
@@ -72,39 +77,19 @@ const router = createBrowserRouter([
           },
           {
             path: "bills",
-            element: (
-              <PlaceholderView
-                title="Bills & Payments"
-                subtitle="View monthly electricity bills, payment records, and payment options."
-              />
-            ),
+            element: <BillsPage />,
           },
           {
             path: "bills/:billId",
-            element: (
-              <PlaceholderView
-                title="Bill Details"
-                subtitle="Detailed breakdown of monthly consumption, tariff calculations, and daily readings."
-              />
-            ),
+            element: <BillDetailsPage />,
           },
           {
             path: "meter-data",
-            element: (
-              <PlaceholderView
-                title="Meter Data"
-                subtitle="Hourly, daily, and monthly smart meter telemetry and comparison charts."
-              />
-            ),
+            element: <MeterDataPage />,
           },
           {
             path: "alerts",
-            element: (
-              <PlaceholderView
-                title="Alerts & Notifications"
-                subtitle="High consumption notices, billing updates, and scheduled maintenance alerts."
-              />
-            ),
+            element: <AlertsPage />,
           },
         ],
       },
@@ -249,12 +234,7 @@ const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: (
-              <PlaceholderView
-                title="Profile & Settings"
-                subtitle="Shared preferences, user credentials, security keys, and notification channels."
-              />
-            ),
+            element: <ProfilePage />,
           },
         ],
       },

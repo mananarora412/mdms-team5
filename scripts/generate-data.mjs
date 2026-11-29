@@ -68,6 +68,15 @@ const db = {
   enterpriseSettings: [],
 };
 
+const customerFirstNames = [
+  "Ananya", "Aarav", "Diya", "Ishaan", "Meera", "Rohan",
+  "Saanvi", "Kabir", "Aditi", "Vihaan", "Nisha", "Arjun",
+];
+const customerLastNames = [
+  "Shetty", "Pai", "Rao", "Bhat", "Kamath", "Acharya", "Hegde", "Nayak",
+  "Sharma", "Kulkarni", "Naik", "Kumar", "Poojary", "Mallya", "Prabhu", "Joshi",
+];
+
 // ---------------------------------------------------------------------------
 // 1. Zones (4 zones)
 // ---------------------------------------------------------------------------
@@ -152,7 +161,10 @@ for (let zoneIndex = 0; zoneIndex < db.zones.length; zoneIndex += 1) {
 
   for (let customerNo = 1; customerNo <= 12; customerNo += 1) {
     const userId = db.users.length + 1;
-    const customerEmail = `mdms.demo.${cfg.slug}${String(customerNo).padStart(2, "0")}@example.com`;
+    const nameIndex = customerNo - 1;
+    const customerFirstName = customerFirstNames[nameIndex % customerFirstNames.length];
+    const customerLastName = customerLastNames[(nameIndex + zoneIndex * 4) % customerLastNames.length];
+    const customerEmail = `${customerFirstName}.${customerLastName}@example.com`.toLowerCase();
     // Distribute creation dates across 2024, 2025, 2026 (all before historyStartDate or early 2026 for recent signups)
     const yearIdx = (customerNo + zoneIndex) % creationYears.length;
     const createdYear = creationYears[yearIdx];
@@ -168,7 +180,7 @@ for (let zoneIndex = 0; zoneIndex < db.zones.length; zoneIndex += 1) {
       id: String(userId),
       userId,
       zoneId: zone.zoneId,
-      fullName: `${zone.zoneName} Customer ${String(customerNo).padStart(2, "0")}`,
+      fullName: `${customerFirstName} ${customerLastName}`,
       email: customerEmail,
       phone: `987650${String(zone.zoneId).padStart(2, "0")}${String(customerNo).padStart(2, "0")}`,
       role: "Consumer",
@@ -205,6 +217,9 @@ if (new Set(emails).size !== emails.length) {
 }
 
 const customers = db.users.filter((u) => u.role === "Consumer");
+if (new Set(customers.map((customer) => customer.fullName.toLowerCase())).size !== customers.length) {
+  throw new Error("Duplicate seed customer name");
+}
 const TARIFF_RATES = { Domestic: 6.5, Commercial: 8.5 };
 
 // ---------------------------------------------------------------------------

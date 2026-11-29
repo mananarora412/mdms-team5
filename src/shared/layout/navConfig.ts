@@ -46,7 +46,7 @@ export const ROLE_META: Record<UserRole, RoleMeta> = {
     homePath: "/user/dashboard",
     defaultProfile: {
       name: "Ananya Shetty",
-      title: "Customer · MNG-4471-0932",
+      title: "Customer · MDMS-00021",
       initials: "AS",
     },
   },
