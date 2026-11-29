@@ -50,6 +50,7 @@ import {
 | **ChartCard** | `src/shared/components/ChartCard.tsx` | Backend-agnostic chart container with title, description, actions slot, and footer. | `cn` |
 | **TimeRangeToggle** | `src/shared/components/TimeRangeToggle.tsx` | Segmented time period selector (Day, Week, Month, Year, or custom periods). | `SegmentedControl`, `cn` |
 | **DataTable** | `src/shared/components/DataTable.tsx` | Generic tabular data display with sorting, pagination, search, filter slots, row actions, row selection, and loading/empty states. | `Button`, `Checkbox`, `Input`, `PaginationBar`, `Skeleton`, `EmptyState`, `DropdownMenu` |
+| **MeterTable** | `src/shared/components/MeterTable.tsx` | Reusable smart meter table built on `DataTable` with Meter ID, Owner, optional Zone column, Status, Last Reading, status/zone filters, and row actions. | `DataTable`, `StatusBadge`, `Select`, `lucide-react` |
 | **PaginationBar** | `src/shared/components/ui/pagination.tsx` | Full pagination navigation bar with previous/next controls, page links, ellipsis, and record summary. | `Button`, `lucide-react` |
 | **EmptyState** | `src/shared/components/EmptyState.tsx` | Visual placeholder when no data, results, or alerts are available. | `lucide-react`, `cn` |
 | **Loader** | `src/shared/components/Loader.tsx` | Lightweight animated loading spinner with optional label and center alignment. | `lucide-react` |
@@ -151,6 +152,23 @@ import {
   - `variant?: "default" | "destructive"` (default: `"default"`)
   - `onConfirm: () => void`, `onCancel?: () => void`
   - `loading?: boolean` (disables actions and renders spinner)
+
+### MeterTable
+- **Import:** `import { MeterTable, type MeterTableProps, type MeterTableRow, type MeterFilterOption } from "@/shared/components";`
+- **Purpose:** Domain-focused reusable meter management table built on `DataTable`. Shared by Zone Admin (`showZoneColumn={false}`) and Enterprise (`showZoneColumn={true}` with `zoneOptions` and `onZoneFilterChange`).
+- **Required Props:**
+  - `rows: T[]` (where `T extends MeterTableRow`: `meterId`, `meterNumber`, `ownerUserId`, `ownerName`, `zoneId`, `zoneName?`, `status`, `lastReading`, `tariffCategory?`)
+  - `searchValue: string`, `onSearchChange: (value: string) => void`
+  - `statusFilter: string`, `onStatusFilterChange: (value: string) => void`
+  - `currentPage: number`, `pageSize: number`, `totalRecords: number`, `onPageChange: (page: number) => void`
+- **Optional Props:**
+  - `showZoneColumn?: boolean` (default: `false`)
+  - `zoneFilter?: string`, `onZoneFilterChange?: (value: string) => void`, `zoneOptions?: MeterFilterOption[]` (renders a zone `<Select>` filter when `onZoneFilterChange` and `zoneOptions` are provided)
+  - `statusOptions?: MeterFilterOption[]` (defaults to All statuses / Active / Deactivated)
+  - `sortColumn?: string | null`, `sortDirection?: "asc" | "desc" | null`, `onSortChange?: (columnKey: string, direction: "asc" | "desc" | null) => void`
+  - `onViewDetails?: (meter: T) => void`, `onEdit?: (meter: T) => void`, `onToggleStatus?: (meter: T) => void`, `onRowClick?: (meter: T) => void`
+  - `loading?: boolean`, `empty?: ReactNode`, `toolbar?: ReactNode`, `dense?: boolean`, `className?: string`
+- **Integration Constraints:** Purely presentational; all data fetching, owner/zone name resolution, navigation, and modal/dialog state remain in the feature page.
 
 ---
 

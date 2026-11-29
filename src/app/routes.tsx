@@ -5,6 +5,7 @@ import {
 } from "react-router-dom";
 
 import { RoleLayout } from "./RoleLayout";
+import { ZoneLayout } from "../features/zone/ZoneLayout";
 import { RouteErrorElement } from "./RouteErrorElement";
 import { PlaceholderView } from "./PlaceholderView";
 import { NotFoundPage, MaintenancePage, AccessDeniedPage } from "./UtilityPages";
@@ -17,6 +18,25 @@ const ResetPasswordPage = lazy(() => import("../features/auth/pages/ResetPasswor
 
 // Lazy-loaded pages where available
 const Dashboard = lazy(() => import("../features/end-user/pages/Dashboard"));
+const BillsPage = lazy(() => import("../features/end-user/pages/BillsPage"));
+const BillDetailsPage = lazy(() => import("../features/end-user/pages/BillDetailsPage"));
+const MeterDataPage = lazy(() => import("../features/end-user/pages/MeterDataPage"));
+const AlertsPage = lazy(() => import("../features/end-user/pages/AlertsPage"));
+const ProfilePage = lazy(() => import("../features/end-user/pages/ProfilePage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneDashboardPage = lazy(() => import("../features/zone/pages/ZoneDashboardPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneMetersPage = lazy(() => import("../features/zone/pages/ZoneMetersPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneMeterDetailsPage = lazy(() => import("../features/zone/pages/ZoneMeterDetailsPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneUsersPage = lazy(() => import("../features/zone/pages/ZoneUsersPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneReportsPage = lazy(() => import("../features/zone/pages/ZoneReportsPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneAlertsPage = lazy(() => import("../features/zone/pages/ZoneAlertsPage"));
+// eslint-disable-next-line react-refresh/only-export-components
+const ZoneSettingsPage = lazy(() => import("../features/zone/pages/ZoneSettingsPage"));
 
 const router = createBrowserRouter([
   {
@@ -57,39 +77,19 @@ const router = createBrowserRouter([
           },
           {
             path: "bills",
-            element: (
-              <PlaceholderView
-                title="Bills & Payments"
-                subtitle="View monthly electricity bills, payment records, and payment options."
-              />
-            ),
+            element: <BillsPage />,
           },
           {
             path: "bills/:billId",
-            element: (
-              <PlaceholderView
-                title="Bill Details"
-                subtitle="Detailed breakdown of monthly consumption, tariff calculations, and daily readings."
-              />
-            ),
+            element: <BillDetailsPage />,
           },
           {
             path: "meter-data",
-            element: (
-              <PlaceholderView
-                title="Meter Data"
-                subtitle="Hourly, daily, and monthly smart meter telemetry and comparison charts."
-              />
-            ),
+            element: <MeterDataPage />,
           },
           {
             path: "alerts",
-            element: (
-              <PlaceholderView
-                title="Alerts & Notifications"
-                subtitle="High consumption notices, billing updates, and scheduled maintenance alerts."
-              />
-            ),
+            element: <AlertsPage />,
           },
         ],
       },
@@ -97,7 +97,7 @@ const router = createBrowserRouter([
       // Zone Admin Role Shell & Nested Routes
       {
         path: "/zone",
-        element: <RoleLayout role="zone-admin" />,
+        element: <ZoneLayout />,
         children: [
           {
             index: true,
@@ -105,66 +105,31 @@ const router = createBrowserRouter([
           },
           {
             path: "dashboard",
-            element: (
-              <PlaceholderView
-                title="Zone Dashboard"
-                subtitle="Overview of zone smart meters, consumer load trends, and operational alerts."
-              />
-            ),
+            element: <ZoneDashboardPage />,
           },
           {
             path: "meters",
-            element: (
-              <PlaceholderView
-                title="Meter Management"
-                subtitle="Manage meters in the assigned zone, track statuses, and register new units."
-              />
-            ),
+            element: <ZoneMetersPage />,
           },
           {
             path: "meters/:meterId",
-            element: (
-              <PlaceholderView
-                title="Meter Details"
-                subtitle="Telemetry logs, customer ownership, tariff category, and operational health."
-              />
-            ),
+            element: <ZoneMeterDetailsPage />,
           },
           {
             path: "users",
-            element: (
-              <PlaceholderView
-                title="User Management"
-                subtitle="Manage consumers within the zone, their connected meters, and profile details."
-              />
-            ),
+            element: <ZoneUsersPage />,
           },
           {
             path: "reports",
-            element: (
-              <PlaceholderView
-                title="Reports & Analytics"
-                subtitle="Zone-wide energy consumption trends, peak load analysis, and exportable reports."
-              />
-            ),
+            element: <ZoneReportsPage />,
           },
           {
             path: "alerts",
-            element: (
-              <PlaceholderView
-                title="Zone Alerts"
-                subtitle="Review and triage abnormal consumption, power outages, and tamper warnings."
-              />
-            ),
+            element: <ZoneAlertsPage />,
           },
           {
             path: "settings",
-            element: (
-              <PlaceholderView
-                title="Zone Settings"
-                subtitle="Configure threshold parameters, notification channels, and operational limits."
-              />
-            ),
+            element: <ZoneSettingsPage />,
           },
         ],
       },
@@ -269,12 +234,7 @@ const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: (
-              <PlaceholderView
-                title="Profile & Settings"
-                subtitle="Shared preferences, user credentials, security keys, and notification channels."
-              />
-            ),
+            element: <ProfilePage />,
           },
         ],
       },
