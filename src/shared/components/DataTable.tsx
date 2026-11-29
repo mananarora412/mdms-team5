@@ -7,7 +7,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "../utils/cn";
 import { EmptyState } from "./EmptyState";
@@ -145,11 +145,26 @@ export function DataTable<T>({
     key: string;
     dir: "asc" | "desc";
   } | null>(null);
+  const [internalPage, setInternalPage] = useState(1);
 
   const activeSortColumn =
-    externalSortColumn !== undefined ? externalSortColumn : internalSort?.key ?? null;
+    externalSortColumn !== undefined
+      ? externalSortColumn
+      : (internalSort?.key ?? null);
   const activeSortDir =
-    externalSortDirection !== undefined ? externalSortDirection : internalSort?.dir ?? null;
+    externalSortDirection !== undefined
+      ? externalSortDirection
+      : (internalSort?.dir ?? null);
+
+  // Use the external page when pagination is controlled; otherwise use local state.
+  const activePage = onPageChange ? currentPage : internalPage;
+
+  // Reset local pagination when the dataset changes (e.g. search or filters).
+  useEffect(() => {
+    if (!onPageChange) {
+      setInternalPage(1);
+    }
+  }, [rows, onPageChange]);
 
   const handleSortToggle = (col: Column<T>) => {
     if (!col.sortable && !col.sortValue) return;
@@ -192,12 +207,14 @@ export function DataTable<T>({
     if (onPageChange || !pageSize) {
       return sortedRows;
     }
-    const start = (currentPage - 1) * pageSize;
+    const start = (activePage - 1) * pageSize;
     return sortedRows.slice(start, start + pageSize);
-  }, [sortedRows, onPageChange, pageSize, currentPage]);
+  }, [sortedRows, onPageChange, pageSize, activePage]);
 
   // Row Selection state
-  const [internalSelectedKeys, setInternalSelectedKeys] = useState<string[]>([]);
+  const [internalSelectedKeys, setInternalSelectedKeys] = useState<string[]>(
+    [],
+  );
   const selectedKeys = externalSelectedKeys ?? internalSelectedKeys;
 
   const updateSelection = (keys: string[]) => {
@@ -214,7 +231,8 @@ export function DataTable<T>({
   );
 
   const allVisibleSelected =
-    visibleRowKeys.length > 0 && visibleRowKeys.every((k) => selectedKeys.includes(k));
+    visibleRowKeys.length > 0 &&
+    visibleRowKeys.every((k) => selectedKeys.includes(k));
   const someVisibleSelected =
     visibleRowKeys.some((k) => selectedKeys.includes(k)) && !allVisibleSelected;
 
@@ -222,7 +240,9 @@ export function DataTable<T>({
     if (allVisibleSelected) {
       updateSelection(selectedKeys.filter((k) => !visibleRowKeys.includes(k)));
     } else {
-      const combined = Array.from(new Set([...selectedKeys, ...visibleRowKeys]));
+      const combined = Array.from(
+        new Set([...selectedKeys, ...visibleRowKeys]),
+      );
       updateSelection(combined);
     }
   };
@@ -241,13 +261,21 @@ export function DataTable<T>({
   const calculatedTotalPages = pageSize ? Math.ceil(totalCount / pageSize) : 1;
 
   const hasToolbar = Boolean(
-    onSearchChange || toolbar || filters || (selectable && selectedKeys.length > 0),
+    onSearchChange ||
+    toolbar ||
+    filters ||
+    (selectable && selectedKeys.length > 0),
   );
 
   const colSpan = columns.length + (selectable ? 1 : 0) + (rowActions ? 1 : 0);
 
   return (
-    <div className={cn("panel flex flex-col overflow-hidden animate-rise", className)}>
+    <div
+      className={cn(
+        "panel flex flex-col overflow-hidden animate-rise",
+        className,
+      )}
+    >
       {/* Optional Toolbar / Search / Filter Header */}
       {hasToolbar && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-5">
@@ -335,7 +363,8 @@ export function DataTable<T>({
                     : ArrowDown;
 
                 const isFirstCol = !selectable && colIndex === 0;
-                const isLastCol = !rowActions && colIndex === columns.length - 1;
+                const isLastCol =
+                  !rowActions && colIndex === columns.length - 1;
 
                 return (
                   <th
@@ -374,7 +403,9 @@ export function DataTable<T>({
                         aria-label={`Sort by ${typeof c.header === "string" ? c.header : c.key}`}
                       >
                         <span>{c.header}</span>
-                        <Icon className={cn("size-3", !active && "opacity-50")} />
+                        <Icon
+                          className={cn("size-3", !active && "opacity-50")}
+                        />
                       </button>
                     ) : (
                       c.header
@@ -458,7 +489,9 @@ export function DataTable<T>({
                       <td className="border-b border-border pl-5 pr-2 align-middle group-last/row:border-b-0">
                         <Checkbox
                           checked={isSelected}
-                          onClick={(e: React.MouseEvent) => handleRowSelect(key, e)}
+                          onClick={(e: React.MouseEvent) =>
+                            handleRowSelect(key, e)
+                          }
                           aria-label={`Select row ${key}`}
                         />
                       </td>
@@ -467,7 +500,8 @@ export function DataTable<T>({
                     {/* Data Cells */}
                     {columns.map((c, colIndex) => {
                       const isFirstCol = !selectable && colIndex === 0;
-                      const isLastCol = !rowActions && colIndex === columns.length - 1;
+                      const isLastCol =
+                        !rowActions && colIndex === columns.length - 1;
 
                       return (
                         <td
@@ -512,11 +546,15 @@ export function DataTable<T>({
                             <DropdownMenuContent align="end" className="w-44">
                               {rowActions(row).map((action, actionIdx) => {
                                 const ActionIcon =
-                                  typeof action.icon === "function" ? action.icon : null;
+                                  typeof action.icon === "function"
+                                    ? action.icon
+                                    : null;
 
                                 return (
                                   <div key={`action-${actionIdx}`}>
-                                    {action.separator && <DropdownMenuSeparator />}
+                                    {action.separator && (
+                                      <DropdownMenuSeparator />
+                                    )}
                                     <DropdownMenuItem
                                       disabled={action.disabled}
                                       onClick={action.onClick}
@@ -553,13 +591,15 @@ export function DataTable<T>({
       {showPagination && pageSize && calculatedTotalPages > 0 && (
         <div className="border-t border-border">
           <PaginationBar
-            currentPage={currentPage}
+            currentPage={activePage}
             totalPages={calculatedTotalPages}
             totalRecords={totalCount}
             pageSize={pageSize}
             onPageChange={(page) => {
               if (onPageChange) {
                 onPageChange(page);
+              } else {
+                setInternalPage(page);
               }
             }}
           />
