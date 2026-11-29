@@ -1,32 +1,36 @@
 import { useEffect, useMemo, useState } from "react";
-
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
+  ArrowRight,
   Building2,
   Gauge,
-  Users,
 } from "lucide-react";
 
 import {
-  PageHeader,
-  StatCard,
+  Button,
   ChartCard,
   ChartTooltipCard,
   EmptyState,
+  PageHeader,
   Skeleton,
+  StatCard,
   StatusBadge,
 } from "../../../shared/components";
 
 import API from "../../../services/http";
 
 import {
-  ResponsiveContainer,
-  BarChart,
   Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  LabelList,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
 } from "recharts";
 
 interface Zone {
@@ -46,27 +50,23 @@ interface Meter {
   lastReading?: number;
 }
 
-interface User {
-  id: string;
-  userId: number;
-  zoneId?: number;
-  fullName: string;
-  role: string;
-  status: string;
-}
-
 interface Alert {
   id: string;
   alertId: number;
   zoneId: number;
+  meterNumber?: string;
+  title?: string;
+  description?: string;
   severity: string;
   status: string;
+  createdAt?: string;
 }
 
 interface ConsumptionSeries {
   id: string;
   scope: string;
   scopeId: number;
+  zoneId?: number;
   timeRange: string;
   label: string;
   currentKwh: number;
@@ -76,9 +76,9 @@ interface ConsumptionSeries {
 export default function EnterpriseDashboard() {
   const [zones, setZones] = useState<Zone[]>([]);
   const [meters, setMeters] = useState<Meter[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [consumption, setConsumption] = useState<ConsumptionSeries[]>([]);
+  const [activeZoneIdx, setActiveZoneIdx] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,20 +91,17 @@ export default function EnterpriseDashboard() {
         const [
           zonesResponse,
           metersResponse,
-          usersResponse,
           alertsResponse,
           consumptionResponse,
         ] = await Promise.all([
           API.get("/zones"),
           API.get("/meters"),
-          API.get("/users"),
           API.get("/alerts"),
-          API.get("/consumptionSeries"),
+          API.get("/consumptionSeries?scope=zone&timeRange=Month"),
         ]);
 
         setZones(zonesResponse.data);
         setMeters(metersResponse.data);
-        setUsers(usersResponse.data);
         setAlerts(alertsResponse.data);
         setConsumption(consumptionResponse.data);
       } catch (err) {
@@ -118,69 +115,71 @@ export default function EnterpriseDashboard() {
     fetchDashboardData();
   }, []);
 
+  const activeZones = zones.filter(
+    (zone) => zone.status?.toLowerCase() === "active",
+  ).length;
+
   const activeMeters = meters.filter(
     (meter) => meter.status?.toLowerCase() === "active",
   ).length;
 
-  const activeUsers = users.filter(
-    (user) => user.status?.toLowerCase() === "active",
-  ).length;
+  const criticalAlerts = useMemo(
+    () =>
+      alerts
+        .filter((alert) => alert.severity?.toLowerCase() === "critical")
+        .sort((a, b) =>
+          (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
+        ),
+    [alerts],
+  );
 
-  const openAlerts = alerts.filter(
+  const openCriticalCount = criticalAlerts.filter(
     (alert) => alert.status?.toLowerCase() === "open",
   ).length;
 
-  const criticalAlerts = alerts.filter(
-    (alert) => alert.severity?.toLowerCase() === "critical",
-  ).length;
-
-  const chartData = useMemo(() => {
-    const dailyMeterData = consumption.filter(
-      (item) => item.timeRange === "Day",
-    );
-
-    const groupedData: Record<string, number> = {};
-
-    dailyMeterData.forEach((item) => {
-      groupedData[item.label] =
-        (groupedData[item.label] || 0) + Number(item.currentKwh || 0);
-    });
-
-    return Object.entries(groupedData)
-      .map(([time, consumption]) => ({
-        time,
-        consumption: Number(consumption.toFixed(2)),
-      }))
-      .sort((a, b) => a.time.localeCompare(b.time));
-  }, [consumption]);
-
-  const zoneOverview = useMemo(() => {
+  const zoneChartData = useMemo(() => {
     return zones.map((zone) => {
+      const zoneSeries = consumption.filter(
+        (item) =>
+          Number(item.zoneId ?? item.scopeId) === Number(zone.zoneId),
+      );
       const zoneMeters = meters.filter(
         (meter) => Number(meter.zoneId) === Number(zone.zoneId),
       );
+      const meterCount = Math.max(zoneMeters.length, 1);
 
-      const zoneUsers = users.filter(
-        (user) => Number(user.zoneId) === Number(zone.zoneId),
+      const totalCurrent = zoneSeries.reduce(
+        (sum, item) => sum + Number(item.currentKwh || 0),
+        0,
+      );
+      const totalPrevious = zoneSeries.reduce(
+        (sum, item) => sum + Number(item.previousKwh || 0),
+        0,
       );
 
-      const zoneAlerts = alerts.filter(
-        (alert) => Number(alert.zoneId) === Number(zone.zoneId),
-      );
+      const avgCurrent = Number((totalCurrent / meterCount).toFixed(1));
+      const avgPrevious = Number((totalPrevious / meterCount).toFixed(1));
+      const changePct =
+        avgPrevious > 0
+          ? ((avgCurrent - avgPrevious) / avgPrevious) * 100
+          : 0;
 
       return {
-        ...zone,
+        zoneId: zone.zoneId,
+        zone: zone.zoneName,
         meterCount: zoneMeters.length,
-        activeMeterCount: zoneMeters.filter(
-          (meter) => meter.status?.toLowerCase() === "active",
-        ).length,
-        userCount: zoneUsers.length,
-        alertCount: zoneAlerts.filter(
-          (alert) => alert.status?.toLowerCase() === "open",
-        ).length,
+        current: avgCurrent,
+        previous: avgPrevious,
+        changePct,
       };
     });
-  }, [zones, meters, users, alerts]);
+  }, [zones, consumption, meters]);
+
+  const networkAverage = useMemo(() => {
+    if (zoneChartData.length === 0) return 0;
+    const sum = zoneChartData.reduce((acc, item) => acc + item.current, 0);
+    return Number((sum / zoneChartData.length).toFixed(1));
+  }, [zoneChartData]);
 
   if (loading) {
     return (
@@ -188,11 +187,11 @@ export default function EnterpriseDashboard() {
         <PageHeader
           eyebrow="Enterprise Overview"
           title="Enterprise Dashboard"
-          subtitle="Monitor zones, meters, users, energy consumption and system alerts across the entire organization."
+          subtitle="Monitor distribution zones, smart meters, average consumption, and critical alerts."
         />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, index) => (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
             <div key={index} className="panel space-y-4 p-4">
               <div className="flex items-center gap-2">
                 <Skeleton className="size-6 rounded-md" />
@@ -204,12 +203,12 @@ export default function EnterpriseDashboard() {
           ))}
         </div>
 
-        <div className="panel p-5 space-y-4">
+        <div className="panel space-y-4 p-5">
           <div className="space-y-1.5">
-            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-4 w-48" />
             <Skeleton className="h-3.5 w-64" />
           </div>
-          <Skeleton className="h-[300px] w-full rounded-lg" />
+          <Skeleton className="h-[264px] w-full rounded-lg" />
         </div>
       </div>
     );
@@ -221,7 +220,7 @@ export default function EnterpriseDashboard() {
         <PageHeader
           eyebrow="Enterprise Overview"
           title="Enterprise Dashboard"
-          subtitle="Monitor zones, meters, users, energy consumption and system alerts across the entire organization."
+          subtitle="Monitor distribution zones, smart meters, average consumption, and critical alerts."
         />
 
         <div className="panel">
@@ -237,175 +236,299 @@ export default function EnterpriseDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-
       <PageHeader
         eyebrow="Enterprise Overview"
         title="Enterprise Dashboard"
-        subtitle="Monitor zones, meters, users, energy consumption and system alerts across the entire organization."
+        subtitle="Monitor distribution zones, smart meters, average consumption, and critical alerts."
       />
 
-      {/* Statistics */}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 3 Required StatCards per §3.8 */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <StatCard
           label="Total Zones"
           value={zones.length}
           icon={Building2}
-          caption="Distribution zones"
+          caption={`${activeZones} active distribution zones`}
         />
 
         <StatCard
           label="Total Meters"
           value={meters.length}
           icon={Gauge}
-          caption={`${activeMeters} active meters`}
+          caption={`${activeMeters} active across all zones`}
         />
 
         <StatCard
-          label="Total Users"
-          value={users.length}
-          icon={Users}
-          caption={`${activeUsers} active accounts`}
-        />
-
-        <StatCard
-          label="Open Alerts"
-          value={openAlerts}
+          label="Critical Alerts"
+          value={criticalAlerts.length}
           icon={AlertTriangle}
           tone="alert"
-          caption={`${criticalAlerts} critical alerts`}
+          caption={`${openCriticalCount} currently open`}
         />
       </div>
 
-      {/* Consumption Chart */}
-
+      {/* Average Consumption per Zone (ZoneConsumptionChart pattern) */}
       <ChartCard
-        title="Energy Consumption"
-        description="Hourly consumption across available meter data"
+        title="Average consumption by zone"
+        description="kWh per meter (monthly) · Current vs previous period"
       >
-        <div className="h-[300px]">
-          {chartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={chartData}
-                margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
-              >
-                <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+        {zoneChartData.length > 0 ? (
+          <div className="flex flex-col gap-6 xl:flex-row">
+            <div className="min-w-0 flex-1">
+              <div className="mb-3 flex flex-wrap items-center gap-4 text-[11.5px] text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-[3px] bg-chart-2" /> This period
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-[3px] bg-chart-5" /> Previous
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-0 w-3 border-t border-dashed border-primary" />{" "}
+                  Network avg{" "}
+                  <span className="num font-medium text-foreground">
+                    {networkAverage} kWh
+                  </span>
+                </span>
+              </div>
 
-                <XAxis
-                  dataKey="time"
-                  tickLine={false}
-                  axisLine={false}
-                  dy={8}
-                  tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
-                />
-
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  width={52}
-                  tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
-                  tickFormatter={(v: number) => `${v}`}
-                />
-
-                <Tooltip
-                  cursor={{ fill: "var(--surface-hover)", opacity: 0.6 }}
-                  content={({ active, payload, label }) => {
-                    if (!active || !payload?.length) return null;
-                    const value = Number(payload[0]?.value ?? 0);
-                    return (
-                      <ChartTooltipCard
-                        title={String(label)}
-                        rows={[
-                          {
-                            label: "Consumption",
-                            value: `${value.toFixed(2)} kWh`,
-                            color: "var(--chart-1)",
-                          },
-                        ]}
+              <div className="h-[264px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={zoneChartData}
+                    barGap={4}
+                    barCategoryGap="30%"
+                    margin={{ top: 22, right: 4, left: -12, bottom: 0 }}
+                    onMouseMove={(state) =>
+                      setActiveZoneIdx(
+                        typeof state?.activeTooltipIndex === "number"
+                          ? state.activeTooltipIndex
+                          : null,
+                      )
+                    }
+                    onMouseLeave={() => setActiveZoneIdx(null)}
+                  >
+                    <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+                    <XAxis
+                      dataKey="zone"
+                      tickLine={false}
+                      axisLine={false}
+                      dy={8}
+                      tick={{
+                        fill: "var(--muted-foreground)",
+                        fontSize: 12,
+                        fontWeight: 500,
+                      }}
+                    />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      width={44}
+                      tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
+                    />
+                    <Tooltip
+                      cursor={{ fill: "var(--surface-hover)", opacity: 0.6 }}
+                      content={({ active, payload, label }) => {
+                        if (!active || !payload?.length) return null;
+                        const cur = Number(
+                          payload.find((p) => p.dataKey === "current")?.value ?? 0,
+                        );
+                        const prev = Number(
+                          payload.find((p) => p.dataKey === "previous")?.value ??
+                            0,
+                        );
+                        const change = prev ? ((cur - prev) / prev) * 100 : 0;
+                        return (
+                          <ChartTooltipCard
+                            title={String(label)}
+                            rows={[
+                              {
+                                label: "This period",
+                                value: `${cur} kWh`,
+                                color: "var(--chart-2)",
+                              },
+                              {
+                                label: "Previous",
+                                value: `${prev} kWh`,
+                                color: "var(--chart-5)",
+                              },
+                              {
+                                label: "Change",
+                                value: `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`,
+                                color: "transparent",
+                              },
+                            ]}
+                          />
+                        );
+                      }}
+                    />
+                    <ReferenceLine
+                      y={networkAverage}
+                      stroke="var(--primary)"
+                      strokeDasharray="4 4"
+                      strokeWidth={1}
+                    />
+                    <Bar
+                      dataKey="previous"
+                      radius={[4, 4, 1, 1]}
+                      maxBarSize={30}
+                    >
+                      {zoneChartData.map((d, i) => (
+                        <Cell
+                          key={d.zone}
+                          fill="var(--chart-5)"
+                          fillOpacity={
+                            activeZoneIdx === null || activeZoneIdx === i
+                              ? 1
+                              : 0.5
+                          }
+                        />
+                      ))}
+                    </Bar>
+                    <Bar
+                      dataKey="current"
+                      radius={[4, 4, 1, 1]}
+                      maxBarSize={30}
+                    >
+                      {zoneChartData.map((d, i) => (
+                        <Cell
+                          key={d.zone}
+                          fill="var(--chart-2)"
+                          fillOpacity={
+                            activeZoneIdx === null || activeZoneIdx === i
+                              ? 1
+                              : 0.4
+                          }
+                        />
+                      ))}
+                      <LabelList
+                        dataKey="current"
+                        position="top"
+                        offset={8}
+                        style={{
+                          fill: "var(--foreground)",
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                        }}
                       />
-                    );
-                  }}
-                />
-
-                <Bar
-                  dataKey="consumption"
-                  name="Consumption"
-                  fill="var(--chart-1)"
-                  radius={[4, 4, 1, 1]}
-                  maxBarSize={30}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <EmptyState
-              title="No consumption data available"
-              description="Hourly meter consumption readings will appear here once recorded."
-              className="h-full"
-            />
-          )}
-        </div>
-      </ChartCard>
-
-      {/* Zone Overview */}
-
-      <ChartCard
-        title="Zone Overview"
-        description="Operational summary of all distribution zones"
-      >
-        <div className="space-y-3">
-          {zoneOverview.map((zone) => (
-            <div
-              key={zone.id}
-              className="grid grid-cols-1 gap-4 rounded-xl border border-border bg-surface/50 p-4 transition-soft hover:border-border-strong hover:bg-surface-hover sm:grid-cols-[minmax(140px,1.1fr)_2fr_auto] sm:items-center sm:gap-6"
-            >
-              <div className="min-w-0">
-                <div className="truncate text-[13.5px] font-semibold text-foreground">
-                  {zone.zoneName}
-                </div>
-
-                <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {zone.location}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
-                <div>
-                  <div className="eyebrow">Meters</div>
-                  <div className="num mt-0.5 text-[15px] font-semibold text-foreground">
-                    {zone.meterCount}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="eyebrow">Active</div>
-                  <div className="num mt-0.5 text-[15px] font-semibold text-foreground">
-                    {zone.activeMeterCount}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="eyebrow">Users</div>
-                  <div className="num mt-0.5 text-[15px] font-semibold text-foreground">
-                    {zone.userCount}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="eyebrow">Open Alerts</div>
-                  <div className="num mt-0.5 text-[15px] font-semibold text-foreground">
-                    {zone.alertCount}
-                  </div>
-                </div>
-              </div>
-
-              <div className="sm:justify-self-end">
-                <StatusBadge status={zone.status} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </div>
-          ))}
-        </div>
+
+            <ul className="grid grid-cols-2 gap-x-6 gap-y-1 xl:w-[220px] xl:grid-cols-1 xl:border-l xl:border-border xl:pl-6">
+              {zoneChartData.map((d, i) => (
+                <li
+                  key={d.zone}
+                  onMouseEnter={() => setActiveZoneIdx(i)}
+                  onMouseLeave={() => setActiveZoneIdx(null)}
+                  className={`-mx-2 rounded-lg px-2 py-2 transition-soft ${
+                    activeZoneIdx === i ? "bg-surface-hover" : ""
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[13px] font-medium text-foreground">
+                      {d.zone}
+                    </span>
+                    <span className="num text-[13px] font-semibold text-foreground">
+                      {d.current}
+                      <span className="ml-0.5 text-[11px] font-normal text-subtle-foreground">
+                        kWh
+                      </span>
+                    </span>
+                  </div>
+                  <div className="num mt-0.5 flex items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
+                    <span>{d.meterCount} meters</span>
+                    <span>
+                      {d.changePct >= 0 ? "+" : ""}
+                      {d.changePct.toFixed(1)}%
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <EmptyState
+            title="No zone consumption data"
+            description="Average consumption per zone will appear here once readings are available."
+          />
+        )}
+      </ChartCard>
+
+      {/* Recent Critical Alerts (§3.8) */}
+      <ChartCard
+        title="Recent Critical Alerts"
+        description="Latest critical severity incidents across all distribution zones"
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/enterprise/alerts">
+              View all alerts
+              <ArrowRight className="ml-1.5 size-3.5" />
+            </Link>
+          </Button>
+        }
+      >
+        {criticalAlerts.length > 0 ? (
+          <div className="space-y-2.5">
+            {criticalAlerts.slice(0, 5).map((alert) => {
+              const zone = zones.find(
+                (z) => Number(z.zoneId) === Number(alert.zoneId),
+              );
+              return (
+                <div
+                  key={alert.id}
+                  className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface/50 p-4 transition-soft hover:border-border-strong hover:bg-surface-hover sm:grid-cols-[1fr_auto] sm:items-center"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[13.5px] font-semibold text-foreground">
+                        {alert.title || "Critical Alert"}
+                      </span>
+                      <StatusBadge status="Critical" size="sm" />
+                      <StatusBadge
+                        tone={
+                          alert.status?.toLowerCase() === "open"
+                            ? "danger"
+                            : "success"
+                        }
+                        size="sm"
+                      >
+                        <span className="capitalize">{alert.status}</span>
+                      </StatusBadge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {alert.description || "Critical meter event detected."}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground sm:justify-end">
+                    <span>{zone?.zoneName ?? `Zone ${alert.zoneId}`}</span>
+                    {alert.meterNumber && (
+                      <span className="font-mono text-foreground">
+                        {alert.meterNumber}
+                      </span>
+                    )}
+                    {alert.createdAt && (
+                      <span className="num">
+                        {new Date(alert.createdAt).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                        })}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            icon={AlertTriangle}
+            title="No critical alerts"
+            description="There are no critical alerts reported across any zone."
+          />
+        )}
       </ChartCard>
     </div>
   );

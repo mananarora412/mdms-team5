@@ -1,17 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
-import { Gauge, Zap, AlertTriangle, MapPin } from "lucide-react";
+import { AlertTriangle, Gauge, Zap } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import {
-  DataTable,
+  ChartCard,
+  ChartTooltipCard,
+  ConfirmDialog,
   EmptyState,
+  MeterTable,
+  Modal,
   PageHeader,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   StatCard,
   StatusBadge,
+  toast,
+  type MeterFilterOption,
+  type MeterTableRow,
 } from "../../../shared/components";
 
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
@@ -45,30 +56,35 @@ interface User {
   role: string;
 }
 
-interface MeterRow {
+interface ConsumptionSeries {
   id: string;
-  meterNumber: string;
-  zoneName: string;
-  consumerName: string;
-  address: string;
-  tariffCategory: string;
-  installedDate: string;
-  lastReading: number;
-  status: string;
+  scope?: string;
+  scopeId?: number;
+  zoneId?: number;
+  timeRange?: string;
+  currentKwh?: number;
 }
+
+const PAGE_SIZE = 10;
 
 export default function EnterpriseMeters() {
   const [meters, setMeters] = useState<Meter[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [consumption, setConsumption] = useState<ConsumptionSeries[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
-  const [zoneFilter, setZoneFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [tariffFilter, setTariffFilter] = useState("All");
+  const [zoneFilter, setZoneFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const [selectedMeter, setSelectedMeter] = useState<MeterTableRow | null>(
+    null,
+  );
+  const [toggleTarget, setToggleTarget] = useState<MeterTableRow | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -76,16 +92,22 @@ export default function EnterpriseMeters() {
         setLoading(true);
         setError(null);
 
-        const [metersResponse, zonesResponse, usersResponse] =
-          await Promise.all([
-            enterpriseAdminService.getMeters(),
-            enterpriseAdminService.getZones(),
-            enterpriseAdminService.getUsers(),
-          ]);
+        const [
+          metersResponse,
+          zonesResponse,
+          usersResponse,
+          consumptionResponse,
+        ] = await Promise.all([
+          enterpriseAdminService.getMeters(),
+          enterpriseAdminService.getZones(),
+          enterpriseAdminService.getUsers(),
+          enterpriseAdminService.getConsumptionSeries(),
+        ]);
 
         setMeters(metersResponse.data);
         setZones(zonesResponse.data);
         setUsers(usersResponse.data);
+        setConsumption(consumptionResponse.data);
       } catch (err) {
         console.error("Failed to fetch enterprise meter data:", err);
         setError(
@@ -99,10 +121,20 @@ export default function EnterpriseMeters() {
     fetchData();
   }, []);
 
-  const meterRows: MeterRow[] = useMemo(() => {
+  const zoneOptions: MeterFilterOption[] = useMemo(
+    () => [
+      { value: "all", label: "All zones" },
+      ...zones.map((zone) => ({
+        value: String(zone.zoneId),
+        label: zone.zoneName,
+      })),
+    ],
+    [zones],
+  );
+
+  const meterRows: MeterTableRow[] = useMemo(() => {
     return meters.map((meter) => {
       const zone = zones.find((z) => z.zoneId === meter.zoneId);
-
       const consumer = users.find(
         (user) =>
           user.userId === meter.ownerUserId ||
@@ -110,129 +142,87 @@ export default function EnterpriseMeters() {
       );
 
       return {
-        id: meter.id,
+        meterId: meter.meterId,
         meterNumber: meter.meterNumber,
-        zoneName: zone?.zoneName ?? "Unknown Zone",
-        consumerName: consumer?.fullName ?? "Unknown Consumer",
-        address: meter.address,
-        tariffCategory: meter.tariffCategory ?? "Unknown",
-        installedDate: meter.installedDate ?? "—",
-        lastReading: meter.lastReading ?? 0,
+        ownerUserId: meter.ownerUserId,
+        ownerName: consumer?.fullName ?? "Unknown Consumer",
+        zoneId: meter.zoneId,
+        zoneName: zone?.zoneName ?? `Zone ${meter.zoneId}`,
         status: meter.status,
+        lastReading: meter.lastReading ?? 0,
+        tariffCategory: meter.tariffCategory,
+        address: meter.address,
+        installedDate: meter.installedDate,
+        lastSynced: meter.lastSynced,
       };
     });
   }, [meters, zones, users]);
 
   const filteredMeters = useMemo(() => {
+    const searchText = search.toLowerCase();
+
     return meterRows.filter((meter) => {
-      const searchText = search.toLowerCase();
-
       const matchesSearch =
+        !searchText ||
         meter.meterNumber.toLowerCase().includes(searchText) ||
-        meter.consumerName.toLowerCase().includes(searchText) ||
-        meter.address.toLowerCase().includes(searchText) ||
-        meter.zoneName.toLowerCase().includes(searchText);
+        meter.ownerName.toLowerCase().includes(searchText) ||
+        (meter.zoneName ?? "").toLowerCase().includes(searchText) ||
+        (meter.address ?? "").toLowerCase().includes(searchText);
 
-      const matchesZone = zoneFilter === "All" || meter.zoneName === zoneFilter;
+      const matchesZone =
+        zoneFilter === "all" || String(meter.zoneId) === zoneFilter;
 
       const matchesStatus =
-        statusFilter === "All" || meter.status === statusFilter;
+        statusFilter === "all" ||
+        meter.status.toLowerCase() === statusFilter.toLowerCase();
 
-      const matchesTariff =
-        tariffFilter === "All" || meter.tariffCategory === tariffFilter;
-
-      return matchesSearch && matchesZone && matchesStatus && matchesTariff;
+      return matchesSearch && matchesZone && matchesStatus;
     });
-  }, [meterRows, search, zoneFilter, statusFilter, tariffFilter]);
+  }, [meterRows, search, zoneFilter, statusFilter]);
+
+  const paginatedMeters = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredMeters.slice(start, start + PAGE_SIZE);
+  }, [filteredMeters, currentPage]);
+
+  const zoneConsumptionChartData = useMemo(() => {
+    return zones.map((zone) => {
+      const zoneSeries = consumption.filter(
+        (item) =>
+          item.scope === "zone" &&
+          item.timeRange === "Month" &&
+          Number(item.zoneId ?? item.scopeId) === Number(zone.zoneId),
+      );
+
+      const totalKwh = zoneSeries.reduce(
+        (sum, item) => sum + Number(item.currentKwh ?? 0),
+        0,
+      );
+
+      return {
+        zone: zone.zoneName,
+        consumption: Number(totalKwh.toFixed(1)),
+      };
+    });
+  }, [zones, consumption]);
 
   const activeMeters = meters.filter(
     (meter) => meter.status === "Active",
   ).length;
-
-  const inactiveMeters = meters.filter(
+  const deactivatedMeters = meters.filter(
     (meter) => meter.status !== "Active",
   ).length;
-
-  const tariffCategories = useMemo(() => {
-    return Array.from(
-      new Set(meters.map((meter) => meter.tariffCategory).filter(Boolean)),
-    );
-  }, [meters]);
-
-  const columns = [
-    {
-      key: "meterNumber",
-      header: "Meter Number",
-      sortable: true,
-      sortValue: (row: MeterRow) => row.meterNumber,
-      cell: (row: MeterRow) => (
-        <span className="font-medium">{row.meterNumber}</span>
-      ),
-    },
-    {
-      key: "consumerName",
-      header: "Consumer",
-      sortable: true,
-      sortValue: (row: MeterRow) => row.consumerName,
-      cell: (row: MeterRow) => row.consumerName,
-    },
-    {
-      key: "zoneName",
-      header: "Zone",
-      sortable: true,
-      sortValue: (row: MeterRow) => row.zoneName,
-      cell: (row: MeterRow) => (
-        <div className="flex items-center gap-1.5">
-          <MapPin className="size-3.5 text-muted-foreground" />
-          {row.zoneName}
-        </div>
-      ),
-    },
-    {
-      key: "address",
-      header: "Address",
-      cell: (row: MeterRow) => row.address,
-    },
-    {
-      key: "tariffCategory",
-      header: "Tariff",
-      sortable: true,
-      sortValue: (row: MeterRow) => row.tariffCategory,
-      cell: (row: MeterRow) => row.tariffCategory,
-    },
-    {
-      key: "lastReading",
-      header: "Last Reading",
-      align: "right" as const,
-      sortable: true,
-      sortValue: (row: MeterRow) => row.lastReading,
-      cell: (row: MeterRow) => (
-        <span className="num">{row.lastReading.toLocaleString()} kWh</span>
-      ),
-    },
-    {
-      key: "installedDate",
-      header: "Installed",
-      sortable: true,
-      sortValue: (row: MeterRow) => row.installedDate,
-      cell: (row: MeterRow) => row.installedDate,
-    },
-    {
-      key: "status",
-      header: "Status",
-      cell: (row: MeterRow) => <StatusBadge status={row.status} />,
-    },
-  ];
 
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Enterprise"
         title="Meter Management"
         subtitle="Monitor and manage smart meters across all distribution zones."
       />
 
       {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive">
+        <div className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-[13px] text-destructive">
           {error}
         </div>
       )}
@@ -254,66 +244,110 @@ export default function EnterpriseMeters() {
         />
 
         <StatCard
-          label="Inactive Meters"
-          value={inactiveMeters}
+          label="Deactivated Meters"
+          value={deactivatedMeters}
           icon={AlertTriangle}
+          tone={deactivatedMeters > 0 ? "alert" : "default"}
           caption="Meters requiring attention"
         />
       </div>
 
-      {/* Meter Table */}
-      <DataTable
-        columns={columns}
-        rows={filteredMeters}
-        getRowKey={(row) => row.id}
+      {/* Consumption by Zone Chart (§3.8) */}
+      <ChartCard
+        title="Consumption by Zone"
+        description="Monthly aggregated energy consumption across distribution zones"
+      >
+        <div className="h-[260px]">
+          {zoneConsumptionChartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={zoneConsumptionChartData}
+                margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+                <XAxis
+                  dataKey="zone"
+                  tickLine={false}
+                  axisLine={false}
+                  dy={8}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={52}
+                  tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
+                />
+                <Tooltip
+                  cursor={{ fill: "var(--surface-hover)", opacity: 0.6 }}
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload?.length) return null;
+                    const value = Number(payload[0]?.value ?? 0);
+                    return (
+                      <ChartTooltipCard
+                        title={String(label)}
+                        rows={[
+                          {
+                            label: "Monthly Usage",
+                            value: `${value.toLocaleString("en-IN")} kWh`,
+                            color: "var(--chart-1)",
+                          },
+                        ]}
+                      />
+                    );
+                  }}
+                />
+                <Bar
+                  dataKey="consumption"
+                  fill="var(--chart-1)"
+                  radius={[4, 4, 1, 1]}
+                  maxBarSize={36}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <EmptyState
+              title="No zone consumption data"
+              description="Consumption by zone will appear here once meter readings sync."
+              className="h-full"
+            />
+          )}
+        </div>
+      </ChartCard>
+
+      {/* Shared MeterTable with Zone column & filter (§3.8) */}
+      <MeterTable
+        rows={paginatedMeters}
         loading={loading}
-        pageSize={10}
-        showPagination
+        showZoneColumn
+        zoneFilter={zoneFilter}
+        onZoneFilterChange={(val) => {
+          setZoneFilter(val);
+          setCurrentPage(1);
+        }}
+        zoneOptions={zoneOptions}
         searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Search meter, consumer, address..."
-        filters={
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={zoneFilter} onValueChange={setZoneFilter}>
-              <SelectTrigger className="w-[155px]" aria-label="Filter by zone">
-                <SelectValue placeholder="All Zones" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="All">All Zones</SelectItem>
-                {zones.map((zone) => (
-                  <SelectItem key={zone.id} value={zone.zoneName}>
-                    {zone.zoneName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[145px]" aria-label="Filter by status">
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="All">All Statuses</SelectItem>
-                <SelectItem value="Active">Active</SelectItem>
-                <SelectItem value="Inactive">Inactive</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={tariffFilter} onValueChange={setTariffFilter}>
-              <SelectTrigger className="w-[145px]" aria-label="Filter by tariff">
-                <SelectValue placeholder="All Tariffs" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="All">All Tariffs</SelectItem>
-                {tariffCategories.map((tariff) => (
-                  <SelectItem key={tariff} value={tariff!}>
-                    {tariff}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        onSearchChange={(val) => {
+          setSearch(val);
+          setCurrentPage(1);
+        }}
+        searchPlaceholder="Search meter ID, owner, or zone..."
+        statusFilter={statusFilter}
+        onStatusFilterChange={(val) => {
+          setStatusFilter(val);
+          setCurrentPage(1);
+        }}
+        currentPage={currentPage}
+        pageSize={PAGE_SIZE}
+        totalRecords={filteredMeters.length}
+        onPageChange={setCurrentPage}
+        onViewDetails={(meter) => setSelectedMeter(meter)}
+        onEdit={(meter) =>
+          toast.info(
+            `Editing meter ${meter.meterNumber} is handled at the Zone level in Phase 1.`,
+          )
         }
+        onToggleStatus={(meter) => setToggleTarget(meter)}
         empty={
           <EmptyState
             icon={Gauge}
@@ -321,6 +355,82 @@ export default function EnterpriseMeters() {
             description="No smart meters match your current search or filter criteria."
           />
         }
+      />
+
+      {/* Meter Details Modal */}
+      <Modal
+        open={Boolean(selectedMeter)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedMeter(null);
+        }}
+        title={selectedMeter?.meterNumber ?? "Meter details"}
+        description={selectedMeter?.zoneName}
+        size="md"
+      >
+        {selectedMeter && (
+          <div className="space-y-3 text-[13px]">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Owner</span>
+              <span className="font-medium text-foreground">
+                {selectedMeter.ownerName}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Zone</span>
+              <span className="font-medium text-foreground">
+                {selectedMeter.zoneName}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Address</span>
+              <span className="text-right font-medium text-foreground">
+                {selectedMeter.address ?? "—"}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Tariff Category</span>
+              <span className="font-medium text-foreground">
+                {selectedMeter.tariffCategory ?? "—"}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Last Reading</span>
+              <span className="num font-medium text-foreground">
+                {selectedMeter.lastReading.toLocaleString("en-IN")} kWh
+              </span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Status</span>
+              <StatusBadge status={selectedMeter.status} />
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Activate / Deactivate ConfirmDialog */}
+      <ConfirmDialog
+        open={Boolean(toggleTarget)}
+        onOpenChange={(open) => {
+          if (!open) setToggleTarget(null);
+        }}
+        title={
+          toggleTarget?.status === "Active"
+            ? `Deactivate ${toggleTarget.meterNumber}?`
+            : `Activate ${toggleTarget?.meterNumber}?`
+        }
+        description="This action previews the status confirmation workflow. Changes are not persisted in Phase 1."
+        confirmText={
+          toggleTarget?.status === "Active" ? "Deactivate" : "Activate"
+        }
+        variant={toggleTarget?.status === "Active" ? "destructive" : "default"}
+        onConfirm={() => {
+          if (toggleTarget) {
+            toast.info(
+              `Status change for ${toggleTarget.meterNumber} is read-only in Phase 1.`,
+            );
+          }
+          setToggleTarget(null);
+        }}
       />
     </div>
   );

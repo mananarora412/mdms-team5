@@ -40,11 +40,11 @@ const getSeverityTone = (severity?: string): BadgeTone => {
     case "critical":
       return "danger";
     case "high":
-      return "primary";
-    case "medium":
       return "warning";
-    case "low":
+    case "medium":
       return "info";
+    case "low":
+      return "neutral";
     default:
       return "neutral";
   }
@@ -164,20 +164,20 @@ export default function EnterpriseAlerts() {
     {
       label: "High",
       count: highCount,
-      color: "bg-primary",
-      text: "text-primary",
-    },
-    {
-      label: "Medium",
-      count: mediumCount,
       color: "bg-warning",
       text: "text-warning",
     },
     {
-      label: "Low",
-      count: lowCount,
+      label: "Medium",
+      count: mediumCount,
       color: "bg-info",
       text: "text-info",
+    },
+    {
+      label: "Low",
+      count: lowCount,
+      color: "bg-chart-5",
+      text: "text-muted-foreground",
     },
   ];
 
@@ -250,12 +250,13 @@ export default function EnterpriseAlerts() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Enterprise"
         title="Enterprise Alerts"
         subtitle="Monitor alerts and incidents across all enterprise zones."
       />
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Alerts"
           value={loading ? "..." : alerts.length}
@@ -276,23 +277,15 @@ export default function EnterpriseAlerts() {
           label="High"
           value={loading ? "..." : highCount}
           icon={AlertTriangle}
-          caption="High severity"
+          caption={`${mediumCount} medium · ${lowCount} low`}
           tone="alert"
-        />
-
-        <StatCard
-          label="Medium"
-          value={loading ? "..." : mediumCount}
-          icon={AlertTriangle}
-          caption="Medium severity"
-          tone="default"
         />
 
         <StatCard
           label="Open Alerts"
           value={loading ? "..." : openCount}
           icon={Bell}
-          caption={`${lowCount} low severity alerts`}
+          caption="Requiring review"
           tone="default"
         />
       </div>

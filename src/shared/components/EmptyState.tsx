@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Inbox } from "lucide-react";
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 
 import { cn } from "../utils/cn";
 
@@ -19,7 +19,13 @@ export function EmptyState({
   action,
   className,
 }: EmptyStateProps) {
-  const isLucideIcon = typeof Icon === "function";
+  const isComponentType =
+    typeof Icon === "function" ||
+    (typeof Icon === "object" &&
+      Icon !== null &&
+      !isValidElement(Icon) &&
+      "$$typeof" in Icon);
+  const IconComponent = isComponentType ? (Icon as LucideIcon) : null;
 
   return (
     <div
@@ -29,8 +35,11 @@ export function EmptyState({
       )}
     >
       <div className="mb-3.5 flex size-12 items-center justify-center rounded-xl border border-border bg-surface text-muted-foreground shadow-sm">
-        {isLucideIcon ? (
-          <Icon className="size-6 text-muted-foreground" strokeWidth={1.5} />
+        {IconComponent ? (
+          <IconComponent
+            className="size-6 text-muted-foreground"
+            strokeWidth={1.5}
+          />
         ) : (
           (Icon as ReactNode)
         )}

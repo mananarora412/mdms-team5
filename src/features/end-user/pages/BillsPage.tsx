@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { DataTable, PageHeader, StatusBadge, type Column } from "../../../shared/components";
+import { DataTable, EmptyState, PageHeader, StatusBadge, type Column } from "../../../shared/components";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../shared/components/ui/select";
 import { Button } from "../../../shared/components/ui/button";
 import { getBills } from "../services/endUserService";
@@ -35,12 +35,12 @@ export default function BillsPage() {
     { key: "action", header: "Action", cell: (bill) => <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" onClick={() => navigate(`/user/bills/${bill.billId}`)}>View</Button>{bill.status !== "Paid" && <Button size="sm" variant="outline" onClick={() => toast.info("Payments are not part of Phase 1.")}>Pay</Button>}</div>, align: "right" },
   ];
 
-  return <div className="space-y-5">
-    <PageHeader title="My bills" subtitle="Your monthly electricity statements and payment history." actions={<div className="flex items-center gap-2"><label htmlFor="bill-status" className="text-xs text-muted-foreground">Status</label><Select value={status} onValueChange={(value: string) => { setStatus(value as BillStatus | "All"); setPage(1); }}>
-        <SelectTrigger id="bill-status" className="h-8 w-32 bg-card text-xs"><SelectValue /></SelectTrigger>
+  return <div className="space-y-6">
+    <PageHeader eyebrow="Account" title="My bills" subtitle="Your monthly electricity statements and payment history." actions={<div className="flex items-center gap-2"><label htmlFor="bill-status" className="text-[12.5px] font-medium text-muted-foreground">Status</label><Select value={status} onValueChange={(value: string) => { setStatus(value as BillStatus | "All"); setPage(1); }}>
+        <SelectTrigger id="bill-status" className="w-36 bg-card"><SelectValue /></SelectTrigger>
         <SelectContent><SelectItem value="All">All bills</SelectItem><SelectItem value="Pending">Pending</SelectItem><SelectItem value="Paid">Paid</SelectItem><SelectItem value="Overdue">Overdue</SelectItem></SelectContent>
       </Select></div>} />
-    <DataTable<Bill> columns={columns} rows={rows} getRowKey={(bill) => bill.id} loading={loading} currentPage={page} pageSize={PAGE_SIZE} totalRecords={total} onPageChange={setPage} onRowClick={(bill) => navigate(`/user/bills/${bill.billId}`)} empty={<div className="py-5">No bills match this status filter.</div>} />
+    <DataTable<Bill> columns={columns} rows={rows} getRowKey={(bill) => bill.id} loading={loading} currentPage={page} pageSize={PAGE_SIZE} totalRecords={total} onPageChange={setPage} onRowClick={(bill) => navigate(`/user/bills/${bill.billId}`)} empty={<EmptyState title="No bills found" description="No bills match the selected status filter." />} />
     <p className="text-xs text-muted-foreground"><span className="font-semibold text-foreground">Note:</span> Bills are generated on the 1st of every month.</p>
   </div>;
 }

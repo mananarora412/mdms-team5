@@ -18,6 +18,10 @@ import {
   Skeleton,
   StatCard,
   StatusBadge,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "../../../shared/components";
 
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
@@ -326,6 +330,49 @@ export default function EnterpriseZoneDetails() {
     },
   ];
 
+  const userColumns = [
+    {
+      key: "fullName",
+      header: "Name",
+      sortable: true,
+      sortValue: (row: User) => row.fullName,
+      cell: (row: User) => (
+        <div>
+          <div className="font-medium text-foreground">{row.fullName}</div>
+          <div className="num text-xs text-muted-foreground">
+            ID: {row.userId}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "email",
+      header: "Email",
+      cell: (row: User) => row.email ?? "—",
+    },
+    {
+      key: "phone",
+      header: "Phone",
+      cell: (row: User) => (
+        <span className="num text-muted-foreground">{row.phone ?? "—"}</span>
+      ),
+    },
+    {
+      key: "role",
+      header: "Role",
+      cell: (row: User) => (
+        <StatusBadge tone="neutral" dot={false} size="sm">
+          {row.role}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (row: User) => <StatusBadge status={row.status} />,
+    },
+  ];
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -589,47 +636,88 @@ export default function EnterpriseZoneDetails() {
         </div>
       </ChartCard>
 
-      {/* Meters */}
-      <ChartCard
-        title="Zone Meters"
-        description={`${zoneMeters.length} meters registered in ${selectedZone.zoneName}`}
-      >
-        <DataTable
-          columns={meterColumns}
-          rows={meterRows}
-          getRowKey={(row) => row.meterNumber}
-          pageSize={8}
-          showPagination
-          empty={
-            <EmptyState
-              icon={Gauge}
-              title="No meters found"
-              description="No smart meters are currently registered in this zone."
-            />
-          }
-        />
-      </ChartCard>
+      {/* Zone Records Tabs: Meters & Users (§3.8) */}
+      <Tabs defaultValue="meters" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="meters">
+            Meters ({zoneMeters.length})
+          </TabsTrigger>
+          <TabsTrigger value="users">
+            Users ({zoneUsers.length})
+          </TabsTrigger>
+          <TabsTrigger value="alerts">
+            Alerts ({zoneAlerts.length})
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Alerts */}
-      <ChartCard
-        title="Zone Alerts"
-        description="Alerts and events associated with this distribution zone"
-      >
-        <DataTable
-          columns={alertColumns}
-          rows={alertRows}
-          getRowKey={(row) => `${row.title}-${row.meterNumber}-${row.createdAt}`}
-          pageSize={5}
-          showPagination
-          empty={
-            <EmptyState
-              icon={AlertTriangle}
-              title="No alerts found"
-              description="No alerts or events have been recorded for this zone."
+        <TabsContent value="meters">
+          <ChartCard
+            title="Zone Meters"
+            description={`${zoneMeters.length} meters registered in ${selectedZone.zoneName}`}
+          >
+            <DataTable
+              columns={meterColumns}
+              rows={meterRows}
+              getRowKey={(row) => row.meterNumber}
+              pageSize={8}
+              showPagination
+              empty={
+                <EmptyState
+                  icon={Gauge}
+                  title="No meters found"
+                  description="No smart meters are currently registered in this zone."
+                />
+              }
             />
-          }
-        />
-      </ChartCard>
+          </ChartCard>
+        </TabsContent>
+
+        <TabsContent value="users">
+          <ChartCard
+            title="Zone Users"
+            description={`${zoneUsers.length} users assigned to ${selectedZone.zoneName}`}
+          >
+            <DataTable
+              columns={userColumns}
+              rows={zoneUsers}
+              getRowKey={(row) => row.id}
+              pageSize={8}
+              showPagination
+              empty={
+                <EmptyState
+                  icon={Users}
+                  title="No users found"
+                  description="No users are currently assigned to this zone."
+                />
+              }
+            />
+          </ChartCard>
+        </TabsContent>
+
+        <TabsContent value="alerts">
+          <ChartCard
+            title="Zone Alerts"
+            description="Alerts and events associated with this distribution zone"
+          >
+            <DataTable
+              columns={alertColumns}
+              rows={alertRows}
+              getRowKey={(row) =>
+                `${row.title}-${row.meterNumber}-${row.createdAt}`
+              }
+              pageSize={5}
+              showPagination
+              empty={
+                <EmptyState
+                  icon={AlertTriangle}
+                  title="No alerts found"
+                  description="No alerts or events have been recorded for this zone."
+                />
+              }
+            />
+          </ChartCard>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

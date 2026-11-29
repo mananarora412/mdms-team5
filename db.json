@@ -881825,7 +881825,7 @@
       "userId": 3,
       "title": "Voltage fluctuation threshold exceeded - Mangalore",
       "description": "Voltage fluctuation threshold exceeded on meter MDMS-00031 in Mangalore zone.",
-      "severity": "Critical",
+      "severity": "High",
       "status": "Acknowledged",
       "createdAt": "2026-11-27T21:00:00"
     },
@@ -881838,7 +881838,7 @@
       "userId": 4,
       "title": "Unusual meter reading spike - Mangalore",
       "description": "Unusual meter reading spike on meter MDMS-00041 in Mangalore zone.",
-      "severity": "Warning",
+      "severity": "High",
       "status": "Open",
       "createdAt": "2026-11-27T14:00:00"
     },
@@ -881851,7 +881851,7 @@
       "userId": 5,
       "title": "Meter communication delay - Mangalore",
       "description": "Meter communication delay on meter MDMS-00051 in Mangalore zone.",
-      "severity": "Warning",
+      "severity": "Medium",
       "status": "Acknowledged",
       "createdAt": "2026-11-27T07:00:00"
     },
@@ -881864,7 +881864,7 @@
       "userId": 6,
       "title": "Low consumption anomaly - Mangalore",
       "description": "Low consumption anomaly on meter MDMS-00061 in Mangalore zone.",
-      "severity": "Warning",
+      "severity": "Medium",
       "status": "Resolved",
       "createdAt": "2026-11-27T00:00:00"
     },
@@ -881877,7 +881877,7 @@
       "userId": 6,
       "title": "Scheduled firmware sync completed - Mangalore",
       "description": "Scheduled firmware sync completed on meter MDMS-00062 in Mangalore zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Resolved",
       "createdAt": "2026-11-26T17:00:00"
     },
@@ -881890,7 +881890,7 @@
       "userId": 7,
       "title": "Meter reconnected to AMI gateway - Mangalore",
       "description": "Meter reconnected to AMI gateway on meter MDMS-00071 in Mangalore zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Resolved",
       "createdAt": "2026-11-26T10:00:00"
     },
@@ -881903,7 +881903,7 @@
       "userId": 8,
       "title": "Tariff cycle rollover notice - Mangalore",
       "description": "Tariff cycle rollover notice on meter MDMS-00081 in Mangalore zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Acknowledged",
       "createdAt": "2026-11-26T03:00:00"
     },
@@ -881942,7 +881942,7 @@
       "userId": 16,
       "title": "Voltage fluctuation threshold exceeded - Udupi",
       "description": "Voltage fluctuation threshold exceeded on meter MDMS-00161 in Udupi zone.",
-      "severity": "Critical",
+      "severity": "High",
       "status": "Acknowledged",
       "createdAt": "2026-11-27T18:00:00"
     },
@@ -881955,7 +881955,7 @@
       "userId": 17,
       "title": "Unusual meter reading spike - Udupi",
       "description": "Unusual meter reading spike on meter MDMS-00171 in Udupi zone.",
-      "severity": "Warning",
+      "severity": "High",
       "status": "Open",
       "createdAt": "2026-11-27T11:00:00"
     },
@@ -881968,7 +881968,7 @@
       "userId": 18,
       "title": "Meter communication delay - Udupi",
       "description": "Meter communication delay on meter MDMS-00181 in Udupi zone.",
-      "severity": "Warning",
+      "severity": "Medium",
       "status": "Acknowledged",
       "createdAt": "2026-11-27T04:00:00"
     },
@@ -881981,7 +881981,7 @@
       "userId": 19,
       "title": "Low consumption anomaly - Udupi",
       "description": "Low consumption anomaly on meter MDMS-00191 in Udupi zone.",
-      "severity": "Warning",
+      "severity": "Medium",
       "status": "Resolved",
       "createdAt": "2026-11-26T21:00:00"
     },
@@ -881994,7 +881994,7 @@
       "userId": 19,
       "title": "Scheduled firmware sync completed - Udupi",
       "description": "Scheduled firmware sync completed on meter MDMS-00192 in Udupi zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Resolved",
       "createdAt": "2026-11-26T14:00:00"
     },
@@ -882007,7 +882007,7 @@
       "userId": 20,
       "title": "Meter reconnected to AMI gateway - Udupi",
       "description": "Meter reconnected to AMI gateway on meter MDMS-00201 in Udupi zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Resolved",
       "createdAt": "2026-11-26T07:00:00"
     },
@@ -882020,7 +882020,7 @@
       "userId": 21,
       "title": "Tariff cycle rollover notice - Udupi",
       "description": "Tariff cycle rollover notice on meter MDMS-00211 in Udupi zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Acknowledged",
       "createdAt": "2026-11-26T00:00:00"
     },
@@ -882059,7 +882059,7 @@
       "userId": 29,
       "title": "Voltage fluctuation threshold exceeded - Surathkal",
       "description": "Voltage fluctuation threshold exceeded on meter MDMS-00291 in Surathkal zone.",
-      "severity": "Critical",
+      "severity": "High",
       "status": "Acknowledged",
       "createdAt": "2026-11-27T15:00:00"
     },
@@ -882072,7 +882072,7 @@
       "userId": 30,
       "title": "Unusual meter reading spike - Surathkal",
       "description": "Unusual meter reading spike on meter MDMS-00301 in Surathkal zone.",
-      "severity": "Warning",
+      "severity": "High",
       "status": "Open",
       "createdAt": "2026-11-27T08:00:00"
     },
@@ -882085,7 +882085,7 @@
       "userId": 31,
       "title": "Meter communication delay - Surathkal",
       "description": "Meter communication delay on meter MDMS-00311 in Surathkal zone.",
-      "severity": "Warning",
+      "severity": "Medium",
       "status": "Acknowledged",
       "createdAt": "2026-11-27T01:00:00"
     },
@@ -882098,7 +882098,7 @@
       "userId": 32,
       "title": "Low consumption anomaly - Surathkal",
       "description": "Low consumption anomaly on meter MDMS-00321 in Surathkal zone.",
-      "severity": "Warning",
+      "severity": "Medium",
       "status": "Resolved",
       "createdAt": "2026-11-26T18:00:00"
     },
@@ -882111,7 +882111,7 @@
       "userId": 32,
       "title": "Scheduled firmware sync completed - Surathkal",
       "description": "Scheduled firmware sync completed on meter MDMS-00322 in Surathkal zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Resolved",
       "createdAt": "2026-11-26T11:00:00"
     },
@@ -882124,7 +882124,7 @@
       "userId": 33,
       "title": "Meter reconnected to AMI gateway - Surathkal",
       "description": "Meter reconnected to AMI gateway on meter MDMS-00331 in Surathkal zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Resolved",
       "createdAt": "2026-11-26T04:00:00"
     },
@@ -882137,7 +882137,7 @@
       "userId": 34,
       "title": "Tariff cycle rollover notice - Surathkal",
       "description": "Tariff cycle rollover notice on meter MDMS-00341 in Surathkal zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Acknowledged",
       "createdAt": "2026-11-25T21:00:00"
     },
@@ -882176,7 +882176,7 @@
       "userId": 42,
       "title": "Voltage fluctuation threshold exceeded - Mulki",
       "description": "Voltage fluctuation threshold exceeded on meter MDMS-00421 in Mulki zone.",
-      "severity": "Critical",
+      "severity": "High",
       "status": "Acknowledged",
       "createdAt": "2026-11-27T12:00:00"
     },
@@ -882189,7 +882189,7 @@
       "userId": 43,
       "title": "Unusual meter reading spike - Mulki",
       "description": "Unusual meter reading spike on meter MDMS-00431 in Mulki zone.",
-      "severity": "Warning",
+      "severity": "High",
       "status": "Open",
       "createdAt": "2026-11-27T05:00:00"
     },
@@ -882202,7 +882202,7 @@
       "userId": 44,
       "title": "Meter communication delay - Mulki",
       "description": "Meter communication delay on meter MDMS-00441 in Mulki zone.",
-      "severity": "Warning",
+      "severity": "Medium",
       "status": "Acknowledged",
       "createdAt": "2026-11-26T22:00:00"
     },
@@ -882215,7 +882215,7 @@
       "userId": 45,
       "title": "Low consumption anomaly - Mulki",
       "description": "Low consumption anomaly on meter MDMS-00451 in Mulki zone.",
-      "severity": "Warning",
+      "severity": "Medium",
       "status": "Resolved",
       "createdAt": "2026-11-26T15:00:00"
     },
@@ -882228,7 +882228,7 @@
       "userId": 45,
       "title": "Scheduled firmware sync completed - Mulki",
       "description": "Scheduled firmware sync completed on meter MDMS-00452 in Mulki zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Resolved",
       "createdAt": "2026-11-26T08:00:00"
     },
@@ -882241,7 +882241,7 @@
       "userId": 46,
       "title": "Meter reconnected to AMI gateway - Mulki",
       "description": "Meter reconnected to AMI gateway on meter MDMS-00461 in Mulki zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Resolved",
       "createdAt": "2026-11-26T01:00:00"
     },
@@ -882254,7 +882254,7 @@
       "userId": 47,
       "title": "Tariff cycle rollover notice - Mulki",
       "description": "Tariff cycle rollover notice on meter MDMS-00471 in Mulki zone.",
-      "severity": "Info",
+      "severity": "Low",
       "status": "Acknowledged",
       "createdAt": "2026-11-25T18:00:00"
     }

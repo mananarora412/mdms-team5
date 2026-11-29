@@ -4,6 +4,7 @@ import {
   ChartCard,
   DataTable,
   EmptyState,
+  Input,
   PageHeader,
   Select,
   SelectContent,
@@ -74,6 +75,7 @@ export default function EnterpriseAuditLogs() {
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [zoneFilter, setZoneFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("");
 
   useEffect(() => {
     const loadData = async () => {
@@ -135,9 +137,18 @@ export default function EnterpriseAuditLogs() {
       const matchesZone =
         zoneFilter === "all" || String(log.zoneId) === zoneFilter;
 
-      return matchesSearch && matchesRole && matchesStatus && matchesZone;
+      const matchesDate =
+        !dateFilter || log.timestamp.slice(0, 10) === dateFilter;
+
+      return (
+        matchesSearch &&
+        matchesRole &&
+        matchesStatus &&
+        matchesZone &&
+        matchesDate
+      );
     });
-  }, [auditLogs, search, roleFilter, statusFilter, zoneFilter]);
+  }, [auditLogs, search, roleFilter, statusFilter, zoneFilter, dateFilter]);
 
   const statusData = [
     {
@@ -167,6 +178,17 @@ export default function EnterpriseAuditLogs() {
   ];
 
   const columns = [
+    {
+      key: "logId",
+      header: "Log ID",
+      sortable: true,
+      sortValue: (row: AuditLog) => row.logId,
+      cell: (row: AuditLog) => (
+        <span className="num font-mono text-xs text-muted-foreground">
+          #{row.logId}
+        </span>
+      ),
+    },
     {
       key: "userName",
       header: "User",
@@ -240,6 +262,7 @@ export default function EnterpriseAuditLogs() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Enterprise"
         title="Enterprise Audit Logs"
         subtitle="Monitor user activity, security events, and system operations across the enterprise."
       />
@@ -372,6 +395,14 @@ export default function EnterpriseAuditLogs() {
                 ))}
               </SelectContent>
             </Select>
+
+            <Input
+              type="date"
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
+              aria-label="Filter by date"
+              className="w-[155px]"
+            />
           </div>
         }
         empty={

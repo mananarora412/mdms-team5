@@ -39,6 +39,12 @@ export type MDMSStatus =
   | "overdue"
   | "Critical"
   | "critical"
+  | "High"
+  | "high"
+  | "Medium"
+  | "medium"
+  | "Low"
+  | "low"
   | "Warning"
   | "warning"
   | "Online"
@@ -52,6 +58,9 @@ const statusToneMap: Record<string, { tone: BadgeTone; pulse?: boolean }> = {
   paid: { tone: "success" },
   pending: { tone: "warning" },
   warning: { tone: "warning" },
+  high: { tone: "warning" },
+  medium: { tone: "info" },
+  low: { tone: "neutral" },
   overdue: { tone: "danger" },
   critical: { tone: "danger", pulse: true },
   tamper: { tone: "danger", pulse: true },

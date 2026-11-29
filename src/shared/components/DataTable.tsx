@@ -7,7 +7,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "../utils/cn";
 import { EmptyState } from "./EmptyState";
@@ -545,10 +545,15 @@ export function DataTable<T>({
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-44">
                               {rowActions(row).map((action, actionIdx) => {
-                                const ActionIcon =
-                                  typeof action.icon === "function"
-                                    ? action.icon
-                                    : null;
+                                const isComponentIcon =
+                                  typeof action.icon === "function" ||
+                                  (typeof action.icon === "object" &&
+                                    action.icon !== null &&
+                                    !isValidElement(action.icon) &&
+                                    "$$typeof" in action.icon);
+                                const ActionIcon = isComponentIcon
+                                  ? (action.icon as LucideIcon)
+                                  : null;
 
                                 return (
                                   <div key={`action-${actionIdx}`}>
@@ -564,8 +569,14 @@ export function DataTable<T>({
                                           "text-destructive focus:bg-destructive-soft focus:text-destructive",
                                       )}
                                     >
-                                      {ActionIcon && (
+                                      {ActionIcon ? (
                                         <ActionIcon className="mr-2 size-3.5" />
+                                      ) : (
+                                        isValidElement(action.icon) && (
+                                          <span className="mr-2 inline-flex">
+                                            {action.icon}
+                                          </span>
+                                        )
                                       )}
                                       {action.label}
                                     </DropdownMenuItem>
