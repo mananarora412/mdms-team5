@@ -27,7 +27,7 @@ export function AppLayout({
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-sidebar-border bg-sidebar lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] border-r border-sidebar-border bg-sidebar lg:block print:hidden">
         <Sidebar role={role} currentPath={resolvedPath} onNavigate={onNavigate} />
       </aside>
 
@@ -43,7 +43,7 @@ export function AppLayout({
         </SheetContent>
       </Sheet>
 
-      <div className="lg:pl-[248px]">
+      <div className="lg:pl-[248px] print:pl-0">
         <Header
           role={role}
           user={user}
@@ -51,7 +51,7 @@ export function AppLayout({
           onNavigate={onNavigate}
           onLogout={onLogout}
         />
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-7">
+        <main className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-7 print:max-w-none print:px-0 print:py-0">
           {children}
         </main>
       </div>

@@ -227,10 +227,10 @@ const router = createBrowserRouter([
         ],
       },
 
-      // Shared authenticated pages wrapped in RoleLayout (defaults to end-user if opened directly)
+      // Shared authenticated pages wrapped in RoleLayout (preserves active role, defaults to end-user)
       {
         path: ROUTES.PROFILE,
-        element: <RoleLayout role="end-user" />,
+        element: <RoleLayout />,
         children: [
           {
             index: true,

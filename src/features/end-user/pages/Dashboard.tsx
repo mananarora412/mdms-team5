@@ -4,6 +4,7 @@ import { Activity, CreditCard, FileText, Gauge, MapPin, Zap } from "lucide-react
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartCard, StatCard, TimeRangeToggle, type TimeRange } from "../../../shared/components";
 import { Button } from "../../../shared/components/ui/button";
+import { ConsumptionTooltip } from "../components/ConsumptionTooltip";
 import { getBills, getConsumption, getCustomer, getMeters, getZone } from "../services/endUserService";
 import type { Bill, ConsumptionPoint, Customer, Meter, Zone } from "../types/endUser";
 import { formatCurrency, formatDate } from "../utils";
@@ -71,14 +72,17 @@ export default function Dashboard() {
         <StatCard label="Last payment" value={lastPayment ? formatCurrency(lastPayment.totalAmount) : "—"} icon={Activity} caption={lastPayment?.paidOn ? `Paid on ${formatDate(lastPayment.paidOn)}` : "No payment recorded"} link={<Link className="inline-flex items-center gap-1 text-xs font-medium text-primary" to="/user/bills">› Payment history</Link>} />
       </div>
 
-      <ChartCard title="Consumption overview" description="Compare your current use with the previous period." controls={<TimeRangeToggle value={range} onChange={setRange} />}>
+      <ChartCard title="Consumption overview" description="Compare your current use with the previous period." controls={<TimeRangeToggle<TimeRange> value={range} onChange={setRange} />}>
         <div className="h-[260px] w-full" role="img" aria-label={`${range} electricity consumption chart`}>
           {series.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={series} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
             <defs><linearGradient id="usage-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.22} /><stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} /></linearGradient></defs>
             <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }} />
             <YAxis tickLine={false} axisLine={false} tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }} />
-            <Tooltip formatter={(value: unknown) => [`${Number(value).toFixed(2)} kWh`, "Consumption"]} contentStyle={{ background: "var(--color-popover)", borderColor: "var(--color-border)", borderRadius: 12 }} />
+            <Tooltip
+              content={<ConsumptionTooltip />}
+              cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }}
+            />
             <Area type="monotone" dataKey="previousKwh" name="Previous" stroke="var(--chart-4)" strokeDasharray="4 4" fill="none" strokeWidth={1.5} />
             <Area type="monotone" dataKey="currentKwh" name="Current" stroke="var(--chart-1)" fill="url(#usage-fill)" strokeWidth={2.5} />
           </AreaChart></ResponsiveContainer> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{loadedRange !== range ? "Loading consumption data…" : "No consumption data is available for this period."}</div>}

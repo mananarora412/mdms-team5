@@ -38,8 +38,8 @@ export default function BillDetailsPage() {
   if (!loading && missingBillId === billId) return <div className="panel p-8 text-center"><p className="font-medium">Bill not found</p><Link className="mt-3 inline-block text-sm text-primary" to="/user/bills">Return to bills</Link></div>;
 
   return <div className="space-y-5">
-    <PageHeader title="Bill details" subtitle={bill ? `${formatMonth(bill.billingMonth)} statement` : "Your billing breakdown"} actions={<><Button variant="outline" onClick={() => window.print()}><Printer /> Print</Button><Button variant="outline" disabled title="PDF downloads are not part of Phase 1">Download PDF</Button><Button disabled title="Payments are not part of Phase 1">Pay now</Button></>} />
-    <Link to="/user/bills" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" />All bills</Link>
+    <PageHeader title="Bill details" subtitle={bill ? `${formatMonth(bill.billingMonth)} statement` : "Your billing breakdown"} actions={<div className="flex flex-wrap items-center gap-2 print:hidden"><Button variant="outline" onClick={() => window.print()}><Printer /> Print</Button><Button variant="outline" disabled title="PDF downloads are not part of Phase 1">Download PDF</Button><Button disabled title="Payments are not part of Phase 1">Pay now</Button></div>} />
+    <Link to="/user/bills" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground print:hidden"><ArrowLeft className="size-3.5" />All bills</Link>
     {loading ? <div className="panel p-8 text-sm text-muted-foreground">Loading bill…</div> : bill && <>
       <section className="panel grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
         <Summary label="Billing month" value={formatMonth(bill.billingMonth)} />

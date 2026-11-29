@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Activity, CalendarDays, Gauge } from "lucide-react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartCard, DataTable, PageHeader, TimeRangeToggle, type Column } from "../../../shared/components";
+import { ConsumptionTooltip } from "../components/ConsumptionTooltip";
 import { getConsumption, getDailyReadings, getHourlyReadings } from "../services/endUserService";
 import type { ConsumptionPoint, MeterDailyReading, HourlyReading } from "../types/endUser";
 
@@ -58,8 +59,11 @@ export default function MeterDataPage() {
           <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }} />
           <YAxis tickLine={false} axisLine={false} tick={{ fill: "var(--color-muted-foreground)", fontSize: 11 }} />
-          <Tooltip formatter={(value: unknown) => [`${Number(value).toFixed(2)} kWh`, ""]} contentStyle={{ background: "var(--color-popover)", borderColor: "var(--color-border)", borderRadius: 12 }} />
-          <Legend />
+          <Tooltip
+            content={<ConsumptionTooltip currentLabel="Current period" previousLabel="Previous period" />}
+            cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }}
+          />
+          <Legend wrapperStyle={{ fontSize: 12 }} iconSize={10} />
           <Line type="monotone" dataKey="previousKwh" name="Previous period" stroke="var(--chart-4)" strokeDasharray="5 4" dot={false} strokeWidth={1.8} />
           <Line type="monotone" dataKey="currentKwh" name="Current period" stroke="var(--chart-1)" dot={false} strokeWidth={2.5} activeDot={{ r: 4 }} />
         </LineChart></ResponsiveContainer> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{loading ? "Loading consumption data…" : "No consumption data available for this period."}</div>}
