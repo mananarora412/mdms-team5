@@ -24,6 +24,7 @@ export * from "./TimeRangeToggle";
 
 // Data Presentation & Feedback Components
 export * from "./DataTable";
+export * from "./MeterTable";
 export * from "./EmptyState";
 export * from "./Loader";
 export * from "./Modal";
