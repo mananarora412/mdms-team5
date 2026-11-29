@@ -1,43 +1,94 @@
 import { lazy } from "react";
-import {
-  createBrowserRouter,
-  Navigate,
-} from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { RoleLayout } from "./RoleLayout";
 import { ZoneLayout } from "../features/zone/ZoneLayout";
 import { RouteErrorElement } from "./RouteErrorElement";
-import { PlaceholderView } from "./PlaceholderView";
-import { NotFoundPage, MaintenancePage, AccessDeniedPage } from "./UtilityPages";
+import {
+  NotFoundPage,
+  MaintenancePage,
+  AccessDeniedPage,
+} from "./UtilityPages";
 import { ROUTES } from "./routePaths";
 
 // Auth Pages
 const LoginPage = lazy(() => import("../features/auth/pages/LoginPage"));
-const ForgotPasswordPage = lazy(() => import("../features/auth/pages/ForgotPasswordPage"));
-const ResetPasswordPage = lazy(() => import("../features/auth/pages/ResetPasswordPage"));
+const ForgotPasswordPage = lazy(
+  () => import("../features/auth/pages/ForgotPasswordPage"),
+);
+const ResetPasswordPage = lazy(
+  () => import("../features/auth/pages/ResetPasswordPage"),
+);
 
 // Lazy-loaded pages where available
 const Dashboard = lazy(() => import("../features/end-user/pages/Dashboard"));
 const BillsPage = lazy(() => import("../features/end-user/pages/BillsPage"));
-const BillDetailsPage = lazy(() => import("../features/end-user/pages/BillDetailsPage"));
-const MeterDataPage = lazy(() => import("../features/end-user/pages/MeterDataPage"));
+const BillDetailsPage = lazy(
+  () => import("../features/end-user/pages/BillDetailsPage"),
+);
+const MeterDataPage = lazy(
+  () => import("../features/end-user/pages/MeterDataPage"),
+);
 const AlertsPage = lazy(() => import("../features/end-user/pages/AlertsPage"));
-const ProfilePage = lazy(() => import("../features/end-user/pages/ProfilePage"));
+const ProfilePage = lazy(
+  () => import("../features/end-user/pages/ProfilePage"),
+);
 // eslint-disable-next-line react-refresh/only-export-components
-const ZoneDashboardPage = lazy(() => import("../features/zone/pages/ZoneDashboardPage"));
+const ZoneDashboardPage = lazy(
+  () => import("../features/zone/pages/ZoneDashboardPage"),
+);
 // eslint-disable-next-line react-refresh/only-export-components
-const ZoneMetersPage = lazy(() => import("../features/zone/pages/ZoneMetersPage"));
+const ZoneMetersPage = lazy(
+  () => import("../features/zone/pages/ZoneMetersPage"),
+);
 // eslint-disable-next-line react-refresh/only-export-components
-const ZoneMeterDetailsPage = lazy(() => import("../features/zone/pages/ZoneMeterDetailsPage"));
+const ZoneMeterDetailsPage = lazy(
+  () => import("../features/zone/pages/ZoneMeterDetailsPage"),
+);
 // eslint-disable-next-line react-refresh/only-export-components
-const ZoneUsersPage = lazy(() => import("../features/zone/pages/ZoneUsersPage"));
+const ZoneUsersPage = lazy(
+  () => import("../features/zone/pages/ZoneUsersPage"),
+);
 // eslint-disable-next-line react-refresh/only-export-components
-const ZoneReportsPage = lazy(() => import("../features/zone/pages/ZoneReportsPage"));
+const ZoneReportsPage = lazy(
+  () => import("../features/zone/pages/ZoneReportsPage"),
+);
 // eslint-disable-next-line react-refresh/only-export-components
-const ZoneAlertsPage = lazy(() => import("../features/zone/pages/ZoneAlertsPage"));
+const ZoneAlertsPage = lazy(
+  () => import("../features/zone/pages/ZoneAlertsPage"),
+);
 // eslint-disable-next-line react-refresh/only-export-components
-const ZoneSettingsPage = lazy(() => import("../features/zone/pages/ZoneSettingsPage"));
-
+const ZoneSettingsPage = lazy(
+  () => import("../features/zone/pages/ZoneSettingsPage"),
+);
+const EnterpriseDashboard = lazy(
+  () => import("../features/enterprise-admin/pages/EnterpriseDashboard"),
+);
+const EnterpriseZones = lazy(
+  () => import("../features/enterprise-admin/pages/EnterpriseZones"),
+);
+const EnterpriseZoneDetails = lazy(
+  () => import("../features/enterprise-admin/pages/EnterpriseZoneDetails"),
+);
+const EnterpriseMeters = lazy(
+  () => import("../features/enterprise-admin/pages/EnterpriseMeters"),
+);
+const EnterpriseUsers = lazy(
+  () => import("../features/enterprise-admin/pages/EnterpriseUsers"),
+);
+const EnterpriseReports = lazy(
+  () => import("../features/enterprise-admin/pages/EnterpriseReports"),
+);
+const EnterpriseAlerts = lazy(
+  () => import("../features/enterprise-admin/pages/EnterpriseAlerts"),
+);
+const EnterpriseAuditLogs = lazy(
+  () =>
+    import("../features/enterprise-admin/pages/EnterpriseAuditLogs")
+);
+const EnterpriseSettings = lazy(
+  () => import("../features/enterprise-admin/pages/EnterpriseSettings")
+);
 const router = createBrowserRouter([
   {
     path: "/",
@@ -145,84 +196,39 @@ const router = createBrowserRouter([
           },
           {
             path: "dashboard",
-            element: (
-              <PlaceholderView
-                title="Enterprise Dashboard"
-                subtitle="Cross-zone infrastructure monitoring, aggregate energy consumption, and high-priority alarms."
-              />
-            ),
+            element: <EnterpriseDashboard />,
           },
           {
             path: "zones",
-            element: (
-              <PlaceholderView
-                title="Zone Management"
-                subtitle="Manage electricity distribution zones, assigned admins, and regional coverage."
-              />
-            ),
+            element: <EnterpriseZones />,
           },
           {
             path: "zones/:zoneId",
-            element: (
-              <PlaceholderView
-                title="Zone Details"
-                subtitle="Detailed zone operational statistics, regional meters, and consumer base."
-              />
-            ),
+            element: <EnterpriseZoneDetails />,
           },
           {
             path: "meters",
-            element: (
-              <PlaceholderView
-                title="Meter Management"
-                subtitle="Global meter directory across all distribution zones with filtering and analytics."
-              />
-            ),
+            element: <EnterpriseMeters />,
           },
           {
             path: "users",
-            element: (
-              <PlaceholderView
-                title="User & Role Management"
-                subtitle="Supervisory overview of system administrators, zone admins, and consumer accounts."
-              />
-            ),
+            element: <EnterpriseUsers />,
           },
           {
             path: "reports",
-            element: (
-              <PlaceholderView
-                title="Reports & Analytics"
-                subtitle="Cross-zone comparative analytics, long-term consumption trends, and performance metrics."
-              />
-            ),
+            element: <EnterpriseReports />,
           },
           {
             path: "alerts",
-            element: (
-              <PlaceholderView
-                title="Enterprise Alerts"
-                subtitle="Centralized alert console tracking anomalies, critical faults, and system health."
-              />
-            ),
+            element: <EnterpriseAlerts />,
           },
           {
             path: "audit-logs",
-            element: (
-              <PlaceholderView
-                title="Audit Logs"
-                subtitle="Immutable log of user actions, administrative configuration updates, and security events."
-              />
-            ),
+            element: <EnterpriseAuditLogs />,
           },
           {
             path: "settings",
-            element: (
-              <PlaceholderView
-                title="Enterprise Settings"
-                subtitle="Organization-wide policies, default threshold values, and security preferences."
-              />
-            ),
+            element: <EnterpriseSettings />,
           },
         ],
       },
