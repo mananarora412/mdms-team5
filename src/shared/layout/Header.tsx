@@ -37,7 +37,7 @@ export function Header({ role, user, onMenuOpen, onNavigate, onLogout }: HeaderP
   const unreadCount = roleNotifications.length;
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-sm sm:px-6">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-sm sm:px-6 print:hidden">
       <button
         type="button"
         onClick={onMenuOpen}

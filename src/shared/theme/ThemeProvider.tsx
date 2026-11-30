@@ -17,29 +17,25 @@ function readStoredTheme(): Theme {
   return "dark";
 }
 
-function applyThemeClass(theme: Theme, animate = false) {
-  const root = document.documentElement;
-  if (animate) {
-    root.classList.add("theme-switching");
-  }
-  root.classList.toggle("dark", theme === "dark");
-  if (animate) {
-    window.setTimeout(() => {
-      root.classList.remove("theme-switching");
-    }, 240);
-  }
-}
-
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(readStoredTheme);
 
   useEffect(() => {
-    applyThemeClass(theme, false);
+    document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
   const setTheme = useCallback((next: Theme) => {
+    const root = document.documentElement;
+
+    // Suppress per-element color/border transitions for this synchronous switch
+    // so borders and surfaces update together without flashing.
+    root.classList.add("theme-switching");
+    root.classList.toggle("dark", next === "dark");
+    void root.offsetHeight;
+    root.classList.remove("theme-switching");
+
     setThemeState(next);
-    applyThemeClass(next, true);
+
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {

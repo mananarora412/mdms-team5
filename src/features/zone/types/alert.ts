@@ -1,6 +1,6 @@
 import type { ZoneAlert } from "./zone";
 
-export type AlertSeverityFilter = "all" | "Critical" | "Warning" | "Info";
+export type AlertSeverityFilter = "all" | "Critical" | "High" | "Medium" | "Low";
 
 export type AlertStatusFilter = "all" | "Open" | "Acknowledged" | "Resolved";
 

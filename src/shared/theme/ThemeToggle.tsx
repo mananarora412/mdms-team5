@@ -21,6 +21,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     >
       <span
         aria-hidden
+        data-theme-toggle-thumb
         className="absolute left-0.5 top-0.5 size-[26px] rounded-full bg-card shadow-card ring-1 ring-border transition-transform duration-200 ease-out-soft dark:translate-x-7"
       />
       <span className="relative z-[1] grid size-[26px] place-items-center text-foreground transition-soft dark:text-subtle-foreground">

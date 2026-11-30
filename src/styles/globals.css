@@ -303,17 +303,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Smooth cross-fade while switching themes */
-.theme-switching,
-.theme-switching *,
+/* Suppress color/border transitions during theme toggle to prevent border flashing,
+   while preserving the ThemeToggle thumb slide. */
+.theme-switching *:not([data-theme-toggle-thumb]),
 .theme-switching *::before,
 .theme-switching *::after {
-  transition:
-    background-color 220ms ease,
-    border-color 220ms ease,
-    color 220ms ease,
-    fill 220ms ease,
-    stroke 220ms ease !important;
+  transition-duration: 0.01ms !important;
 }
 
 /* Respect the user's motion preference, including theme switching. */
@@ -325,5 +320,29 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Crisp black-on-white typography and clean borders when printing or saving to PDF */
+@media print {
+  :root,
+  .dark {
+    color-scheme: light;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.14 0.005 60);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.14 0.005 60);
+    --surface: oklch(1 0 0);
+    --muted-foreground: oklch(0.36 0.008 60);
+    --subtle-foreground: oklch(0.42 0.008 60);
+    --border: oklch(0.84 0.005 75);
+    --border-strong: oklch(0.75 0.006 72);
+    --shadow-card-value: none;
+    --shadow-pop-value: none;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #111111 !important;
   }
 }

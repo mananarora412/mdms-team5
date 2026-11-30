@@ -150,7 +150,7 @@ for (const z of db.zones) {
   const zAlerts = db.alerts.filter((a) => a.zoneId === z.zoneId);
   assert(zAlerts.length >= 5, `Zone ${z.zoneId} has only ${zAlerts.length} alerts`);
 }
-assert(new Set(db.alerts.map((a) => a.severity)).size === 3, "Alerts missing severity variety");
+assert(new Set(db.alerts.map((a) => a.severity)).size === 4, "Alerts missing severity variety");
 assert(new Set(db.alerts.map((a) => a.status)).size === 3, "Alerts missing status variety");
 
 const notifReadStates = new Set(db.notifications.map((n) => n.isRead));

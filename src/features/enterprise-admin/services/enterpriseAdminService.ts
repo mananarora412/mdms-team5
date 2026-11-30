@@ -10,7 +10,7 @@ export const enterpriseAdminService = {
   getBills: () => API.get("/bills"),
   getEnterpriseSettings: () => API.get("/enterpriseSettings"),
 
-  updateEnterpriseSettings: (id: string, data: any) =>
+  updateEnterpriseSettings: (id: string, data: Record<string, unknown>) =>
     API.patch(`/enterpriseSettings/${id}`, data),
 
   getZoneManagementData: () =>

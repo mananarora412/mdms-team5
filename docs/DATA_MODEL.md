@@ -57,7 +57,7 @@ npm run server
 - **User / Zone / Meter `status`:** `Active` | `Deactivated`
 - **Meter `tariffCategory`:** `Domestic` | `Commercial`
 - **Bill `status`:** `Paid` | `Pending` | `Overdue`
-- **Alert `severity`:** `Critical` | `Warning` | `Info`
+- **Alert `severity`:** `Critical` | `High` | `Medium` | `Low`
 - **Alert `status`:** `Open` | `Acknowledged` | `Resolved`
 - **Notification `type`:** `Billing` | `Payment` | `HighConsumption` | `Maintenance`
 - **AuditLog `status`:** `Success` | `Failed` | `Denied` | `Warning`

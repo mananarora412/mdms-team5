@@ -53,7 +53,7 @@ export interface ZoneAlert {
   userId?: number;
   title: string;
   description: string;
-  severity: "Critical" | "Warning" | "Info" | string;
+  severity: "Critical" | "High" | "Medium" | "Low" | string;
   status: "Open" | "Acknowledged" | "Resolved" | string;
   createdAt: string;
 }

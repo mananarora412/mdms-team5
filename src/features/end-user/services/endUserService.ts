@@ -1,4 +1,5 @@
 import API from "../../../services/http";
+import type { UserRole } from "../../../shared/layout/navConfig";
 import type {
   Bill,
   BillDay,
@@ -13,8 +14,14 @@ import type {
   Zone,
 } from "../types/endUser";
 
-// Phase 1 uses a fixed demo customer because authentication is intentionally mocked.
+// Phase 1 uses a fixed demo user per role because authentication is intentionally mocked.
 export const DEMO_USER_ID = 2;
+
+const ROLE_DEMO_USER_ID: Record<UserRole, number> = {
+  "end-user": DEMO_USER_ID,
+  "zone-admin": 1,
+  enterprise: 53,
+};
 
 interface PaginatedResult<T> {
   items: number;
@@ -29,6 +36,12 @@ function asPage<T>(response: T[] | PaginatedResult<T>) {
 
 export async function getCustomer() {
   const { data } = await API.get<Customer[]>("/users", { params: { userId: DEMO_USER_ID } });
+  return data[0];
+}
+
+export async function getUserProfile(role: UserRole) {
+  const userId = ROLE_DEMO_USER_ID[role];
+  const { data } = await API.get<Customer[]>("/users", { params: { userId } });
   return data[0];
 }
 

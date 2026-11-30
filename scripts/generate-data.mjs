@@ -727,13 +727,13 @@ for (const s of scopes) {
 const alertTemplates = [
   { title: "High consumption detected", severity: "Critical", status: "Open" },
   { title: "Meter tamper warning", severity: "Critical", status: "Open" },
-  { title: "Voltage fluctuation threshold exceeded", severity: "Critical", status: "Acknowledged" },
-  { title: "Unusual meter reading spike", severity: "Warning", status: "Open" },
-  { title: "Meter communication delay", severity: "Warning", status: "Acknowledged" },
-  { title: "Low consumption anomaly", severity: "Warning", status: "Resolved" },
-  { title: "Scheduled firmware sync completed", severity: "Info", status: "Resolved" },
-  { title: "Meter reconnected to AMI gateway", severity: "Info", status: "Resolved" },
-  { title: "Tariff cycle rollover notice", severity: "Info", status: "Acknowledged" },
+  { title: "Voltage fluctuation threshold exceeded", severity: "High", status: "Acknowledged" },
+  { title: "Unusual meter reading spike", severity: "High", status: "Open" },
+  { title: "Meter communication delay", severity: "Medium", status: "Acknowledged" },
+  { title: "Low consumption anomaly", severity: "Medium", status: "Resolved" },
+  { title: "Scheduled firmware sync completed", severity: "Low", status: "Resolved" },
+  { title: "Meter reconnected to AMI gateway", severity: "Low", status: "Resolved" },
+  { title: "Tariff cycle rollover notice", severity: "Low", status: "Acknowledged" },
 ];
 
 for (const zone of db.zones) {

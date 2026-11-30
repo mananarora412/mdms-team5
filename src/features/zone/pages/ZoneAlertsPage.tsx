@@ -29,8 +29,9 @@ const PAGE_SIZE = 10;
 const SEVERITY_OPTIONS: { value: AlertSeverityFilter; label: string }[] = [
   { value: "all", label: "All severities" },
   { value: "Critical", label: "Critical" },
-  { value: "Warning", label: "Warning" },
-  { value: "Info", label: "Info" },
+  { value: "High", label: "High" },
+  { value: "Medium", label: "Medium" },
+  { value: "Low", label: "Low" },
 ];
 
 const STATUS_OPTIONS: { value: AlertStatusFilter; label: string }[] = [
@@ -42,8 +43,9 @@ const STATUS_OPTIONS: { value: AlertStatusFilter; label: string }[] = [
 
 const SEVERITY_TONE_MAP: Record<string, BadgeTone> = {
   Critical: "danger",
-  Warning: "warning",
-  Info: "info",
+  High: "warning",
+  Medium: "info",
+  Low: "neutral",
 };
 
 const STATUS_TONE_MAP: Record<string, BadgeTone> = {

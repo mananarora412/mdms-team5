@@ -1,73 +1,158 @@
-import { AlertCircle, ArrowLeft, Home, Wrench } from "lucide-react";
-import { Link } from "react-router-dom";
+import type { ReactNode } from "react";
+import { AlertCircle, ArrowLeft, Home, RefreshCw, ShieldAlert, Wrench } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../shared/components/ui/button";
+import { BrandMark } from "../shared/layout/BrandMark";
+import { ThemeToggle } from "../shared/theme";
+import { cn } from "../shared/utils/cn";
+import { ROUTES } from "./routePaths";
+
+export interface UtilityPageShellProps {
+  icon: ReactNode;
+  iconTone?: "neutral" | "warning" | "destructive";
+  eyebrow: string;
+  eyebrowClassName?: string;
+  title: string;
+  description: string;
+  actions?: ReactNode;
+}
+
+const ICON_TONE_CLASSES: Record<NonNullable<UtilityPageShellProps["iconTone"]>, string> = {
+  neutral: "border-border bg-muted/60 text-muted-foreground",
+  warning: "border-warning/30 bg-warning-soft text-warning",
+  destructive: "border-destructive/25 bg-destructive-soft text-destructive",
+};
+
+export function UtilityPageShell({
+  icon,
+  iconTone = "neutral",
+  eyebrow,
+  eyebrowClassName,
+  title,
+  description,
+  actions,
+}: UtilityPageShellProps) {
+  return (
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12 sm:px-6">
+      <div className="fixed right-4 top-4 z-10 sm:right-6 sm:top-6">
+        <ThemeToggle />
+      </div>
+
+      <main className="w-full max-w-[440px] space-y-6 animate-rise">
+        <div className="flex items-center justify-center gap-2.5">
+          <BrandMark className="size-7" />
+          <span className="text-lg font-semibold tracking-[-0.025em] text-foreground">MDMS</span>
+        </div>
+
+        <section className="rounded-2xl border border-border bg-card p-6 text-center shadow-card sm:p-8">
+          <div
+            className={cn(
+              "mx-auto mb-5 flex size-13 items-center justify-center rounded-2xl border",
+              ICON_TONE_CLASSES[iconTone],
+            )}
+          >
+            {icon}
+          </div>
+
+          <span className={cn("eyebrow block", eyebrowClassName)}>{eyebrow}</span>
+          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-foreground">{title}</h1>
+          <p className="mx-auto mt-2 max-w-sm text-[13.5px] leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+
+          {actions ? (
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">{actions}</div>
+          ) : null}
+        </section>
+      </main>
+    </div>
+  );
+}
 
 export function NotFoundPage() {
+  const navigate = useNavigate();
+
   return (
-    <div className="flex min-h-[75vh] flex-col items-center justify-center px-4 py-16 text-center animate-rise">
-      <div className="mb-4 flex size-14 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground shadow-card">
-        <span className="num text-xl font-bold">404</span>
-      </div>
-      <h1 className="text-2xl font-bold tracking-tight text-foreground">Page Not Found</h1>
-      <p className="mt-2 max-w-sm text-xs text-muted-foreground">
-        The requested URL was not found on this server. Check the address or return to the login screen.
-      </p>
-      <div className="mt-6">
-        <Button size="sm" asChild className="gap-2">
-          <Link to="/login">
-            <Home className="size-3.5" />
-            Back to Home
-          </Link>
-        </Button>
-      </div>
-    </div>
+    <UtilityPageShell
+      icon={<AlertCircle className="size-6" />}
+      eyebrow="Error 404"
+      title="Page not found"
+      description="The page you are looking for doesn't exist or may have been moved."
+      actions={
+        <>
+          <Button variant="outline" size="sm" onClick={() => navigate(-1)} className="gap-1.5">
+            <ArrowLeft className="size-3.5" />
+            Go Back
+          </Button>
+          <Button size="sm" asChild className="gap-1.5">
+            <Link to={ROUTES.LOGIN}>
+              <Home className="size-3.5" />
+              Back to Login
+            </Link>
+          </Button>
+        </>
+      }
+    />
   );
 }
 
 export function MaintenancePage() {
   return (
-    <div className="flex min-h-[75vh] flex-col items-center justify-center px-4 py-16 text-center animate-rise">
-      <div className="mb-4 flex size-14 items-center justify-center rounded-2xl border border-warning/30 bg-warning/10 text-warning shadow-card">
-        <Wrench className="size-7" />
-      </div>
-      <span className="eyebrow text-warning">System Notice</span>
-      <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Under Scheduled Maintenance</h1>
-      <p className="mt-2 max-w-md text-xs text-muted-foreground leading-relaxed">
-        The Meter Data Management System is currently undergoing routine maintenance.
-        Service will resume shortly. We apologize for any inconvenience.
-      </p>
-      <div className="mt-6 flex gap-3">
-        <Button size="sm" variant="outline" asChild className="gap-2">
-          <Link to="/login">
-            <ArrowLeft className="size-3.5" />
-            Go to Login
-          </Link>
-        </Button>
-      </div>
-    </div>
+    <UtilityPageShell
+      icon={<Wrench className="size-6" />}
+      iconTone="warning"
+      eyebrow="System Notice"
+      eyebrowClassName="text-warning"
+      title="Scheduled maintenance"
+      description="MDMS is currently undergoing routine maintenance and will be back online shortly. Thank you for your patience."
+      actions={
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.location.reload()}
+            className="gap-1.5"
+          >
+            <RefreshCw className="size-3.5" />
+            Refresh
+          </Button>
+          <Button size="sm" asChild className="gap-1.5">
+            <Link to={ROUTES.LOGIN}>
+              <Home className="size-3.5" />
+              Back to Login
+            </Link>
+          </Button>
+        </>
+      }
+    />
   );
 }
 
 export function AccessDeniedPage() {
+  const navigate = useNavigate();
+
   return (
-    <div className="flex min-h-[75vh] flex-col items-center justify-center px-4 py-16 text-center animate-rise">
-      <div className="mb-4 flex size-14 items-center justify-center rounded-2xl border border-destructive/20 bg-destructive/10 text-destructive shadow-card">
-        <AlertCircle className="size-7" />
-      </div>
-      <span className="eyebrow text-destructive">403 Forbidden</span>
-      <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">Access Denied</h1>
-      <p className="mt-2 max-w-md text-xs text-muted-foreground leading-relaxed">
-        You do not have permission to view this resource. Contact your zone administrator
-        or enterprise coordinator if you require access.
-      </p>
-      <div className="mt-6">
-        <Button size="sm" asChild className="gap-2">
-          <Link to="/login">
-            <Home className="size-3.5" />
-            Return to Safety
-          </Link>
-        </Button>
-      </div>
-    </div>
+    <UtilityPageShell
+      icon={<ShieldAlert className="size-6" />}
+      iconTone="destructive"
+      eyebrow="Error 403"
+      eyebrowClassName="text-destructive"
+      title="Access denied"
+      description="You do not have permission to view this page. Contact your administrator if you need access."
+      actions={
+        <>
+          <Button variant="outline" size="sm" onClick={() => navigate(-1)} className="gap-1.5">
+            <ArrowLeft className="size-3.5" />
+            Go Back
+          </Button>
+          <Button size="sm" asChild className="gap-1.5">
+            <Link to={ROUTES.LOGIN}>
+              <Home className="size-3.5" />
+              Back to Login
+            </Link>
+          </Button>
+        </>
+      }
+    />
   );
 }

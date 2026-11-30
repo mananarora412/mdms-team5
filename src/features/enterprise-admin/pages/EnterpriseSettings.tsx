@@ -1,8 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Clock, Database, Save, ShieldCheck } from "lucide-react";
 import {
-  PageHeader,
-  StatCard,
+  Button,
   ChartCard,
+  Input,
+  Label,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  StatCard,
+  Switch,
+  toast,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -19,6 +31,13 @@ interface EnterpriseSettingsData {
   smsNotifications: boolean;
   updatedAt: string;
 }
+
+type NumericSettingField =
+  | "dataRetentionPeriod"
+  | "autoLogoutTimer"
+  | "auditLogRetention";
+
+type SettingsErrors = Partial<Record<NumericSettingField, string>>;
 
 const defaultSettings: EnterpriseSettingsData = {
   id: "1",
@@ -40,8 +59,7 @@ export default function EnterpriseSettings() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errors, setErrors] = useState<SettingsErrors>({});
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -63,7 +81,7 @@ export default function EnterpriseSettings() {
         }
       } catch (error) {
         console.error("Failed to load enterprise settings:", error);
-        setErrorMessage("Failed to load settings from the server.");
+        toast.error("Failed to load enterprise settings from the server.");
       } finally {
         setLoading(false);
       }
@@ -74,22 +92,61 @@ export default function EnterpriseSettings() {
 
   const handleChange = (
     field: keyof EnterpriseSettingsData,
-    value: string | number | boolean
+    value: string | number | boolean,
   ) => {
     setSettings((previous) => ({
       ...previous,
       [field]: value,
     }));
 
-    setSuccessMessage("");
-    setErrorMessage("");
+    if (field in errors) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
   };
 
-  const handleSave = async () => {
+  const validate = (): boolean => {
+    const nextErrors: SettingsErrors = {};
+
+    if (
+      !Number.isInteger(settings.dataRetentionPeriod) ||
+      settings.dataRetentionPeriod < 30 ||
+      settings.dataRetentionPeriod > 3650
+    ) {
+      nextErrors.dataRetentionPeriod =
+        "Data retention must be between 30 and 3,650 days.";
+    }
+
+    if (
+      !Number.isInteger(settings.autoLogoutTimer) ||
+      settings.autoLogoutTimer < 1 ||
+      settings.autoLogoutTimer > 240
+    ) {
+      nextErrors.autoLogoutTimer =
+        "Auto-logout timer must be between 1 and 240 minutes.";
+    }
+
+    if (
+      !Number.isInteger(settings.auditLogRetention) ||
+      settings.auditLogRetention < 30 ||
+      settings.auditLogRetention > 3650
+    ) {
+      nextErrors.auditLogRetention =
+        "Audit log retention must be between 30 and 3,650 days.";
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSave = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!validate()) {
+      toast.error("Please fix the highlighted validation errors.");
+      return;
+    }
+
     try {
       setSaving(true);
-      setSuccessMessage("");
-      setErrorMessage("");
 
       const updatedSettings = {
         ...settings,
@@ -98,14 +155,14 @@ export default function EnterpriseSettings() {
 
       await enterpriseAdminService.updateEnterpriseSettings(
         settings.id,
-        updatedSettings
+        updatedSettings,
       );
 
       setSettings(updatedSettings);
-      setSuccessMessage("Enterprise settings saved successfully!");
+      toast.success("Enterprise settings validated and updated.");
     } catch (error) {
       console.error("Failed to save enterprise settings:", error);
-      setErrorMessage("Failed to save settings. Please try again.");
+      toast.error("Failed to save settings. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -113,17 +170,41 @@ export default function EnterpriseSettings() {
 
   if (loading) {
     return (
-      <div className="p-6">
-        <p className="text-gray-500">Loading enterprise settings...</p>
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Enterprise"
+          title="Enterprise Settings"
+          subtitle="Configure organization-wide retention, policies, localisation, and notification defaults."
+        />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="panel space-y-3 p-4">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-7 w-20" />
+            </div>
+          ))}
+        </div>
+        <div className="panel space-y-4 p-5">
+          <Skeleton className="h-5 w-40" />
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="space-y-2">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <form onSubmit={handleSave} noValidate className="space-y-6">
       <PageHeader
+        eyebrow="Enterprise"
         title="Enterprise Settings"
-        subtitle="Configure organization-wide settings and preferences."
+        subtitle="Configure organization-wide retention, policies, localisation, and notification defaults."
       />
 
       {/* Summary cards */}
@@ -132,236 +213,248 @@ export default function EnterpriseSettings() {
           label="Data Retention"
           value={settings.dataRetentionPeriod}
           unit="days"
+          icon={Database}
         />
 
         <StatCard
           label="Auto Logout"
           value={settings.autoLogoutTimer}
           unit="minutes"
+          icon={Clock}
         />
 
         <StatCard
           label="Audit Log Retention"
           value={settings.auditLogRetention}
           unit="days"
+          icon={ShieldCheck}
         />
       </div>
 
-      {/* General settings */}
+      {/* Section 1: Data Retention Period (§3.8) */}
       <ChartCard
-        title="General Settings"
-        description="Configure the default preferences for your enterprise."
+        title="Data Retention"
+        description="Define how long meter telemetry and consumption records are retained."
+      >
+        <div className="max-w-md space-y-2">
+          <Label htmlFor="dataRetentionPeriod">
+            Meter Data Retention Period (Days)
+          </Label>
+
+          <Input
+            id="dataRetentionPeriod"
+            type="number"
+            min={30}
+            max={3650}
+            value={settings.dataRetentionPeriod}
+            error={errors.dataRetentionPeriod}
+            onChange={(e) =>
+              handleChange("dataRetentionPeriod", Number(e.target.value))
+            }
+          />
+
+          {errors.dataRetentionPeriod ? (
+            <p className="text-xs text-destructive">
+              {errors.dataRetentionPeriod}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Allowed range: 30 to 3,650 days.
+            </p>
+          )}
+        </div>
+      </ChartCard>
+
+      {/* Section 2: Policies & Rules (§3.8) */}
+      <ChartCard
+        title="Policies & Rules"
+        description="Configure session timeout and audit-log retention policies."
       >
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {/* Data retention */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Data Retention Period (Days)
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="autoLogoutTimer">
+              Auto-Logout Timer (Minutes)
+            </Label>
 
-            <input
+            <Input
+              id="autoLogoutTimer"
               type="number"
-              min="1"
-              value={settings.dataRetentionPeriod}
-              onChange={(e) =>
-                handleChange(
-                  "dataRetentionPeriod",
-                  Number(e.target.value)
-                )
-              }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
-            />
-          </div>
-
-          {/* Auto logout */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Auto Logout Timer (Minutes)
-            </label>
-
-            <input
-              type="number"
-              min="1"
+              min={1}
+              max={240}
               value={settings.autoLogoutTimer}
+              error={errors.autoLogoutTimer}
               onChange={(e) =>
-                handleChange(
-                  "autoLogoutTimer",
-                  Number(e.target.value)
-                )
+                handleChange("autoLogoutTimer", Number(e.target.value))
               }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
             />
+
+            {errors.autoLogoutTimer && (
+              <p className="text-xs text-destructive">
+                {errors.autoLogoutTimer}
+              </p>
+            )}
           </div>
 
-          {/* Audit retention */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Audit Log Retention (Days)
-            </label>
+          <div className="space-y-2">
+            <Label htmlFor="auditLogRetention">
+              Audit-Log Retention (Days)
+            </Label>
 
-            <input
+            <Input
+              id="auditLogRetention"
               type="number"
-              min="1"
+              min={30}
+              max={3650}
               value={settings.auditLogRetention}
+              error={errors.auditLogRetention}
               onChange={(e) =>
-                handleChange(
-                  "auditLogRetention",
-                  Number(e.target.value)
-                )
+                handleChange("auditLogRetention", Number(e.target.value))
               }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
             />
-          </div>
 
-          {/* Timezone */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Time Zone
-            </label>
-
-            <select
-              value={settings.timeZone}
-              onChange={(e) =>
-                handleChange("timeZone", e.target.value)
-              }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
-            >
-              <option value="Asia/Kolkata">Asia/Kolkata (India)</option>
-              <option value="UTC">UTC</option>
-              <option value="Asia/Dubai">Asia/Dubai</option>
-              <option value="Europe/London">Europe/London</option>
-              <option value="America/New_York">
-                America/New_York
-              </option>
-              <option value="Asia/Singapore">Asia/Singapore</option>
-            </select>
-          </div>
-
-          {/* Language */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Default Language
-            </label>
-
-            <select
-              value={settings.defaultLanguage}
-              onChange={(e) =>
-                handleChange("defaultLanguage", e.target.value)
-              }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
-            >
-              <option value="English">English</option>
-              <option value="Hindi">Hindi</option>
-              <option value="Kannada">Kannada</option>
-              <option value="Tamil">Tamil</option>
-              <option value="Telugu">Telugu</option>
-            </select>
-          </div>
-
-          {/* Currency */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">
-              Currency
-            </label>
-
-            <select
-              value={settings.currency}
-              onChange={(e) =>
-                handleChange("currency", e.target.value)
-              }
-              className="w-full rounded-lg border border-gray-300 px-4 py-2"
-            >
-              <option value="INR">INR - Indian Rupee</option>
-              <option value="USD">USD - US Dollar</option>
-              <option value="EUR">EUR - Euro</option>
-              <option value="GBP">GBP - British Pound</option>
-              <option value="AED">AED - UAE Dirham</option>
-            </select>
+            {errors.auditLogRetention && (
+              <p className="text-xs text-destructive">
+                {errors.auditLogRetention}
+              </p>
+            )}
           </div>
         </div>
       </ChartCard>
 
-      {/* Notifications */}
+      {/* Section 3: Localisation (§3.8) */}
       <ChartCard
-        title="Notification Settings"
-        description="Choose which notification channels are enabled."
+        title="Localisation"
+        description="Set default regional time zone, language, and billing currency."
       >
-        <div className="space-y-5">
-          {/* Email */}
-          <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
-            <div>
-              <h3 className="font-medium text-gray-900">
-                Email Notifications
-              </h3>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div className="space-y-2">
+            <Label htmlFor="timeZone">Time Zone</Label>
 
-              <p className="text-sm text-gray-500">
+            <Select
+              value={settings.timeZone}
+              onValueChange={(value) => handleChange("timeZone", value)}
+            >
+              <SelectTrigger id="timeZone">
+                <SelectValue placeholder="Select time zone" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Asia/Kolkata">
+                  Asia/Kolkata (India)
+                </SelectItem>
+                <SelectItem value="UTC">UTC</SelectItem>
+                <SelectItem value="Asia/Dubai">Asia/Dubai</SelectItem>
+                <SelectItem value="Europe/London">Europe/London</SelectItem>
+                <SelectItem value="America/New_York">
+                  America/New_York
+                </SelectItem>
+                <SelectItem value="Asia/Singapore">Asia/Singapore</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="defaultLanguage">Default Language</Label>
+
+            <Select
+              value={settings.defaultLanguage}
+              onValueChange={(value) => handleChange("defaultLanguage", value)}
+            >
+              <SelectTrigger id="defaultLanguage">
+                <SelectValue placeholder="Select language" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="English">English</SelectItem>
+                <SelectItem value="Hindi">Hindi</SelectItem>
+                <SelectItem value="Kannada">Kannada</SelectItem>
+                <SelectItem value="Tamil">Tamil</SelectItem>
+                <SelectItem value="Telugu">Telugu</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="currency">Currency</Label>
+
+            <Select
+              value={settings.currency}
+              onValueChange={(value) => handleChange("currency", value)}
+            >
+              <SelectTrigger id="currency">
+                <SelectValue placeholder="Select currency" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="INR">INR - Indian Rupee</SelectItem>
+                <SelectItem value="USD">USD - US Dollar</SelectItem>
+                <SelectItem value="EUR">EUR - Euro</SelectItem>
+                <SelectItem value="GBP">GBP - British Pound</SelectItem>
+                <SelectItem value="AED">AED - UAE Dirham</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </ChartCard>
+
+      {/* Section 4: Notification Defaults (§3.8) */}
+      <ChartCard
+        title="Notification Defaults"
+        description="Choose default organization-wide notification channels."
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface/50 p-4">
+            <div>
+              <Label
+                htmlFor="emailNotifications"
+                className="text-[13.5px] font-medium text-foreground"
+              >
+                Email Notifications
+              </Label>
+
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Receive enterprise notifications through email.
               </p>
             </div>
 
-            <input
-              type="checkbox"
+            <Switch
+              id="emailNotifications"
               checked={settings.emailNotifications}
-              onChange={(e) =>
-                handleChange(
-                  "emailNotifications",
-                  e.target.checked
-                )
+              onCheckedChange={(checked) =>
+                handleChange("emailNotifications", checked)
               }
-              className="h-5 w-5 cursor-pointer"
             />
           </div>
 
-          {/* SMS */}
-          <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface/50 p-4">
             <div>
-              <h3 className="font-medium text-gray-900">
+              <Label
+                htmlFor="smsNotifications"
+                className="text-[13.5px] font-medium text-foreground"
+              >
                 SMS Notifications
-              </h3>
+              </Label>
 
-              <p className="text-sm text-gray-500">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Receive enterprise notifications through SMS.
               </p>
             </div>
 
-            <input
-              type="checkbox"
+            <Switch
+              id="smsNotifications"
               checked={settings.smsNotifications}
-              onChange={(e) =>
-                handleChange(
-                  "smsNotifications",
-                  e.target.checked
-                )
+              onCheckedChange={(checked) =>
+                handleChange("smsNotifications", checked)
               }
-              className="h-5 w-5 cursor-pointer"
             />
           </div>
         </div>
       </ChartCard>
 
-      {/* Messages */}
-      {successMessage && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-700">
-          {successMessage}
-        </div>
-      )}
-
-      {errorMessage && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
-          {errorMessage}
-        </div>
-      )}
-
       {/* Save button */}
       <div className="flex justify-end">
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="rounded-lg bg-blue-600 px-6 py-3 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button type="submit" disabled={saving}>
+          <Save className="mr-1.5 size-3.5" />
           {saving ? "Saving..." : "Save Settings"}
-        </button>
+        </Button>
       </div>
-    </div>
+    </form>
   );
 }

@@ -1,9 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
+import { Gauge, TrendingUp, Users, Zap } from "lucide-react";
 import {
-  PageHeader,
-  StatCard,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import {
   ChartCard,
+  ChartTooltipCard,
   DataTable,
+  EmptyState,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatCard,
+  TimeRangeToggle,
+  type TimeRange,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -54,6 +74,7 @@ export default function EnterpriseReports() {
   const [consumption, setConsumption] = useState<Consumption[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedZone, setSelectedZone] = useState("all");
+  const [period, setPeriod] = useState<TimeRange>("Month");
 
   useEffect(() => {
     const loadData = async () => {
@@ -87,7 +108,7 @@ export default function EnterpriseReports() {
       selectedZone === "all"
         ? meters
         : meters.filter((meter) => String(meter.zoneId) === selectedZone),
-    [meters, selectedZone]
+    [meters, selectedZone],
   );
 
   const filteredUsers = useMemo(
@@ -95,33 +116,44 @@ export default function EnterpriseReports() {
       selectedZone === "all"
         ? users
         : users.filter((user) => String(user.zoneId) === selectedZone),
-    [users, selectedZone]
+    [users, selectedZone],
+  );
+
+  const scopedConsumption = useMemo(
+    () =>
+      consumption.filter(
+        (item) => item.scope === "zone" && item.timeRange === period,
+      ),
+    [consumption, period],
   );
 
   const filteredConsumption = useMemo(
     () =>
       selectedZone === "all"
-        ? consumption
-        : consumption.filter((item) => String(item.zoneId) === selectedZone),
-    [consumption, selectedZone]
+        ? scopedConsumption
+        : scopedConsumption.filter(
+            (item) =>
+              String(item.zoneId ?? item.scopeId) === selectedZone,
+          ),
+    [scopedConsumption, selectedZone],
   );
 
   const totalConsumption = useMemo(
     () =>
       filteredConsumption.reduce(
         (total, item) => total + Number(item.currentKwh || 0),
-        0
+        0,
       ),
-    [filteredConsumption]
+    [filteredConsumption],
   );
 
   const previousConsumption = useMemo(
     () =>
       filteredConsumption.reduce(
         (total, item) => total + Number(item.previousKwh || 0),
-        0
+        0,
       ),
-    [filteredConsumption]
+    [filteredConsumption],
   );
 
   const consumptionChange =
@@ -130,27 +162,30 @@ export default function EnterpriseReports() {
       : 0;
 
   const consumers = filteredUsers.filter(
-    (user) => user.role === "Consumer" || user.role === "EndUser"
+    (user) => user.role === "Consumer" || user.role === "EndUser",
   );
 
   const zoneConsumption = useMemo(() => {
     return zones
       .filter(
-        (zone) => selectedZone === "all" || String(zone.zoneId) === selectedZone
+        (zone) => selectedZone === "all" || String(zone.zoneId) === selectedZone,
       )
       .map((zone) => {
-        const zoneData = consumption.filter(
-          (item) => Number(item.zoneId) === Number(zone.zoneId)
+        const zoneData = scopedConsumption.filter(
+          (item) =>
+            Number(item.zoneId ?? item.scopeId) === Number(zone.zoneId),
         );
 
-        const current = zoneData.reduce(
-          (sum, item) => sum + Number(item.currentKwh || 0),
-          0
+        const current = Number(
+          zoneData
+            .reduce((sum, item) => sum + Number(item.currentKwh || 0), 0)
+            .toFixed(1),
         );
 
-        const previous = zoneData.reduce(
-          (sum, item) => sum + Number(item.previousKwh || 0),
-          0
+        const previous = Number(
+          zoneData
+            .reduce((sum, item) => sum + Number(item.previousKwh || 0), 0)
+            .toFixed(1),
         );
 
         return {
@@ -161,36 +196,45 @@ export default function EnterpriseReports() {
             previous > 0 ? ((current - previous) / previous) * 100 : 0,
         };
       });
-  }, [zones, consumption, selectedZone]);
+  }, [zones, scopedConsumption, selectedZone]);
 
   const zoneTableColumns = [
     {
       key: "zoneName",
       header: "Zone",
-      cell: (row: (typeof zoneConsumption)[number]) => row.zoneName,
+      cell: (row: (typeof zoneConsumption)[number]) => (
+        <span className="font-medium text-foreground">{row.zoneName}</span>
+      ),
     },
     {
       key: "current",
       header: "Current Consumption",
-      cell: (row: (typeof zoneConsumption)[number]) =>
-        `${formatNumber(row.current)} kWh`,
+      align: "right" as const,
+      cell: (row: (typeof zoneConsumption)[number]) => (
+        <span className="num">{formatNumber(row.current)} kWh</span>
+      ),
     },
     {
       key: "previous",
       header: "Previous Consumption",
-      cell: (row: (typeof zoneConsumption)[number]) =>
-        `${formatNumber(row.previous)} kWh`,
+      align: "right" as const,
+      cell: (row: (typeof zoneConsumption)[number]) => (
+        <span className="num text-muted-foreground">
+          {formatNumber(row.previous)} kWh
+        </span>
+      ),
     },
     {
       key: "change",
       header: "Change",
+      align: "right" as const,
       cell: (row: (typeof zoneConsumption)[number]) => {
         const positive = row.change >= 0;
 
         return (
           <span
-            className={`font-semibold ${
-              positive ? "text-rose-600" : "text-emerald-600"
+            className={`num font-medium ${
+              positive ? "text-destructive" : "text-success"
             }`}
           >
             {positive ? "+" : ""}
@@ -204,27 +248,28 @@ export default function EnterpriseReports() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Enterprise"
         title="Reports & Analytics"
-        subtitle="Enterprise-wide electricity consumption and infrastructure analytics."
+        subtitle="Compare electricity consumption between zones across reporting periods."
         actions={
           <div className="flex items-center gap-2">
-            <label className="text-sm font-medium text-slate-600">
+            <span className="text-[12.5px] font-medium text-muted-foreground">
               Zone
-            </label>
+            </span>
 
-            <select
-              value={selectedZone}
-              onChange={(event) => setSelectedZone(event.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
-            >
-              <option value="all">All Zones</option>
-
-              {zones.map((zone) => (
-                <option key={zone.zoneId} value={String(zone.zoneId)}>
-                  {zone.zoneName}
-                </option>
-              ))}
-            </select>
+            <Select value={selectedZone} onValueChange={setSelectedZone}>
+              <SelectTrigger className="w-[170px]" aria-label="Filter by zone">
+                <SelectValue placeholder="All Zones" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Zones</SelectItem>
+                {zones.map((zone) => (
+                  <SelectItem key={zone.zoneId} value={String(zone.zoneId)}>
+                    {zone.zoneName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         }
       />
@@ -235,20 +280,23 @@ export default function EnterpriseReports() {
           label="Total Consumption"
           value={loading ? "..." : formatNumber(totalConsumption)}
           unit="kWh"
-          caption="Across selected zones"
+          icon={Zap}
+          caption={`${period} period · selected zones`}
           tone="default"
         />
 
         <StatCard
           label="Consumption Change"
           value={loading ? "..." : `${consumptionChange.toFixed(2)}%`}
-          caption="Compared with previous consumption"
-          tone="alert"
+          icon={TrendingUp}
+          caption="Compared with previous period"
+          tone={consumptionChange > 0 ? "alert" : "default"}
         />
 
         <StatCard
           label="Total Meters"
           value={loading ? "..." : filteredMeters.length}
+          icon={Gauge}
           caption="Meters in selected zones"
           tone="default"
         />
@@ -256,71 +304,102 @@ export default function EnterpriseReports() {
         <StatCard
           label="Total Consumers"
           value={loading ? "..." : consumers.length}
+          icon={Users}
           caption="Consumers in selected zones"
           tone="default"
         />
       </div>
 
-      {/* Zone Consumption */}
+      {/* Grouped Bar Chart: Zone-wise Consumption Comparison (§3.8) */}
       <ChartCard
         title="Zone-wise Consumption"
-        description="Comparison of current and previous consumption by zone."
+        description={`Current vs previous period consumption (${period})`}
+        controls={<TimeRangeToggle value={period} onChange={setPeriod} />}
       >
-        <div className="space-y-5 py-2">
-          {zoneConsumption.map((zone) => {
-            const maxValue = Math.max(zone.current, zone.previous, 1);
-
-            return (
-              <div key={zone.zoneName} className="space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-semibold text-slate-700">
-                    {zone.zoneName}
-                  </span>
-
-                  <span className="text-sm text-slate-500">
-                    {formatNumber(zone.current)} kWh
-                  </span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-blue-500 transition-all"
-                      style={{
-                        width: `${(zone.current / maxValue) * 100}%`,
-                      }}
-                    />
-                  </div>
-
-                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-slate-400 transition-all"
-                      style={{
-                        width: `${(zone.previous / maxValue) * 100}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-between text-xs text-slate-500">
-                  <span>Current: {formatNumber(zone.current)} kWh</span>
-                  <span>Previous: {formatNumber(zone.previous)} kWh</span>
-                </div>
-              </div>
-            );
-          })}
+        <div className="mb-3 flex items-center gap-4 text-[11.5px] text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-[3px] bg-chart-2" />
+            Current period
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-[3px] bg-chart-5" />
+            Previous period
+          </span>
         </div>
 
-        <div className="mt-4 flex gap-4 text-xs text-slate-500">
-          <span className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
-            Current
-          </span>
-
-          <span className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-            Previous
-          </span>
+        <div className="h-[280px]">
+          {zoneConsumption.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={zoneConsumption}
+                barGap={6}
+                barCategoryGap="28%"
+                margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+                <XAxis
+                  dataKey="zoneName"
+                  tickLine={false}
+                  axisLine={false}
+                  dy={8}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={52}
+                  tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
+                />
+                <Tooltip
+                  cursor={{ fill: "var(--surface-hover)", opacity: 0.6 }}
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload?.length) return null;
+                    const cur = Number(
+                      payload.find((p) => p.dataKey === "current")?.value ?? 0,
+                    );
+                    const prev = Number(
+                      payload.find((p) => p.dataKey === "previous")?.value ?? 0,
+                    );
+                    return (
+                      <ChartTooltipCard
+                        title={String(label)}
+                        rows={[
+                          {
+                            label: "Current",
+                            value: `${formatNumber(cur)} kWh`,
+                            color: "var(--chart-2)",
+                          },
+                          {
+                            label: "Previous",
+                            value: `${formatNumber(prev)} kWh`,
+                            color: "var(--chart-5)",
+                          },
+                        ]}
+                      />
+                    );
+                  }}
+                />
+                <Bar
+                  dataKey="previous"
+                  fill="var(--chart-5)"
+                  radius={[4, 4, 1, 1]}
+                  maxBarSize={30}
+                />
+                <Bar
+                  dataKey="current"
+                  fill="var(--chart-2)"
+                  radius={[4, 4, 1, 1]}
+                  maxBarSize={30}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <EmptyState
+              title="No consumption data"
+              description="No consumption series data available for this period."
+              className="h-full"
+            />
+          )}
         </div>
       </ChartCard>
 
@@ -334,6 +413,12 @@ export default function EnterpriseReports() {
           rows={zoneConsumption}
           getRowKey={(row) => row.zoneName}
           loading={loading}
+          empty={
+            <EmptyState
+              title="No consumption data"
+              description="Zone consumption comparison data will appear here."
+            />
+          }
         />
       </ChartCard>
 
@@ -348,11 +433,11 @@ export default function EnterpriseReports() {
               .filter(
                 (zone) =>
                   selectedZone === "all" ||
-                  String(zone.zoneId) === selectedZone
+                  String(zone.zoneId) === selectedZone,
               )
               .map((zone) => {
                 const count = meters.filter(
-                  (meter) => meter.zoneId === zone.zoneId
+                  (meter) => meter.zoneId === zone.zoneId,
                 ).length;
 
                 const percentage =
@@ -362,19 +447,19 @@ export default function EnterpriseReports() {
 
                 return (
                   <div key={zone.zoneId}>
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-medium text-slate-700">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="text-[13px] font-medium text-foreground">
                         {zone.zoneName}
                       </span>
 
-                      <span className="text-sm text-slate-500">
+                      <span className="num text-[12.5px] text-muted-foreground">
                         {count} meters
                       </span>
                     </div>
 
-                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-indigo-500"
+                        className="h-full rounded-full bg-chart-1 transition-soft"
                         style={{ width: `${percentage}%` }}
                       />
                     </div>
@@ -393,13 +478,13 @@ export default function EnterpriseReports() {
               .filter(
                 (zone) =>
                   selectedZone === "all" ||
-                  String(zone.zoneId) === selectedZone
+                  String(zone.zoneId) === selectedZone,
               )
               .map((zone) => {
                 const count = users.filter(
                   (user) =>
                     user.zoneId === zone.zoneId &&
-                    (user.role === "Consumer" || user.role === "EndUser")
+                    (user.role === "Consumer" || user.role === "EndUser"),
                 ).length;
 
                 const percentage =
@@ -409,19 +494,19 @@ export default function EnterpriseReports() {
 
                 return (
                   <div key={zone.zoneId}>
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-medium text-slate-700">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="text-[13px] font-medium text-foreground">
                         {zone.zoneName}
                       </span>
 
-                      <span className="text-sm text-slate-500">
+                      <span className="num text-[12.5px] text-muted-foreground">
                         {count} consumers
                       </span>
                     </div>
 
-                    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-emerald-500"
+                        className="h-full rounded-full bg-chart-4 transition-soft"
                         style={{ width: `${percentage}%` }}
                       />
                     </div>

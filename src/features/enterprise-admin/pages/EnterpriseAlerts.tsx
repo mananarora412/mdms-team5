@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Bell, ShieldAlert } from "lucide-react";
 import {
-  PageHeader,
-  StatCard,
-  DataTable,
   ChartCard,
+  DataTable,
+  EmptyState,
+  PageHeader,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StatCard,
+  StatusBadge,
+  type BadgeTone,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
 
@@ -26,18 +35,31 @@ type Zone = {
   zoneName: string;
 };
 
-const getSeverityColor = (severity?: string) => {
+const getSeverityTone = (severity?: string): BadgeTone => {
   switch (severity?.toLowerCase()) {
     case "critical":
-      return "bg-red-100 text-red-700";
+      return "danger";
     case "high":
-      return "bg-orange-100 text-orange-700";
+      return "warning";
     case "medium":
-      return "bg-amber-100 text-amber-700";
+      return "info";
     case "low":
-      return "bg-blue-100 text-blue-700";
+      return "neutral";
     default:
-      return "bg-slate-100 text-slate-700";
+      return "neutral";
+  }
+};
+
+const getAlertStatusTone = (status?: string): BadgeTone => {
+  switch (status?.toLowerCase()) {
+    case "open":
+      return "danger";
+    case "resolved":
+      return "success";
+    case "acknowledged":
+      return "info";
+    default:
+      return "neutral";
   }
 };
 
@@ -136,26 +158,26 @@ export default function EnterpriseAlerts() {
     {
       label: "Critical",
       count: criticalCount,
-      color: "bg-red-500",
-      text: "text-red-600",
+      color: "bg-destructive",
+      text: "text-destructive",
     },
     {
       label: "High",
       count: highCount,
-      color: "bg-orange-500",
-      text: "text-orange-600",
+      color: "bg-warning",
+      text: "text-warning",
     },
     {
       label: "Medium",
       count: mediumCount,
-      color: "bg-amber-500",
-      text: "text-amber-600",
+      color: "bg-info",
+      text: "text-info",
     },
     {
       label: "Low",
       count: lowCount,
-      color: "bg-blue-500",
-      text: "text-blue-600",
+      color: "bg-chart-5",
+      text: "text-muted-foreground",
     },
   ];
 
@@ -165,11 +187,11 @@ export default function EnterpriseAlerts() {
       header: "Alert",
       cell: (row: Alert) => (
         <div>
-          <p className="font-semibold text-slate-800">
+          <p className="font-medium text-foreground">
             {row.title || "Untitled Alert"}
           </p>
 
-          <p className="mt-1 max-w-md text-xs text-slate-500">
+          <p className="mt-0.5 max-w-md text-xs text-muted-foreground">
             {row.description || "No description available"}
           </p>
         </div>
@@ -178,7 +200,9 @@ export default function EnterpriseAlerts() {
     {
       key: "meterNumber",
       header: "Meter",
-      cell: (row: Alert) => row.meterNumber || "—",
+      cell: (row: Alert) => (
+        <span className="font-mono text-xs">{row.meterNumber || "—"}</span>
+      ),
     },
     {
       key: "zone",
@@ -195,53 +219,48 @@ export default function EnterpriseAlerts() {
       key: "severity",
       header: "Severity",
       cell: (row: Alert) => (
-        <span
-          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${getSeverityColor(
-            row.severity,
-          )}`}
+        <StatusBadge
+          tone={getSeverityTone(row.severity)}
+          pulse={row.severity?.toLowerCase() === "critical"}
         >
-          {row.severity || "Unknown"}
-        </span>
+          <span className="capitalize">{row.severity || "Unknown"}</span>
+        </StatusBadge>
       ),
     },
     {
       key: "status",
       header: "Status",
       cell: (row: Alert) => (
-        <span
-          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-            row.status?.toLowerCase() === "open"
-              ? "bg-red-100 text-red-700"
-              : row.status?.toLowerCase() === "resolved"
-                ? "bg-green-100 text-green-700"
-                : row.status?.toLowerCase() === "acknowledged"
-                  ? "bg-blue-100 text-blue-700"
-                  : "bg-slate-100 text-slate-700"
-          }`}
-        >
-          {row.status || "Unknown"}
-        </span>
+        <StatusBadge tone={getAlertStatusTone(row.status)}>
+          <span className="capitalize">{row.status || "Unknown"}</span>
+        </StatusBadge>
       ),
     },
     {
       key: "createdAt",
       header: "Created",
-      cell: (row: Alert) => formatDate(row.createdAt),
+      cell: (row: Alert) => (
+        <span className="num text-muted-foreground">
+          {formatDate(row.createdAt)}
+        </span>
+      ),
     },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Enterprise"
         title="Enterprise Alerts"
         subtitle="Monitor alerts and incidents across all enterprise zones."
       />
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Alerts"
           value={loading ? "..." : alerts.length}
+          icon={Bell}
           caption="All enterprise alerts"
           tone="default"
         />
@@ -249,6 +268,7 @@ export default function EnterpriseAlerts() {
         <StatCard
           label="Critical"
           value={loading ? "..." : criticalCount}
+          icon={ShieldAlert}
           caption="Critical severity"
           tone="alert"
         />
@@ -256,21 +276,16 @@ export default function EnterpriseAlerts() {
         <StatCard
           label="High"
           value={loading ? "..." : highCount}
-          caption="High severity"
+          icon={AlertTriangle}
+          caption={`${mediumCount} medium · ${lowCount} low`}
           tone="alert"
-        />
-
-        <StatCard
-          label="Medium"
-          value={loading ? "..." : mediumCount}
-          caption="Medium severity"
-          tone="default"
         />
 
         <StatCard
           label="Open Alerts"
           value={loading ? "..." : openCount}
-          caption={`${lowCount} low severity alerts`}
+          icon={Bell}
+          caption="Requiring review"
           tone="default"
         />
       </div>
@@ -288,26 +303,26 @@ export default function EnterpriseAlerts() {
             return (
               <div
                 key={item.label}
-                className="rounded-xl border border-slate-100 p-4"
+                className="rounded-xl border border-border bg-surface/50 p-4"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-600">
+                  <span className="text-[12.5px] font-medium text-muted-foreground">
                     {item.label}
                   </span>
 
-                  <span className={`text-2xl font-bold ${item.text}`}>
+                  <span className={`num text-2xl font-semibold ${item.text}`}>
                     {item.count}
                   </span>
                 </div>
 
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
                   <div
-                    className={`h-full rounded-full ${item.color}`}
+                    className={`h-full rounded-full ${item.color} transition-soft`}
                     style={{ width: `${percentage}%` }}
                   />
                 </div>
 
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="num mt-2 text-xs text-muted-foreground">
                   {percentage.toFixed(1)}% of all alerts
                 </p>
               </div>
@@ -317,70 +332,66 @@ export default function EnterpriseAlerts() {
       </ChartCard>
 
       {/* Alert Management */}
-      <ChartCard
-        title="Alert Management"
-        description="Search, filter, and review enterprise alerts."
-      >
-        {/* Filters */}
-        <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <input
-            type="text"
-            placeholder="Search alerts, meters..."
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
+      <DataTable
+        columns={columns}
+        rows={filteredAlerts}
+        getRowKey={(row) => row.id}
+        loading={loading}
+        pageSize={10}
+        showPagination
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search alerts, meters..."
+        filters={
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={severityFilter} onValueChange={setSeverityFilter}>
+              <SelectTrigger className="w-[150px]" aria-label="Filter by severity">
+                <SelectValue placeholder="All Severities" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Severities</SelectItem>
+                <SelectItem value="critical">Critical</SelectItem>
+                <SelectItem value="high">High</SelectItem>
+                <SelectItem value="medium">Medium</SelectItem>
+                <SelectItem value="low">Low</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[145px]" aria-label="Filter by status">
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="open">Open</SelectItem>
+                <SelectItem value="resolved">Resolved</SelectItem>
+                <SelectItem value="acknowledged">Acknowledged</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={zoneFilter} onValueChange={setZoneFilter}>
+              <SelectTrigger className="w-[155px]" aria-label="Filter by zone">
+                <SelectValue placeholder="All Zones" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Zones</SelectItem>
+                {zones.map((zone) => (
+                  <SelectItem key={zone.zoneId} value={String(zone.zoneId)}>
+                    {zone.zoneName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        }
+        empty={
+          <EmptyState
+            icon={Bell}
+            title="No alerts found"
+            description="No enterprise alerts match your current search or filter criteria."
           />
-
-          <select
-            value={severityFilter}
-            onChange={(event) => setSeverityFilter(event.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-          >
-            <option value="all">All Severities</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-          >
-            <option value="all">All Statuses</option>
-            <option value="open">Open</option>
-            <option value="resolved">Resolved</option>
-            <option value="acknowledged">Acknowledged</option>
-          </select>
-
-          <select
-            value={zoneFilter}
-            onChange={(event) => setZoneFilter(event.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
-          >
-            <option value="all">All Zones</option>
-
-            {zones.map((zone) => (
-              <option key={zone.zoneId} value={String(zone.zoneId)}>
-                {zone.zoneName}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Alerts Table */}
-        <DataTable
-          columns={columns}
-          rows={filteredAlerts}
-          getRowKey={(row) => row.id}
-          loading={loading}
-        />
-
-        <div className="mt-4 text-sm text-slate-500">
-          Showing {filteredAlerts.length} of {alerts.length} alerts
-        </div>
-      </ChartCard>
+        }
+      />
     </div>
   );
 }

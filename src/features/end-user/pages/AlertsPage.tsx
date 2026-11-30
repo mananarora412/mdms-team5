@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Bell, CheckCircle2, CreditCard, Gauge, Wrench, Zap } from "lucide-react";
-import { EmptyState, PageHeader, SegmentedControl } from "../../../shared/components";
+import { EmptyState, PageHeader, SegmentedControl, Skeleton } from "../../../shared/components";
 import { toast } from "sonner";
 import { getNotifications } from "../services/endUserService";
 import type { Notification, NotificationFilter } from "../types/endUser";
@@ -26,9 +26,9 @@ export default function AlertsPage() {
     return Gauge;
   };
 
-  return <div className="space-y-5">
-    <PageHeader title="Alerts & notifications" subtitle="Billing reminders, meter activity and service updates for your account." actions={<SegmentedControl options={filters} value={filter} onChange={setFilter} label="Notification filter" />} />
-    {loading ? <div className="panel space-y-3 p-5" aria-label="Loading notifications">{[0, 1, 2].map((key) => <div key={key} className="h-16 animate-pulse rounded-lg bg-muted" />)}</div> : items.length === 0 ? <div className="panel"><EmptyState icon={Bell} title={filter === "Unread" ? "You're all caught up" : "No notifications yet"} description={filter === "Unread" ? "There are no unread notifications for your account." : "Your account notifications will appear here."} /></div> : <div className="panel divide-y divide-border">
+  return <div className="space-y-6">
+    <PageHeader eyebrow="Account" title="Alerts & notifications" subtitle="Billing reminders, meter activity and service updates for your account." actions={<SegmentedControl options={filters} value={filter} onChange={setFilter} label="Notification filter" />} />
+    {loading ? <div className="panel space-y-3 p-5" aria-label="Loading notifications">{[0, 1, 2].map((key) => <Skeleton key={key} className="h-16 w-full rounded-lg" />)}</div> : items.length === 0 ? <div className="panel"><EmptyState icon={Bell} title={filter === "Unread" ? "You're all caught up" : "No notifications yet"} description={filter === "Unread" ? "There are no unread notifications for your account." : "Your account notifications will appear here."} /></div> : <div className="panel divide-y divide-border">
       {items.map((item) => {
         const Icon = iconFor(item.type);
         return <article key={item.id} className={`flex gap-3 p-4 sm:gap-4 sm:px-5 ${item.isRead ? "" : "bg-primary-soft/40"}`}>
