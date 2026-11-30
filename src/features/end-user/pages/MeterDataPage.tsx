@@ -17,20 +17,37 @@ export default function MeterDataPage() {
   const [series, setSeries] = useState<ConsumptionPoint[]>([]);
   const [readings, setReadings] = useState<ReadingRow[]>([]);
   const [loadedRange, setLoadedRange] = useState<Range | null>(null);
+  const [loadedReadingsKey, setLoadedReadingsKey] = useState<string | null>(null);
+  const readingsKey = `${range}|${fromDate}|${toDate}`;
   const loading = loadedRange !== range;
+  const isInvalidDateRange = Boolean(fromDate && toDate && fromDate > toDate);
+  const readingsLoading = !isInvalidDateRange && loadedReadingsKey !== readingsKey;
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getConsumption(range), range === "Day" ? getHourlyReadings() : getDailyReadings()])
-      .then(([chartPoints, readingRows]) => {
+    getConsumption(range)
+      .then((chartPoints) => {
         if (cancelled) return;
         setSeries(chartPoints);
-        setReadings(readingRows);
       })
-      .catch(() => { if (!cancelled) { setSeries([]); setReadings([]); } })
+      .catch(() => { if (!cancelled) setSeries([]); })
       .finally(() => { if (!cancelled) setLoadedRange(range); });
     return () => { cancelled = true; };
   }, [range]);
+
+  useEffect(() => {
+    if (isInvalidDateRange) return;
+    let cancelled = false;
+    const fetcher = range === "Day" ? getHourlyReadings : getDailyReadings;
+    fetcher({ fromDate: fromDate || undefined, toDate: toDate || undefined })
+      .then((readingRows) => {
+        if (cancelled) return;
+        setReadings(readingRows);
+      })
+      .catch(() => { if (!cancelled) setReadings([]); })
+      .finally(() => { if (!cancelled) setLoadedReadingsKey(readingsKey); });
+    return () => { cancelled = true; };
+  }, [range, fromDate, toDate, readingsKey, isInvalidDateRange]);
 
   const columns: Column<ReadingRow>[] = [
     { key: "date", header: "Date", cell: (row) => {
@@ -41,14 +58,19 @@ export default function MeterDataPage() {
     { key: "difference", header: "Difference", cell: (row) => <span className="num">{row.readingDifference.toFixed(2)} kWh</span>, align: "right" },
     { key: "notes", header: "Notes", cell: (row) => <span className="text-muted-foreground">{row.notes}</span>, hideBelow: "md" },
   ];
-  const visibleSeries = series.filter((point) => {
-    const date = point.periodStart.slice(0, 10);
-    return (!fromDate || date >= fromDate) && (!toDate || date <= toDate);
-  });
-  const visibleReadings = readings.filter((row) => {
-    const date = ("readingTime" in row ? row.readingTime : row.readingDate).slice(0, 10);
-    return (!fromDate || date >= fromDate) && (!toDate || date <= toDate);
-  });
+  const visibleSeries = isInvalidDateRange
+    ? []
+    : series.filter((point) => {
+        const start = point.periodStart.slice(0, 10);
+        const end = (point.periodEnd || point.periodStart).slice(0, 10);
+        return (!fromDate || end >= fromDate) && (!toDate || start <= toDate);
+      });
+  const visibleReadings = isInvalidDateRange
+    ? []
+    : readings.filter((row) => {
+        const date = ("readingTime" in row ? row.readingTime : row.readingDate).slice(0, 10);
+        return (!fromDate || date >= fromDate) && (!toDate || date <= toDate);
+      });
 
   return <div className="space-y-6">
     <PageHeader eyebrow="Account" title="Meter data" subtitle="Explore detailed electricity usage and meter readings." />
@@ -73,13 +95,13 @@ export default function MeterDataPage() {
             content={<ConsumptionTooltip currentLabel="Current period" previousLabel="Previous period" />}
             cursor={{ stroke: "var(--border-strong)", strokeWidth: 1 }}
           />
-          <Line type="monotone" dataKey="previousKwh" name="Previous period" stroke="var(--chart-4)" strokeDasharray="5 4" dot={false} activeDot={false} strokeWidth={1.5} />
-          <Line type="monotone" dataKey="currentKwh" name="Current period" stroke="var(--chart-1)" dot={false} strokeWidth={2} activeDot={{ r: 4, fill: "var(--card)", stroke: "var(--chart-1)", strokeWidth: 2 }} />
-        </LineChart></ResponsiveContainer> : <EmptyState title={loading ? "Loading consumption data…" : "No consumption data"} description="No consumption readings are available for this period." className="h-full" />}
+          <Line type="monotone" dataKey="previousKwh" name="Previous period" stroke="var(--chart-4)" strokeDasharray="5 4" dot={visibleSeries.length === 1 ? { r: 3, fill: "var(--chart-4)", strokeWidth: 0 } : false} activeDot={false} strokeWidth={1.5} />
+          <Line type="monotone" dataKey="currentKwh" name="Current period" stroke="var(--chart-1)" dot={visibleSeries.length === 1 ? { r: 4, fill: "var(--chart-1)", strokeWidth: 0 } : false} strokeWidth={2} activeDot={{ r: 4, fill: "var(--card)", stroke: "var(--chart-1)", strokeWidth: 2 }} />
+        </LineChart></ResponsiveContainer> : <EmptyState title={loading ? "Loading consumption data…" : isInvalidDateRange ? "Invalid date range" : "No consumption data"} description={isInvalidDateRange ? "From date cannot be later than To date." : "No consumption readings are available for this period."} className="h-full" />}
       </div>
     </ChartCard>
     <section className="space-y-3"><div className="flex items-center gap-2"><Gauge className="size-4 text-primary" /><h2 className="text-sm font-semibold text-foreground">Recent readings</h2><span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground"><Activity className="size-3.5" />{range === "Day" ? "Hourly" : "Daily"} detail</span></div>
-      <DataTable<ReadingRow> columns={columns} rows={visibleReadings} getRowKey={(row) => row.id} loading={loading} pageSize={10} currentPage={1} totalRecords={visibleReadings.length} showPagination={false} empty={<EmptyState icon={Gauge} title="No meter readings" description="No meter readings are available for this period." />} />
+      <DataTable<ReadingRow> columns={columns} rows={visibleReadings} getRowKey={(row) => row.id} loading={readingsLoading} pageSize={10} currentPage={1} totalRecords={visibleReadings.length} showPagination={false} empty={<EmptyState icon={Gauge} title="No meter readings" description="No meter readings are available for this period." />} />
     </section>
   </div>;
 }

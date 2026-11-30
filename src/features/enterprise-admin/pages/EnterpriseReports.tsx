@@ -395,7 +395,7 @@ export default function EnterpriseReports() {
             </ResponsiveContainer>
           ) : (
             <EmptyState
-              title="No consumption data"
+              title={loading ? "Loading consumption data…" : "No consumption data"}
               description="No consumption series data available for this period."
               className="h-full"
             />

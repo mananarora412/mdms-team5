@@ -99,16 +99,36 @@ export async function getConsumption(range: ConsumptionRange) {
   return data;
 }
 
-export async function getDailyReadings() {
+export async function getDailyReadings({
+  fromDate,
+  toDate,
+}: { fromDate?: string; toDate?: string } = {}) {
   const { data: response } = await API.get<MeterDailyReading[] | PaginatedResult<MeterDailyReading>>("/meterDailyReadings", {
-    params: { userId: DEMO_USER_ID, _sort: "-readingDate", _page: 1, _per_page: 20 },
+    params: {
+      userId: DEMO_USER_ID,
+      ...(fromDate ? { "readingDate:gte": fromDate } : {}),
+      ...(toDate ? { "readingDate:lte": toDate } : {}),
+      _sort: "-readingDate",
+      _page: 1,
+      _per_page: 20,
+    },
   });
   return asPage(response).rows;
 }
 
-export async function getHourlyReadings() {
+export async function getHourlyReadings({
+  fromDate,
+  toDate,
+}: { fromDate?: string; toDate?: string } = {}) {
   const { data: response } = await API.get<HourlyReading[] | PaginatedResult<HourlyReading>>("/meterReadings", {
-    params: { userId: DEMO_USER_ID, _sort: "-readingTime", _page: 1, _per_page: 24 },
+    params: {
+      userId: DEMO_USER_ID,
+      ...(fromDate ? { "readingTime:gte": `${fromDate}T00:00:00` } : {}),
+      ...(toDate ? { "readingTime:lte": `${toDate}T23:59:59` } : {}),
+      _sort: "-readingTime",
+      _page: 1,
+      _per_page: 24,
+    },
   });
   return asPage(response).rows;
 }

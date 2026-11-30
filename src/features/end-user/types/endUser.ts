@@ -65,6 +65,7 @@ export interface ConsumptionPoint {
   currentKwh: number;
   previousKwh: number;
   periodStart: string;
+  periodEnd?: string;
 }
 
 export interface MeterDailyReading {
