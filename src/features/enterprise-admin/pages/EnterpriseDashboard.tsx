@@ -10,7 +10,6 @@ import {
 import {
   Button,
   ChartCard,
-  ChartTooltipCard,
   EmptyState,
   PageHeader,
   Skeleton,
@@ -19,7 +18,9 @@ import {
 } from "../../../shared/components";
 
 import API from "../../../services/http";
+import { EnterpriseConsumptionTooltip } from "../components/EnterpriseConsumptionTooltip";
 
+import type { Zone, Meter, Alert, ConsumptionSeries } from "../types/EnterpriseDashboard";
 import {
   Bar,
   BarChart,
@@ -33,45 +34,9 @@ import {
   YAxis,
 } from "recharts";
 
-interface Zone {
-  id: string;
-  zoneId: number;
-  zoneName: string;
-  location: string;
-  status: string;
-  adminUserId?: number;
-}
 
-interface Meter {
-  id: string;
-  meterId: number;
-  zoneId: number;
-  status: string;
-  lastReading?: number;
-}
 
-interface Alert {
-  id: string;
-  alertId: number;
-  zoneId: number;
-  meterNumber?: string;
-  title?: string;
-  description?: string;
-  severity: string;
-  status: string;
-  createdAt?: string;
-}
 
-interface ConsumptionSeries {
-  id: string;
-  scope: string;
-  scopeId: number;
-  zoneId?: number;
-  timeRange: string;
-  label: string;
-  currentKwh: number;
-  previousKwh?: number;
-}
 
 export default function EnterpriseDashboard() {
   const [zones, setZones] = useState<Zone[]>([]);
@@ -327,39 +292,7 @@ export default function EnterpriseDashboard() {
                     />
                     <Tooltip
                       cursor={{ fill: "var(--surface-hover)", opacity: 0.6 }}
-                      content={({ active, payload, label }) => {
-                        if (!active || !payload?.length) return null;
-                        const cur = Number(
-                          payload.find((p) => p.dataKey === "current")?.value ?? 0,
-                        );
-                        const prev = Number(
-                          payload.find((p) => p.dataKey === "previous")?.value ??
-                            0,
-                        );
-                        const change = prev ? ((cur - prev) / prev) * 100 : 0;
-                        return (
-                          <ChartTooltipCard
-                            title={String(label)}
-                            rows={[
-                              {
-                                label: "This period",
-                                value: `${cur} kWh`,
-                                color: "var(--chart-2)",
-                              },
-                              {
-                                label: "Previous",
-                                value: `${prev} kWh`,
-                                color: "var(--chart-5)",
-                              },
-                              {
-                                label: "Change",
-                                value: `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`,
-                                color: "transparent",
-                              },
-                            ]}
-                          />
-                        );
-                      }}
+                      content={<EnterpriseConsumptionTooltip />}
                     />
                     <ReferenceLine
                       y={networkAverage}

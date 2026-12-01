@@ -26,41 +26,11 @@ import {
   type TimeRange,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import type { Zone, Meter, User, Consumption } from "../types/EnterpriseReports";
 
-type Zone = {
-  id: string;
-  zoneId: number;
-  zoneName: string;
-  location?: string;
-  status?: string;
-};
 
-type Meter = {
-  id: string;
-  meterId: number;
-  zoneId: number;
-  ownerUserId: number;
-  status?: string;
-};
 
-type User = {
-  id: string;
-  userId: number;
-  zoneId?: number;
-  role?: string;
-  status?: string;
-};
 
-type Consumption = {
-  id: string;
-  zoneId?: number;
-  scope?: string;
-  scopeId?: number;
-  label?: string;
-  currentKwh?: number;
-  previousKwh?: number;
-  timeRange?: string;
-};
 
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("en-IN", {

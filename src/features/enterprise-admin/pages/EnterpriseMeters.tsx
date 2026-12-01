@@ -26,44 +26,11 @@ import {
 } from "../../../shared/components";
 
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import type { Meter, Zone, User, ConsumptionSeries } from "../types/EnterpriseMeters";
 
-interface Meter {
-  id: string;
-  meterId: number;
-  ownerUserId: number;
-  zoneId: number;
-  meterNumber: string;
-  address: string;
-  status: string;
-  installedDate?: string;
-  tariffCategory?: string;
-  lastReading?: number;
-  lastSynced?: string;
-}
 
-interface Zone {
-  id: string;
-  zoneId: number;
-  zoneName: string;
-  location: string;
-}
 
-interface User {
-  id: string;
-  userId: number;
-  fullName: string;
-  zoneId?: number;
-  role: string;
-}
 
-interface ConsumptionSeries {
-  id: string;
-  scope?: string;
-  scopeId?: number;
-  zoneId?: number;
-  timeRange?: string;
-  currentKwh?: number;
-}
 
 const PAGE_SIZE = 10;
 

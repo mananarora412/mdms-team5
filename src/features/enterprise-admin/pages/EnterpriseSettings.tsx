@@ -17,27 +17,10 @@ import {
   toast,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import type { EnterpriseSettingsData, SettingsErrors } from "../types/EnterpriseSettings";
 
-interface EnterpriseSettingsData {
-  id: string;
-  settingId: number;
-  dataRetentionPeriod: number;
-  autoLogoutTimer: number;
-  auditLogRetention: number;
-  timeZone: string;
-  defaultLanguage: string;
-  currency: string;
-  emailNotifications: boolean;
-  smsNotifications: boolean;
-  updatedAt: string;
-}
 
-type NumericSettingField =
-  | "dataRetentionPeriod"
-  | "autoLogoutTimer"
-  | "auditLogRetention";
 
-type SettingsErrors = Partial<Record<NumericSettingField, string>>;
 
 const defaultSettings: EnterpriseSettingsData = {
   id: "1",

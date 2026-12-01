@@ -36,38 +36,10 @@ import {
 } from "../../../shared/components";
 
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import type { User, Zone, UserRow } from "../types/EnterpriseUsers";
 
-interface User {
-  id: string;
-  userId: number;
-  zoneId?: number;
-  fullName: string;
-  email?: string;
-  phone?: string;
-  role: string;
-  status: string;
-  createdAt?: string;
-}
 
-interface Zone {
-  id: string;
-  zoneId: number;
-  zoneName: string;
-  location: string;
-}
 
-interface UserRow {
-  id: string;
-  userId: number;
-  fullName: string;
-  email: string;
-  phone: string;
-  role: string;
-  zoneName: string;
-  status: string;
-  createdAt: string;
-  joinedYear: string;
-}
 
 export default function EnterpriseUsers() {
   const [users, setUsers] = useState<User[]>([]);
