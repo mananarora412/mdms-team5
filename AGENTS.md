@@ -1,67 +1,94 @@
-# AGENTS.md — MDMS
+# AGENTS.md — MDMS Monorepo
 
-## Project and scope
+## Project overview and application boundaries
 
-MDMS (Meter Data Management System) is a Vite + React + TypeScript application for three roles: End-user, Zone Admin and Enterprise. The application name is undecided; use MDMS throughout.
+MDMS (Meter Data Management System) is a monorepo for three roles: **End-user**, **Zone Admin**, and **Enterprise**. Use `MDMS` throughout as the application name.
 
-Work only on Phase 1: Foundation and Navigation. Use JSON Server for read-only data (GET). Forms validate without persisting changes. Authentication is screens and validation only; retain the temporary role switcher. Implement only behavior required by the Phase 1 brief. Do not implement a backend or database integration in this phase.
+```text
+MDMS/
+├── backend/          # Shared ASP.NET Core Web API (MDMS.Domain, MDMS.Application, MDMS.Infrastructure, MDMS.API)
+├── frontend-react/   # Existing Vite + React + TypeScript frontend (JSON Server for Phase 1)
+├── frontend-razor/   # Scaffolded ASP.NET Core MVC + Razor Views frontend (MDMS.Web)
+├── docs/             # Shared technical documentation, requirements, design system, data model, execution plans
+└── references/       # Historical UI/component reference materials (read-only)
+```
 
-## Required context
+- **`backend/`** (`http://localhost:5175` / `https://localhost:7218`): Shared ASP.NET Core Web API using PostgreSQL, Npgsql, and EF Core. Currently provides read-only GET endpoints over the baseline schema and seed data.
+- **`frontend-razor/`** (`http://localhost:5180` / `https://localhost:7180`): ASP.NET Core MVC + Razor Views (currently at the foundation/scaffolding stage). Must have no direct database dependency; consumes the shared backend exclusively through typed `HttpClient` services configured via `ApiSettings:BaseUrl`.
+- **`frontend-react/`** (`http://localhost:5173`) + **JSON Server** (`http://localhost:3000`): Continues using JSON Server (`db.json`) for read-only data until its Phase 2 API migration is explicitly undertaken.
+- **Phase 1 scope**: Business workflows remain read-only. Do not implement Phase 2 CRUD persistence, real authentication/authorization, or React Phase 2 API migration during Phase 1 tasks.
 
-| Reference (repository-relative)             | Use                                                                                                                                         |
-|---------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
-| `docs/requirements/PHASE_1_REQUIREMENTS.md` | Functional requirements, routes, architecture, shared components, data rules and Git workflow.                                              |
-| `docs/DESIGN_SYSTEM.md`                     | Visual direction, UI conventions, component patterns, responsiveness and accessibility.                                                     |
-| `docs/COMPONENTS.md`                        | Shared reusable component API contracts, props, types, usage patterns and DataTable integration guidelines.                                 |
-| `styles/globals.css`                        | Semantic design tokens, Tailwind CSS v4 theme mappings and shared utilities. Use `src/styles/globals.css` if that is the imported location. |
+## Context routing and reference documents
 
-Before implementing a task:
+Read only the documents and sections relevant to your assigned task. Use existing documentation before performing broad codebase exploration, and inspect actual implementation when documentation is insufficient or inconsistent.
 
-- Read the relevant requirements sections, including applicable common requirements (§§1, 3.1–3.3, 4 and 5). Use §§3.4–3.8 for the assigned screens and §8 for evaluation criteria.
-- For UI work, read the relevant design system sections, including visual direction and review guidance, and inspect the imported global stylesheet.
-- Inspect existing relevant shared components, layout, types, services and data before creating or changing them. Their actual exports and props are the implementation contract; do not assume unavailable components or invent their APIs.
-- Inspect only the configuration and neighboring code needed for the task. If a reference has moved, locate it once. Do not scan the entire repository or unrelated features.
+| Document | Purpose |
+|---|---|
+| `docs/BACKEND.md` | Backend architecture, PostgreSQL/EF Core conventions, owner-zone constraint, seeding, and verification |
+| `docs/DATA_MODEL.md` | Domain entities, relationships, enums, demo identities, and React Phase 1 seed contract |
+| `docs/DESIGN_SYSTEM.md` | Visual direction, styling, responsiveness, and UI conventions |
+| `docs/COMPONENTS.md` | Shared reusable React component contracts and usage guidance |
+| `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` | .NET Phase 1 functional requirements and architectural rules |
+| `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` | .NET Phase 1 team ownership, task ordering, and coordination |
+| `docs/requirements/react/PHASE_1_REQUIREMENTS.md` | React Phase 1 functional requirements and conventions |
+| `docs/requirements/react/PHASE_2_REQUIREMENTS.md` | React Phase 2 requirements (do not implement during Phase 1) |
+| `frontend-react/AGENTS.md` | React-specific implementation, UI, and data conventions |
+| `README.md` | Monorepo setup, PostgreSQL initialization, and application run commands |
+| `backend/README.md` | Backend setup, connection configuration, migrations, seeding, and read route inventory |
 
-The requirements govern scope and behavior; the design system governs visual intent; the imported stylesheet governs token values. Raise material conflicts rather than silently changing these sources.
+## Instruction hierarchy
 
-## Implementation conventions
+1. **Explicit task instructions** define the assigned work and scope.
+2. **Applicable requirements** define expected functionality and constraints.
+3. **Execution plans** define team ownership and coordination.
+4. **Technical documentation** (`docs/`) defines established implementation conventions.
+5. **Application-specific instructions** (`frontend-react/AGENTS.md`) supplement repository-wide rules.
+6. **Existing implementation** provides the factual basis for current technical behavior.
 
-- Follow the feature-based structure in the brief: `auth`, `end-user`, `zone` and `enterprise`, with components, pages, services and types. Keep genuinely reusable code shared.
-- Centralize routes in `src/app/routes.tsx` using `createBrowserRouter`, `RouterProvider`, nested layouts, lazy-loaded pages and an error element.
-- Use one shared `AppLayout` with role-configured navigation, a persistent theme switch and the shared Profile and Settings page.
-- Use the shared Axios instance in `src/services/http.ts` and typed feature service functions. No Axios calls inside JSX. Type data shapes and props; avoid `any`.
-- Reuse the existing dependencies and conventions. Add only dependencies necessary for the assigned task. Avoid unrelated refactors and speculative abstractions.
-- Whenever a shared component is created or its public API or behavior is modified, update `docs/COMPONENTS.md` as part of the same task. Document its purpose, import path, props, types, usage patterns, relevant behavior and integration constraints. Keep the documentation concise and consistent with the actual implementation.
+If instructions, requirements, documentation, or implementation materially conflict, report the inconsistency and ask for clarification rather than silently changing requirements or expanding scope.
 
-## UI consistency
+## Task scope and parallel development
 
-- Follow the Apple-inspired refinement, precision and restraint described in the design system, without imitating Apple products. All three roles should feel like one product.
-- Preserve the approved visual language in both light and dark modes. Use semantic utilities such as `bg-background`, `bg-card`, `text-foreground`, `border-border` and chart CSS variables. Reuse existing utilities such as `panel`, `num` and `eyebrow`. Do not hardcode theme colors or create separate role palettes.
-- Reuse the shared components required by §3.3 wherever applicable. Inspect their actual APIs. If a required shared component or variant is missing, coordinate with its owner rather than creating a competing implementation.
-- Keep feature-specific composition and responsive arrangements flexible within the design system. Do not add unnecessary metrics, actions or decorative UI.
-- Ensure applicable loading, empty and error states, form validation, keyboard focus and responsive behavior. Coordinate global token or shared component changes with teammates.
+- Work strictly within your assigned task, application boundary, branch, and ownership.
+- Inspect the current Git branch and working tree before making changes; preserve existing user and developer work.
+- Avoid unrelated refactoring, formatting changes, dependency upgrades, or speculative abstractions.
+- Reuse established components, utilities, contracts, and patterns; introduce new dependencies only when justified.
+- Coordinate changes to shared database schemas, API contracts, DTOs, reusable components, and cross-application interfaces.
+- Identify dependencies on another teammate's assigned work rather than taking it over silently.
+- Preserve existing functionality and compatibility unless changes are explicitly required.
 
-## Data consistency
+## Git, database, and security safeguards
 
-- Use one coordinated JSON Server dataset and shared types. Follow §4 for collections, minimum data quantities and the data generation script.
-- Respect role-specific data scope: End-user sees own data, Zone Admin sees its zone, Enterprise sees all zones. This is data selection, not authorization.
-- Each meter belongs to exactly one customer and one zone; customers may own multiple meters. Keep IDs, relationships, statuses and displayed totals consistent across roles.
-- Use the installed JSON Server version's filtering, sorting and pagination options. Do not fetch all records merely to filter them in the browser.
-- Coordinate changes to shared data contracts and services; do not create independent per-role datasets.
+- Do not commit, push, merge, or switch branches automatically unless explicitly instructed.
+- Do not perform destructive Git operations or destructive database operations (dropping/resetting databases or rewriting shared migration history) without explicit approval.
+- Never commit or expose actual credentials, connection strings containing secrets, tokens, or sensitive local configuration in code, logs, reports, or documentation.
+- Do not commit generated build artifacts (`node_modules/`, `dist/`, `bin/`, `obj/`) or temporary files.
+- Do not modify historical reference materials (`references/`, `backend/MDMS.Infrastructure/Database/`) directly.
 
-## Team workflow and execution
+## Documentation and shared context maintenance
 
-- Work within the assigned task and role. Preserve teammates' changes and coordinate modifications to shared code, configuration and data.
-- Follow §5 of the requirements: task branches, no direct work on `main`, small clear commits, pull requests and teammate review.
-- Once sufficient context is available, implement directly. Make low-risk decisions independently; ask only when a material ambiguity or shared dependency blocks progress.
-- Do not expand the task into a repository-wide audit, unrelated cleanup or additional documentation.
+The `docs/` directory is the shared technical knowledge base for all developers and coding agents. Maintaining accurate documentation is part of implementation and the definition of done, not an optional follow-up.
 
-## Completion
+- Read relevant existing documentation before implementing changes.
+- Update affected documentation in the same task whenever documented behavior, contracts, schemas, or conventions change.
+- Create a new focused document under `docs/` only when a distinct technical responsibility or reusable body of knowledge is not adequately covered by existing documents; update the reference index in `AGENTS.md` whenever documentation is created, renamed, moved, or removed.
+- Prefer updating existing documents over creating redundant files; avoid duplicate, speculative, or contradictory content.
+- Keep detailed setup and run instructions in README files, and clearly distinguish implemented functionality from planned functionality and known limitations.
+- Preserve original assignment requirements and historical reference materials.
 
-Verify the changed behavior against the relevant requirements and design system. For UI changes, check both themes and smaller screens where possible. Run applicable existing build, lint, type-check and test commands. Review the diff and remove temporary verification code.
+## Verification and task completion
 
-Fix task-related failures; report unrelated failures rather than expanding scope. Stop once the assigned acceptance criteria and relevant checks are complete.
+Before completing a task:
 
-Report concisely what changed, verification results (passed, failed or not run), and any remaining blockers or shared changes requiring coordination.
+- Review changed files for correctness and unintended scope expansion.
+- Run relevant builds, lint checks, type checks, and runtime/API/migration/seed verification for affected applications.
+- Check compatibility with dependent contracts and confirm no secrets, generated artifacts, or temporary files were introduced.
+- Update relevant documentation as part of task completion.
 
-Ensure `docs/COMPONENTS.md` is updated for any new or modified shared component contracts before completing the task.
+Report only directly observed results and distinguish newly introduced issues from pre-existing failures. Completion reports should concisely cover:
+
+- Implemented changes and significant decisions.
+- Verification commands executed and actual results.
+- Relevant schema, contract, or architectural changes.
+- Documentation created or updated.
+- Known limitations, assumptions, blockers, and out-of-scope follow-up work.
