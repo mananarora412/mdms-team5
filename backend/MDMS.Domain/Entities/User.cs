@@ -26,7 +26,11 @@ public partial class User
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
-    public virtual Zone Zone { get; set; } = null!;
+    public virtual UserNotificationPreference? NotificationPreference { get; set; }
+
+    public virtual ICollection<UserStatusHistory> StatusHistories { get; set; } = new List<UserStatusHistory>();
+
+    public virtual Zone? Zone { get; set; }
 
     public virtual ICollection<Zone> Zones { get; set; } = new List<Zone>();
 }

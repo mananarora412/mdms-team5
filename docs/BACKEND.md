@@ -7,7 +7,7 @@ Authoritative technical reference for the shared MDMS backend following Tasks 1�
 - **Framework:** ASP.NET Core Web API targeting `.NET 10` (`net10.0`).
 - **ORM & Database:** Entity Framework Core `10.0.0` with PostgreSQL via `Npgsql.EntityFrameworkCore.PostgreSQL` `10.0.0` (verified against PostgreSQL `18.7`).
 - **OpenAPI:** `Microsoft.AspNetCore.OpenApi` `10.0.14` mapped in Development at `/openapi/v1.json`.
-- **Current status:** Provides read-only HTTP `GET` endpoints backed by PostgreSQL for 11 core entities.
+- **Current status:** Provides read-only HTTP `GET` endpoints backed by PostgreSQL for 11 core entities (with 13 domain entities in the schema).
 - **Frontend relationship:** `frontend-razor/MDMS.Web` consumes this API via typed `HttpClient` services (`ApiSettings:BaseUrl`); `frontend-react/` continues using JSON Server until React Phase 2.
 
 ## 2. Layered architecture and dependency boundaries
@@ -34,19 +34,19 @@ backend/
   - Unhandled exceptions are caught by `ExceptionHandlingMiddleware` (`MDMS.API/Middleware/ExceptionHandlingMiddleware.cs`), logged, and returned as `500` JSON `{ "message": "An unexpected error occurred while processing the request." }`.
 - **Contract stability:** Preserve existing routes and DTO shapes unless coordinated with frontend consumers.
 - **Route inventory:** Maintained in [backend/README.md](../backend/README.md#existing-read-api-coverage).
-- **Pending conventions:** Pagination, filtering, sorting, dashboard, analytics, and report contracts are not yet established and will be defined during subsequent Phase 1 API tasks.
+- **Shared Phase 1 API conventions & pagination:** Refer to [docs/API_CONVENTIONS.md](./API_CONVENTIONS.md) for `/paged` routes, `PagedResult<T>`, `PagedQuery`, `ToPagedResultAsync`, filtering/sorting, IST (`Asia/Kolkata`) reporting boundaries, chart granularity, validation errors, and dashboard/analytics contracts.
 
 ## 4. PostgreSQL and EF Core conventions
 
 - **Provider & DI:** Configured in `MDMS.Infrastructure/DependencyInjection.cs` (`AddInfrastructure`) using `options.UseNpgsql(connectionString)`.
-- **DbContext & Migrations:** `MdmsDbContext` lives in `MDMS.Infrastructure/Persistence/MdmsDbContext.cs`. EF Core migrations in `MDMS.Infrastructure/Migrations/` (`20261202074503_InitialCreate`) are the authoritative schema mechanism.
+- **DbContext & Migrations:** `MdmsDbContext` lives in `MDMS.Infrastructure/Persistence/MdmsDbContext.cs`. EF Core migrations in `MDMS.Infrastructure/Migrations/` (`20261202074503_InitialCreate`, `20261202093442_CompletePhase1Schema`) are the authoritative schema mechanism.
 - **Type & default mappings:**
   - `DateTime` / `DateTime?` properties map to `timestamp with time zone` (`timestamptz`) and **must use `DateTimeKind.Utc`** (e.g., `DateTime.UtcNow`) when written by C# code.
   - Server-side timestamp defaults use `HasDefaultValueSql("CURRENT_TIMESTAMP")`.
   - `DateOnly` / `DateOnly?` properties map to PostgreSQL `date`.
   - Monetary and reading values use `decimal(12, 2)` (`numeric(12,2)`).
   - Integer/bigint primary keys use `NpgsqlValueGenerationStrategy.IdentityByDefaultColumn`.
-  - Domain `CHECK` constraints (`Zones`, `Users`, `Meters`, `Bills`, `Alerts`) are defined via `ToTable(..., t => t.HasCheckConstraint(...))`.
+  - Domain `CHECK` constraints (`Zones`, `Users`, `UserStatusHistories`, `Meters`, `Bills`, `Alerts`) are defined via `ToTable(..., t => t.HasCheckConstraint(...))`.
 
 ### Migration safeguards
 
@@ -81,9 +81,8 @@ backend/
 - **Execution:** Invoked explicitly via `dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed` (handled in `Program.cs` before `app.Run()`).
 - **Environment guard:** Refuses to run when `app.Environment.IsProduction()`. Seeding never runs automatically on normal API startup.
 - **Transaction & ordering:** Executes inside a single database transaction, inserting entities in dependency order (`Zones` → `Users` → `Zones.AdminUserId` → `Meters` → `Bills` → `BillDays` → `MeterReadings` & `Alerts` & `Notifications` & `AuditLogs` & `ZoneSettings` & `EnterpriseSettings`).
-- **Baseline coverage:** 4 zones, 1 enterprise admin, 4 zone admins, 48 consumers, 60 meters, 576 bills, 17,520 bill days, 24 hourly meter readings (for 1 sample meter), 24 alerts, 20 notifications, 40 audit logs, 4 zone settings, and 1 enterprise setting.
-- **Repeat-execution guard:** Currently checks `Users.AnyAsync(u => u.Email.StartsWith("mdms.demo.") && u.Email.EndsWith("@example.com"))` and exits with `false` (no rows inserted) if any demo user exists.
-  - *Implication for future seed expansion:* Subsequent tasks expanding seed data (e.g., adding readings across more meters/periods) must account for previously seeded databases by checking/upserting missing datasets idempotently rather than relying solely on the demo-user existence check or destructively resetting the database.
+- **Coverage:** 4 zones, 1 enterprise admin, 4 zone admins, 48 consumers, 60 meters, 576 bills, 17,520 bill days, 25,536+ meter readings (393-day coverage across 60 meters plus 7-day hourly telemetry on 12 demo meters), 24 alerts, 20–24 notifications, 40 audit logs, 4 zone settings, 1 enterprise setting, 53 user notification preferences, and 61 user status history intervals.
+- **Repeat-execution & validation:** `--seed` is idempotent (backfills missing datasets without overwriting existing rows, and inserts 0 rows when already complete). Use `--verify-seed` (`MdmsSeedValidator.ValidateAsync`) to verify counts, relationships, and bill-day reconciliation. See [backend/README.md](../backend/README.md) for the safe local reset procedure.
 
 ## 8. Historical database reference materials
 
@@ -92,9 +91,8 @@ backend/
 
 ## 9. Current implementation status and known limitations
 
-- **Implemented & verified (Tasks 1–3):** Layered `.NET 10` solution, PostgreSQL/Npgsql integration, `InitialCreate` migration, idempotent baseline `MdmsDbSeeder`, OpenAPI endpoint, and 32 read-only `GET` endpoints across 11 controllers.
-- **Known schema & seed gaps:** Missing notification preferences, meter reading notes/source, historical user status records for the year selector, and full multi-meter/multi-month `MeterReadings` coverage.
-- **Known API gaps:** Filtered/paged core endpoints, dashboard summaries, analytics/chart series, and report endpoints are not yet implemented.
+- **Implemented & verified:** Layered `.NET 10` solution, PostgreSQL/Npgsql integration, `InitialCreate` and `CompletePhase1Schema` migrations (including `UserNotificationPreferences`, `UserStatusHistories`, and `MeterReadings.Source`/`Notes`), idempotent baseline `MdmsDbSeeder`, OpenAPI endpoint, and 32 read-only `GET` endpoints across 11 controllers.
+- **Known seed & API gaps:** Seed coverage for `UserNotificationPreferences`, `UserStatusHistories`, reading `Notes`/`Source`, and full multi-meter/multi-month `MeterReadings` history is pending seed-data expansion. Filtered/paged core endpoints, dashboard summaries, analytics/chart series, and report endpoints (including DTOs/endpoints for the newly added schema fields/tables) are tracked in subsequent Phase 1 API tasks.
 - **Future-phase work:** CRUD persistence, real authentication/authorization, and billing/live-ingestion workflows remain out of scope for Phase 1. See `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` and `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` for task ownership and scope.
 
 ## 10. Backend verification expectations

@@ -28,6 +28,10 @@ public partial class MdmsDbContext : DbContext
 
     public virtual DbSet<User> Users { get; set; }
 
+    public virtual DbSet<UserNotificationPreference> UserNotificationPreferences { get; set; }
+
+    public virtual DbSet<UserStatusHistory> UserStatusHistories { get; set; }
+
     public virtual DbSet<Zone> Zones { get; set; }
 
     public virtual DbSet<ZoneSetting> ZoneSettings { get; set; }
@@ -175,7 +179,12 @@ public partial class MdmsDbContext : DbContext
             entity.HasIndex(e => new { e.MeterId, e.ReadingTime }, "UQ_MeterReadings_Time").IsUnique();
 
             entity.Property(e => e.Consumption).HasColumnType("decimal(12, 2)");
+            entity.Property(e => e.Notes).HasMaxLength(300);
             entity.Property(e => e.ReadingValue).HasColumnType("decimal(12, 2)");
+            entity.Property(e => e.Source)
+                .HasMaxLength(50)
+                .IsUnicode(false)
+                .HasDefaultValue("SmartMeter");
 
             entity.HasOne(d => d.Meter).WithMany(p => p.MeterReadings)
                 .HasForeignKey(d => d.MeterId)
@@ -231,6 +240,47 @@ public partial class MdmsDbContext : DbContext
                 .HasForeignKey(d => d.ZoneId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Users_Zones");
+        });
+
+        modelBuilder.Entity<UserNotificationPreference>(entity =>
+        {
+            entity.HasKey(e => e.PreferenceId).HasName("PK_UserNotificationPreferences");
+
+            entity.HasIndex(e => e.UserId, "UQ_UserNotificationPreferences_UserId").IsUnique();
+
+            entity.Property(e => e.EmailNotifications).HasDefaultValue(true);
+            entity.Property(e => e.Smsnotifications)
+                .HasDefaultValue(false)
+                .HasColumnName("SMSNotifications");
+            entity.Property(e => e.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasOne(d => d.User).WithOne(p => p.NotificationPreference)
+                .HasForeignKey<UserNotificationPreference>(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserNotificationPreferences_Users");
+        });
+
+        modelBuilder.Entity<UserStatusHistory>(entity =>
+        {
+            entity.ToTable("UserStatusHistories", t =>
+            {
+                t.HasCheckConstraint("CK_UserStatusHistories_Status", "\"Status\" IN ('Active', 'Deactivated', 'Pending')");
+            });
+
+            entity.HasKey(e => e.HistoryId).HasName("PK_UserStatusHistories");
+
+            entity.HasIndex(e => new { e.UserId, e.EffectiveFrom }, "IX_UserStatusHistories_UserId_EffectiveFrom");
+            entity.HasIndex(e => new { e.EffectiveFrom, e.EffectiveTo }, "IX_UserStatusHistories_EffectiveRange");
+
+            entity.Property(e => e.Notes).HasMaxLength(300);
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+
+            entity.HasOne(d => d.User).WithMany(p => p.StatusHistories)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserStatusHistories_Users");
         });
 
         modelBuilder.Entity<Zone>(entity =>

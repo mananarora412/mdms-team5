@@ -12,5 +12,9 @@ public partial class MeterReading
 
     public decimal? Consumption { get; set; }
 
+    public string? Source { get; set; }
+
+    public string? Notes { get; set; }
+
     public virtual Meter Meter { get; set; } = null!;
 }
