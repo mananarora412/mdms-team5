@@ -1,50 +1,94 @@
 # AGENTS.md — MDMS Monorepo
 
-## Project and scope
+## Project overview and application boundaries
 
-MDMS (Meter Data Management System) is a monorepo containing three independently runnable applications for three roles: End-user, Zone Admin, and Enterprise. The application name is undecided; use `MDMS` throughout.
+MDMS (Meter Data Management System) is a monorepo for three roles: **End-user**, **Zone Admin**, and **Enterprise**. Use `MDMS` throughout as the application name.
 
 ```text
 MDMS/
-├── backend/          # Shared ASP.NET Core Web API backend (MDMS.Domain, MDMS.Application, MDMS.Infrastructure, MDMS.API)
+├── backend/          # Shared ASP.NET Core Web API (MDMS.Domain, MDMS.Application, MDMS.Infrastructure, MDMS.API)
 ├── frontend-react/   # Existing Vite + React + TypeScript frontend (JSON Server for Phase 1)
-├── frontend-razor/   # ASP.NET Core MVC + Razor Views frontend (consumes shared backend via typed HttpClient)
-├── docs/             # Shared requirements, design system, data model and execution plans
-└── references/       # Reference materials and existing backend source (do not modify directly)
+├── frontend-razor/   # Scaffolded ASP.NET Core MVC + Razor Views frontend (MDMS.Web)
+├── docs/             # Shared technical documentation, requirements, design system, data model, execution plans
+└── references/       # Historical UI/component reference materials (read-only)
 ```
 
-## Required context
+- **`backend/`** (`http://localhost:5175` / `https://localhost:7218`): Shared ASP.NET Core Web API using PostgreSQL, Npgsql, and EF Core. Currently provides read-only GET endpoints over the baseline schema and seed data.
+- **`frontend-razor/`** (`http://localhost:5180` / `https://localhost:7180`): ASP.NET Core MVC + Razor Views (currently at the foundation/scaffolding stage). Must have no direct database dependency; consumes the shared backend exclusively through typed `HttpClient` services configured via `ApiSettings:BaseUrl`.
+- **`frontend-react/`** (`http://localhost:5173`) + **JSON Server** (`http://localhost:3000`): Continues using JSON Server (`db.json`) for read-only data until its Phase 2 API migration is explicitly undertaken.
+- **Phase 1 scope**: Business workflows remain read-only. Do not implement Phase 2 CRUD persistence, real authentication/authorization, or React Phase 2 API migration during Phase 1 tasks.
 
-| Reference (repository-relative)                                | Use                                                                 |
-|----------------------------------------------------------------|---------------------------------------------------------------------|
-| `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` | .NET Phase 1 functional requirements, architecture and UI rules.    |
-| `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` | Team ownership, task ordering and monorepo coordination rules.    |
-| `docs/requirements/react/PHASE_1_REQUIREMENTS.md`              | React Phase 1 functional requirements and conventions.              |
-| `docs/requirements/react/PHASE_2_REQUIREMENTS.md`              | React Phase 2 requirements (do not implement during Phase 1 tasks). |
-| `docs/DESIGN_SYSTEM.md`                                        | Visual direction, UI conventions, responsiveness and accessibility. |
-| `docs/COMPONENTS.md`                                           | Shared React component contracts and integration guidelines.        |
-| `docs/DATA_MODEL.md`                                           | Shared domain entities and relationships.                           |
-| `frontend-react/AGENTS.md`                                     | React-specific implementation, UI, and data conventions.            |
+## Context routing and reference documents
 
-Note: The team uses **PostgreSQL** (with Npgsql and EF Core) and a **monorepo** structure, aligning with the .NET Phase 1 brief while preserving the monorepo folder layout.
+Read only the documents and sections relevant to your assigned task. Use existing documentation before performing broad codebase exploration, and inspect actual implementation when documentation is insufficient or inconsistent.
 
-## Application boundaries and ports
+| Document | Purpose |
+|---|---|
+| `docs/BACKEND.md` | Backend architecture, PostgreSQL/EF Core conventions, owner-zone constraint, seeding, and verification |
+| `docs/DATA_MODEL.md` | Domain entities, relationships, enums, demo identities, and React Phase 1 seed contract |
+| `docs/DESIGN_SYSTEM.md` | Visual direction, styling, responsiveness, and UI conventions |
+| `docs/COMPONENTS.md` | Shared reusable React component contracts and usage guidance |
+| `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` | .NET Phase 1 functional requirements and architectural rules |
+| `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` | .NET Phase 1 team ownership, task ordering, and coordination |
+| `docs/requirements/react/PHASE_1_REQUIREMENTS.md` | React Phase 1 functional requirements and conventions |
+| `docs/requirements/react/PHASE_2_REQUIREMENTS.md` | React Phase 2 requirements (do not implement during Phase 1) |
+| `frontend-react/AGENTS.md` | React-specific implementation, UI, and data conventions |
+| `README.md` | Monorepo setup, PostgreSQL initialization, and application run commands |
+| `backend/README.md` | Backend setup, connection configuration, migrations, seeding, and read route inventory |
 
-- **`frontend-react/`** (`http://localhost:5173`) + **JSON Server** (`http://localhost:3000`): Continue using JSON Server for read-only data until React Phase 2. Follow `frontend-react/AGENTS.md` for all React work.
-- **`frontend-razor/`** (`http://localhost:5180` HTTP / `https://localhost:7180` HTTPS): ASP.NET Core MVC + Razor Views. Must have no direct database dependency; reads business data through typed `HttpClient` services configured via `ApiSettings:BaseUrl` (`http://localhost:5175` by default).
-- **`backend/`** (`http://localhost:5175` HTTP / `https://localhost:7218` HTTPS): Shared ASP.NET Core Web API with layered architecture (`MDMS.Domain`, `MDMS.Application`, `MDMS.Infrastructure`, `MDMS.API`) using EF Core and **PostgreSQL** (`Npgsql.EntityFrameworkCore.PostgreSQL`). Keep `references/existing-backend/` and `backend/MDMS.Infrastructure/Database/` SQL Server scripts untouched as reference sources. See `backend/README.md` for API coverage, migrations, seeding, and configuration.
+## Instruction hierarchy
 
-## PostgreSQL & Phase 1 conventions
+1. **Explicit task instructions** define the assigned work and scope.
+2. **Applicable requirements** define expected functionality and constraints.
+3. **Execution plans** define team ownership and coordination.
+4. **Technical documentation** (`docs/`) defines established implementation conventions.
+5. **Application-specific instructions** (`frontend-react/AGENTS.md`) supplement repository-wide rules.
+6. **Existing implementation** provides the factual basis for current technical behavior.
 
-- EF Core migrations in `backend/MDMS.Infrastructure/Migrations/` are the authoritative schema mechanism.
-- Use `DateTime` with `DateTimeKind.Utc` for `timestamp with time zone` (`timestamptz`) columns and `DateOnly` for `date` columns.
-- Configure `ConnectionStrings:DefaultConnection` via .NET User Secrets locally or `ConnectionStrings__DefaultConnection` in deployment environments (including `SslMode=Require` for managed cloud PostgreSQL). Never commit credentials.
-- Development seed data (`MdmsDbSeeder`) is invoked explicitly via `dotnet run --project backend/MDMS.API -- --seed` (non-Production only) and must not run automatically in Production.
-- Phase 1 remains read-only for UI/API business workflows; do not implement Phase 2 CRUD, real authentication, or React Phase 2 API migration during Phase 1 tasks.
+If instructions, requirements, documentation, or implementation materially conflict, report the inconsistency and ask for clarification rather than silently changing requirements or expanding scope.
 
-## Engineering and workflow conventions
+## Task scope and parallel development
 
-- Work within the assigned task, application boundary, and branch. Avoid unrelated cross-app refactors.
-- Keep secrets, connection strings, and local overrides out of source control.
-- Do not commit generated artifacts (`node_modules/`, `dist/`, `bin/`, `obj/`).
-- Verify builds, lint/type checks, and startup commands for any application you modify before completing a task.
+- Work strictly within your assigned task, application boundary, branch, and ownership.
+- Inspect the current Git branch and working tree before making changes; preserve existing user and developer work.
+- Avoid unrelated refactoring, formatting changes, dependency upgrades, or speculative abstractions.
+- Reuse established components, utilities, contracts, and patterns; introduce new dependencies only when justified.
+- Coordinate changes to shared database schemas, API contracts, DTOs, reusable components, and cross-application interfaces.
+- Identify dependencies on another teammate's assigned work rather than taking it over silently.
+- Preserve existing functionality and compatibility unless changes are explicitly required.
+
+## Git, database, and security safeguards
+
+- Do not commit, push, merge, or switch branches automatically unless explicitly instructed.
+- Do not perform destructive Git operations or destructive database operations (dropping/resetting databases or rewriting shared migration history) without explicit approval.
+- Never commit or expose actual credentials, connection strings containing secrets, tokens, or sensitive local configuration in code, logs, reports, or documentation.
+- Do not commit generated build artifacts (`node_modules/`, `dist/`, `bin/`, `obj/`) or temporary files.
+- Do not modify historical reference materials (`references/`, `backend/MDMS.Infrastructure/Database/`) directly.
+
+## Documentation and shared context maintenance
+
+The `docs/` directory is the shared technical knowledge base for all developers and coding agents. Maintaining accurate documentation is part of implementation and the definition of done, not an optional follow-up.
+
+- Read relevant existing documentation before implementing changes.
+- Update affected documentation in the same task whenever documented behavior, contracts, schemas, or conventions change.
+- Create a new focused document under `docs/` only when a distinct technical responsibility or reusable body of knowledge is not adequately covered by existing documents; update the reference index in `AGENTS.md` whenever documentation is created, renamed, moved, or removed.
+- Prefer updating existing documents over creating redundant files; avoid duplicate, speculative, or contradictory content.
+- Keep detailed setup and run instructions in README files, and clearly distinguish implemented functionality from planned functionality and known limitations.
+- Preserve original assignment requirements and historical reference materials.
+
+## Verification and task completion
+
+Before completing a task:
+
+- Review changed files for correctness and unintended scope expansion.
+- Run relevant builds, lint checks, type checks, and runtime/API/migration/seed verification for affected applications.
+- Check compatibility with dependent contracts and confirm no secrets, generated artifacts, or temporary files were introduced.
+- Update relevant documentation as part of task completion.
+
+Report only directly observed results and distinguish newly introduced issues from pre-existing failures. Completion reports should concisely cover:
+
+- Implemented changes and significant decisions.
+- Verification commands executed and actual results.
+- Relevant schema, contract, or architectural changes.
+- Documentation created or updated.
+- Known limitations, assumptions, blockers, and out-of-scope follow-up work.

@@ -1,0 +1,110 @@
+# MDMS Backend Technical Reference
+
+Authoritative technical reference for the shared MDMS backend following Tasks 1–3. For setup commands, connection-string examples, and the full route inventory, see [backend/README.md](../backend/README.md).
+
+## 1. Overview and technology stack
+
+- **Framework:** ASP.NET Core Web API targeting `.NET 10` (`net10.0`).
+- **ORM & Database:** Entity Framework Core `10.0.0` with PostgreSQL via `Npgsql.EntityFrameworkCore.PostgreSQL` `10.0.0` (verified against PostgreSQL `18.7`).
+- **OpenAPI:** `Microsoft.AspNetCore.OpenApi` `10.0.14` mapped in Development at `/openapi/v1.json`.
+- **Current status:** Provides read-only HTTP `GET` endpoints backed by PostgreSQL for 11 core entities.
+- **Frontend relationship:** `frontend-razor/MDMS.Web` consumes this API via typed `HttpClient` services (`ApiSettings:BaseUrl`); `frontend-react/` continues using JSON Server until React Phase 2.
+
+## 2. Layered architecture and dependency boundaries
+
+```text
+backend/
+├── MDMS.Domain/          # Entities and core domain structures (no project/NuGet dependencies)
+├── MDMS.Application/     # Read DTOs and service interfaces (references MDMS.Domain)
+├── MDMS.Infrastructure/  # MdmsDbContext, Npgsql DI, Migrations/, MdmsDbSeeder, ReadServices (references Domain & Application)
+└── MDMS.API/             # Thin REST controllers, ExceptionHandlingMiddleware, Program.cs, OpenAPI (references Application & Infrastructure)
+```
+
+- **Dependency direction:** Dependencies point inward (`MDMS.API` → `MDMS.Application` & `MDMS.Infrastructure` → `MDMS.Domain`).
+- **Controllers:** Must remain thin and depend only on `MDMS.Application.Interfaces` (`I*ReadService`). Never reference `MdmsDbContext` or EF Core in `MDMS.API` controllers.
+- **Infrastructure isolation:** Database-provider-specific configuration (`UseNpgsql`), EF Core mappings, migrations, and query implementations reside in `MDMS.Infrastructure`.
+- **Async operations:** All EF Core queries and controller actions are asynchronous (`async`/`await` with `CancellationToken`) and use `.AsNoTracking()` for read queries.
+
+## 3. Existing API implementation conventions
+
+- **Controllers:** Attribute-routed `[Route("api/[controller]")]`, `[ApiController]` classes in `MDMS.API/Controllers/` injecting a single `I*ReadService` via primary constructor.
+- **DTOs & Interfaces:** Immutable positional `record` DTOs in `MDMS.Application/DTOs/ReadDtos.cs` and interfaces in `MDMS.Application/Interfaces/`.
+- **Error handling:**
+  - Single-item `GET` endpoints return `404 NotFound(new { message = "<Entity> not found" })` when no record matches.
+  - Unhandled exceptions are caught by `ExceptionHandlingMiddleware` (`MDMS.API/Middleware/ExceptionHandlingMiddleware.cs`), logged, and returned as `500` JSON `{ "message": "An unexpected error occurred while processing the request." }`.
+- **Contract stability:** Preserve existing routes and DTO shapes unless coordinated with frontend consumers.
+- **Route inventory:** Maintained in [backend/README.md](../backend/README.md#existing-read-api-coverage).
+- **Pending conventions:** Pagination, filtering, sorting, dashboard, analytics, and report contracts are not yet established and will be defined during subsequent Phase 1 API tasks.
+
+## 4. PostgreSQL and EF Core conventions
+
+- **Provider & DI:** Configured in `MDMS.Infrastructure/DependencyInjection.cs` (`AddInfrastructure`) using `options.UseNpgsql(connectionString)`.
+- **DbContext & Migrations:** `MdmsDbContext` lives in `MDMS.Infrastructure/Persistence/MdmsDbContext.cs`. EF Core migrations in `MDMS.Infrastructure/Migrations/` (`20261202074503_InitialCreate`) are the authoritative schema mechanism.
+- **Type & default mappings:**
+  - `DateTime` / `DateTime?` properties map to `timestamp with time zone` (`timestamptz`) and **must use `DateTimeKind.Utc`** (e.g., `DateTime.UtcNow`) when written by C# code.
+  - Server-side timestamp defaults use `HasDefaultValueSql("CURRENT_TIMESTAMP")`.
+  - `DateOnly` / `DateOnly?` properties map to PostgreSQL `date`.
+  - Monetary and reading values use `decimal(12, 2)` (`numeric(12,2)`).
+  - Integer/bigint primary keys use `NpgsqlValueGenerationStrategy.IdentityByDefaultColumn`.
+  - Domain `CHECK` constraints (`Zones`, `Users`, `Meters`, `Bills`, `Alerts`) are defined via `ToTable(..., t => t.HasCheckConstraint(...))`.
+
+### Migration safeguards
+
+- Coordinate schema changes with the designated migration owner.
+- Inspect existing migrations and `MdmsDbContextModelSnapshot.cs` before generating new migrations, and review generated `Up`/`Down` operations before applying.
+- Preserve existing primary keys, foreign keys, unique constraints, check constraints, and indexes.
+- Do not introduce competing schema initialization mechanisms or rewrite shared migration history without approval.
+- Do not perform destructive database operations without explicit approval.
+
+## 5. Existing owner-zone integrity constraint
+
+`MDMS_DB` enforces that every meter's `OwnerUserId` and `ZoneId` match a valid `(UserId, ZoneId)` pair in `Users`, while allowing `EnterpriseAdmin` users to have `Users.ZoneId = NULL`.
+
+- **Why the workaround exists:** In EF Core, configuring `HasPrincipalKey(p => new { p.UserId, p.ZoneId })` on `Meter.User` forces `User.ZoneId` to be non-nullable (`nullable: false`) in EF Core's model metadata, which breaks inserting `EnterpriseAdmin` users with `ZoneId = null`.
+- **Current implementation:**
+  - In `MdmsDbContext.cs`, `Meter.User` uses `.HasForeignKey(d => d.OwnerUserId)` (`FK_Meters_Users`) so `User.ZoneId` remains `int?` (`nullable: true`) in EF Core and `MdmsDbContextModelSnapshot.cs`.
+  - In `20261202074503_InitialCreate.cs`, `migrationBuilder.Sql(...)` adds `UQ_Users_UserId_ZoneId_Key` (`UNIQUE ("UserId", "ZoneId")`) on `Users` and `FK_Meters_OwnerZone` (`FOREIGN KEY ("OwnerUserId", "ZoneId") REFERENCES "Users" ("UserId", "ZoneId")`) on `Meters`.
+- **Rules for future changes:**
+  - Because `FK_Meters_OwnerZone` and `UQ_Users_UserId_ZoneId_Key` are applied via raw SQL in the migration rather than the EF Core model, future agents modifying `User` or `Meter` mappings must inspect both `MdmsDbContext.cs` and the database constraints.
+  - **Never** make `Users.ZoneId` non-nullable, and preserve `FK_Meters_OwnerZone` across any future table/FK migrations.
+
+## 6. Database configuration and security
+
+- **Configuration key:** `ConnectionStrings:DefaultConnection` (placeholder empty string in `appsettings.json`).
+- **Validation:** `AddInfrastructure` throws `InvalidOperationException` on startup if `ConnectionStrings:DefaultConnection` is missing or whitespace, without exposing secret values.
+- **Local & deployment portability:** Local development uses .NET User Secrets (`UserSecretsId` in `MDMS.API.csproj`); deployment environments use `ConnectionStrings__DefaultConnection` (supporting standard Npgsql parameters such as `SslMode=Require` for managed PostgreSQL services).
+- **Security rules:** Never hardcode, log, commit, or document actual credentials or connection strings. Avoid assuming `localhost` or requiring PostgreSQL superuser privileges at runtime. Managed cloud PostgreSQL (e.g., Neon) compatibility is a design consideration; cloud deployment is not yet implemented.
+
+## 7. Development seed mechanism
+
+- **Implementation:** `MdmsDbSeeder.SeedAsync(MdmsDbContext, CancellationToken)` in `MDMS.Infrastructure/Persistence/MdmsDbSeeder.cs`.
+- **Execution:** Invoked explicitly via `dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed` (handled in `Program.cs` before `app.Run()`).
+- **Environment guard:** Refuses to run when `app.Environment.IsProduction()`. Seeding never runs automatically on normal API startup.
+- **Transaction & ordering:** Executes inside a single database transaction, inserting entities in dependency order (`Zones` → `Users` → `Zones.AdminUserId` → `Meters` → `Bills` → `BillDays` → `MeterReadings` & `Alerts` & `Notifications` & `AuditLogs` & `ZoneSettings` & `EnterpriseSettings`).
+- **Baseline coverage:** 4 zones, 1 enterprise admin, 4 zone admins, 48 consumers, 60 meters, 576 bills, 17,520 bill days, 24 hourly meter readings (for 1 sample meter), 24 alerts, 20 notifications, 40 audit logs, 4 zone settings, and 1 enterprise setting.
+- **Repeat-execution guard:** Currently checks `Users.AnyAsync(u => u.Email.StartsWith("mdms.demo.") && u.Email.EndsWith("@example.com"))` and exits with `false` (no rows inserted) if any demo user exists.
+  - *Implication for future seed expansion:* Subsequent tasks expanding seed data (e.g., adding readings across more meters/periods) must account for previously seeded databases by checking/upserting missing datasets idempotently rather than relying solely on the demo-user existence check or destructively resetting the database.
+
+## 8. Historical database reference materials
+
+- `backend/MDMS.Infrastructure/Database/` preserves the original SQL Server schema (`MDMS_DB.sql`), seed script (`seed_data.sql`), and setup note (`README.md`) strictly for historical reference.
+- Do not modify these files directly or execute them against PostgreSQL as an active initialization mechanism. EF Core migrations and `MdmsDbSeeder` are the sole active mechanisms.
+
+## 9. Current implementation status and known limitations
+
+- **Implemented & verified (Tasks 1–3):** Layered `.NET 10` solution, PostgreSQL/Npgsql integration, `InitialCreate` migration, idempotent baseline `MdmsDbSeeder`, OpenAPI endpoint, and 32 read-only `GET` endpoints across 11 controllers.
+- **Known schema & seed gaps:** Missing notification preferences, meter reading notes/source, historical user status records for the year selector, and full multi-meter/multi-month `MeterReadings` coverage.
+- **Known API gaps:** Filtered/paged core endpoints, dashboard summaries, analytics/chart series, and report endpoints are not yet implemented.
+- **Future-phase work:** CRUD persistence, real authentication/authorization, and billing/live-ingestion workflows remain out of scope for Phase 1. See `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` and `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` for task ownership and scope.
+
+## 10. Backend verification expectations
+
+For backend or database changes, verify:
+
+1. Clean build of `backend/MDMS.API/MDMS.API.csproj` (preserving inward project references).
+2. Database connectivity via `ConnectionStrings:DefaultConnection`.
+3. EF Core migration application (`dotnet ef database update`) and model snapshot consistency.
+4. Explicit `--seed` execution and idempotency on repeat runs, plus expected row counts and constraint integrity.
+5. Runtime `GET` endpoint checks against live PostgreSQL data, `404` handling, DTO contract compatibility, and `/openapi/v1.json` accessibility.
+
+Refer to [backend/README.md](../backend/README.md) for exact CLI commands.

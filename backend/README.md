@@ -2,6 +2,8 @@
 
 Shared ASP.NET Core Web API backend for MDMS using EF Core and **PostgreSQL (Npgsql)**.
 
+For detailed backend architecture, PostgreSQL/EF Core conventions, owner-zone integrity rules, and verification expectations, see [docs/BACKEND.md](../docs/BACKEND.md).
+
 ## Layered Architecture
 
 ```text
@@ -62,7 +64,7 @@ dotnet run --launch-profile http
 
 ## Existing Read API Coverage
 
-Preserved from `references/existing-backend/MDMS.Api/`:
+Implemented read-only GET endpoints:
 
 - `GET /api/alerts`, `GET /api/alerts/{id}`, `GET /api/alerts/zone/{zoneId}`
 - `GET /api/auditlogs`, `GET /api/auditlogs/{id}`, `GET /api/auditlogs/user/{userId}`
