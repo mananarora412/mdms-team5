@@ -83,4 +83,67 @@ public interface IMdmsApiClient
     Task<ApiReadResult<EnterpriseSettingApiResponse>> GetEnterpriseSettingAsync(
         int settingId,
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<ZoneListItemApiResponse>>> GetZonesPagedAsync(
+        ZonePagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ZoneDetailApiResponse>> GetZoneDetailsAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<UserListItemApiResponse>>> GetUsersPagedAsync(
+        UserPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<UserDetailApiResponse>> GetUserDetailsAsync(
+        int userId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<MeterListItemApiResponse>>> GetMetersPagedAsync(
+        MeterPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<MeterDetailApiResponse>> GetMeterDetailsAsync(
+        int meterId,
+        int? zoneId = null,
+        int? userId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<BillListItemApiResponse>>> GetBillsPagedAsync(
+        BillPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<BillDetailApiResponse>> GetBillDetailsAsync(
+        int billId,
+        int? userId = null,
+        int? zoneId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<MeterReadingListItemApiResponse>>> GetMeterReadingsPagedAsync(
+        MeterReadingPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<AlertListItemApiResponse>>> GetAlertsPagedAsync(
+        AlertPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<NotificationListItemApiResponse>>> GetNotificationsPagedAsync(
+        NotificationPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<AuditLogListItemApiResponse>>> GetAuditLogsPagedAsync(
+        AuditLogPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<IReadOnlyList<ZoneSettingDetailApiResponse>>> GetZoneSettingsDetailsAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ZoneSettingDetailApiResponse>> GetZoneSettingDetailsByZoneAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<UserNotificationPreferenceApiResponse>> GetUserNotificationPreferencesAsync(
+        int userId,
+        CancellationToken cancellationToken = default);
 }

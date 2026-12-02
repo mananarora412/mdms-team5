@@ -57,3 +57,64 @@ For DataTable, dictionary keys in every row's `Cells` must match column `Key`. `
 ```
 
 Use the MVC project's Bootstrap classes where useful, while custom styles use the shared copper/mineral semantic CSS variables. Do not add role-specific palettes. Check both themes, keyboard operation and narrow layouts when composing a page.
+
+## Typed API integration (`IMdmsApiClient`)
+
+`frontend-razor/MDMS.Web` consumes the shared backend exclusively through `IMdmsApiClient` (`Services/ApiClient/IMdmsApiClient.cs` and `Services/ApiClient/MdmsApiClient.cs`), configured via `ApiSettings:BaseUrl`. All methods return `Task<ApiReadResult<T>>` (`IsSuccess`, `Value`, `ErrorMessage`) and accept an optional `CancellationToken`.
+
+### Paginated and detail client methods (M4 Groups 1–3)
+
+| Client method | Backend endpoint | Query / parameters | Response type |
+|---|---|---|---|
+| `GetZonesPagedAsync(query?, ct)` | `GET /api/zones/paged` | `ZonePagedApiQuery` (`Status`, paging/search/sort) | `PagedApiResponse<ZoneListItemApiResponse>` |
+| `GetZoneDetailsAsync(zoneId, ct)` | `GET /api/zones/{id}/details` | `int zoneId` | `ZoneDetailApiResponse` |
+| `GetUsersPagedAsync(query?, ct)` | `GET /api/users/paged` | `UserPagedApiQuery` (`ZoneId`, `Role`, `Status`) | `PagedApiResponse<UserListItemApiResponse>` |
+| `GetUserDetailsAsync(userId, ct)` | `GET /api/users/{id}/details` | `int userId` | `UserDetailApiResponse` |
+| `GetMetersPagedAsync(query?, ct)` | `GET /api/meters/paged` | `MeterPagedApiQuery` (`ZoneId`, `UserId`, `Status`, `TariffCategory`) | `PagedApiResponse<MeterListItemApiResponse>` |
+| `GetMeterDetailsAsync(meterId, zoneId?, userId?, ct)` | `GET /api/meters/{id}/details` | `int meterId`, optional `zoneId`, `userId` | `MeterDetailApiResponse` |
+| `GetBillsPagedAsync(query?, ct)` | `GET /api/bills/paged` | `BillPagedApiQuery` (`UserId`, `ZoneId`, `Status`, `From`, `To`) | `PagedApiResponse<BillListItemApiResponse>` |
+| `GetBillDetailsAsync(billId, userId?, zoneId?, ct)` | `GET /api/bills/{id}/details` | `int billId`, optional `userId`, `zoneId` | `BillDetailApiResponse` |
+| `GetMeterReadingsPagedAsync(query?, ct)` | `GET /api/meterreadings/paged` | `MeterReadingPagedApiQuery` (`MeterId`, `UserId`, `ZoneId`, `Source`, `From`, `To`) | `PagedApiResponse<MeterReadingListItemApiResponse>` |
+| `GetAlertsPagedAsync(query?, ct)` | `GET /api/alerts/paged` | `AlertPagedApiQuery` (`ZoneId`, `MeterId`, `Severity`, `Status`, `From`, `To`) | `PagedApiResponse<AlertListItemApiResponse>` |
+| `GetNotificationsPagedAsync(query?, ct)` | `GET /api/notifications/paged` | `NotificationPagedApiQuery` (`UserId`, `Type`, `IsRead`, `From`, `To`) | `PagedApiResponse<NotificationListItemApiResponse>` |
+| `GetAuditLogsPagedAsync(query?, ct)` | `GET /api/auditlogs/paged` | `AuditLogPagedApiQuery` (`UserId`, `Status`, `Action`, `From`, `To`) | `PagedApiResponse<AuditLogListItemApiResponse>` |
+| `GetZoneSettingsDetailsAsync(ct)` | `GET /api/zonesettings/details` | — | `IReadOnlyList<ZoneSettingDetailApiResponse>` |
+| `GetZoneSettingDetailsByZoneAsync(zoneId, ct)` | `GET /api/zonesettings/zone/{zoneId}/details` | `int zoneId` | `ZoneSettingDetailApiResponse` |
+| `GetUserNotificationPreferencesAsync(userId, ct)` | `GET /api/users/{userId}/notification-preferences` | `int userId` | `UserNotificationPreferenceApiResponse` |
+
+### Query contracts & paginated response structure
+
+- All query models inherit `PagedApiQuery` (`Page = 1`, `PageSize = 10`, `Search`, `SortBy`, `SortDir`) in `Services/ApiClient/ApiQueryContracts.cs`.
+- Query strings are built via `ApiQueryBuilder`, which omits null/whitespace values, trims strings, URL-encodes parameters, formats `DateOnly` as `yyyy-MM-dd`, formats `bool` as `true`/`false`, and uses `CultureInfo.InvariantCulture`.
+- `PagedApiResponse<T>` exposes `Items` (`IReadOnlyList<T>`), `Page`, `PageSize`, `TotalCount`, `TotalPages`, `HasPrevious`, and `HasNext`.
+- Existing baseline methods (`GetZonesAsync`, `GetEnterpriseDashboardAsync`, `GetConsumptionAnalyticsAsync`, `GetUserStatusAnalyticsAsync`, `GetZoneComparisonReportAsync`, `GetEnterpriseSettingsAsync`, etc.) remain unchanged.
+
+### Error-handling conventions
+
+- `MdmsApiClient` never throws transport or JSON exceptions to callers (except caller-initiated `CancellationToken` cancellation).
+- HTTP `400` extracts `ValidationProblemDetails.errors` messages into `ErrorMessage`; HTTP `404` extracts `{ "message": ... }` (or falls back to a friendly not-found message); HTTP `5xx` extracts `message`/`detail`/`title` or reports `HTTP {statusCode}`.
+- Network failures (`HttpRequestException`), timeouts (`OperationCanceledException` when not caller-cancelled), and malformed JSON (`JsonException`) return `ApiReadResult<T>.Failure(...)` with user-safe messages.
+
+### Usage examples
+
+```csharp
+// Paginated list request
+var metersResult = await apiClient.GetMetersPagedAsync(
+    new MeterPagedApiQuery
+    {
+        ZoneId = 1,
+        Status = "Active",
+        Search = "KA-MNG",
+        Page = 1,
+        PageSize = 10,
+        SortBy = "meterNumber",
+        SortDir = "asc"
+    },
+    cancellationToken);
+
+// Scoped detail request
+var billResult = await apiClient.GetBillDetailsAsync(
+    billId: 10,
+    userId: 2,
+    cancellationToken: cancellationToken);
+```
