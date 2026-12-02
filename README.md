@@ -65,6 +65,13 @@ dotnet run --launch-profile http
 
 The backend API base URL is configured in `frontend-razor/MDMS.Web/appsettings.json` and `appsettings.Development.json` under `ApiSettings:BaseUrl` (default: `http://localhost:5175`).
 
-### 3. Shared Backend (`backend/`)
+### 3. Shared Backend (`backend/MDMS.API/`)
 
-Reserved for Task 2. The reference backend source is located in `references/existing-backend/`.
+```bash
+cd backend/MDMS.API
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<your-sql-server-connection-string>"
+dotnet build
+dotnet run --launch-profile http
+```
+
+See [backend/README.md](backend/README.md) for architecture details, configuration, and API endpoints.

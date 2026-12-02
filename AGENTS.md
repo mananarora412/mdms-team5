@@ -6,7 +6,7 @@ MDMS (Meter Data Management System) is a monorepo containing three independently
 
 ```text
 MDMS/
-├── backend/          # Shared ASP.NET Core Web API backend (SQL Server + EF Core; reserved for Task 2)
+├── backend/          # Shared ASP.NET Core Web API backend (MDMS.Domain, MDMS.Application, MDMS.Infrastructure, MDMS.API)
 ├── frontend-react/   # Existing Vite + React + TypeScript frontend (JSON Server for Phase 1)
 ├── frontend-razor/   # ASP.NET Core MVC + Razor Views frontend (consumes shared backend via typed HttpClient)
 ├── docs/             # Shared requirements, design system, data model and execution plans
@@ -32,7 +32,7 @@ Note: The team agreed to use **SQL Server** and a **monorepo** structure, overri
 
 - **`frontend-react/`** (`http://localhost:5173`) + **JSON Server** (`http://localhost:3000`): Continue using JSON Server for read-only data until React Phase 2. Follow `frontend-react/AGENTS.md` for all React work.
 - **`frontend-razor/`** (`http://localhost:5180` HTTP / `https://localhost:7180` HTTPS): ASP.NET Core MVC + Razor Views. Must have no direct database dependency; reads business data through typed `HttpClient` services configured via `ApiSettings:BaseUrl` (`http://localhost:5175` by default).
-- **`backend/`** (reserved; planned `http://localhost:5175` HTTP / `https://localhost:7218` HTTPS): Shared ASP.NET Core Web API with EF Core and SQL Server. Keep `references/existing-backend/` untouched as reference source.
+- **`backend/`** (`http://localhost:5175` HTTP / `https://localhost:7218` HTTPS): Shared ASP.NET Core Web API with layered architecture (`MDMS.Domain`, `MDMS.Application`, `MDMS.Infrastructure`, `MDMS.API`) using EF Core and SQL Server. Keep `references/existing-backend/` untouched as reference source. See `backend/README.md` for API coverage and configuration.
 
 ## Engineering and workflow conventions
 
