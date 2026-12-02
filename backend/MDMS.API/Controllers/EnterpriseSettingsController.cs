@@ -5,7 +5,7 @@ namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class EnterpriseSettingsController(IEnterpriseSettingReadService settingService, ICorePagedReadService coreReadService) : ControllerBase
+public class EnterpriseSettingsController(IEnterpriseSettingReadService settingService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetEnterpriseSettings(CancellationToken cancellationToken)
@@ -16,12 +16,5 @@ public class EnterpriseSettingsController(IEnterpriseSettingReadService settingS
     {
         var setting = await settingService.GetByIdAsync(id, cancellationToken);
         return setting is null ? NotFound(new { message = "Enterprise settings not found" }) : Ok(setting);
-    }
-
-    [HttpGet("paged")]
-    public async Task<IActionResult> GetPaged([FromQuery] MDMS.Application.DTOs.CorePagedQuery query, CancellationToken ct)
-    {
-        try { return Ok(await coreReadService.GetEnterpriseSettingsAsync(query, ct)); }
-        catch (ArgumentException ex) { ModelState.AddModelError("query", ex.Message); return ValidationProblem(ModelState); }
     }
 }
