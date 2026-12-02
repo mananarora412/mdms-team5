@@ -15,25 +15,9 @@ import {
   type BadgeTone,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import type { Alert, Zone } from "../types/EnterpriseAlerts";
 
-type Alert = {
-  id: string;
-  zoneId?: number;
-  meterId?: number;
-  meterNumber?: string;
-  userId?: number;
-  title?: string;
-  description?: string;
-  severity?: string;
-  status?: string;
-  createdAt?: string;
-};
 
-type Zone = {
-  id: string;
-  zoneId: number;
-  zoneName: string;
-};
 
 const getSeverityTone = (severity?: string): BadgeTone => {
   switch (severity?.toLowerCase()) {

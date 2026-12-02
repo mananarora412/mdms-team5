@@ -33,58 +33,13 @@ import {
 } from "../../../shared/components";
 
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import type { Zone, User, Meter, ZoneRow, ZoneFormValues, ZoneFormErrors } from "../types/EnterpriseZones";
 
-interface Zone {
-  id: string;
-  zoneId: number;
-  zoneName: string;
-  location: string;
-  pincode?: string;
-  description?: string;
-  status: string;
-  adminUserId?: number;
-}
 
-interface User {
-  id: string;
-  userId: number;
-  zoneId?: number;
-  fullName: string;
-  email?: string;
-  role: string;
-  status: string;
-}
 
-interface Meter {
-  id: string;
-  meterId: number;
-  zoneId: number;
-  status: string;
-}
 
-interface ZoneRow {
-  id: string;
-  zoneId: number;
-  zoneName: string;
-  location: string;
-  pincode: string;
-  description: string;
-  adminUserId: string;
-  adminName: string;
-  meterCount: number;
-  consumerCount: number;
-  status: string;
-}
 
-interface ZoneFormValues {
-  zoneName: string;
-  adminUserId: string;
-  location: string;
-  pincode: string;
-  description: string;
-}
 
-type ZoneFormErrors = Partial<Record<keyof ZoneFormValues, string>>;
 
 const EMPTY_FORM: ZoneFormValues = {
   zoneName: "",

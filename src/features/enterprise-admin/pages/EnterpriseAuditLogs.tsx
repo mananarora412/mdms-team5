@@ -16,25 +16,9 @@ import {
   type BadgeTone,
 } from "../../../shared/components";
 import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import type { AuditLog, Zone } from "../types/EnterpriseAuditLogs";
 
-type AuditLog = {
-  id: string;
-  logId: number;
-  userId: number;
-  userName: string;
-  userRole: string;
-  zoneId: number | null;
-  action: string;
-  resource: string;
-  status: string;
-  timestamp: string;
-};
 
-type Zone = {
-  id: string;
-  zoneId: number;
-  zoneName: string;
-};
 
 const getStatusTone = (status?: string): BadgeTone => {
   switch (status?.toLowerCase()) {
