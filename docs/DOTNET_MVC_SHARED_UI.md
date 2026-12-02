@@ -11,11 +11,11 @@ This document describes the shared UI in `frontend-razor/MDMS.Web`. It complemen
 
 ## Application shell
 
-`Views/Shared/_Layout.cshtml` selects a role-aware shell when the controller sets `ViewData["RoleNavigation"]` to a `RoleNavigationViewModel`. Provide `DemoUserId` as well so Profile, notification and preview links retain the selected identity. `RoleNavigationCatalog.Create(identity, activeKey)` maps API roles (`Consumer`, `ZoneAdmin`, `EnterpriseAdmin`) to labels and shared navigation keys. Unknown roles do not receive role navigation.
+`Views/Shared/_Layout.cshtml` selects a role-aware shell when the controller sets `ViewData["RoleNavigation"]` to a `RoleNavigationViewModel`. Provide `DemoUserId` as well so Profile, notification and preview links retain the selected identity. `RoleNavigationCatalog.Create(identity, activeKey)` maps API roles (`Consumer`, `ZoneAdmin`, `EnterpriseAdmin`) to grouped navigation, sidebar icon keys, labels and active page. Unknown roles do not receive role navigation. The groups, link labels, badges and role-specific notification previews follow `frontend-react/src/shared/layout/navConfig.ts`.
 
 Navigation links point to `Home/RolePreview?userId={id}&page={key}` until page owners replace their placeholder destinations. The profile route uses the same shell. The role preview does not enforce access.
 
-The header includes a persistent light/dark toggle (`localStorage` key `mdms-theme`), a static unread count of three, an EN language preview, and a profile menu. Theme selection applies on the next page load. On narrow screens the sidebar opens as a drawer and closes with its backdrop or Escape. `data-time-range` controls dispatch a `mdms:timerangechange` event; a future Chart.js page can subscribe and reload its data. `window.mdmsToast(message)` displays short, text-only status feedback.
+The MVC shell follows the React geometry (fixed 248px desktop rail, 264px narrow-screen drawer, 56px sticky content header, centered 1440px page area), Geist typography, copper/mineral palette and matching light/dark tokens. The header has a persistent light/dark switch (`localStorage` key `mdms-theme`), role-specific static notification preview/count, EN/HI/KN language preview and a profile menu with shared Profile and Settings plus Logout. The language selection is a visual preview and does not translate page content. On narrow screens the sidebar opens as a focus-managed drawer and closes with its backdrop or Escape. `data-time-range` controls dispatch a `mdms:timerangechange` event; a future Chart.js page can subscribe and reload its data. `window.mdmsToast(message)` displays short, text-only status feedback.
 
 ## Shared Razor partials
 

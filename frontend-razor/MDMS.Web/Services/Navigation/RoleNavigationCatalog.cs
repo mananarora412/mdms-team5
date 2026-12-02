@@ -5,34 +5,69 @@ namespace MDMS.Web.Services.Navigation;
 
 public static class RoleNavigationCatalog
 {
-    private static readonly IReadOnlyList<NavigationItemViewModel> EndUserItems =
+    private static readonly IReadOnlyList<NavigationGroupViewModel> EndUserGroups =
     [
-        new("dashboard", "Dashboard"),
-        new("bills", "Bills & Payments"),
-        new("meter-data", "Meter Data"),
-        new("alerts", "Alerts"),
+        new("My account",
+        [
+            new("dashboard", "Dashboard", "layout-grid"),
+            new("bills", "Bills & Payments", "file-text"),
+            new("meter-data", "Meter Data", "gauge"),
+            new("alerts", "Alerts", "bell", "2"),
+        ]),
     ];
 
-    private static readonly IReadOnlyList<NavigationItemViewModel> ZoneAdminItems =
+    private static readonly IReadOnlyList<NavigationGroupViewModel> ZoneAdminGroups =
     [
-        new("dashboard", "Dashboard"),
-        new("meters", "Meter Management"),
-        new("users", "User Management"),
-        new("reports", "Reports & Analytics"),
-        new("alerts", "Alerts"),
-        new("settings", "Settings"),
+        new("Operations",
+        [
+            new("dashboard", "Dashboard", "layout-grid"),
+            new("meters", "Meter Management", "gauge"),
+            new("users", "User Management", "users"),
+        ]),
+        new("Administration",
+        [
+            new("reports", "Reports & Analytics", "chart"),
+            new("alerts", "Alerts", "shield-alert", "5"),
+            new("settings", "Settings", "settings"),
+        ]),
     ];
 
-    private static readonly IReadOnlyList<NavigationItemViewModel> EnterpriseItems =
+    private static readonly IReadOnlyList<NavigationGroupViewModel> EnterpriseGroups =
     [
-        new("dashboard", "Dashboard"),
-        new("zones", "Zone Management"),
-        new("meters", "Meter Management"),
-        new("users", "User & Role Management"),
-        new("reports", "Reports & Analytics"),
-        new("alerts", "Alerts"),
-        new("audit-logs", "Audit Logs"),
-        new("settings", "Settings"),
+        new("Operations",
+        [
+            new("dashboard", "Dashboard", "layout-grid"),
+            new("zones", "Zone Management", "map"),
+            new("meters", "Meter Management", "gauge"),
+        ]),
+        new("Administration",
+        [
+            new("users", "User & Role Management", "users"),
+            new("reports", "Reports & Analytics", "chart"),
+            new("alerts", "Alerts", "shield-alert", "23"),
+            new("audit-logs", "Audit Logs", "scroll-text"),
+            new("settings", "Settings", "settings"),
+        ]),
+    ];
+
+    private static readonly IReadOnlyList<NotificationItemViewModel> EndUserNotifications =
+    [
+        new("November bill generated (₹2,486)", "Billing · today", "primary"),
+        new("Planned maintenance, 28 Nov 10:00–13:00", "Mangalore Zone · yesterday", "warning"),
+    ];
+
+    private static readonly IReadOnlyList<NotificationItemViewModel> ZoneAdminNotifications =
+    [
+        new("High consumption alert on MNG-1042", "Mangalore · 14 min ago", "danger"),
+        new("Inactive meter MNG-0881 (>24 h)", "Mangalore · 1 h ago", "warning"),
+        new("Monthly zone readings compiled", "Mangalore · 3 h ago", "success"),
+    ];
+
+    private static readonly IReadOnlyList<NotificationItemViewModel> EnterpriseNotifications =
+    [
+        new("Critical alert in Mangalore zone", "Mangalore · 12 min ago", "danger"),
+        new("Abnormal reading frequency in Surathkal", "Surathkal · 26 min ago", "danger"),
+        new("Monthly billing cycle ready", "All zones · 1 h ago", "success"),
     ];
 
     public static RoleNavigationViewModel? Create(
@@ -44,15 +79,16 @@ public static class RoleNavigationCatalog
             return null;
         }
 
-        var (roleLabel, items) = identity.Role switch
+        (string RoleLabel, string RoleSubtitle, IReadOnlyList<NavigationGroupViewModel> Groups, IReadOnlyList<NotificationItemViewModel> Notifications) roleData = identity.Role switch
         {
-            "Consumer" => ("End-user", EndUserItems),
-            "ZoneAdmin" => ("Zone Admin", ZoneAdminItems),
-            "EnterpriseAdmin" => ("Enterprise Admin", EnterpriseItems),
-            _ => (identity.Role, Array.Empty<NavigationItemViewModel>()),
+            "Consumer" => ("End-user", "Customer Portal", EndUserGroups, EndUserNotifications),
+            "ZoneAdmin" => ("Zone Admin", "Zone Administration", ZoneAdminGroups, ZoneAdminNotifications),
+            "EnterpriseAdmin" => ("Enterprise", "Enterprise Administration", EnterpriseGroups, EnterpriseNotifications),
+            _ => (identity.Role, identity.Role, Array.Empty<NavigationGroupViewModel>(), Array.Empty<NotificationItemViewModel>()),
         };
+        var items = roleData.Groups.SelectMany(group => group.Items).ToArray();
 
-        if (items.Count == 0)
+        if (items.Length == 0)
         {
             return null;
         }
@@ -65,9 +101,13 @@ public static class RoleNavigationCatalog
             identity.UserId,
             identity.FullName,
             identity.Role,
-            roleLabel,
+            roleData.RoleLabel,
+            roleData.RoleSubtitle,
             identity.ZoneId,
+            roleData.Groups,
             items,
-            selectedKey);
+            selectedKey,
+            roleData.Notifications,
+            roleData.Notifications.Count);
     }
 }
