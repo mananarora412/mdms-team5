@@ -1,0 +1,472 @@
+using MDMS.Application.DTOs;
+using MDMS.Application.Interfaces;
+using MDMS.Infrastructure.Extensions;
+using MDMS.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace MDMS.Infrastructure.Services;
+
+public sealed class AlertReadService(MdmsDbContext context) : IAlertReadService
+{
+    public async Task<IReadOnlyList<AlertDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        await context.Alerts
+            .AsNoTracking()
+            .OrderByDescending(a => a.CreatedAt)
+            .ThenByDescending(a => a.AlertId)
+            .Select(a => new AlertDto(a.AlertId, a.ZoneId, a.MeterId, a.Title, a.Description, a.Severity, a.Status, a.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task<AlertDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
+        await context.Alerts
+            .AsNoTracking()
+            .Where(a => a.AlertId == id)
+            .Select(a => new AlertDto(a.AlertId, a.ZoneId, a.MeterId, a.Title, a.Description, a.Severity, a.Status, a.CreatedAt))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<AlertDto>> GetByZoneAsync(int zoneId, CancellationToken cancellationToken = default) =>
+        await context.Alerts
+            .AsNoTracking()
+            .Where(a => a.ZoneId == zoneId)
+            .OrderByDescending(a => a.CreatedAt)
+            .ThenByDescending(a => a.AlertId)
+            .Select(a => new AlertDto(a.AlertId, a.ZoneId, a.MeterId, a.Title, a.Description, a.Severity, a.Status, a.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task<ScopedReadResult<PagedResult<AlertListItemDto>>> GetPagedAsync(
+        AlertPagedQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        if (query.ZoneId.HasValue)
+        {
+            var zoneExists = await context.Zones
+                .AsNoTracking()
+                .AnyAsync(z => z.ZoneId == query.ZoneId.Value, cancellationToken);
+            if (!zoneExists)
+            {
+                return ScopedReadResult<PagedResult<AlertListItemDto>>.NotFound("Zone not found");
+            }
+        }
+
+        if (query.MeterId.HasValue)
+        {
+            var meter = await context.Meters
+                .AsNoTracking()
+                .Where(m => m.MeterId == query.MeterId.Value)
+                .Select(m => new { m.MeterId, m.ZoneId })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (meter is null)
+            {
+                return ScopedReadResult<PagedResult<AlertListItemDto>>.NotFound("Meter not found");
+            }
+
+            if (query.ZoneId.HasValue && meter.ZoneId != query.ZoneId.Value)
+            {
+                return ScopedReadResult<PagedResult<AlertListItemDto>>.NotFound("Meter not found in the specified zone");
+            }
+        }
+
+        var baseQuery = context.Alerts.AsNoTracking();
+
+        if (query.ZoneId.HasValue)
+        {
+            baseQuery = baseQuery.Where(a => a.ZoneId == query.ZoneId.Value);
+        }
+
+        if (query.MeterId.HasValue)
+        {
+            baseQuery = baseQuery.Where(a => a.MeterId == query.MeterId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Severity))
+        {
+            var severity = query.Severity.Trim();
+            baseQuery = baseQuery.Where(a => EF.Functions.ILike(a.Severity, severity));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            var status = query.Status.Trim();
+            baseQuery = baseQuery.Where(a => EF.Functions.ILike(a.Status, status));
+        }
+
+        if (query.From.HasValue)
+        {
+            var fromUtc = ReportingTimeHelper.IstDayStartUtc(query.From.Value);
+            baseQuery = baseQuery.Where(a => a.CreatedAt >= fromUtc);
+        }
+
+        if (query.To.HasValue)
+        {
+            var toExclusiveUtc = ReportingTimeHelper.IstDayEndExclusiveUtc(query.To.Value);
+            baseQuery = baseQuery.Where(a => a.CreatedAt < toExclusiveUtc);
+        }
+
+        if (query.NormalizedSearch is { } search)
+        {
+            var pattern = SearchPatternHelper.ToContainsPattern(search);
+            baseQuery = baseQuery.Where(a =>
+                EF.Functions.ILike(a.Title, pattern)
+                || (a.Description != null && EF.Functions.ILike(a.Description, pattern))
+                || EF.Functions.ILike(a.Zone.ZoneName, pattern)
+                || (a.Meter != null && EF.Functions.ILike(a.Meter.MeterNumber, pattern)));
+        }
+
+        var desc = SearchPatternHelper.IsDescending(query.SortDir, defaultDesc: true);
+        var sortBy = query.SortBy?.Trim().ToLowerInvariant();
+
+        var ordered = sortBy switch
+        {
+            "alertid" => desc
+                ? baseQuery.OrderByDescending(a => a.AlertId)
+                : baseQuery.OrderBy(a => a.AlertId),
+            "severity" => desc
+                ? baseQuery.OrderByDescending(a => a.Severity).ThenByDescending(a => a.AlertId)
+                : baseQuery.OrderBy(a => a.Severity).ThenBy(a => a.AlertId),
+            "status" => desc
+                ? baseQuery.OrderByDescending(a => a.Status).ThenByDescending(a => a.AlertId)
+                : baseQuery.OrderBy(a => a.Status).ThenBy(a => a.AlertId),
+            "title" => desc
+                ? baseQuery.OrderByDescending(a => a.Title).ThenByDescending(a => a.AlertId)
+                : baseQuery.OrderBy(a => a.Title).ThenBy(a => a.AlertId),
+            "zonename" => desc
+                ? baseQuery.OrderByDescending(a => a.Zone.ZoneName).ThenByDescending(a => a.AlertId)
+                : baseQuery.OrderBy(a => a.Zone.ZoneName).ThenBy(a => a.AlertId),
+            _ => desc
+                ? baseQuery.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.AlertId)
+                : baseQuery.OrderBy(a => a.CreatedAt).ThenBy(a => a.AlertId)
+        };
+
+        var projected = ordered.Select(a => new AlertListItemDto(
+            a.AlertId,
+            a.ZoneId,
+            a.Zone.ZoneName,
+            a.MeterId,
+            a.Meter != null ? a.Meter.MeterNumber : null,
+            a.Title,
+            a.Description,
+            a.Severity,
+            a.Status,
+            a.CreatedAt));
+
+        return ScopedReadResult<PagedResult<AlertListItemDto>>.Ok(
+            await projected.ToPagedResultAsync(query, cancellationToken));
+    }
+}
+
+public sealed class NotificationReadService(MdmsDbContext context) : INotificationReadService
+{
+    public async Task<IReadOnlyList<NotificationDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        await context.Notifications
+            .AsNoTracking()
+            .OrderByDescending(n => n.CreatedAt)
+            .ThenByDescending(n => n.NotificationId)
+            .Select(n => new NotificationDto(n.NotificationId, n.UserId, n.Title, n.Message, n.Type, n.IsRead, n.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task<NotificationDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
+        await context.Notifications
+            .AsNoTracking()
+            .Where(n => n.NotificationId == id)
+            .Select(n => new NotificationDto(n.NotificationId, n.UserId, n.Title, n.Message, n.Type, n.IsRead, n.CreatedAt))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<NotificationDto>> GetByUserAsync(int userId, CancellationToken cancellationToken = default) =>
+        await context.Notifications
+            .AsNoTracking()
+            .Where(n => n.UserId == userId)
+            .OrderByDescending(n => n.CreatedAt)
+            .ThenByDescending(n => n.NotificationId)
+            .Select(n => new NotificationDto(n.NotificationId, n.UserId, n.Title, n.Message, n.Type, n.IsRead, n.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task<ScopedReadResult<PagedResult<NotificationListItemDto>>> GetPagedAsync(
+        NotificationPagedQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        if (query.UserId.HasValue)
+        {
+            var userExists = await context.Users
+                .AsNoTracking()
+                .AnyAsync(u => u.UserId == query.UserId.Value, cancellationToken);
+            if (!userExists)
+            {
+                return ScopedReadResult<PagedResult<NotificationListItemDto>>.NotFound("User not found");
+            }
+        }
+
+        var baseQuery = context.Notifications.AsNoTracking();
+
+        if (query.UserId.HasValue)
+        {
+            baseQuery = baseQuery.Where(n => n.UserId == query.UserId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Type))
+        {
+            var type = query.Type.Trim();
+            baseQuery = baseQuery.Where(n => n.Type != null && EF.Functions.ILike(n.Type, type));
+        }
+
+        if (query.IsRead.HasValue)
+        {
+            baseQuery = baseQuery.Where(n => n.IsRead == query.IsRead.Value);
+        }
+
+        if (query.From.HasValue)
+        {
+            var fromUtc = ReportingTimeHelper.IstDayStartUtc(query.From.Value);
+            baseQuery = baseQuery.Where(n => n.CreatedAt >= fromUtc);
+        }
+
+        if (query.To.HasValue)
+        {
+            var toExclusiveUtc = ReportingTimeHelper.IstDayEndExclusiveUtc(query.To.Value);
+            baseQuery = baseQuery.Where(n => n.CreatedAt < toExclusiveUtc);
+        }
+
+        if (query.NormalizedSearch is { } search)
+        {
+            var pattern = SearchPatternHelper.ToContainsPattern(search);
+            baseQuery = baseQuery.Where(n =>
+                EF.Functions.ILike(n.Title, pattern)
+                || (n.Message != null && EF.Functions.ILike(n.Message, pattern))
+                || (n.Type != null && EF.Functions.ILike(n.Type, pattern))
+                || EF.Functions.ILike(n.User.FullName, pattern));
+        }
+
+        var desc = SearchPatternHelper.IsDescending(query.SortDir, defaultDesc: true);
+        var sortBy = query.SortBy?.Trim().ToLowerInvariant();
+
+        var ordered = sortBy switch
+        {
+            "notificationid" => desc
+                ? baseQuery.OrderByDescending(n => n.NotificationId)
+                : baseQuery.OrderBy(n => n.NotificationId),
+            "title" => desc
+                ? baseQuery.OrderByDescending(n => n.Title).ThenByDescending(n => n.NotificationId)
+                : baseQuery.OrderBy(n => n.Title).ThenBy(n => n.NotificationId),
+            "type" => desc
+                ? baseQuery.OrderByDescending(n => n.Type).ThenByDescending(n => n.NotificationId)
+                : baseQuery.OrderBy(n => n.Type).ThenBy(n => n.NotificationId),
+            "isread" => desc
+                ? baseQuery.OrderByDescending(n => n.IsRead).ThenByDescending(n => n.NotificationId)
+                : baseQuery.OrderBy(n => n.IsRead).ThenBy(n => n.NotificationId),
+            _ => desc
+                ? baseQuery.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.NotificationId)
+                : baseQuery.OrderBy(n => n.CreatedAt).ThenBy(n => n.NotificationId)
+        };
+
+        var projected = ordered.Select(n => new NotificationListItemDto(
+            n.NotificationId,
+            n.UserId,
+            n.User.FullName,
+            n.Title,
+            n.Message,
+            n.Type,
+            n.IsRead,
+            n.CreatedAt));
+
+        return ScopedReadResult<PagedResult<NotificationListItemDto>>.Ok(
+            await projected.ToPagedResultAsync(query, cancellationToken));
+    }
+}
+
+public sealed class AuditLogReadService(MdmsDbContext context) : IAuditLogReadService
+{
+    public async Task<IReadOnlyList<AuditLogDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        await context.AuditLogs
+            .AsNoTracking()
+            .OrderByDescending(a => a.Timestamp)
+            .ThenByDescending(a => a.LogId)
+            .Select(a => new AuditLogDto(a.LogId, a.UserId, a.Action, a.Resource, a.Status, a.Timestamp))
+            .ToListAsync(cancellationToken);
+
+    public async Task<AuditLogDto?> GetByIdAsync(long id, CancellationToken cancellationToken = default) =>
+        await context.AuditLogs
+            .AsNoTracking()
+            .Where(a => a.LogId == id)
+            .Select(a => new AuditLogDto(a.LogId, a.UserId, a.Action, a.Resource, a.Status, a.Timestamp))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<AuditLogDto>> GetByUserAsync(int userId, CancellationToken cancellationToken = default) =>
+        await context.AuditLogs
+            .AsNoTracking()
+            .Where(a => a.UserId == userId)
+            .OrderByDescending(a => a.Timestamp)
+            .ThenByDescending(a => a.LogId)
+            .Select(a => new AuditLogDto(a.LogId, a.UserId, a.Action, a.Resource, a.Status, a.Timestamp))
+            .ToListAsync(cancellationToken);
+
+    public async Task<ScopedReadResult<PagedResult<AuditLogListItemDto>>> GetPagedAsync(
+        AuditLogPagedQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        if (query.UserId.HasValue)
+        {
+            var userExists = await context.Users
+                .AsNoTracking()
+                .AnyAsync(u => u.UserId == query.UserId.Value, cancellationToken);
+            if (!userExists)
+            {
+                return ScopedReadResult<PagedResult<AuditLogListItemDto>>.NotFound("User not found");
+            }
+        }
+
+        var baseQuery = context.AuditLogs.AsNoTracking();
+
+        if (query.UserId.HasValue)
+        {
+            baseQuery = baseQuery.Where(a => a.UserId == query.UserId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            var status = query.Status.Trim();
+            baseQuery = baseQuery.Where(a => a.Status != null && EF.Functions.ILike(a.Status, status));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Action))
+        {
+            var action = query.Action.Trim();
+            baseQuery = baseQuery.Where(a => EF.Functions.ILike(a.Action, action));
+        }
+
+        if (query.From.HasValue)
+        {
+            var fromUtc = ReportingTimeHelper.IstDayStartUtc(query.From.Value);
+            baseQuery = baseQuery.Where(a => a.Timestamp >= fromUtc);
+        }
+
+        if (query.To.HasValue)
+        {
+            var toExclusiveUtc = ReportingTimeHelper.IstDayEndExclusiveUtc(query.To.Value);
+            baseQuery = baseQuery.Where(a => a.Timestamp < toExclusiveUtc);
+        }
+
+        if (query.NormalizedSearch is { } search)
+        {
+            var pattern = SearchPatternHelper.ToContainsPattern(search);
+            baseQuery = baseQuery.Where(a =>
+                EF.Functions.ILike(a.Action, pattern)
+                || (a.Resource != null && EF.Functions.ILike(a.Resource, pattern))
+                || (a.Status != null && EF.Functions.ILike(a.Status, pattern))
+                || (a.User != null && EF.Functions.ILike(a.User.FullName, pattern))
+                || (a.User != null && EF.Functions.ILike(a.User.Email, pattern)));
+        }
+
+        var desc = SearchPatternHelper.IsDescending(query.SortDir, defaultDesc: true);
+        var sortBy = query.SortBy?.Trim().ToLowerInvariant();
+
+        var ordered = sortBy switch
+        {
+            "logid" => desc
+                ? baseQuery.OrderByDescending(a => a.LogId)
+                : baseQuery.OrderBy(a => a.LogId),
+            "action" => desc
+                ? baseQuery.OrderByDescending(a => a.Action).ThenByDescending(a => a.LogId)
+                : baseQuery.OrderBy(a => a.Action).ThenBy(a => a.LogId),
+            "resource" => desc
+                ? baseQuery.OrderByDescending(a => a.Resource).ThenByDescending(a => a.LogId)
+                : baseQuery.OrderBy(a => a.Resource).ThenBy(a => a.LogId),
+            "status" => desc
+                ? baseQuery.OrderByDescending(a => a.Status).ThenByDescending(a => a.LogId)
+                : baseQuery.OrderBy(a => a.Status).ThenBy(a => a.LogId),
+            "username" => desc
+                ? baseQuery.OrderByDescending(a => a.User != null ? a.User.FullName : null).ThenByDescending(a => a.LogId)
+                : baseQuery.OrderBy(a => a.User != null ? a.User.FullName : null).ThenBy(a => a.LogId),
+            _ => desc
+                ? baseQuery.OrderByDescending(a => a.Timestamp).ThenByDescending(a => a.LogId)
+                : baseQuery.OrderBy(a => a.Timestamp).ThenBy(a => a.LogId)
+        };
+
+        var projected = ordered.Select(a => new AuditLogListItemDto(
+            a.LogId,
+            a.UserId,
+            a.User != null ? a.User.FullName : null,
+            a.User != null ? a.User.Email : null,
+            a.User != null ? a.User.Role : null,
+            a.Action,
+            a.Resource,
+            a.Status,
+            a.Timestamp));
+
+        return ScopedReadResult<PagedResult<AuditLogListItemDto>>.Ok(
+            await projected.ToPagedResultAsync(query, cancellationToken));
+    }
+}
+
+public sealed class ZoneSettingReadService(MdmsDbContext context) : IZoneSettingReadService
+{
+    public async Task<IReadOnlyList<ZoneSettingDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        await context.ZoneSettings
+            .AsNoTracking()
+            .OrderBy(s => s.SettingId)
+            .Select(s => new ZoneSettingDto(s.SettingId, s.ZoneId, s.HighConsumptionThreshold, s.LowConsumptionThreshold, s.AbnormalReadingFrequency, s.InactiveMeterDuration, s.EmailNotifications, s.Smsnotifications))
+            .ToListAsync(cancellationToken);
+
+    public async Task<ZoneSettingDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
+        await context.ZoneSettings
+            .AsNoTracking()
+            .Where(s => s.SettingId == id)
+            .Select(s => new ZoneSettingDto(s.SettingId, s.ZoneId, s.HighConsumptionThreshold, s.LowConsumptionThreshold, s.AbnormalReadingFrequency, s.InactiveMeterDuration, s.EmailNotifications, s.Smsnotifications))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<ZoneSettingDto?> GetByZoneAsync(int zoneId, CancellationToken cancellationToken = default) =>
+        await context.ZoneSettings
+            .AsNoTracking()
+            .Where(s => s.ZoneId == zoneId)
+            .Select(s => new ZoneSettingDto(s.SettingId, s.ZoneId, s.HighConsumptionThreshold, s.LowConsumptionThreshold, s.AbnormalReadingFrequency, s.InactiveMeterDuration, s.EmailNotifications, s.Smsnotifications))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ZoneSettingDetailDto>> GetAllDetailsAsync(CancellationToken cancellationToken = default) =>
+        await context.ZoneSettings
+            .AsNoTracking()
+            .OrderBy(s => s.ZoneId)
+            .Select(s => new ZoneSettingDetailDto(
+                s.SettingId,
+                s.ZoneId,
+                s.Zone.ZoneName,
+                s.Zone.Status,
+                s.HighConsumptionThreshold,
+                s.LowConsumptionThreshold,
+                s.AbnormalReadingFrequency,
+                s.InactiveMeterDuration,
+                s.EmailNotifications,
+                s.Smsnotifications))
+            .ToListAsync(cancellationToken);
+
+    public async Task<ZoneSettingDetailDto?> GetDetailsByZoneAsync(int zoneId, CancellationToken cancellationToken = default) =>
+        await context.ZoneSettings
+            .AsNoTracking()
+            .Where(s => s.ZoneId == zoneId)
+            .Select(s => new ZoneSettingDetailDto(
+                s.SettingId,
+                s.ZoneId,
+                s.Zone.ZoneName,
+                s.Zone.Status,
+                s.HighConsumptionThreshold,
+                s.LowConsumptionThreshold,
+                s.AbnormalReadingFrequency,
+                s.InactiveMeterDuration,
+                s.EmailNotifications,
+                s.Smsnotifications))
+            .FirstOrDefaultAsync(cancellationToken);
+}
+
+public sealed class EnterpriseSettingReadService(MdmsDbContext context) : IEnterpriseSettingReadService
+{
+    public async Task<IReadOnlyList<EnterpriseSettingDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        await context.EnterpriseSettings
+            .AsNoTracking()
+            .OrderBy(s => s.SettingId)
+            .Select(s => new EnterpriseSettingDto(s.SettingId, s.DataRetentionPeriod, s.AutoLogoutTimer, s.AuditLogRetention, s.TimeZone, s.DefaultLanguage, s.Currency, s.EmailNotifications, s.Smsnotifications))
+            .ToListAsync(cancellationToken);
+
+    public async Task<EnterpriseSettingDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
+        await context.EnterpriseSettings
+            .AsNoTracking()
+            .Where(s => s.SettingId == id)
+            .Select(s => new EnterpriseSettingDto(s.SettingId, s.DataRetentionPeriod, s.AutoLogoutTimer, s.AuditLogRetention, s.TimeZone, s.DefaultLanguage, s.Currency, s.EmailNotifications, s.Smsnotifications))
+            .FirstOrDefaultAsync(cancellationToken);
+}
