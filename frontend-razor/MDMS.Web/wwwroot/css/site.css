@@ -188,8 +188,8 @@ a { color: inherit; }
 .time-range { display: flex; gap: 2px; margin: 0; padding: 2px; border: 1px solid var(--border); border-radius: 9px; background: var(--muted); }
 .range-button { padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 12px; cursor: pointer; }
 .range-button.is-selected { background: var(--card); color: var(--foreground); box-shadow: var(--shadow-card); }
-.chart-placeholder { position: relative; min-height: 300px; }
-.chart-placeholder canvas { width: 100%; min-height: 300px; }
+.chart-placeholder { position: relative; height: 264px; }
+.chart-placeholder canvas { width: 100%; height: 100%; }
 .chart-empty-note { position: absolute; inset: 45% 0 auto; color: var(--muted-foreground); font-size: 12px; text-align: center; }
 .form-field { display: grid; gap: 5px; margin-bottom: 12px; }
 .form-field label, .toggle-field label { font-size: 13px; font-weight: 550; }
