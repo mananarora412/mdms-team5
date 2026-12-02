@@ -556,6 +556,7 @@ All 32 baseline `GET` endpoints above remain unchanged for backward compatibilit
 |---|---|---|---|
 | `GET /api/bills/paged` | `page`, `pageSize`, `search`, `userId`, `zoneId`, `status` (`Paid`, `Pending`, `Overdue`), `from`, `to` (`DateOnly` `YYYY-MM-DD` on `billingMonth`), `sortBy`, `sortDir` (`desc`) | `billingMonth` (default, latest-first), `billId`, `totalAmount`, `dueDate`, `status`, `paidOn`, `customerName` | `PagedResult<BillListItemDto>` |
 | `GET /api/bills/{id}/details` | Optional scope: `userId`, `zoneId` | — | `BillDetailDto` (includes `currency`, `meterNumbers`, `billDays`) |
+| `GET /api/billdays/paged` | `page`, `pageSize`, `billId`, `from`, `to` (`DateOnly` `YYYY-MM-DD` on `readingDate`), `sortBy`, `sortDir` (`asc`) | `readingDate` (default), `billDayId`, `consumption`, `cost` | `PagedResult<BillDayDto>` |
 | `GET /api/meterreadings/paged` | `page`, `pageSize`, `search`, `meterId`, `userId`, `zoneId`, `source`, `from`, `to` (`DateOnly` IST boundaries), `sortBy`, `sortDir` (`desc`) | `readingTime` (default), `readingId`, `readingValue`, `consumption`, `meterNumber` | `PagedResult<MeterReadingListItemDto>` (includes `source`, `notes`) |
 
 **Sample `GET /api/bills/12/details?userId=2`:**
@@ -597,8 +598,10 @@ All 32 baseline `GET` endpoints above remain unchanged for backward compatibilit
 | `GET /api/alerts/paged` | `page`, `pageSize`, `search`, `zoneId`, `meterId`, `severity` (`Critical`, `Warning`, `Info`), `status` (`Open`, `Acknowledged`, `Resolved`), `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `createdAt` (default), `alertId`, `severity`, `status`, `title`, `zoneName` | `PagedResult<AlertListItemDto>` |
 | `GET /api/notifications/paged` | `page`, `pageSize`, `search`, `userId`, `type`, `isRead` (`bool`), `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `createdAt` (default), `notificationId`, `title`, `type`, `isRead` | `PagedResult<NotificationListItemDto>` |
 | `GET /api/auditlogs/paged` | `page`, `pageSize`, `search`, `userId`, `status`, `action`, `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `timestamp` (default), `logId`, `action`, `resource`, `status`, `userName` | `PagedResult<AuditLogListItemDto>` |
+| `GET /api/zonesettings/paged` | `page`, `pageSize`, `zoneId`, `sortBy`, `sortDir` (`asc`) | `zoneId` (default), `settingId`, `highConsumptionThreshold` | `PagedResult<ZoneSettingDto>` |
 | `GET /api/zonesettings/details` | — | — | `IReadOnlyList<ZoneSettingDetailDto>` |
 | `GET /api/zonesettings/zone/{zoneId}/details` | — | — | `ZoneSettingDetailDto` |
+| `GET /api/enterprisesettings/paged` | `page`, `pageSize`, `sortBy`, `sortDir` (`asc`) | `settingId` (default), `currency`, `timeZone` | `PagedResult<EnterpriseSettingDto>` |
 | `GET /api/users/{userId}/notification-preferences` | — | — | `UserNotificationPreferenceDto` |
 
 > **JSON naming note (`smsNotifications` vs `smsnotifications`):** Existing baseline `GET /api/zonesettings*` and `GET /api/enterprisesettings*` endpoints retain `smsnotifications` for backward compatibility. New contracts (`ZoneSettingDetailDto` and `UserNotificationPreferenceDto`) use standard camelCase `smsNotifications`.

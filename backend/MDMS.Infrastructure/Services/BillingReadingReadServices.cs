@@ -272,6 +272,69 @@ public sealed class BillDayReadService(MdmsDbContext context) : IBillDayReadServ
             .ThenBy(b => b.BillDayId)
             .Select(b => new BillDayDto(b.BillDayId, b.BillId, b.ReadingDate, b.MeterReading, b.Consumption, b.Cost))
             .ToListAsync(cancellationToken);
+
+    public async Task<ScopedReadResult<PagedResult<BillDayDto>>> GetPagedAsync(
+        BillDayPagedQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        if (query.BillId.HasValue)
+        {
+            var billExists = await context.Bills
+                .AsNoTracking()
+                .AnyAsync(b => b.BillId == query.BillId.Value, cancellationToken);
+            if (!billExists)
+            {
+                return ScopedReadResult<PagedResult<BillDayDto>>.NotFound("Bill not found");
+            }
+        }
+
+        var baseQuery = context.BillDays.AsNoTracking();
+
+        if (query.BillId.HasValue)
+        {
+            baseQuery = baseQuery.Where(d => d.BillId == query.BillId.Value);
+        }
+
+        if (query.From.HasValue)
+        {
+            baseQuery = baseQuery.Where(d => d.ReadingDate >= query.From.Value);
+        }
+
+        if (query.To.HasValue)
+        {
+            baseQuery = baseQuery.Where(d => d.ReadingDate <= query.To.Value);
+        }
+
+        var desc = SearchPatternHelper.IsDescending(query.SortDir);
+        var sortBy = query.SortBy?.Trim().ToLowerInvariant();
+
+        var ordered = sortBy switch
+        {
+            "billdayid" => desc
+                ? baseQuery.OrderByDescending(d => d.BillDayId)
+                : baseQuery.OrderBy(d => d.BillDayId),
+            "consumption" => desc
+                ? baseQuery.OrderByDescending(d => d.Consumption).ThenBy(d => d.BillDayId)
+                : baseQuery.OrderBy(d => d.Consumption).ThenBy(d => d.BillDayId),
+            "cost" => desc
+                ? baseQuery.OrderByDescending(d => d.Cost).ThenBy(d => d.BillDayId)
+                : baseQuery.OrderBy(d => d.Cost).ThenBy(d => d.BillDayId),
+            _ => desc
+                ? baseQuery.OrderByDescending(d => d.ReadingDate).ThenBy(d => d.BillDayId)
+                : baseQuery.OrderBy(d => d.ReadingDate).ThenBy(d => d.BillDayId)
+        };
+
+        var projected = ordered.Select(d => new BillDayDto(
+            d.BillDayId,
+            d.BillId,
+            d.ReadingDate,
+            d.MeterReading,
+            d.Consumption,
+            d.Cost));
+
+        return ScopedReadResult<PagedResult<BillDayDto>>.Ok(
+            await projected.ToPagedResultAsync(query, cancellationToken));
+    }
 }
 
 public sealed class MeterReadingReadService(MdmsDbContext context) : IMeterReadingReadService
