@@ -119,8 +119,349 @@ Implemented read-only GET endpoints:
 - `GET /api/zones`, `GET /api/zones/{id}`
 - `GET /api/zonesettings`, `GET /api/zonesettings/{id}`, `GET /api/zonesettings/zone/{zoneId}`
 
+### Dashboard Read APIs (Phase 1 — M4 Group 4)
+
+All dashboard endpoints are read-only `GET` endpoints under `/api/dashboards/*`, backed by EF Core queries against PostgreSQL. All timestamp boundaries use `Asia/Kolkata` (IST, UTC+05:30), consumption is in `kWh`, currency comes from `EnterpriseSettings.Currency` (default `INR`), and final numeric values are rounded to `2` decimal places (`1` decimal place for percentage deltas).
+
+#### 1. Enterprise Admin Dashboard
+
+- **Route:** `GET /api/dashboards/enterprise`
+- **Query parameters:** None
+- **Response DTO:** `EnterpriseDashboardDto`
+  - **Zone & meter counts:** `totalZones`, `activeZones`, `deactivatedZones`, `totalMeters`, `activeMeters`, `deactivatedMeters`, `pendingMeters`
+  - **Critical alert counts:** `totalCriticalAlerts`, `openCriticalAlerts`, `acknowledgedCriticalAlerts`, `resolvedCriticalAlerts`, `pendingCriticalAlerts` (`Open + Acknowledged`)
+  - **Consumption summary:** `networkAveragePerMeterKwh` (mean of zone averages), `hasConsumptionData`, `asOfDate` (latest IST reading date), `currentPeriodLabel`, `comparisonPeriodLabel`, `unit`, `currency`
+  - **Zone-wise averages (`zoneConsumptionAverages`):** per-zone `zoneId`, `zoneName`, `status`, `meterCount`, `activeMeterCount`, `totalConsumptionKwh` (current IST month-to-latest-date), `averageConsumptionPerMeterKwh` (`totalConsumptionKwh / meterCount`), `previousAverageConsumptionPerMeterKwh` (equivalent prior-month IST day span, `null` if no prior data), `changePercent` (`null` if prior average is `null` or `0`), `hasData`
+  - **Recent critical alerts (`recentCriticalAlerts`):** top 5 `Critical` alerts ordered by `CreatedAt DESC, AlertId DESC` with `alertId`, `zoneId`, `zoneName`, `meterId`, `meterNumber`, `title`, `description`, `severity`, `status`, `createdAt`
+
+```json
+{
+  "totalZones": 4,
+  "activeZones": 4,
+  "deactivatedZones": 0,
+  "totalMeters": 60,
+  "activeMeters": 56,
+  "deactivatedMeters": 4,
+  "pendingMeters": 0,
+  "totalCriticalAlerts": 6,
+  "openCriticalAlerts": 2,
+  "acknowledgedCriticalAlerts": 2,
+  "resolvedCriticalAlerts": 2,
+  "pendingCriticalAlerts": 4,
+  "networkAveragePerMeterKwh": 293.30,
+  "hasConsumptionData": true,
+  "asOfDate": "2026-11-29",
+  "currentPeriodLabel": "Nov 1 – Nov 29, 2026",
+  "comparisonPeriodLabel": "Oct 1 – Oct 29, 2026",
+  "unit": "kWh",
+  "currency": "INR",
+  "zoneConsumptionAverages": [
+    {
+      "zoneId": 1,
+      "zoneName": "Mangalore",
+      "status": "Active",
+      "meterCount": 15,
+      "activeMeterCount": 14,
+      "totalConsumptionKwh": 4752.04,
+      "averageConsumptionPerMeterKwh": 316.80,
+      "previousAverageConsumptionPerMeterKwh": 321.80,
+      "changePercent": -1.6,
+      "hasData": true
+    }
+  ],
+  "recentCriticalAlerts": [
+    {
+      "alertId": 4,
+      "zoneId": 1,
+      "zoneName": "Mangalore",
+      "meterId": 4,
+      "meterNumber": "KA-MNG-0041",
+      "title": "Sustained peak load exceeded — Mangalore",
+      "description": "Meter KA-MNG-0041 recorded 28.40 kWh in 24 hours, exceeding the 25.00 kWh Mangalore zone threshold.",
+      "severity": "Critical",
+      "status": "Acknowledged",
+      "createdAt": "2026-12-01T14:42:21.517706Z"
+    }
+  ]
+}
+```
+
+#### 2. Zone Admin Dashboard
+
+- **Route:** `GET /api/dashboards/zone?zoneId={id}`
+- **Query parameters:** `zoneId` (required, integer `>= 1`)
+- **Scoping & errors:**
+  - `400 Bad Request` (`ValidationProblemDetails`) if `zoneId` is missing or `<= 0`.
+  - `404 Not Found` (`{ "message": "Zone not found" }`) if `zoneId` does not exist.
+  - All meter, alert, and consumption metrics are scoped exclusively to `zoneId`.
+- **Response DTO:** `ZoneDashboardDto`
+  - **Metadata & counts:** `zoneId`, `zoneName`, `location`, `status`, `totalMeters`, `activeMeters`, `deactivatedMeters`, `pendingMeters`, `pendingAlerts` (`Open + Acknowledged`), `openAlerts`, `acknowledgedAlerts`, `resolvedAlerts`, `criticalPendingAlerts`
+  - **Consumption comparison:** `currentTotalKwh` (IST month-to-latest-date), `currentAvgPerMeterKwh` (`currentTotalKwh / totalMeters`), `previousAvgPerMeterKwh` (equivalent prior-month IST day span, `null` if unavailable), `usageDeltaPercent`, `hasConsumptionData`, `isCurrentMonthPartial`, `latestReadingAt`, `latestReadingDate`, `currentPeriodLabel`, `comparisonPeriodLabel`, `unit`, `currency`
+  - **Dashboard chart series:** `weeklyConsumptionSeries` (7 IST daily buckets ending on `latestReadingDate` vs prior 7 days) and `monthlyConsumptionSeries` (IST month-to-date daily buckets vs prior month corresponding day)
+
+```json
+{
+  "zoneId": 1,
+  "zoneName": "Mangalore",
+  "location": "Mangalore, Karnataka",
+  "status": "Active",
+  "totalMeters": 15,
+  "activeMeters": 14,
+  "deactivatedMeters": 1,
+  "pendingMeters": 0,
+  "pendingAlerts": 4,
+  "openAlerts": 2,
+  "acknowledgedAlerts": 2,
+  "resolvedAlerts": 2,
+  "criticalPendingAlerts": 1,
+  "currentTotalKwh": 4752.04,
+  "currentAvgPerMeterKwh": 316.80,
+  "previousAvgPerMeterKwh": 321.80,
+  "usageDeltaPercent": -1.6,
+  "hasConsumptionData": true,
+  "isCurrentMonthPartial": true,
+  "latestReadingAt": "2026-11-28T23:59:00Z",
+  "latestReadingDate": "2026-11-29",
+  "currentPeriodLabel": "Nov 1 – Nov 29, 2026",
+  "comparisonPeriodLabel": "Oct 1 – Oct 29, 2026",
+  "unit": "kWh",
+  "currency": "INR",
+  "weeklyConsumptionSeries": [
+    { "label": "Nov 23", "date": "2026-11-23", "currentKwh": 153.83, "previousKwh": 166.50, "hasData": true }
+  ],
+  "monthlyConsumptionSeries": [
+    { "label": "Nov 1", "date": "2026-11-01", "currentKwh": 153.00, "previousKwh": 158.00, "hasData": true }
+  ]
+}
+```
+
+#### 3. End-user Dashboard
+
+- **Route:** `GET /api/dashboards/end-user?userId={id}`
+- **Query parameters:** `userId` (required, integer `>= 1`)
+- **Scoping & errors:**
+  - `400 Bad Request` (`ValidationProblemDetails`) if `userId` is missing or `<= 0`.
+  - `404 Not Found` (`{ "message": "Consumer not found" }`) if `userId` does not exist or is not a `Consumer`.
+  - All meters, readings, and bills are scoped to `OwnerUserId == userId` / `Bill.UserId == userId`.
+- **Response DTO:** `EndUserDashboardDto`
+  - **Identity & sync:** `userId`, `customerName`, `zoneId`, `zoneName`, `meterCount`, `activeMeterCount`, `sourceMeterId`, `sourceMeterNumber` (meter with latest reading), `lastSyncedAt` (UTC), `lastReadingSource`, `latestReadingDate` (IST)
+  - **Consumption:** `currentConsumptionKwh` (current IST month-to-latest-date sum across all owned meters), `latestDayConsumptionKwh` (latest IST day sum across all owned meters), `hasConsumptionData`, `unit`
+  - **Billing & payments:** `currentBillId`, `currentBillingMonth`, `currentBillAmount`, `currentBillDueDate`, `currentBillStatus` (latest bill by `BillingMonth DESC`), `outstandingBalance` (sum of `Status != 'Paid'`), `unpaidBillCount`, `lastPaymentAmount`, `lastPaidOn` (latest `Paid` bill by `PaidOn DESC`), `currency`
+  - **Owned meters (`meters`):** list of `EndUserDashboardMeterDto` (`meterId`, `meterNumber`, `status`, `tariffCategory`, `lastReading`, `lastSyncedAt`, `lastReadingSource`)
+
+```json
+{
+  "userId": 2,
+  "customerName": "Ananya Shenoy",
+  "zoneId": 1,
+  "zoneName": "Mangalore",
+  "meterCount": 2,
+  "activeMeterCount": 2,
+  "sourceMeterId": 1,
+  "sourceMeterNumber": "KA-MNG-0021",
+  "lastSyncedAt": "2026-11-28T23:00:00Z",
+  "lastReadingSource": "SmartMeter",
+  "latestReadingDate": "2026-11-29",
+  "currentConsumptionKwh": 576.86,
+  "latestDayConsumptionKwh": 5.99,
+  "hasConsumptionData": true,
+  "currentBillId": 12,
+  "currentBillingMonth": "2026-10-01",
+  "currentBillAmount": 2015.00,
+  "currentBillDueDate": "2026-11-15",
+  "currentBillStatus": "Pending",
+  "outstandingBalance": 9040.85,
+  "unpaidBillCount": 5,
+  "lastPaymentAmount": 1881.75,
+  "lastPaidOn": "2026-10-06",
+  "unit": "kWh",
+  "currency": "INR",
+  "meters": [
+    {
+      "meterId": 1,
+      "meterNumber": "KA-MNG-0021",
+      "status": "Active",
+      "tariffCategory": "Domestic",
+      "lastReading": 4408.52,
+      "lastSyncedAt": "2026-11-28T23:00:00Z",
+      "lastReadingSource": "SmartMeter"
+    }
+  ]
+}
+```
+
+#### Known Limitations & Notes
+
+- Because `MdmsDbSeeder` stores daily `MeterReadings` at `23:59:00Z`, converting to `Asia/Kolkata` (`+05:30`) places `2026-11-28T23:59:00Z` on IST calendar date `2026-11-29`. All dashboard period boundaries consistently use IST so current and prior month spans remain aligned.
+- End-user `Consumption overview` (`Day`/`Week`/`Month`/`Year`) chart series are served by `GET /api/analytics/consumption` below.
+
+### Analytics & Report Read APIs (Phase 1 — M4 Group 5)
+
+All analytics and report endpoints are read-only `GET` endpoints under `/api/analytics/*` and `/api/reports/*`, following the shared conventions in [docs/API_CONVENTIONS.md](../docs/API_CONVENTIONS.md) (`Asia/Kolkata` IST boundaries, `kWh` units, final 2-decimal rounding, `PagedResult<T>`, and `ValidationProblemDetails`).
+
+#### 1. Consumption Analytics — `GET /api/analytics/consumption`
+
+- **Query parameters:**
+  - `scope` (required): `user`, `zone`, `meter`, or `enterprise` (case-insensitive).
+  - `scopeId` (required for `user`, `zone`, `meter`; ignored for `enterprise`): positive integer (`>= 1`).
+  - `meterId` (optional): positive integer (`>= 1`). Validated for ownership (`OwnerUserId == scopeId` for `user`, `ZoneId == scopeId` for `zone`).
+  - `timeRange` (optional, default `Week`): `Day`, `Week`, `Month`, or `Year`.
+  - `granularity` (optional): `hourly`, `daily`, `weekly`, or `monthly`. Defaults: `Day` -> `hourly` (24), `Week` -> `daily` (7), `Month` -> `weekly` (`Week 1`–`Week 5`) for `scope=user` without `meterId` and `daily` otherwise, `Year` -> `monthly` (12).
+  - `from`, `to` (optional `DateOnly` `YYYY-MM-DD`, inclusive): must be provided together with `from <= to`. When omitted, windows anchor to the latest `ReadingTime` in the requested scope.
+- **Response DTO:** `ChartSeriesDto` (`scope`, `scopeId`, `meterId`, `timeRange`, `granularity`, `from`, `to`, `previousFrom`, `previousTo`, `unit`, `totalCurrentKwh`, `totalPreviousKwh`, `averagePerBucketKwh`, `changePercent`, `peakLabel`, `peakKwh`, `hasData`, `points` of `ChartPointDto`).
+- **Errors:** `400 ValidationProblemDetails` on invalid parameters or `from > to`; `404` `{ "message": "Requested scope resource not found" }` if user/zone/meter does not exist or fails ownership/zone validation.
+
+```json
+{
+  "scope": "user",
+  "scopeId": 2,
+  "meterId": null,
+  "timeRange": "Month",
+  "granularity": "weekly",
+  "from": "2026-11-01",
+  "to": "2026-11-29",
+  "previousFrom": "2026-10-01",
+  "previousTo": "2026-10-29",
+  "unit": "kWh",
+  "totalCurrentKwh": 576.86,
+  "totalPreviousKwh": 565.10,
+  "averagePerBucketKwh": 115.37,
+  "changePercent": 2.1,
+  "peakLabel": "Week 1",
+  "peakKwh": 141.70,
+  "hasData": true,
+  "points": [
+    { "label": "Week 1", "periodStart": "2026-11-01", "periodEnd": "2026-11-07", "currentKwh": 141.70, "previousKwh": 140.40, "hasData": true }
+  ]
+}
+```
+
+#### 2. Historical User Status Analytics — `GET /api/analytics/user-status`
+
+- **Query parameters:**
+  - `year` (optional, integer `2000..2100`, defaults to current UTC year).
+  - `role` (optional): `EnterpriseAdmin`, `ZoneAdmin`, or `Consumer`.
+- **Calculation:** Queries `UserStatusHistories` overlapping `[year-01-01 00:00 IST, (year+1)-01-01 00:00 IST)` and takes each user's latest effective status within that year.
+- **Response DTO:** `UserStatusAnalyticsDto` (`year`, `roleFilter`, `totalUsers`, `activeUsers`, `deactivatedUsers`, `pendingUsers`, `hasData`, `availableYears`, `breakdown`).
+
+```json
+{
+  "year": 2026,
+  "roleFilter": null,
+  "totalUsers": 53,
+  "activeUsers": 50,
+  "deactivatedUsers": 2,
+  "pendingUsers": 1,
+  "hasData": true,
+  "availableYears": [2024, 2025, 2026],
+  "breakdown": [
+    { "status": "Active", "count": 50, "percentage": 94.3 },
+    { "status": "Deactivated", "count": 2, "percentage": 3.8 },
+    { "status": "Pending", "count": 1, "percentage": 1.9 }
+  ]
+}
+```
+
+#### 3. Zone Usage Report — `GET /api/reports/zone-usage`
+
+- **Query parameters:**
+  - `zoneId` (required, integer `>= 1`).
+  - `from`, `to` (optional `DateOnly` `YYYY-MM-DD`, inclusive; must be provided together with `from <= to`; defaults to IST month-to-latest-reading-date).
+  - `meterId` (optional, integer `>= 1`, must belong to `zoneId`).
+  - `userId` (optional, integer `>= 1`, must be a `Consumer` in `zoneId`).
+  - Pagination/search/sort (`PagedQuery`): `page` (`1`), `pageSize` (`10`, max `100`), `search` (matches `MeterNumber` or `OwnerName` via `ILike`), `sortDir` (`asc`/`desc`), `sortBy` (`meterNumber`, `ownerName`, `status`, `tariffCategory`, `totalConsumptionKwh`, `averageDailyKwh`, `readingCount`, `lastReadingAt`).
+- **Response DTO:** `ZoneUsageReportDto` (`zoneId`, `zoneName`, `from`, `to`, `meterId`, `userId`, `unit`, `totalConsumptionKwh`, `averageDailyConsumptionKwh`, `meterCount`, `activeMeterCount`, `readingCount`, `hasData`, `trendSeries`, `meterSummaries` as `PagedResult<ZoneUsageReportRowDto>`).
+- **Errors:** `400` on invalid dates/paging/sortBy; `404` `{ "message": "Zone or scoped resource not found" }` if zone/meter/user is missing, outside `zoneId`, or `meterId` does not belong to `userId`.
+
+```json
+{
+  "zoneId": 1,
+  "zoneName": "Mangalore",
+  "from": "2026-11-01",
+  "to": "2026-11-29",
+  "meterId": null,
+  "userId": null,
+  "unit": "kWh",
+  "totalConsumptionKwh": 4752.04,
+  "averageDailyConsumptionKwh": 163.86,
+  "meterCount": 15,
+  "activeMeterCount": 14,
+  "readingCount": 506,
+  "hasData": true,
+  "trendSeries": [
+    { "label": "Nov 1", "periodStart": "2026-11-01", "periodEnd": "2026-11-01", "currentKwh": 153.00, "previousKwh": 158.00, "hasData": true }
+  ],
+  "meterSummaries": {
+    "items": [
+      {
+        "meterId": 8,
+        "meterNumber": "KA-MNG-0081",
+        "ownerUserId": 7,
+        "ownerName": "Nikhil Kamath",
+        "status": "Active",
+        "tariffCategory": "Commercial",
+        "totalConsumptionKwh": 400.10,
+        "averageDailyKwh": 13.80,
+        "readingCount": 29,
+        "lastReadingAt": "2026-11-28T23:59:00Z",
+        "lastReadingValue": 5762.80
+      }
+    ],
+    "page": 1,
+    "pageSize": 5,
+    "totalCount": 15,
+    "totalPages": 3,
+    "hasPrevious": false,
+    "hasNext": true
+  }
+}
+```
+
+#### 4. Enterprise Zone Comparison Report — `GET /api/reports/zone-comparison`
+
+- **Query parameters:**
+  - `timeRange` (optional, default `Month`): `Week`, `Month`, or `Year`.
+  - `from`, `to` (optional `DateOnly` `YYYY-MM-DD`, inclusive; overrides `timeRange` window when both are provided).
+- **Response DTO:** `ZoneComparisonReportDto` (`timeRange`, `from`, `to`, `previousFrom`, `previousTo`, `unit`, `totalCurrentKwh`, `totalPreviousKwh`, `networkAveragePerMeterKwh`, `hasData`, `zones` of `ZoneComparisonItemDto`).
+- **Errors:** `400 ValidationProblemDetails` on invalid `timeRange`, single-sided `from`/`to`, or `from > to`.
+
+```json
+{
+  "timeRange": "Month",
+  "from": "2026-11-01",
+  "to": "2026-11-29",
+  "previousFrom": "2026-10-01",
+  "previousTo": "2026-10-29",
+  "unit": "kWh",
+  "totalCurrentKwh": 17597.84,
+  "totalPreviousKwh": 17697.00,
+  "networkAveragePerMeterKwh": 293.30,
+  "hasData": true,
+  "zones": [
+    {
+      "zoneId": 1,
+      "zoneName": "Mangalore",
+      "status": "Active",
+      "meterCount": 15,
+      "activeMeterCount": 14,
+      "currentTotalKwh": 4752.04,
+      "previousTotalKwh": 4827.00,
+      "currentAvgPerMeterKwh": 316.80,
+      "previousAvgPerMeterKwh": 321.80,
+      "changePercent": -1.6,
+      "hasData": true
+    }
+  ]
+}
+```
+
+#### Historical Data Limitations
+
+- Seeded `MeterReadings` span `2025-11-01` through `2026-11-28` UTC (`2026-11-29` IST), with hourly readings on 12 demo meters for `2026-11-22`–`2026-11-28`. Requests outside seeded ranges return `hasData: false` and `0.00` bucket values rather than fabricated data.
+- `UserStatusHistories` cover `2024–2026`; querying earlier years returns `totalUsers: 0` and `hasData: false`.
+
 ## Known Gaps (Tracked for Subsequent Tasks)
 
 - Schema status: Phase 1 schema gaps (`UserNotificationPreferences`, `MeterReadings.Source`/`Notes`, and `UserStatusHistories`) are resolved in migration `20261202093442_CompletePhase1Schema`.
 - Seed status: Phase 1 seed coverage is implemented and idempotent via `--seed` (and verifiable via `--verify-seed`). Databases seeded prior to this update retain earlier `Bill.TotalAmount` values until reset locally via the safe local reset procedure above.
-- API gaps: dashboard, analytics, report, and filtered/paged endpoints (plus read exposure for the newly added schema fields/tables) are tracked separately.
+- API gaps: dashboard (`M4 Group 4`) and analytics/report (`M4 Group 5`) read APIs are implemented; filtered/paged core endpoints (`M4 Groups 1–3`) are tracked separately.

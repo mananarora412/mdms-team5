@@ -15,6 +15,7 @@ MDMS/
 
 - **`backend/`** (`http://localhost:5175` / `https://localhost:7218`): Shared ASP.NET Core Web API using PostgreSQL, Npgsql, and EF Core. Currently provides read-only GET endpoints over the baseline schema and seed data.
 - **`frontend-razor/`** (`http://localhost:5180` / `https://localhost:7180`): ASP.NET Core MVC + Razor Views (currently at the foundation/scaffolding stage). Must have no direct database dependency; consumes the shared backend exclusively through typed `HttpClient` services configured via `ApiSettings:BaseUrl`.
+  - **UI & Visual Parity (Mandatory):** `frontend-razor/` must replicate the exact same UI, visual design, layout, component structure, copper/mineral palette, Geist typography, spacing, and light/dark theme behavior as `frontend-react/` (implemented with Bootstrap, Razor Partial Views/View Components, CSS tokens, and Chart.js rather than React runtime components). Always inspect `frontend-react/` pages/components and `docs/DESIGN_SYSTEM.md` as the visual source of truth before building Razor views.
 - **`frontend-react/`** (`http://localhost:5173`) + **JSON Server** (`http://localhost:3000`): Continues using JSON Server (`db.json`) for read-only data until its Phase 2 API migration is explicitly undertaken.
 - **Phase 1 scope**: Business workflows remain read-only. Do not implement Phase 2 CRUD persistence, real authentication/authorization, or React Phase 2 API migration during Phase 1 tasks.
 

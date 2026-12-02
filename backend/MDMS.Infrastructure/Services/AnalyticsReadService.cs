@@ -1,0 +1,580 @@
+using MDMS.Application.DTOs;
+using MDMS.Application.Interfaces;
+using MDMS.Domain.Entities;
+using MDMS.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace MDMS.Infrastructure.Services;
+
+/// <summary>
+/// Provides database-backed consumption trend analytics and historical user-status summaries.
+/// </summary>
+public sealed class AnalyticsReadService(MdmsDbContext context) : IAnalyticsReadService
+{
+    private const string ConsumptionUnit = "kWh";
+
+    public async Task<ChartSeriesDto?> GetConsumptionAnalyticsAsync(
+        string scope,
+        int? scopeId,
+        int? meterId,
+        string timeRange,
+        string? granularity,
+        DateOnly? from,
+        DateOnly? to,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedScope = scope.Trim().ToLowerInvariant();
+        var normalizedRange = NormalizeTimeRange(timeRange);
+
+        var scopedQuery = await BuildScopedReadingsQueryAsync(
+            normalizedScope,
+            scopeId,
+            meterId,
+            cancellationToken);
+
+        if (scopedQuery is null)
+        {
+            return null;
+        }
+
+        var effectiveGranularity = ResolveGranularity(normalizedScope, meterId, normalizedRange, granularity);
+
+        var latestReadingUtc = await scopedQuery
+            .MaxAsync(r => (DateTime?)r.ReadingTime, cancellationToken);
+
+        var anchorDate = latestReadingUtc.HasValue
+            ? ReportingTimeHelper.ToIstDate(latestReadingUtc.Value)
+            : ReportingTimeHelper.ToIstDate(DateTime.UtcNow);
+
+        var (currentFrom, currentTo, prevFrom, prevTo) = ResolvePeriods(
+            normalizedRange,
+            anchorDate,
+            from,
+            to);
+
+        var prevStartUtc = ReportingTimeHelper.IstDayStartUtc(prevFrom);
+        var currentEndUtc = ReportingTimeHelper.IstDayEndExclusiveUtc(currentTo);
+        var currentStartUtc = ReportingTimeHelper.IstDayStartUtc(currentFrom);
+        var prevEndUtc = ReportingTimeHelper.IstDayEndExclusiveUtc(prevTo);
+
+        var readings = await scopedQuery
+            .Where(r => r.Consumption != null
+                && ((r.ReadingTime >= currentStartUtc && r.ReadingTime < currentEndUtc)
+                    || (r.ReadingTime >= prevStartUtc && r.ReadingTime < prevEndUtc)))
+            .Select(r => new ReadingSample(r.ReadingTime, r.Consumption!.Value))
+            .ToListAsync(cancellationToken);
+
+        var points = effectiveGranularity switch
+        {
+            "hourly" => BuildHourlyPoints(readings, currentFrom, currentTo, prevFrom, prevTo),
+            "weekly" => BuildWeeklyPoints(readings, currentFrom, currentTo, prevFrom, prevTo),
+            "monthly" => BuildMonthlyPoints(readings, currentFrom, currentTo, prevFrom, prevTo),
+            _ => BuildDailyPoints(readings, currentFrom, currentTo, prevFrom, prevTo)
+        };
+
+        var totalCurrent = ReportingTimeHelper.Round2(points.Sum(p => p.CurrentKwh));
+        var totalPrevious = ReportingTimeHelper.Round2(points.Sum(p => p.PreviousKwh));
+        var avgPerBucket = points.Count > 0
+            ? ReportingTimeHelper.Round2(totalCurrent / points.Count)
+            : 0m;
+        var hasData = points.Any(p => p.HasData);
+        var peak = hasData
+            ? points.Where(p => p.HasData).OrderByDescending(p => p.CurrentKwh).FirstOrDefault()
+            : null;
+
+        return new ChartSeriesDto(
+            Scope: normalizedScope,
+            ScopeId: normalizedScope == "enterprise" ? null : scopeId,
+            MeterId: meterId,
+            TimeRange: normalizedRange,
+            Granularity: effectiveGranularity,
+            From: currentFrom,
+            To: currentTo,
+            PreviousFrom: prevFrom,
+            PreviousTo: prevTo,
+            Unit: ConsumptionUnit,
+            TotalCurrentKwh: totalCurrent,
+            TotalPreviousKwh: totalPrevious,
+            AveragePerBucketKwh: avgPerBucket,
+            ChangePercent: totalPrevious > 0m ? ReportingTimeHelper.CalculateDeltaPercent(totalCurrent, totalPrevious) : null,
+            PeakLabel: peak?.Label,
+            PeakKwh: peak?.CurrentKwh,
+            HasData: hasData,
+            Points: points);
+    }
+
+    public async Task<UserStatusAnalyticsDto> GetUserStatusAnalyticsAsync(
+        int year,
+        string? role,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedRole = NormalizeRoleFilter(role);
+        var yearStartUtc = ReportingTimeHelper.IstDayStartUtc(new DateOnly(year, 1, 1));
+        var yearEndUtc = ReportingTimeHelper.IstDayStartUtc(new DateOnly(year + 1, 1, 1));
+
+        var baseHistoryQuery = context.UserStatusHistories.AsNoTracking();
+        if (normalizedRole is not null)
+        {
+            baseHistoryQuery = baseHistoryQuery.Where(h => h.User.Role == normalizedRole);
+        }
+
+        var minEffectiveFrom = await baseHistoryQuery
+            .MinAsync(h => (DateTime?)h.EffectiveFrom, cancellationToken);
+
+        var maxEffectiveFrom = await baseHistoryQuery
+            .MaxAsync(h => (DateTime?)h.EffectiveFrom, cancellationToken);
+
+        var availableYears = new List<int>();
+        if (minEffectiveFrom.HasValue && maxEffectiveFrom.HasValue)
+        {
+            var startYear = ReportingTimeHelper.ToIstDate(minEffectiveFrom.Value).Year;
+            var endYear = Math.Max(
+                ReportingTimeHelper.ToIstDate(maxEffectiveFrom.Value).Year,
+                ReportingTimeHelper.ToIstDate(DateTime.UtcNow).Year);
+
+            for (var y = startYear; y <= endYear; y++)
+            {
+                availableYears.Add(y);
+            }
+        }
+
+        var overlappingRecords = await baseHistoryQuery
+            .Where(h => h.EffectiveFrom < yearEndUtc && (h.EffectiveTo == null || h.EffectiveTo > yearStartUtc))
+            .Select(h => new { h.UserId, h.Status, h.EffectiveFrom, h.HistoryId })
+            .ToListAsync(cancellationToken);
+
+        var latestByUser = overlappingRecords
+            .GroupBy(h => h.UserId)
+            .Select(g => g
+                .OrderByDescending(h => h.EffectiveFrom)
+                .ThenByDescending(h => h.HistoryId)
+                .First().Status)
+            .ToList();
+
+        var totalUsers = latestByUser.Count;
+        var activeUsers = latestByUser.Count(s => s == "Active");
+        var deactivatedUsers = latestByUser.Count(s => s == "Deactivated");
+        var pendingUsers = latestByUser.Count(s => s == "Pending");
+
+        var breakdown = new List<UserStatusCountDto>
+        {
+            BuildStatusCount("Active", activeUsers, totalUsers),
+            BuildStatusCount("Deactivated", deactivatedUsers, totalUsers),
+            BuildStatusCount("Pending", pendingUsers, totalUsers)
+        };
+
+        return new UserStatusAnalyticsDto(
+            Year: year,
+            RoleFilter: normalizedRole,
+            TotalUsers: totalUsers,
+            ActiveUsers: activeUsers,
+            DeactivatedUsers: deactivatedUsers,
+            PendingUsers: pendingUsers,
+            HasData: totalUsers > 0,
+            AvailableYears: availableYears,
+            Breakdown: breakdown);
+    }
+
+    private async Task<IQueryable<MeterReading>?> BuildScopedReadingsQueryAsync(
+        string scope,
+        int? scopeId,
+        int? meterId,
+        CancellationToken cancellationToken)
+    {
+        var query = context.MeterReadings.AsNoTracking();
+
+        switch (scope)
+        {
+            case "user":
+                var consumerExists = await context.Users
+                    .AsNoTracking()
+                    .AnyAsync(u => u.UserId == scopeId!.Value && u.Role == "Consumer", cancellationToken);
+                if (!consumerExists)
+                {
+                    return null;
+                }
+
+                if (meterId.HasValue)
+                {
+                    var ownedMeterExists = await context.Meters
+                        .AsNoTracking()
+                        .AnyAsync(m => m.MeterId == meterId.Value && m.OwnerUserId == scopeId!.Value, cancellationToken);
+                    if (!ownedMeterExists)
+                    {
+                        return null;
+                    }
+
+                    return query.Where(r => r.MeterId == meterId.Value);
+                }
+
+                return query.Where(r => r.Meter.OwnerUserId == scopeId!.Value);
+
+            case "zone":
+                var zoneExists = await context.Zones
+                    .AsNoTracking()
+                    .AnyAsync(z => z.ZoneId == scopeId!.Value, cancellationToken);
+                if (!zoneExists)
+                {
+                    return null;
+                }
+
+                if (meterId.HasValue)
+                {
+                    var zoneMeterExists = await context.Meters
+                        .AsNoTracking()
+                        .AnyAsync(m => m.MeterId == meterId.Value && m.ZoneId == scopeId!.Value, cancellationToken);
+                    if (!zoneMeterExists)
+                    {
+                        return null;
+                    }
+
+                    return query.Where(r => r.MeterId == meterId.Value);
+                }
+
+                return query.Where(r => r.Meter.ZoneId == scopeId!.Value);
+
+            case "meter":
+                var targetMeterId = meterId ?? scopeId!.Value;
+                var meterExists = await context.Meters
+                    .AsNoTracking()
+                    .AnyAsync(m => m.MeterId == targetMeterId, cancellationToken);
+                if (!meterExists)
+                {
+                    return null;
+                }
+
+                return query.Where(r => r.MeterId == targetMeterId);
+
+            case "enterprise":
+                if (meterId.HasValue)
+                {
+                    var anyMeterExists = await context.Meters
+                        .AsNoTracking()
+                        .AnyAsync(m => m.MeterId == meterId.Value, cancellationToken);
+                    if (!anyMeterExists)
+                    {
+                        return null;
+                    }
+
+                    return query.Where(r => r.MeterId == meterId.Value);
+                }
+
+                return query;
+
+            default:
+                return null;
+        }
+    }
+
+    private static string NormalizeTimeRange(string timeRange) =>
+        timeRange.Trim().ToLowerInvariant() switch
+        {
+            "day" => "Day",
+            "week" => "Week",
+            "month" => "Month",
+            "year" => "Year",
+            _ => "Week"
+        };
+
+    private static string ResolveGranularity(
+        string scope,
+        int? meterId,
+        string timeRange,
+        string? requestedGranularity)
+    {
+        if (!string.IsNullOrWhiteSpace(requestedGranularity))
+        {
+            return requestedGranularity.Trim().ToLowerInvariant();
+        }
+
+        return timeRange switch
+        {
+            "Day" => "hourly",
+            "Week" => "daily",
+            "Month" => scope == "user" && !meterId.HasValue ? "weekly" : "daily",
+            "Year" => "monthly",
+            _ => "daily"
+        };
+    }
+
+    private static (DateOnly CurrentFrom, DateOnly CurrentTo, DateOnly PrevFrom, DateOnly PrevTo) ResolvePeriods(
+        string timeRange,
+        DateOnly anchorDate,
+        DateOnly? from,
+        DateOnly? to)
+    {
+        if (from.HasValue && to.HasValue)
+        {
+            var spanDays = to.Value.DayNumber - from.Value.DayNumber + 1;
+            var prevTo = from.Value.AddDays(-1);
+            var prevFrom = prevTo.AddDays(-(spanDays - 1));
+            return (from.Value, to.Value, prevFrom, prevTo);
+        }
+
+        return timeRange switch
+        {
+            "Day" => (anchorDate, anchorDate, anchorDate.AddDays(-1), anchorDate.AddDays(-1)),
+            "Week" => (anchorDate.AddDays(-6), anchorDate, anchorDate.AddDays(-13), anchorDate.AddDays(-7)),
+            "Month" => BuildMonthPeriods(anchorDate),
+            "Year" => BuildYearPeriods(anchorDate),
+            _ => (anchorDate.AddDays(-6), anchorDate, anchorDate.AddDays(-13), anchorDate.AddDays(-7))
+        };
+    }
+
+    private static (DateOnly, DateOnly, DateOnly, DateOnly) BuildMonthPeriods(DateOnly anchorDate)
+    {
+        var currentFrom = new DateOnly(anchorDate.Year, anchorDate.Month, 1);
+        var prevFrom = currentFrom.AddMonths(-1);
+        var prevDay = Math.Min(anchorDate.Day, DateTime.DaysInMonth(prevFrom.Year, prevFrom.Month));
+        var prevTo = new DateOnly(prevFrom.Year, prevFrom.Month, prevDay);
+        return (currentFrom, anchorDate, prevFrom, prevTo);
+    }
+
+    private static (DateOnly, DateOnly, DateOnly, DateOnly) BuildYearPeriods(DateOnly anchorDate)
+    {
+        var currentFrom = new DateOnly(anchorDate.Year, anchorDate.Month, 1).AddMonths(-11);
+        var prevFrom = currentFrom.AddMonths(-12);
+        var prevTo = currentFrom.AddDays(-1);
+        return (currentFrom, anchorDate, prevFrom, prevTo);
+    }
+
+    private static List<ChartPointDto> BuildHourlyPoints(
+        List<ReadingSample> readings,
+        DateOnly currentFrom,
+        DateOnly currentTo,
+        DateOnly prevFrom,
+        DateOnly prevTo)
+    {
+        var currentByHour = new decimal[24];
+        var currentHasData = new bool[24];
+        var prevByHour = new decimal[24];
+
+        foreach (var reading in readings)
+        {
+            var ist = ReportingTimeHelper.ToIstDateTime(reading.ReadingTime);
+            var date = DateOnly.FromDateTime(ist);
+            var hour = ist.Hour;
+
+            if (date >= currentFrom && date <= currentTo)
+            {
+                currentByHour[hour] += reading.Consumption;
+                currentHasData[hour] = true;
+            }
+            else if (date >= prevFrom && date <= prevTo)
+            {
+                prevByHour[hour] += reading.Consumption;
+            }
+        }
+
+        var points = new List<ChartPointDto>(24);
+        for (var hour = 0; hour < 24; hour++)
+        {
+            points.Add(new ChartPointDto(
+                Label: $"{hour:00}:00",
+                PeriodStart: currentFrom,
+                PeriodEnd: currentTo,
+                CurrentKwh: ReportingTimeHelper.Round2(currentByHour[hour]),
+                PreviousKwh: ReportingTimeHelper.Round2(prevByHour[hour]),
+                HasData: currentHasData[hour]));
+        }
+
+        return points;
+    }
+
+    private static List<ChartPointDto> BuildDailyPoints(
+        List<ReadingSample> readings,
+        DateOnly currentFrom,
+        DateOnly currentTo,
+        DateOnly prevFrom,
+        DateOnly prevTo)
+    {
+        var dailyTotals = GroupByIstDate(readings);
+        var spanDays = currentTo.DayNumber - currentFrom.DayNumber + 1;
+        var points = new List<ChartPointDto>(spanDays);
+
+        for (var i = 0; i < spanDays; i++)
+        {
+            var currDate = currentFrom.AddDays(i);
+            var prevDate = prevFrom.AddDays(i);
+
+            var hasData = dailyTotals.TryGetValue(currDate, out var currVal);
+            decimal prevVal = 0m;
+            if (prevDate <= prevTo && dailyTotals.TryGetValue(prevDate, out var foundPrev))
+            {
+                prevVal = foundPrev;
+            }
+
+            points.Add(new ChartPointDto(
+                Label: ReportingTimeHelper.FormatMonthDay(currDate),
+                PeriodStart: currDate,
+                PeriodEnd: currDate,
+                CurrentKwh: ReportingTimeHelper.Round2(currVal),
+                PreviousKwh: ReportingTimeHelper.Round2(prevVal),
+                HasData: hasData));
+        }
+
+        return points;
+    }
+
+    private static List<ChartPointDto> BuildWeeklyPoints(
+        List<ReadingSample> readings,
+        DateOnly currentFrom,
+        DateOnly currentTo,
+        DateOnly prevFrom,
+        DateOnly prevTo)
+    {
+        var dailyTotals = GroupByIstDate(readings);
+        var totalDays = currentTo.DayNumber - currentFrom.DayNumber + 1;
+        var weekCount = (int)Math.Ceiling(totalDays / 7.0);
+        var points = new List<ChartPointDto>(weekCount);
+
+        for (var w = 0; w < weekCount; w++)
+        {
+            var bucketStart = currentFrom.AddDays(w * 7);
+            var bucketEnd = bucketStart.AddDays(6);
+            if (bucketEnd > currentTo)
+            {
+                bucketEnd = currentTo;
+            }
+
+            var prevBucketStart = prevFrom.AddDays(w * 7);
+            var prevBucketEnd = prevBucketStart.AddDays(6);
+            if (prevBucketEnd > prevTo)
+            {
+                prevBucketEnd = prevTo;
+            }
+
+            var currSum = SumRange(dailyTotals, bucketStart, bucketEnd, out var hasData);
+            var prevSum = prevBucketStart <= prevTo
+                ? SumRange(dailyTotals, prevBucketStart, prevBucketEnd, out _)
+                : 0m;
+
+            points.Add(new ChartPointDto(
+                Label: $"Week {w + 1}",
+                PeriodStart: bucketStart,
+                PeriodEnd: bucketEnd,
+                CurrentKwh: ReportingTimeHelper.Round2(currSum),
+                PreviousKwh: ReportingTimeHelper.Round2(prevSum),
+                HasData: hasData));
+        }
+
+        return points;
+    }
+
+    private static List<ChartPointDto> BuildMonthlyPoints(
+        List<ReadingSample> readings,
+        DateOnly currentFrom,
+        DateOnly currentTo,
+        DateOnly prevFrom,
+        DateOnly prevTo)
+    {
+        var monthlyTotals = new Dictionary<(int Year, int Month), decimal>();
+        foreach (var reading in readings)
+        {
+            var istDate = ReportingTimeHelper.ToIstDate(reading.ReadingTime);
+            var key = (istDate.Year, istDate.Month);
+            monthlyTotals[key] = monthlyTotals.GetValueOrDefault(key) + reading.Consumption;
+        }
+
+        var currMonthCursor = new DateOnly(currentFrom.Year, currentFrom.Month, 1);
+        var currEndMonth = new DateOnly(currentTo.Year, currentTo.Month, 1);
+        var prevMonthCursor = new DateOnly(prevFrom.Year, prevFrom.Month, 1);
+        var prevEndMonth = new DateOnly(prevTo.Year, prevTo.Month, 1);
+
+        var points = new List<ChartPointDto>();
+        while (currMonthCursor <= currEndMonth)
+        {
+            var currKey = (currMonthCursor.Year, currMonthCursor.Month);
+            var hasData = monthlyTotals.TryGetValue(currKey, out var currVal);
+
+            decimal prevVal = 0m;
+            if (prevMonthCursor <= prevEndMonth)
+            {
+                var prevKey = (prevMonthCursor.Year, prevMonthCursor.Month);
+                monthlyTotals.TryGetValue(prevKey, out prevVal);
+            }
+
+            var monthEnd = new DateOnly(
+                currMonthCursor.Year,
+                currMonthCursor.Month,
+                DateTime.DaysInMonth(currMonthCursor.Year, currMonthCursor.Month));
+            if (monthEnd > currentTo)
+            {
+                monthEnd = currentTo;
+            }
+
+            var monthStart = currMonthCursor < currentFrom ? currentFrom : currMonthCursor;
+
+            points.Add(new ChartPointDto(
+                Label: ReportingTimeHelper.FormatMonthYear(currMonthCursor),
+                PeriodStart: monthStart,
+                PeriodEnd: monthEnd,
+                CurrentKwh: ReportingTimeHelper.Round2(currVal),
+                PreviousKwh: ReportingTimeHelper.Round2(prevVal),
+                HasData: hasData));
+
+            currMonthCursor = currMonthCursor.AddMonths(1);
+            prevMonthCursor = prevMonthCursor.AddMonths(1);
+        }
+
+        return points;
+    }
+
+    private static Dictionary<DateOnly, decimal> GroupByIstDate(List<ReadingSample> readings)
+    {
+        var result = new Dictionary<DateOnly, decimal>();
+        foreach (var reading in readings)
+        {
+            var date = ReportingTimeHelper.ToIstDate(reading.ReadingTime);
+            result[date] = result.GetValueOrDefault(date) + reading.Consumption;
+        }
+
+        return result;
+    }
+
+    private static decimal SumRange(
+        Dictionary<DateOnly, decimal> dailyTotals,
+        DateOnly start,
+        DateOnly end,
+        out bool hasData)
+    {
+        decimal total = 0m;
+        hasData = false;
+        for (var d = start; d <= end; d = d.AddDays(1))
+        {
+            if (dailyTotals.TryGetValue(d, out var val))
+            {
+                total += val;
+                hasData = true;
+            }
+        }
+
+        return total;
+    }
+
+    private static string? NormalizeRoleFilter(string? role)
+    {
+        if (string.IsNullOrWhiteSpace(role))
+        {
+            return null;
+        }
+
+        return role.Trim().ToLowerInvariant() switch
+        {
+            "enterpriseadmin" => "EnterpriseAdmin",
+            "zoneadmin" => "ZoneAdmin",
+            "consumer" => "Consumer",
+            _ => null
+        };
+    }
+
+    private static UserStatusCountDto BuildStatusCount(string status, int count, int total)
+    {
+        var pct = total > 0
+            ? Math.Round((count * 100m) / total, 1, MidpointRounding.AwayFromZero)
+            : 0m;
+        return new UserStatusCountDto(status, count, pct);
+    }
+
+    private readonly record struct ReadingSample(DateTime ReadingTime, decimal Consumption);
+}
