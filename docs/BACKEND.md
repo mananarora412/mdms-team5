@@ -7,7 +7,7 @@ Authoritative technical reference for the shared MDMS backend following Tasks 1â
 - **Framework:** ASP.NET Core Web API targeting `.NET 10` (`net10.0`).
 - **ORM & Database:** Entity Framework Core `10.0.0` with PostgreSQL via `Npgsql.EntityFrameworkCore.PostgreSQL` `10.0.0` (verified against PostgreSQL `18.7`).
 - **OpenAPI:** `Microsoft.AspNetCore.OpenApi` `10.0.14` mapped in Development at `/openapi/v1.json`.
-- **Current status:** Provides read-only HTTP `GET` endpoints backed by PostgreSQL for 11 core entities.
+- **Current status:** Provides read-only HTTP `GET` endpoints backed by PostgreSQL for 11 core entities (with 13 domain entities in the schema).
 - **Frontend relationship:** `frontend-razor/MDMS.Web` consumes this API via typed `HttpClient` services (`ApiSettings:BaseUrl`); `frontend-react/` continues using JSON Server until React Phase 2.
 
 ## 2. Layered architecture and dependency boundaries
@@ -39,14 +39,14 @@ backend/
 ## 4. PostgreSQL and EF Core conventions
 
 - **Provider & DI:** Configured in `MDMS.Infrastructure/DependencyInjection.cs` (`AddInfrastructure`) using `options.UseNpgsql(connectionString)`.
-- **DbContext & Migrations:** `MdmsDbContext` lives in `MDMS.Infrastructure/Persistence/MdmsDbContext.cs`. EF Core migrations in `MDMS.Infrastructure/Migrations/` (`20261202074503_InitialCreate`) are the authoritative schema mechanism.
+- **DbContext & Migrations:** `MdmsDbContext` lives in `MDMS.Infrastructure/Persistence/MdmsDbContext.cs`. EF Core migrations in `MDMS.Infrastructure/Migrations/` (`20261202074503_InitialCreate`, `20261202093442_CompletePhase1Schema`) are the authoritative schema mechanism.
 - **Type & default mappings:**
   - `DateTime` / `DateTime?` properties map to `timestamp with time zone` (`timestamptz`) and **must use `DateTimeKind.Utc`** (e.g., `DateTime.UtcNow`) when written by C# code.
   - Server-side timestamp defaults use `HasDefaultValueSql("CURRENT_TIMESTAMP")`.
   - `DateOnly` / `DateOnly?` properties map to PostgreSQL `date`.
   - Monetary and reading values use `decimal(12, 2)` (`numeric(12,2)`).
   - Integer/bigint primary keys use `NpgsqlValueGenerationStrategy.IdentityByDefaultColumn`.
-  - Domain `CHECK` constraints (`Zones`, `Users`, `Meters`, `Bills`, `Alerts`) are defined via `ToTable(..., t => t.HasCheckConstraint(...))`.
+  - Domain `CHECK` constraints (`Zones`, `Users`, `UserStatusHistories`, `Meters`, `Bills`, `Alerts`) are defined via `ToTable(..., t => t.HasCheckConstraint(...))`.
 
 ### Migration safeguards
 
@@ -92,9 +92,8 @@ backend/
 
 ## 9. Current implementation status and known limitations
 
-- **Implemented & verified (Tasks 1â€“3):** Layered `.NET 10` solution, PostgreSQL/Npgsql integration, `InitialCreate` migration, idempotent baseline `MdmsDbSeeder`, OpenAPI endpoint, and 32 read-only `GET` endpoints across 11 controllers.
-- **Known schema & seed gaps:** Missing notification preferences, meter reading notes/source, historical user status records for the year selector, and full multi-meter/multi-month `MeterReadings` coverage.
-- **Known API gaps:** Filtered/paged core endpoints, dashboard summaries, analytics/chart series, and report endpoints are not yet implemented.
+- **Implemented & verified:** Layered `.NET 10` solution, PostgreSQL/Npgsql integration, `InitialCreate` and `CompletePhase1Schema` migrations (including `UserNotificationPreferences`, `UserStatusHistories`, and `MeterReadings.Source`/`Notes`), idempotent baseline `MdmsDbSeeder`, OpenAPI endpoint, and 32 read-only `GET` endpoints across 11 controllers.
+- **Known seed & API gaps:** Seed coverage for `UserNotificationPreferences`, `UserStatusHistories`, reading `Notes`/`Source`, and full multi-meter/multi-month `MeterReadings` history is pending seed-data expansion. Filtered/paged core endpoints, dashboard summaries, analytics/chart series, and report endpoints (including DTOs/endpoints for the newly added schema fields/tables) are tracked in subsequent Phase 1 API tasks.
 - **Future-phase work:** CRUD persistence, real authentication/authorization, and billing/live-ingestion workflows remain out of scope for Phase 1. See `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` and `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` for task ownership and scope.
 
 ## 10. Backend verification expectations

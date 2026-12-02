@@ -80,6 +80,6 @@ Implemented read-only GET endpoints:
 
 ## Known Gaps (Tracked for Subsequent Tasks)
 
-- Schema gaps: notification preferences, reading notes/source, and historical user status data for the year selector.
-- Seed gaps: `MeterReadings` currently seeds 24 hourly readings for 1 sample meter only; daily/hourly coverage across all zones and comparison periods is pending data-foundation expansion.
-- API gaps: dashboard, analytics, report, and filtered/paged endpoints are outside Task 3 scope and tracked separately.
+- Schema status: Phase 1 schema gaps (`UserNotificationPreferences`, `MeterReadings.Source`/`Notes`, and `UserStatusHistories`) are resolved in migration `20261202093442_CompletePhase1Schema`.
+- Seed gaps: `MeterReadings` currently seeds 24 hourly readings for 1 sample meter only; daily/hourly coverage across all zones, comparison periods, `UserNotificationPreferences`, and `UserStatusHistories` is pending data-foundation expansion.
+- API gaps: dashboard, analytics, report, and filtered/paged endpoints (plus read exposure for the newly added schema fields/tables) are tracked separately.

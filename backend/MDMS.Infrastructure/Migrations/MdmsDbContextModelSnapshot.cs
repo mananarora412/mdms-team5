@@ -317,11 +317,22 @@ namespace MDMS.Infrastructure.Migrations
                     b.Property<int>("MeterId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<DateTime>("ReadingTime")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal>("ReadingValue")
                         .HasColumnType("decimal(12, 2)");
+
+                    b.Property<string>("Source")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("SmartMeter");
 
                     b.HasKey("ReadingId")
                         .HasName("PK__MeterRea__C80F9C4EB66739D7");
@@ -434,6 +445,82 @@ namespace MDMS.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_Users_Role", "\"Role\" IN ('EnterpriseAdmin', 'ZoneAdmin', 'Consumer')");
 
                             t.HasCheckConstraint("CK_Users_Status", "\"Status\" IN ('Active', 'Deactivated', 'Pending')");
+                        });
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.UserNotificationPreference", b =>
+                {
+                    b.Property<int>("PreferenceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PreferenceId"));
+
+                    b.Property<bool>("EmailNotifications")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("Smsnotifications")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("SMSNotifications");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PreferenceId")
+                        .HasName("PK_UserNotificationPreferences");
+
+                    b.HasIndex(new[] { "UserId" }, "UQ_UserNotificationPreferences_UserId")
+                        .IsUnique();
+
+                    b.ToTable("UserNotificationPreferences");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.UserStatusHistory", b =>
+                {
+                    b.Property<int>("HistoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("HistoryId"));
+
+                    b.Property<DateTime>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EffectiveTo")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("HistoryId")
+                        .HasName("PK_UserStatusHistories");
+
+                    b.HasIndex(new[] { "EffectiveFrom", "EffectiveTo" }, "IX_UserStatusHistories_EffectiveRange");
+
+                    b.HasIndex(new[] { "UserId", "EffectiveFrom" }, "IX_UserStatusHistories_UserId_EffectiveFrom");
+
+                    b.ToTable("UserStatusHistories", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserStatusHistories_Status", "\"Status\" IN ('Active', 'Deactivated', 'Pending')");
                         });
                 });
 
@@ -626,6 +713,28 @@ namespace MDMS.Infrastructure.Migrations
                     b.Navigation("Zone");
                 });
 
+            modelBuilder.Entity("MDMS.Domain.Entities.UserNotificationPreference", b =>
+                {
+                    b.HasOne("MDMS.Domain.Entities.User", "User")
+                        .WithOne("NotificationPreference")
+                        .HasForeignKey("MDMS.Domain.Entities.UserNotificationPreference", "UserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_UserNotificationPreferences_Users");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.UserStatusHistory", b =>
+                {
+                    b.HasOne("MDMS.Domain.Entities.User", "User")
+                        .WithMany("StatusHistories")
+                        .HasForeignKey("UserId")
+                        .IsRequired()
+                        .HasConstraintName("FK_UserStatusHistories_Users");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MDMS.Domain.Entities.Zone", b =>
                 {
                     b.HasOne("MDMS.Domain.Entities.User", "AdminUser")
@@ -667,7 +776,11 @@ namespace MDMS.Infrastructure.Migrations
 
                     b.Navigation("Meters");
 
+                    b.Navigation("NotificationPreference");
+
                     b.Navigation("Notifications");
+
+                    b.Navigation("StatusHistories");
 
                     b.Navigation("Zones");
                 });
