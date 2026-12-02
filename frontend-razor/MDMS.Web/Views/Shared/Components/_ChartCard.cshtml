@@ -1,5 +1,5 @@
 @model ChartCardViewModel
 <section class="panel chart-card"><div class="panel-heading"><div><h2>@Model.Title</h2>@if (Model.Subtitle is not null) { <p class="stat-hint">@Model.Subtitle</p> }</div>
-    @if (Model.TimeRange is not null) { <partial name="_TimeRangeToggle" model="Model.TimeRange" /> }
+    @if (Model.TimeRange is not null) { <partial name="Components/_TimeRangeToggle" model="Model.TimeRange" /> }
     </div><div class="chart-placeholder"><canvas id="@Model.CanvasId" role="img" aria-label="@(Model.AccessibleDescription ?? Model.Title)"></canvas><p class="chart-empty-note">Chart data will appear when this feature is connected to its API.</p></div>
 </section>
