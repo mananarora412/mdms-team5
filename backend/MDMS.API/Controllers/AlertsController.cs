@@ -1,3 +1,4 @@
+using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,14 +12,26 @@ public class AlertsController(IAlertReadService alertService) : ControllerBase
     public async Task<IActionResult> GetAlerts(CancellationToken cancellationToken)
         => Ok(await alertService.GetAllAsync(cancellationToken));
 
-    [HttpGet("{id}")]
+    [HttpGet("paged")]
+    [ProducesResponseType(typeof(PagedResult<AlertListItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetAlertsPaged([FromQuery] AlertPagedQuery query, CancellationToken cancellationToken)
+    {
+        var result = await alertService.GetPagedAsync(query, cancellationToken);
+        return result.Value is null
+            ? NotFound(new { message = result.NotFoundMessage })
+            : Ok(result.Value);
+    }
+
+    [HttpGet("{id:int}")]
     public async Task<IActionResult> GetAlert(int id, CancellationToken cancellationToken)
     {
         var alert = await alertService.GetByIdAsync(id, cancellationToken);
         return alert is null ? NotFound(new { message = "Alert not found" }) : Ok(alert);
     }
 
-    [HttpGet("zone/{zoneId}")]
+    [HttpGet("zone/{zoneId:int}")]
     public async Task<IActionResult> GetAlertsByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await alertService.GetByZoneAsync(zoneId, cancellationToken));
 }

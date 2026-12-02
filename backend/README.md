@@ -464,4 +464,103 @@ All analytics and report endpoints are read-only `GET` endpoints under `/api/ana
 
 - Schema status: Phase 1 schema gaps (`UserNotificationPreferences`, `MeterReadings.Source`/`Notes`, and `UserStatusHistories`) are resolved in migration `20261202093442_CompletePhase1Schema`.
 - Seed status: Phase 1 seed coverage is implemented and idempotent via `--seed` (and verifiable via `--verify-seed`). Databases seeded prior to this update retain earlier `Bill.TotalAmount` values until reset locally via the safe local reset procedure above.
-- API gaps: dashboard (`M4 Group 4`) and analytics/report (`M4 Group 5`) read APIs are implemented; filtered/paged core endpoints (`M4 Groups 1–3`) are tracked separately.
+- API status: Phase 1 read APIs for core entities (`M4 Groups 1–3`), dashboards (`M4 Group 4`), and analytics/reports (`M4 Group 5`) are implemented and verified against PostgreSQL. Phase 2 write operations (`POST`/`PUT`/`PATCH`/`DELETE`) and authentication/authorization remain out of scope for Phase 1.
+
+---
+
+## Core Read APIs (Phase 1 — M4 Groups 1–3)
+
+All 32 baseline `GET` endpoints above remain unchanged for backward compatibility. The new `/paged`, `/details`, and preference endpoints below follow [docs/API_CONVENTIONS.md](../docs/API_CONVENTIONS.md).
+
+### Shared Pagination & Error Rules (`/paged` endpoints)
+
+- **Query defaults & bounds:** `page=1` (`>= 1`), `pageSize=10` (`1..100`), `search` (trimmed, max 100 chars, case-insensitive PostgreSQL `ILIKE`), `sortBy` (case-insensitive allowlist per endpoint), `sortDir` (`asc` or `desc`).
+- **Response wrapper (`PagedResult<T>`):** `{ "items": [...], "page": 1, "pageSize": 10, "totalCount": 60, "totalPages": 6, "hasPrevious": false, "hasNext": true }`.
+- **Errors:**
+  - `400 Bad Request` (`ValidationProblemDetails`): invalid `page`, `pageSize`, `sortBy`, `sortDir`, enum filter (`status`, `role`, `severity`), non-positive IDs, or `from > to`.
+  - `404 Not Found` (`{ "message": "<Entity> not found" }`): missing `id`, `zoneId`, `userId`, `meterId`, or scope mismatch (e.g. `meterId` does not belong to `userId`/`zoneId`).
+
+### Group 1 — Zones, Users, and Meters
+
+| Method & Route | Query Parameters | Sortable `sortBy` (default) | Response DTO |
+|---|---|---|---|
+| `GET /api/zones/paged` | `page`, `pageSize`, `search`, `status` (`Active`, `Deactivated`), `sortBy`, `sortDir` (`asc`) | `zoneId` (default), `zoneName`, `location`, `status`, `meterCount`, `customerCount`, `createdAt` | `PagedResult<ZoneListItemDto>` |
+| `GET /api/zones/{id}/details` | — | — | `ZoneDetailDto` |
+| `GET /api/users/paged` | `page`, `pageSize`, `search`, `zoneId`, `role` (`EnterpriseAdmin`, `ZoneAdmin`, `Consumer`), `status` (`Active`, `Deactivated`, `Pending`), `sortBy`, `sortDir` (`asc`) | `userId` (default), `fullName`, `email`, `role`, `status`, `zoneName`, `meterCount`, `createdAt` | `PagedResult<UserListItemDto>` |
+| `GET /api/users/{id}/details` | — | — | `UserDetailDto` (includes `meters: MeterListItemDto[]`) |
+| `GET /api/meters/paged` | `page`, `pageSize`, `search`, `zoneId`, `userId`, `status` (`Active`, `Deactivated`, `Pending`), `tariffCategory`, `sortBy`, `sortDir` (`asc`) | `meterId` (default), `meterNumber`, `ownerName`, `zoneName`, `status`, `tariffCategory`, `lastReading`, `installedDate` | `PagedResult<MeterListItemDto>` |
+| `GET /api/meters/{id}/details` | Optional scope: `zoneId`, `userId` | — | `MeterDetailDto` |
+
+**Sample `GET /api/zones/1/details`:**
+```json
+{
+  "zoneId": 1,
+  "zoneName": "Mangalore",
+  "location": "Mangalore, Karnataka",
+  "pincode": "575001",
+  "description": "Coastal grid zone",
+  "status": "Active",
+  "createdAt": "2026-12-01T14:42:21Z",
+  "adminUserId": 1,
+  "adminName": "Raghavendra Kamath",
+  "adminEmail": "raghavendra.kamath@example.com",
+  "meterCount": 15,
+  "activeMeterCount": 14,
+  "deactivatedMeterCount": 1,
+  "pendingMeterCount": 0,
+  "customerCount": 12
+}
+```
+
+### Group 2 — Bills, BillDays, and MeterReadings
+
+| Method & Route | Query Parameters | Sortable `sortBy` (default) | Response DTO |
+|---|---|---|---|
+| `GET /api/bills/paged` | `page`, `pageSize`, `search`, `userId`, `zoneId`, `status` (`Paid`, `Pending`, `Overdue`), `from`, `to` (`DateOnly` `YYYY-MM-DD` on `billingMonth`), `sortBy`, `sortDir` (`desc`) | `billingMonth` (default, latest-first), `billId`, `totalAmount`, `dueDate`, `status`, `paidOn`, `customerName` | `PagedResult<BillListItemDto>` |
+| `GET /api/bills/{id}/details` | Optional scope: `userId`, `zoneId` | — | `BillDetailDto` (includes `currency`, `meterNumbers`, `billDays`) |
+| `GET /api/meterreadings/paged` | `page`, `pageSize`, `search`, `meterId`, `userId`, `zoneId`, `source`, `from`, `to` (`DateOnly` IST boundaries), `sortBy`, `sortDir` (`desc`) | `readingTime` (default), `readingId`, `readingValue`, `consumption`, `meterNumber` | `PagedResult<MeterReadingListItemDto>` (includes `source`, `notes`) |
+
+**Sample `GET /api/bills/12/details?userId=2`:**
+```json
+{
+  "billId": 12,
+  "userId": 2,
+  "customerName": "Ananya Shenoy",
+  "customerEmail": "ananya.shenoy@example.com",
+  "customerPhone": "+91-98450-10002",
+  "zoneId": 1,
+  "zoneName": "Mangalore",
+  "billingMonth": "2026-11-01",
+  "totalAmount": 1615.90,
+  "dueDate": "2026-11-15",
+  "status": "Pending",
+  "paidOn": null,
+  "createdAt": "2026-12-01T14:42:21Z",
+  "totalConsumptionKwh": 248.60,
+  "currency": "INR",
+  "meterNumbers": ["KA-MNG-0021", "KA-MNG-0022"],
+  "billDays": [
+    {
+      "billDayId": 337,
+      "billId": 12,
+      "readingDate": "2026-11-01",
+      "meterReading": 4168.12,
+      "consumption": 8.20,
+      "cost": 53.30
+    }
+  ]
+}
+```
+
+### Group 3 — Alerts, Notifications, Audit Logs, Zone Settings, and Preferences
+
+| Method & Route | Query Parameters | Sortable `sortBy` (default) | Response DTO |
+|---|---|---|---|
+| `GET /api/alerts/paged` | `page`, `pageSize`, `search`, `zoneId`, `meterId`, `severity` (`Critical`, `Warning`, `Info`), `status` (`Open`, `Acknowledged`, `Resolved`), `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `createdAt` (default), `alertId`, `severity`, `status`, `title`, `zoneName` | `PagedResult<AlertListItemDto>` |
+| `GET /api/notifications/paged` | `page`, `pageSize`, `search`, `userId`, `type`, `isRead` (`bool`), `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `createdAt` (default), `notificationId`, `title`, `type`, `isRead` | `PagedResult<NotificationListItemDto>` |
+| `GET /api/auditlogs/paged` | `page`, `pageSize`, `search`, `userId`, `status`, `action`, `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `timestamp` (default), `logId`, `action`, `resource`, `status`, `userName` | `PagedResult<AuditLogListItemDto>` |
+| `GET /api/zonesettings/details` | — | — | `IReadOnlyList<ZoneSettingDetailDto>` |
+| `GET /api/zonesettings/zone/{zoneId}/details` | — | — | `ZoneSettingDetailDto` |
+| `GET /api/users/{userId}/notification-preferences` | — | — | `UserNotificationPreferenceDto` |
+
+> **JSON naming note (`smsNotifications` vs `smsnotifications`):** Existing baseline `GET /api/zonesettings*` and `GET /api/enterprisesettings*` endpoints retain `smsnotifications` for backward compatibility. New contracts (`ZoneSettingDetailDto` and `UserNotificationPreferenceDto`) use standard camelCase `smsNotifications`.

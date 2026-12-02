@@ -29,6 +29,12 @@ public sealed record PagedResult<T>(
     }
 }
 
+public sealed record ScopedReadResult<T>(T? Value, string? NotFoundMessage)
+{
+    public static ScopedReadResult<T> Ok(T value) => new(value, null);
+    public static ScopedReadResult<T> NotFound(string message) => new(default, message);
+}
+
 public record PagedQuery : IValidatableObject
 {
     public const int DefaultPage = 1;
@@ -50,7 +56,7 @@ public record PagedQuery : IValidatableObject
 
     public string? NormalizedSearch => string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
 
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (!string.IsNullOrWhiteSpace(SortDir) &&
             !string.Equals(SortDir.Trim(), "asc", StringComparison.OrdinalIgnoreCase) &&

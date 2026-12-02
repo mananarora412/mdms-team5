@@ -91,8 +91,8 @@ backend/
 
 ## 9. Current implementation status and known limitations
 
-- **Implemented & verified:** Layered `.NET 10` solution, PostgreSQL/Npgsql integration, `InitialCreate` and `CompletePhase1Schema` migrations (including `UserNotificationPreferences`, `UserStatusHistories`, and `MeterReadings.Source`/`Notes`), idempotent baseline `MdmsDbSeeder`, OpenAPI endpoint, and 32 read-only `GET` endpoints across 11 controllers.
-- **Known seed & API gaps:** Seed coverage for `UserNotificationPreferences`, `UserStatusHistories`, reading `Notes`/`Source`, and full multi-meter/multi-month `MeterReadings` history is pending seed-data expansion. Filtered/paged core endpoints, dashboard summaries, analytics/chart series, and report endpoints (including DTOs/endpoints for the newly added schema fields/tables) are tracked in subsequent Phase 1 API tasks.
+- **Implemented & verified:** Layered `.NET 10` solution, PostgreSQL/Npgsql integration, `InitialCreate` and `CompletePhase1Schema` migrations (including `UserNotificationPreferences`, `UserStatusHistories`, and `MeterReadings.Source`/`Notes`), idempotent `MdmsDbSeeder`, OpenAPI endpoint, 32 baseline `GET` endpoints, and Phase 1 read APIs for core paged/detail/preference routes (`M4 Groups 1–3`), dashboards (`M4 Group 4`), and analytics/reports (`M4 Group 5`).
+- **Known limitations:** Historical `MeterReadings` cover `2025-11-01`–`2026-11-28` UTC and `UserStatusHistories` cover `2024–2026`; baseline `ZoneSettingDto`/`EnterpriseSettingDto` retain `smsnotifications` for backward compatibility while new detail/preference DTOs use `smsNotifications`.
 - **Future-phase work:** CRUD persistence, real authentication/authorization, and billing/live-ingestion workflows remain out of scope for Phase 1. See `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` and `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` for task ownership and scope.
 
 ## 10. Backend verification expectations
