@@ -1,6 +1,6 @@
 # MDMS Backend
 
-Shared ASP.NET Core Web API backend for MDMS using EF Core and SQL Server.
+Shared ASP.NET Core Web API backend for MDMS using EF Core and **PostgreSQL (Npgsql)**.
 
 ## Layered Architecture
 
@@ -8,12 +8,13 @@ Shared ASP.NET Core Web API backend for MDMS using EF Core and SQL Server.
 backend/
 ├── MDMS.Domain/          # Entities and core domain relationships (no external dependencies)
 ├── MDMS.Application/     # Read DTOs and service/query interfaces (depends on Domain)
-├── MDMS.Infrastructure/  # MdmsDbContext, SQL Server config, read services, SQL scripts (depends on Application & Domain)
+├── MDMS.Infrastructure/  # MdmsDbContext, Npgsql config, EF Core Migrations, MdmsDbSeeder, read services
 └── MDMS.API/             # Thin REST controllers, middleware, DI, OpenAPI (depends on Application & Infrastructure)
 ```
 
 - Controllers in `MDMS.API` must not reference `MdmsDbContext` or EF Core directly; they depend only on `MDMS.Application.Interfaces`.
-- `MDMS.Infrastructure/Database/` preserves the supplied `MDMS_DB.sql`, `seed_data.sql`, and setup notes for Task 3 database initialization.
+- `MDMS.Infrastructure/Migrations/` is the authoritative mechanism for establishing and evolving the PostgreSQL schema.
+- `MDMS.Infrastructure/Database/` preserves the original SQL Server scripts (`MDMS_DB.sql`, `seed_data.sql`, `README.md`) strictly for historical reference.
 
 ## Configuration
 
@@ -21,13 +22,30 @@ The API reads `ConnectionStrings:DefaultConnection`. Keep credentials out of sou
 
 ```bash
 cd backend/MDMS.API
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=MDMS_DB;Trusted_Connection=True;TrustServerCertificate=True;"
+dotnet user-secrets init
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=MDMS_DB;Username=postgres;Password=<your-password>"
 ```
 
-Or via environment variable:
+Or via environment variable (supports SSL for managed cloud PostgreSQL such as Neon):
 
 ```powershell
-$env:ConnectionStrings__DefaultConnection="Server=localhost;Database=MDMS_DB;Trusted_Connection=True;TrustServerCertificate=True;"
+$env:ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=MDMS_DB;Username=postgres;Password=<your-password>"
+```
+
+For production/shared environments, use a dedicated least-privilege application database user rather than the `postgres` superuser.
+
+## Migrations & Seeding
+
+Apply EF Core migrations to `MDMS_DB`:
+
+```bash
+dotnet ef database update --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj
+```
+
+Run the idempotent development seeder (non-Production only):
+
+```bash
+dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed
 ```
 
 ## Build and Run
@@ -58,7 +76,8 @@ Preserved from `references/existing-backend/MDMS.Api/`:
 - `GET /api/zones`, `GET /api/zones/{id}`
 - `GET /api/zonesettings`, `GET /api/zonesettings/{id}`, `GET /api/zonesettings/zone/{zoneId}`
 
-## Known Gaps & Pending Task 3 Work
+## Known Gaps (Tracked for Subsequent Tasks)
 
-- EF Core migrations, database initialization, and runtime endpoint verification against SQL Server are pending Task 3.
-- Dashboard, analytics, report, and filtered/paged endpoints are outside Task 2 scope and tracked separately.
+- Schema gaps: notification preferences, reading notes/source, and historical user status data for the year selector.
+- Seed gaps: `MeterReadings` currently seeds 24 hourly readings for 1 sample meter only; daily/hourly coverage across all zones and comparison periods is pending data-foundation expansion.
+- API gaps: dashboard, analytics, report, and filtered/paged endpoints are outside Task 3 scope and tracked separately.

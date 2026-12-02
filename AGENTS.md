@@ -26,13 +26,21 @@ MDMS/
 | `docs/DATA_MODEL.md`                                           | Shared domain entities and relationships.                           |
 | `frontend-react/AGENTS.md`                                     | React-specific implementation, UI, and data conventions.            |
 
-Note: The team agreed to use **SQL Server** and a **monorepo** structure, overriding PostgreSQL and the separate folder naming in the original .NET brief.
+Note: The team uses **PostgreSQL** (with Npgsql and EF Core) and a **monorepo** structure, aligning with the .NET Phase 1 brief while preserving the monorepo folder layout.
 
 ## Application boundaries and ports
 
 - **`frontend-react/`** (`http://localhost:5173`) + **JSON Server** (`http://localhost:3000`): Continue using JSON Server for read-only data until React Phase 2. Follow `frontend-react/AGENTS.md` for all React work.
 - **`frontend-razor/`** (`http://localhost:5180` HTTP / `https://localhost:7180` HTTPS): ASP.NET Core MVC + Razor Views. Must have no direct database dependency; reads business data through typed `HttpClient` services configured via `ApiSettings:BaseUrl` (`http://localhost:5175` by default).
-- **`backend/`** (`http://localhost:5175` HTTP / `https://localhost:7218` HTTPS): Shared ASP.NET Core Web API with layered architecture (`MDMS.Domain`, `MDMS.Application`, `MDMS.Infrastructure`, `MDMS.API`) using EF Core and SQL Server. Keep `references/existing-backend/` untouched as reference source. See `backend/README.md` for API coverage and configuration.
+- **`backend/`** (`http://localhost:5175` HTTP / `https://localhost:7218` HTTPS): Shared ASP.NET Core Web API with layered architecture (`MDMS.Domain`, `MDMS.Application`, `MDMS.Infrastructure`, `MDMS.API`) using EF Core and **PostgreSQL** (`Npgsql.EntityFrameworkCore.PostgreSQL`). Keep `references/existing-backend/` and `backend/MDMS.Infrastructure/Database/` SQL Server scripts untouched as reference sources. See `backend/README.md` for API coverage, migrations, seeding, and configuration.
+
+## PostgreSQL & Phase 1 conventions
+
+- EF Core migrations in `backend/MDMS.Infrastructure/Migrations/` are the authoritative schema mechanism.
+- Use `DateTime` with `DateTimeKind.Utc` for `timestamp with time zone` (`timestamptz`) columns and `DateOnly` for `date` columns.
+- Configure `ConnectionStrings:DefaultConnection` via .NET User Secrets locally or `ConnectionStrings__DefaultConnection` in deployment environments (including `SslMode=Require` for managed cloud PostgreSQL). Never commit credentials.
+- Development seed data (`MdmsDbSeeder`) is invoked explicitly via `dotnet run --project backend/MDMS.API -- --seed` (non-Production only) and must not run automatically in Production.
+- Phase 1 remains read-only for UI/API business workflows; do not implement Phase 2 CRUD, real authentication, or React Phase 2 API migration during Phase 1 tasks.
 
 ## Engineering and workflow conventions
 

@@ -36,9 +36,15 @@ public partial class MdmsDbContext : DbContext
     {
         modelBuilder.Entity<Alert>(entity =>
         {
+            entity.ToTable("Alerts", t =>
+            {
+                t.HasCheckConstraint("CK_Alerts_Severity", "\"Severity\" IN ('Critical', 'Warning', 'Info')");
+                t.HasCheckConstraint("CK_Alerts_Status", "\"Status\" IN ('Open', 'Acknowledged', 'Resolved')");
+            });
+
             entity.HasKey(e => e.AlertId).HasName("PK__Alerts__EBB16A8DDE7441B7");
 
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.Severity)
                 .HasMaxLength(20)
@@ -68,7 +74,7 @@ public partial class MdmsDbContext : DbContext
             entity.Property(e => e.Status)
                 .HasMaxLength(30)
                 .IsUnicode(false);
-            entity.Property(e => e.Timestamp).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.Timestamp).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
             entity.HasOne(d => d.User).WithMany(p => p.AuditLogs)
                 .HasForeignKey(d => d.UserId)
@@ -77,11 +83,16 @@ public partial class MdmsDbContext : DbContext
 
         modelBuilder.Entity<Bill>(entity =>
         {
+            entity.ToTable("Bills", t =>
+            {
+                t.HasCheckConstraint("CK_Bills_Status", "\"Status\" IN ('Paid', 'Pending', 'Overdue')");
+            });
+
             entity.HasKey(e => e.BillId).HasName("PK__Bills__11F2FC6A824E4F36");
 
             entity.HasIndex(e => new { e.UserId, e.BillingMonth }, "UQ_Bills_User_Month").IsUnique();
 
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .IsUnicode(false);
@@ -127,6 +138,11 @@ public partial class MdmsDbContext : DbContext
 
         modelBuilder.Entity<Meter>(entity =>
         {
+            entity.ToTable("Meters", t =>
+            {
+                t.HasCheckConstraint("CK_Meters_Status", "\"Status\" IN ('Active', 'Deactivated', 'Pending')");
+            });
+
             entity.HasKey(e => e.MeterId).HasName("PK__Meters__59223BAC9DDB08D1");
 
             entity.HasIndex(e => e.MeterNumber, "UQ__Meters__999CDEB35953FCA8").IsUnique();
@@ -147,10 +163,9 @@ public partial class MdmsDbContext : DbContext
                 .IsUnicode(false);
 
             entity.HasOne(d => d.User).WithMany(p => p.Meters)
-                .HasPrincipalKey(p => new { p.UserId, p.ZoneId })
-                .HasForeignKey(d => new { d.OwnerUserId, d.ZoneId })
+                .HasForeignKey(d => d.OwnerUserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_Meters_OwnerZone");
+                .HasConstraintName("FK_Meters_Users");
         });
 
         modelBuilder.Entity<MeterReading>(entity =>
@@ -172,7 +187,7 @@ public partial class MdmsDbContext : DbContext
         {
             entity.HasKey(e => e.NotificationId).HasName("PK__Notifica__20CF2E12BDD24C8D");
 
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.Message).HasMaxLength(500);
             entity.Property(e => e.Title).HasMaxLength(200);
             entity.Property(e => e.Type)
@@ -187,13 +202,19 @@ public partial class MdmsDbContext : DbContext
 
         modelBuilder.Entity<User>(entity =>
         {
+            entity.ToTable("Users", t =>
+            {
+                t.HasCheckConstraint("CK_Users_Role", "\"Role\" IN ('EnterpriseAdmin', 'ZoneAdmin', 'Consumer')");
+                t.HasCheckConstraint("CK_Users_Status", "\"Status\" IN ('Active', 'Deactivated', 'Pending')");
+            });
+
             entity.HasKey(e => e.UserId).HasName("PK__Users__1788CC4CE10D61B5");
 
             entity.HasIndex(e => new { e.UserId, e.ZoneId }, "UQ_Users_UserId_ZoneId").IsUnique();
 
             entity.HasIndex(e => e.Email, "UQ__Users__A9D105342CEC4967").IsUnique();
 
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.Email).HasMaxLength(150);
             entity.Property(e => e.FullName).HasMaxLength(150);
             entity.Property(e => e.Phone)
@@ -214,9 +235,14 @@ public partial class MdmsDbContext : DbContext
 
         modelBuilder.Entity<Zone>(entity =>
         {
+            entity.ToTable("Zones", t =>
+            {
+                t.HasCheckConstraint("CK_Zones_Status", "\"Status\" IN ('Active', 'Deactivated')");
+            });
+
             entity.HasKey(e => e.ZoneId).HasName("PK__Zones__601667B50E9B1EC4");
 
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getdate())");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.Description).HasMaxLength(500);
             entity.Property(e => e.Location).HasMaxLength(200);
             entity.Property(e => e.Pincode)

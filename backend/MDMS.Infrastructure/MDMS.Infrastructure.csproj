@@ -7,12 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
+    <ProjectReference Include="..\MDMS.Application\MDMS.Application.csproj" />
+    <ProjectReference Include="..\MDMS.Domain\MDMS.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\MDMS.Application\MDMS.Application.csproj" />
-    <ProjectReference Include="..\MDMS.Domain\MDMS.Domain.csproj" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
   </ItemGroup>
 
 </Project>

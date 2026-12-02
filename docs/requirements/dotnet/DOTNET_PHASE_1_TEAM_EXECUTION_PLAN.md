@@ -6,9 +6,9 @@
 
 ## 1. Objective and scope
 
-Deliver all three role previews and 22 required role page/module entries with realistic SQL Server data. Use a backend-first foundation, then complete read APIs with Manan and Aroma while Sai Varsha builds independent Razor screens. Transition to role-specific frontend work as API groups become ready. The .NET Phase 1 brief and setup guide are the scope authority; React Phase 2 follows this release.
+Deliver all three role previews and 22 required role page/module entries with realistic PostgreSQL data. Use a backend-first foundation, then complete read APIs with Manan and Aroma while Sai Varsha builds independent Razor screens. Transition to role-specific frontend work as API groups become ready. The .NET Phase 1 brief and setup guide are the scope authority; React Phase 2 follows this release.
 
-- Use ASP.NET Core MVC, Razor Views, Bootstrap, JavaScript, Chart.js, ASP.NET Core Web API, EF Core with SQL Server. All three applications must run independently. MVC reads business data exclusively via typed HTTP clients.
+- Use ASP.NET Core MVC, Razor Views, Bootstrap, JavaScript, Chart.js, ASP.NET Core Web API, EF Core with PostgreSQL (Npgsql). All three applications must run independently. MVC reads business data exclusively via typed HTTP clients.
 - Build navigation, shared components, working theme, forms with client/server validation, charts, tables, loading/empty/error states and retry. Bill Print must work.
 - Temporary role switching is a development preview, not authentication. All business actions remain read-only. Later-phase buttons may be disabled or clearly labelled previews; never pretend a payment, email or update occurred.
 - Exclude real authentication, sessions, authorization, email, password reset tokens, CRUD persistence, maps, CSV, PDF download, tariff calculation, payments, live ingestion, automatic alerts, RabbitMQ, SignalR and Docker deployment.
@@ -31,8 +31,8 @@ Each owner implements their pages end to end: MVC controller, typed client metho
 ### 3.1 Confirm the working arrangement
 
 - **Use the existing MDMS GitHub repository.** Preserve its history, React implementation and existing branches; do not create a separate .NET repository.
-- **Use SQL Server** with EF Core and the existing backend as the starting point. The .NET brief and setup guide specify PostgreSQL, so confirm trainer approval for this deviation immediately. Confirm the monorepo folder naming with the trainer as well.
-- Agree on a compatible .NET SDK, local SQL Server availability, distinct application ports and the actual demo time. Let the coding agent inspect the repository and recommend compatible versions, configuration and implementation details.
+- **Use PostgreSQL (Npgsql)** with EF Core, aligning with the .NET brief and setup guide, while keeping the monorepo folder layout (`backend/`, `frontend-react/`, `frontend-razor/`).
+- Agree on a compatible .NET SDK, local PostgreSQL availability, distinct application ports and the actual demo time. Let the coding agent inspect the repository and recommend compatible versions, configuration and implementation details.
 - Confirm the React Phase 2 deadline separately; this plan prioritizes .NET Phase 1.
 
 ### 3.2 Restructure the existing repository (Manan)
@@ -63,7 +63,7 @@ MDMS/                         Existing GitHub repository
 
 ## 4. Common architecture and coordination
 
-- **One backend, one SQL Server database, two frontends.** React, Razor and API run independently on distinct configurable ports. Razor accesses business data through typed HTTP clients; React will migrate to the same API in Phase 2. Do not migrate React's data layer during this Phase 1 task.
+- **One backend, one PostgreSQL database, two frontends.** React, Razor and API run independently on distinct configurable ports. Razor accesses business data through typed HTTP clients; React will migrate to the same API in Phase 2. Do not migrate React's data layer during this Phase 1 task.
 - Retain the brief's layered backend responsibilities: Domain (entities/rules), Application (use cases/contracts), Infrastructure (EF Core/data access/migrations), API (HTTP endpoints). MVC must not access the database directly. Use async operations, typed DTOs and ViewModels.
 - **Publish API contracts incrementally:** agreed routes, sample responses, filters, demo identities and error behavior. Feature owners should be able to build against these contracts before every endpoint is complete.
 - **Keep Phase 1 read-only.** Preview role selection and form validation are not real authentication or authorization. Use only development data; do not expose the preview API publicly.
@@ -80,9 +80,9 @@ MDMS/                         Existing GitHub repository
 - Review the existing schema against the brief. Fill gaps in notification preferences, reading notes/source and historical user status data needed by the year selector.
 - The archive contains basic read endpoints but lacks complete dashboard/report coverage, migrations and sufficient meter reading history. Verify these gaps against the actual code before implementing.
 
-### M2. SQL Server, EF Core and migrations
+### M2. PostgreSQL, EF Core and migrations
 
-- **Get the database and API running locally** using compatible SQL Server and EF Core configuration. Keep credentials outside source control.
+- **Get the database and API running locally** using compatible PostgreSQL (Npgsql) and EF Core configuration. Keep credentials outside source control.
 - Establish reproducible migrations and a repeatable development seed process. Retain useful existing SQL scripts where appropriate without creating competing schema sources.
 - Manan owns schema and migrations. Publish verified setup instructions for teammates; each developer uses a local development database.
 - Verify one complete database-backed list/detail API and share the contract with Aroma. Merge the foundation early rather than waiting for every read endpoint.

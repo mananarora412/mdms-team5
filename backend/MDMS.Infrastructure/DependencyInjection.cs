@@ -12,9 +12,15 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException(
+                "Database connection string 'ConnectionStrings:DefaultConnection' is not configured. " +
+                "Configure it via .NET User Secrets or the ConnectionStrings__DefaultConnection environment variable.");
+        }
 
         services.AddDbContext<MdmsDbContext>(options =>
-            options.UseSqlServer(connectionString));
+            options.UseNpgsql(connectionString));
 
         services.AddScoped<IAlertReadService, AlertReadService>();
         services.AddScoped<IAuditLogReadService, AuditLogReadService>();
