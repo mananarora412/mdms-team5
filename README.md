@@ -85,6 +85,8 @@ dotnet run --launch-profile http
 
 The backend API base URL is configured in `frontend-razor/MDMS.Web/appsettings.json` under `ApiSettings:BaseUrl` (default: `http://localhost:5175`).
 
+The MVC home page is the current foundation/reference page: it loads zones and demo identities through the typed `IMdmsApiClient` (`GET /api/zones` and `GET /api/users`). Selecting an identity opens a development-only role preview; it is navigation, not authentication or access control. The shared Profile route is a read-only placeholder for the profile batch. The MVC frontend has no database connection and communicates with PostgreSQL only through the Backend API.
+
 ### 3. React Frontend & JSON Server (`frontend-react/`)
 
 `frontend-react/` continues using JSON Server (`db.json`) for read-only data until React Phase 2.

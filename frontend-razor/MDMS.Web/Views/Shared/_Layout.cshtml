@@ -1,16 +1,23 @@
 <!DOCTYPE html>
+@{
+    var demoUserId = ViewData["DemoUserId"];
+}
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - MDMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
     <header class="site-header">
-        <div class="container">
-            <strong>MDMS</strong>
-            <span>Razor Frontend Scaffold</span>
+        <div class="container site-header-inner">
+            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="MDMS preview home">MDMS <span>Development preview</span></a>
+            <nav class="top-nav" aria-label="Main navigation">
+                <a asp-controller="Home" asp-action="Index">Choose identity</a>
+                <a asp-controller="Profile" asp-action="Index" asp-route-userId="@demoUserId">Profile</a>
+            </nav>
         </div>
     </header>
     <main class="container">
