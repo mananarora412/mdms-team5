@@ -1,49 +1,33 @@
 @model RolePreviewViewModel
 @{
-    ViewData["Title"] = "Role preview";
+    var activeLabel = Model.Navigation?.Items.FirstOrDefault(item => item.Key == Model.Navigation?.ActiveKey)?.Label ?? "Dashboard";
+    ViewData["Title"] = activeLabel;
 }
-
-<section class="page-heading">
-    <p class="eyebrow">Development only · Not authentication</p>
-    <h1>Role preview</h1>
-    <p class="lead">This temporary preview helps the team navigate the role areas while the application is being built.</p>
-</section>
 
 @if (Model.ErrorMessage is not null || Model.Identity is null)
 {
-    <div class="notice notice-error" role="alert">
-        <strong>Identity could not be loaded.</strong>
-        <p>@(Model.ErrorMessage ?? "The backend returned no identity.")</p>
-        <a asp-controller="Home" asp-action="Index" class="text-link">Choose another identity</a>
-    </div>
+    var errorModel = new ErrorStateViewModel("Identity could not be loaded", Model.ErrorMessage ?? "The backend returned no identity.", "Choose identity", Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@errorModel" />
 }
 else
 {
-    var roleLabel = Model.Identity.Role switch
-    {
-        "Consumer" => "End-user",
-        "ZoneAdmin" => "Zone Admin",
-        "EnterpriseAdmin" => "Enterprise Admin",
-        _ => Model.Identity.Role,
-    };
-
-    <section class="panel" aria-labelledby="preview-heading">
-        <p class="eyebrow">Selected area</p>
-        <h2 id="preview-heading">@roleLabel</h2>
-        <dl class="identity-card">
-            <dt>Demo identity</dt>
-            <dd>@Model.Identity.FullName</dd>
-            <dt>Email</dt>
-            <dd>@Model.Identity.Email</dd>
-            <dt>Role</dt>
-            <dd>@roleLabel</dd>
-            <dt>Zone</dt>
-            <dd>@(Model.Identity.ZoneId?.ToString() ?? "All zones")</dd>
-        </dl>
-        <div class="top-nav">
-            <a class="btn btn-primary button button-primary" asp-controller="Profile" asp-action="Index" asp-route-userId="@Model.Identity.UserId">Open shared profile</a>
-            <a class="text-link" asp-controller="Home" asp-action="Index">Switch demo identity</a>
+    var headerModel = new PageHeaderViewModel(activeLabel, $"Welcome, {Model.Identity.FullName}", Model.Navigation?.RoleLabel, "Switch identity", Url.Action("Index", "Home"));
+    <partial name="Components/_PageHeader" model="@headerModel" />
+    <section class="panel role-preview-panel" aria-labelledby="selected-area-title">
+        <div class="panel-heading">
+            <div><p class="eyebrow">Selected area · Development only</p><h2 id="selected-area-title">@activeLabel</h2></div>
+            <span class="status-pill">Preview</span>
         </div>
-        <p class="supporting-copy">Selecting a role or identity changes only the preview route. It does not create an authenticated session or restrict access.</p>
+        <p class="lead">This page is ready for its assigned feature implementation. Role navigation and the shared shell are active; no business action is performed here.</p>
+        <dl class="identity-card">
+            <dt>Demo identity</dt><dd>@Model.Identity.FullName</dd>
+            <dt>Email</dt><dd>@Model.Identity.Email</dd>
+            <dt>Role</dt><dd>@Model.Navigation?.RoleLabel</dd>
+            <dt>Zone</dt><dd>@(Model.Identity.ZoneId?.ToString() ?? "All zones")</dd>
+        </dl>
+        <div class="action-row">
+            <a class="button button-primary" asp-controller="Profile" asp-action="Index" asp-route-userId="@Model.Identity.UserId">Open shared profile</a>
+            <span class="supporting-copy">Temporary role preview · not authentication</span>
+        </div>
     </section>
 }

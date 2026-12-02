@@ -1,0 +1,4 @@
+@model TimeRangeToggleViewModel
+<fieldset class="time-range" data-time-range="@Model.Name"><legend class="visually-hidden">Chart time range</legend>
+    @foreach (var range in Model.Options) { <button class="range-button @(range == Model.SelectedRange ? "is-selected" : "")" type="button" data-range="@range" aria-pressed="@(range == Model.SelectedRange ? "true" : "false")">@range</button> }
+</fieldset>

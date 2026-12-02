@@ -1,28 +1,142 @@
 <!DOCTYPE html>
+@using MDMS.Web.ViewModels
 @{
     var demoUserId = ViewData["DemoUserId"];
+    var roleNavigation = ViewData["RoleNavigation"] as RoleNavigationViewModel;
+    var initials = roleNavigation is null
+        ? "M"
+        : string.Concat(roleNavigation.DemoUserName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0].ToString().ToUpperInvariant()));
+    if (string.IsNullOrWhiteSpace(initials)) { initials = "M"; }
 }
-<html lang="en">
+<html lang="en" data-mdms-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>@ViewData["Title"] - MDMS</title>
+    <script>
+        try { const saved = localStorage.getItem("mdms-theme"); if (saved === "dark") document.documentElement.dataset.mdmsTheme = "dark"; } catch { }
+    </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&family=Geist:wght@100..900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
-    <header class="site-header">
-        <div class="container site-header-inner">
-            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="MDMS preview home">MDMS <span>Development preview</span></a>
-            <nav class="top-nav" aria-label="Main navigation">
-                <a asp-controller="Home" asp-action="Index">Choose identity</a>
-                <a asp-controller="Profile" asp-action="Index" asp-route-userId="@demoUserId">Profile</a>
-            </nav>
+    <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+        <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></symbol>
+        <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+        <symbol id="icon-file" viewBox="0 0 24 24"><path d="M14 2.75H6.5A1.75 1.75 0 0 0 4.75 4.5v15A1.75 1.75 0 0 0 6.5 21.25h11a1.75 1.75 0 0 0 1.75-1.75V8.25Z"/><path d="M14 2.75v5.5h5.25M8 13h8M8 17h8"/></symbol>
+        <symbol id="icon-gauge" viewBox="0 0 24 24"><path d="M20.5 13a8.5 8.5 0 1 0-17 0v5.25A1.75 1.75 0 0 0 5.25 20h13.5a1.75 1.75 0 0 0 1.75-1.75Z"/><path d="m12 13 4-4M8 16h.01M12 16h.01M16 16h.01"/></symbol>
+        <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+        <symbol id="icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+        <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M8 15l4-4 3 3 6-7"/><path d="M17 7h4v4"/></symbol>
+        <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="M12 8v4M12 16h.01"/></symbol>
+        <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z"/></symbol>
+        <symbol id="icon-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/></symbol>
+        <symbol id="icon-scroll" viewBox="0 0 24 24"><path d="M8 4h12v17H8a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM8 4a3 3 0 0 0-3 3v11M11 9h6M11 13h6M11 17h4"/></symbol>
+        <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+        <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+        <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></symbol>
+        <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"/></symbol>
+        <symbol id="icon-user" viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z"/></symbol>
+        <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    </svg>
+
+    @if (roleNavigation is not null)
+    {
+        <div class="app-frame">
+            <aside class="role-sidebar" id="role-sidebar" aria-label="@roleNavigation.RoleLabel navigation">
+                <a class="sidebar-brand" asp-controller="Home" asp-action="RolePreview" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="dashboard" aria-label="MDMS home">
+                    <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92"/><rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg>
+                    <span class="sidebar-brand-copy"><strong>MDMS</strong><small>@roleNavigation.RoleSubtitle</small></span>
+                </a>
+                <nav class="sidebar-nav" aria-label="@roleNavigation.RoleLabel pages">
+                    @foreach (var group in roleNavigation.Groups)
+                    {
+                        <section class="sidebar-group" aria-label="@group.Section">
+                            <h2 class="sidebar-section-label">@group.Section</h2>
+                            <ul>
+                                @foreach (var item in group.Items)
+                                {
+                                    var active = item.Key == roleNavigation.ActiveKey;
+                                    <li>
+                                        <a class="sidebar-link @(active ? "is-active" : "")" aria-current="@(active ? "page" : null)"
+                                           asp-controller="Home" asp-action="RolePreview" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@item.Key">
+                                            <svg class="sidebar-icon" aria-hidden="true"><use href="#icon-@item.Icon"></use></svg>
+                                            <span class="sidebar-link-label">@item.Label</span>
+                                            @if (item.Badge is not null) { <span class="sidebar-badge">@item.Badge</span> }
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                </nav>
+            </aside>
+            <button class="sidebar-backdrop" type="button" aria-label="Close navigation" data-sidebar-close></button>
+            <div class="app-main">
+                <header class="site-header">
+                    <div class="site-header-inner">
+                        <button class="sidebar-toggle" type="button" aria-label="Open navigation" aria-controls="role-sidebar" aria-expanded="false" data-sidebar-toggle><svg class="header-icon"><use href="#icon-menu"></use></svg></button>
+                        <a class="mobile-brand" asp-controller="Home" asp-action="RolePreview" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="dashboard" aria-label="MDMS home">
+                            <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92"/><rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg><span>MDMS</span>
+                        </a>
+                        <nav class="header-actions" aria-label="Application controls">
+                            <details class="header-menu language-menu">
+                                <summary aria-label="Select language"><svg class="header-icon"><use href="#icon-globe"></use></svg><span data-current-language>EN</span><svg class="menu-chevron"><use href="#icon-chevron"></use></svg></summary>
+                                <div class="header-popover language-popover" role="group" aria-label="Language">
+                                    <span class="popover-label">Language</span>
+                                    <button type="button" aria-pressed="true" data-language-option="EN" data-language-label="English">English <svg class="language-check"><use href="#icon-check"></use></svg></button>
+                                    <button type="button" aria-pressed="false" data-language-option="HI" data-language-label="Hindi">Hindi <svg class="language-check"><use href="#icon-check"></use></svg></button>
+                                    <button type="button" aria-pressed="false" data-language-option="KN" data-language-label="Kannada">Kannada <svg class="language-check"><use href="#icon-check"></use></svg></button>
+                                </div>
+                            </details>
+                            <button class="theme-switch" type="button" role="switch" aria-label="Toggle dark theme" aria-checked="false" data-theme-toggle>
+                                <span class="theme-thumb"></span><span class="theme-icon theme-icon-sun"><svg><use href="#icon-sun"></use></svg></span><span class="theme-icon theme-icon-moon"><svg><use href="#icon-moon"></use></svg></span>
+                            </button>
+                            <details class="header-menu notification-menu">
+                                <summary class="notification-trigger" aria-label="Notifications (@roleNavigation.UnreadCount unread)"><svg class="header-icon"><use href="#icon-bell"></use></svg><span class="notification-count">@roleNavigation.UnreadCount</span></summary>
+                                <div class="header-popover notification-popover">
+                                    <div class="notification-heading"><strong>Notifications</strong><span>@roleNavigation.UnreadCount unread</span></div>
+                                    @foreach (var notification in roleNavigation.Notifications)
+                                    {
+                                        <a class="notification-item" asp-controller="Home" asp-action="RolePreview" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="alerts">
+                                            <span class="notification-dot tone-@notification.Tone"></span><span><strong>@notification.Title</strong><small>@notification.Meta</small></span>
+                                        </a>
+                                    }
+                                </div>
+                            </details>
+                            <details class="header-menu user-menu">
+                                <summary class="user-menu-trigger" aria-label="User menu">
+                                    <span class="user-avatar">@initials</span><span class="user-copy"><strong>@roleNavigation.DemoUserName</strong><small>@roleNavigation.RoleLabel@(roleNavigation.ZoneId is int zoneId ? $" · Zone {zoneId}" : "")</small></span>
+                                </summary>
+                                <div class="header-popover user-popover">
+                                    <span class="popover-label">Previewing as @roleNavigation.DemoUserName</span>
+                                    <a asp-controller="Profile" asp-action="Index" asp-route-userId="@demoUserId"><svg class="menu-item-icon"><use href="#icon-user"></use></svg>Profile and Settings</a>
+                                    <a asp-controller="Home" asp-action="Index"><svg class="menu-item-icon"><use href="#icon-logout"></use></svg>Logout</a>
+                                </div>
+                            </details>
+                        </nav>
+                    </div>
+                </header>
+                <main class="app-content" id="main-content" tabindex="-1">@RenderBody()</main>
+            </div>
         </div>
-    </header>
-    <main class="container">
-        @RenderBody()
-    </main>
+    }
+    else
+    {
+        <header class="site-header simple-header">
+            <div class="site-header-inner">
+                <a class="mobile-brand" asp-controller="Home" asp-action="Index" aria-label="MDMS home"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6"/><rect x="15" y="15" width="6" height="6" rx="1.6"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".4"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg><span>MDMS</span></a>
+                <button class="theme-switch" type="button" role="switch" aria-label="Toggle dark theme" aria-checked="false" data-theme-toggle><span class="theme-thumb"></span><span class="theme-icon theme-icon-sun"><svg><use href="#icon-sun"></use></svg></span><span class="theme-icon theme-icon-moon"><svg><use href="#icon-moon"></use></svg></span></button>
+            </div>
+        </header>
+        <main class="container main-container" id="main-content">@RenderBody()</main>
+    }
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

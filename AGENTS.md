@@ -30,6 +30,7 @@ Read only the documents and sections relevant to your assigned task. Use existin
 | `docs/DATA_MODEL.md` | Domain entities, relationships, enums, demo identities, and React Phase 1 seed contract |
 | `docs/DESIGN_SYSTEM.md` | Visual direction, styling, responsiveness, and UI conventions |
 | `docs/COMPONENTS.md` | Shared reusable React component contracts and usage guidance |
+| `docs/DOTNET_MVC_SHARED_UI.md` | Shared Razor layout, partial ViewModels, behavior, composition and ownership |
 | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` | .NET Phase 1 functional requirements and architectural rules |
 | `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` | .NET Phase 1 team ownership, task ordering, and coordination |
 | `docs/requirements/react/PHASE_1_REQUIREMENTS.md` | React Phase 1 functional requirements and conventions |

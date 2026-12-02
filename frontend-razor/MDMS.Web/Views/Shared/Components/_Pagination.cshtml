@@ -1,0 +1,7 @@
+@model PaginationViewModel
+<nav class="pagination" aria-label="Table pages">
+    @if (Model.PreviousUrl is not null) { <a class="page-link" href="@Model.PreviousUrl" rel="prev">Previous</a> } else { <span class="page-link is-disabled" aria-disabled="true">Previous</span> }
+    @foreach (var link in Model.Links) { if (link.IsCurrent) { <span class="page-link is-current" aria-current="page">@link.Page</span> } else { <a class="page-link" href="@link.Url">@link.Page</a> } }
+    <span class="page-summary">@Model.TotalRecords records</span>
+    @if (Model.NextUrl is not null) { <a class="page-link" href="@Model.NextUrl" rel="next">Next</a> } else { <span class="page-link is-disabled" aria-disabled="true">Next</span> }
+</nav>

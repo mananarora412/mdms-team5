@@ -1,0 +1,7 @@
+@model FormFieldViewModel
+@{ var inputId = $"field-{Model.Name}"; }
+<div class="form-field"><label for="@inputId">@Model.Label @if (Model.Required) { <span aria-hidden="true">*</span> }</label>
+    <input class="form-control" id="@inputId" name="@Model.Name" type="@Model.InputType" value="@Model.Value" placeholder="@Model.Placeholder" aria-describedby="@(Model.ErrorMessage is not null ? $"{inputId}-error" : Model.HelpText is not null ? $"{inputId}-help" : null)" aria-invalid="@(Model.ErrorMessage is not null ? "true" : "false")" required="@Model.Required" disabled="@Model.Disabled" />
+    @if (Model.HelpText is not null) { <small id="@inputId-help" class="field-help">@Model.HelpText</small> }
+    @if (Model.ErrorMessage is not null) { <small id="@inputId-error" class="field-error">@Model.ErrorMessage</small> }
+</div>

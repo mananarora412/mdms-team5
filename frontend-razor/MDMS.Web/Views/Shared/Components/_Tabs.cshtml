@@ -1,0 +1,4 @@
+@model TabsViewModel
+<nav class="tabs" aria-label="@Model.Label" role="tablist">
+    @foreach (var tab in Model.Tabs) { <a class="tab-link @(tab.IsActive ? "is-active" : "")" role="tab" aria-selected="@(tab.IsActive ? "true" : "false")" href="@tab.Url">@tab.Label</a> }
+</nav>

@@ -1,4 +1,5 @@
 using MDMS.Web.Services.ApiClient;
+using MDMS.Web.Services.Navigation;
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,6 +11,7 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
     {
         if (userId is null or <= 0)
         {
+            ViewData["Title"] = "Profile";
             return View(new SharedProfileViewModel(
                 null,
                 "Select a demo identity first to preview its shared profile."));
@@ -17,6 +19,7 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
 
         var result = await apiClient.GetUserAsync(userId.Value, cancellationToken);
         ViewData["DemoUserId"] = result.Value?.UserId;
+        ViewData["RoleNavigation"] = RoleNavigationCatalog.Create(result.Value, "profile");
         return View(new SharedProfileViewModel(result.Value, result.ErrorMessage));
     }
 }

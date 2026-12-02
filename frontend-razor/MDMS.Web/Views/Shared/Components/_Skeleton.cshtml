@@ -1,0 +1,4 @@
+@model SkeletonViewModel
+<div class="skeleton-grid" aria-hidden="true">
+    @for (var row = 0; row < Model.Rows; row++) { <div class="skeleton-row">@for (var column = 0; column < Model.Columns; column++) { <span class="skeleton-line"></span> }</div> }
+</div><span class="visually-hidden" role="status">Loading content</span>

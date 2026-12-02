@@ -1,6 +1,8 @@
 # MDMS Shared Reusable Component Library
 
-This document provides the canonical API contracts, prop types, behavioral expectations, and usage examples for the shared reusable UI components in MDMS.
+This document provides the canonical API contracts, prop types, behavioral expectations, and usage examples for the shared reusable UI components in the React frontend.
+
+The ASP.NET Core MVC/Razor frontend has a separate implementation using Razor partials and ViewModels. Its contracts, composition examples and ownership rules are documented in [`DOTNET_MVC_SHARED_UI.md`](DOTNET_MVC_SHARED_UI.md); do not treat the React exports below as Razor APIs.
 
 All components are located in `src/shared/components/` and can be imported directly from the barrel export:
 ```tsx
