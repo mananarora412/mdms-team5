@@ -5,7 +5,7 @@ namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class MeterReadingsController(IMeterReadingReadService readingService) : ControllerBase
+public class MeterReadingsController(IMeterReadingReadService readingService, ICorePagedReadService coreReadService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetMeterReadings(CancellationToken cancellationToken)
@@ -21,4 +21,11 @@ public class MeterReadingsController(IMeterReadingReadService readingService) : 
     [HttpGet("meter/{meterId}")]
     public async Task<IActionResult> GetReadingsByMeter(int meterId, CancellationToken cancellationToken)
         => Ok(await readingService.GetByMeterAsync(meterId, cancellationToken));
+
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPaged([FromQuery] MDMS.Application.DTOs.CorePagedQuery query, CancellationToken ct)
+    {
+        try { return Ok(await coreReadService.GetReadingsAsync(query, ct)); }
+        catch (ArgumentException ex) { ModelState.AddModelError("query", ex.Message); return ValidationProblem(ModelState); }
+    }
 }

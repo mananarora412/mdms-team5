@@ -119,6 +119,44 @@ Implemented read-only GET endpoints:
 - `GET /api/zones`, `GET /api/zones/{id}`
 - `GET /api/zonesettings`, `GET /api/zonesettings/{id}`, `GET /api/zonesettings/zone/{zoneId}`
 
+### Core filtered and paged read APIs (Phase 1 — M4 Groups 1–3)
+
+Existing collection and detail routes above remain unchanged for compatibility. The following additive routes support searchable, filtered tables. All `/paged` responses use `PagedResult<T>` (`items`, `page`, `pageSize`, `totalCount`, `totalPages`, `hasPrevious`, `hasNext`); defaults are `page=1`, `pageSize=10` (maximum 100). `search` is trimmed and limited to 100 characters. `sortBy` is case-insensitive and endpoint-allowlisted; `sortDir=asc|desc`. Invalid paging, sort, date range, status, severity, role, or non-positive scope IDs return `400 ValidationProblemDetails`. Queries are projected, filtered, ordered, counted, and paged in PostgreSQL.
+
+| Route | Supported filters | Sort keys |
+|---|---|---|
+| `GET /api/zones/paged` | `search`, `status` | `zoneName`, `status`, `customerCount`, `meterCount` |
+| `GET /api/zones/{id}/details` | — | — |
+| `GET /api/users/paged` | `zoneId`, `role`, `status`, `search` | `fullName`, `email`, `role`, `status`, `meterCount`, `createdAt` |
+| `GET /api/users/{id}/details` | — | — |
+| `GET /api/meters/paged` | `zoneId`, `userId`, `status`, `search` | `meterNumber`, `ownerName`, `zoneName`, `status`, `installedDate`, `lastReading` |
+| `GET /api/meters/{id}/details` | — | — |
+| `GET /api/bills/paged` | `userId`, `status`, `from`, `to`, `search` (customer name) | `billingMonth`, `totalAmount`, `dueDate`, `status`, `customerName` |
+| `GET /api/bills/{id}/details` | — | — |
+| `GET /api/billdays/paged` | `billId`, `from`, `to` | `readingDate`, `consumption`, `cost` |
+| `GET /api/meterreadings/paged` | `meterId`, `userId`, `zoneId`, `from`, `to`, `search` | `readingTime`, `readingValue`, `consumption`, `meterNumber` |
+| `GET /api/alerts/paged` | `zoneId`, `meterId`, `status`, `severity`, `search` | `createdAt`, `severity`, `status`, `zoneName` |
+| `GET /api/notifications/paged` | `userId`, `isRead`, `type`, `search` | `createdAt`, `title`, `type`, `isRead` |
+| `GET /api/auditlogs/paged` | `userId`, `status`, `from`, `to`, `search` | `timestamp`, `action`, `status`, `userName` |
+| `GET /api/zonesettings/paged` | `zoneId` | `zoneId`, `highConsumptionThreshold` |
+| `GET /api/enterprisesettings/paged` | — | `settingId`, `currency`, `timeZone` |
+| `GET /api/users/{userId}/notification-preferences` | — | — |
+
+`from` and `to` are inclusive `YYYY-MM-DD` bounds and must be supplied in chronological order if both are present. Meter reading and audit timestamp bounds represent IST calendar dates and are converted to UTC before querying. Zone and user scoping are preview filters only; no authentication is added.
+
+Joined list rows add zone admin/customer/meter counts; user rows add zone name and meter count; meter rows add owner and zone names; bill rows/details add customer and zone context; alert rows add zone and meter labels; audit rows add user name. Meter reading rows expose `source` and `notes`.
+
+Example: `GET /api/meters/paged?zoneId=1&status=Active&search=Ananya&page=1&pageSize=10&sortBy=meterNumber&sortDir=asc`
+
+```json
+{
+  "items": [{ "meterId": 1, "meterNumber": "KA-MNG-0021", "ownerUserId": 2, "ownerName": "Ananya Shenoy", "zoneId": 1, "zoneName": "Mangalore", "address": "...", "status": "Active", "installedDate": "2025-01-15", "tariffCategory": "Domestic", "lastReading": 4408.52 }],
+  "page": 1, "pageSize": 10, "totalCount": 1, "totalPages": 1, "hasPrevious": false, "hasNext": false
+}
+```
+
+`GET /api/bills/{id}/details` returns the bill, customer/zone labels, and its daily breakdown ordered by `readingDate`. Notification preferences return email/SMS flags and `updatedAt`. All operations are read-only.
+
 ### Dashboard Read APIs (Phase 1 — M4 Group 4)
 
 All dashboard endpoints are read-only `GET` endpoints under `/api/dashboards/*`, backed by EF Core queries against PostgreSQL. All timestamp boundaries use `Asia/Kolkata` (IST, UTC+05:30), consumption is in `kWh`, currency comes from `EnterpriseSettings.Currency` (default `INR`), and final numeric values are rounded to `2` decimal places (`1` decimal place for percentage deltas).
@@ -464,4 +502,4 @@ All analytics and report endpoints are read-only `GET` endpoints under `/api/ana
 
 - Schema status: Phase 1 schema gaps (`UserNotificationPreferences`, `MeterReadings.Source`/`Notes`, and `UserStatusHistories`) are resolved in migration `20261202093442_CompletePhase1Schema`.
 - Seed status: Phase 1 seed coverage is implemented and idempotent via `--seed` (and verifiable via `--verify-seed`). Databases seeded prior to this update retain earlier `Bill.TotalAmount` values until reset locally via the safe local reset procedure above.
-- API gaps: dashboard (`M4 Group 4`) and analytics/report (`M4 Group 5`) read APIs are implemented; filtered/paged core endpoints (`M4 Groups 1–3`) are tracked separately.
+- API coverage: dashboard (`M4 Group 4`), analytics/report (`M4 Group 5`), and additive filtered/paged core endpoints (`M4 Groups 1–3`) are implemented. Existing baseline routes remain unchanged.

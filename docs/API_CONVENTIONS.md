@@ -240,8 +240,8 @@ var ordered = baseQuery
 return await ordered.ToPagedResultAsync(query, cancellationToken);
 ```
 
-### Remaining Shared DTOs (Planned by Feature Owners)
-- Coordinate `UserNotificationPreferenceDto`, `UserStatusHistoryDto`, and `MeterReadingDetailDto` (with `Source` and `Notes`) in `MDMS.Application/DTOs/` as core read endpoints are added.
+### Shared DTOs
+- Core read contracts include `UserNotificationPreferenceDto` and `MeterReadingDetailDto` (with `Source` and `Notes`) in `MDMS.Application/DTOs/CoreReadDtos.cs`. `UserStatusHistoryDto` remains specific to historical user-status analytics.
 
 ---
 

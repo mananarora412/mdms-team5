@@ -5,7 +5,7 @@ namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class NotificationsController(INotificationReadService notificationService) : ControllerBase
+public class NotificationsController(INotificationReadService notificationService, ICorePagedReadService coreReadService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetNotifications(CancellationToken cancellationToken)
@@ -21,4 +21,11 @@ public class NotificationsController(INotificationReadService notificationServic
     [HttpGet("user/{userId}")]
     public async Task<IActionResult> GetNotificationsByUser(int userId, CancellationToken cancellationToken)
         => Ok(await notificationService.GetByUserAsync(userId, cancellationToken));
+
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPaged([FromQuery] MDMS.Application.DTOs.CorePagedQuery query, CancellationToken ct)
+    {
+        try { return Ok(await coreReadService.GetNotificationsAsync(query, ct)); }
+        catch (ArgumentException ex) { ModelState.AddModelError("query", ex.Message); return ValidationProblem(ModelState); }
+    }
 }
