@@ -4,4 +4,5 @@ namespace MDMS.Web.ViewModels;
 
 public sealed record RolePreviewViewModel(
     UserApiResponse? Identity,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    RoleNavigationViewModel? Navigation);

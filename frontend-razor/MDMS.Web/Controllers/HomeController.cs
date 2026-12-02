@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MDMS.Web.Services.ApiClient;
+using MDMS.Web.Services.Navigation;
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 
@@ -42,14 +43,16 @@ public sealed class HomeController(IMdmsApiClient apiClient) : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> RolePreview(int userId, CancellationToken cancellationToken)
+    public async Task<IActionResult> RolePreview(int userId, string? page, CancellationToken cancellationToken)
     {
         var result = userId > 0
             ? await apiClient.GetUserAsync(userId, cancellationToken)
             : ApiReadResult<UserApiResponse>.Failure("Choose a valid demo identity.");
 
+        var navigation = RoleNavigationCatalog.Create(result.Value, page ?? "dashboard");
         ViewData["DemoUserId"] = result.Value?.UserId;
-        return View(new RolePreviewViewModel(result.Value, result.ErrorMessage));
+        ViewData["RoleNavigation"] = navigation;
+        return View(new RolePreviewViewModel(result.Value, result.ErrorMessage, navigation));
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

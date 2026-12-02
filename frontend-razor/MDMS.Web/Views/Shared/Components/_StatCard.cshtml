@@ -1,0 +1,6 @@
+@model StatCardViewModel
+<article class="stat-card">
+    <p class="stat-label">@Model.Label</p><p class="stat-value">@Model.Value</p>
+    @if (!string.IsNullOrWhiteSpace(Model.Hint)) { <p class="stat-hint">@Model.Hint</p> }
+    @if (!string.IsNullOrWhiteSpace(Model.Url)) { <a class="text-link" href="@Model.Url">View details <span aria-hidden="true">→</span></a> }
+</article>

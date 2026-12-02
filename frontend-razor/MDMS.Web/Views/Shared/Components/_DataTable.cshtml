@@ -1,0 +1,24 @@
+@model DataTableViewModel
+<section class="data-table-panel" aria-label="@Model.Caption">
+    @if (!string.IsNullOrWhiteSpace(Model.SearchAction))
+    {
+        <form class="table-toolbar" method="get" action="@Model.SearchAction" role="search"><label class="visually-hidden" for="table-search">Search @Model.Caption</label><input class="form-control" id="table-search" name="search" value="@Model.SearchValue" placeholder="@Model.SearchPlaceholder" /><button class="button button-secondary" type="submit">Search</button></form>
+    }
+    @if (Model.IsLoading) { <partial name="_Skeleton" model="new SkeletonViewModel(4, Math.Max(1, Model.Columns.Count))" /> }
+    else if (Model.Rows.Count == 0) { <partial name="_EmptyState" model="new EmptyStateViewModel(Model.EmptyTitle, Model.EmptyDescription)" /> }
+    else
+    {
+        <div class="table-wrap"><table class="data-table"><caption class="visually-hidden">@Model.Caption</caption><thead><tr>
+            @if (Model.Selectable) { <th scope="col"><span class="visually-hidden">Select row</span></th> }
+            @foreach (var column in Model.Columns) { <th scope="col">@if (column.Sortable && column.SortUrl is not null) { <a class="sort-link" href="@column.SortUrl">@column.Label <span aria-hidden="true">@(column.SortDirection == "asc" ? "↑" : column.SortDirection == "desc" ? "↓" : "↕")</span></a> } else { @column.Label }</th> }
+            @if (Model.Rows.Any(row => row.Actions?.Count > 0)) { <th scope="col">Actions</th> }
+        </tr></thead><tbody>
+            @foreach (var row in Model.Rows) { <tr>
+                @if (Model.Selectable) { <td><input type="checkbox" aria-label="Select row @row.Key" /></td> }
+                @foreach (var column in Model.Columns) { var cell = row.Cells.TryGetValue(column.Key, out var found) ? found : new DataTableCellViewModel("—"); <td>@if (cell.Status is not null) { <partial name="_StatusBadge" model="new StatusBadgeViewModel(cell.Status)" /> } else { @cell.Text }</td> }
+                @if (row.Actions?.Count > 0) { <td class="table-actions">@foreach (var action in row.Actions) { <a class="text-link" href="@action.Url">@action.Label</a> }</td> }
+            </tr> }
+        </tbody></table></div>
+        @if (Model.Pagination is not null) { <partial name="_Pagination" model="Model.Pagination" /> }
+    }
+</section>
