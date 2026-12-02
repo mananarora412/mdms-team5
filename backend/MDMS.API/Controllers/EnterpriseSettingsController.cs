@@ -1,3 +1,4 @@
+using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,6 +11,14 @@ public class EnterpriseSettingsController(IEnterpriseSettingReadService settingS
     [HttpGet]
     public async Task<IActionResult> GetEnterpriseSettings(CancellationToken cancellationToken)
         => Ok(await settingService.GetAllAsync(cancellationToken));
+
+    [HttpGet("paged")]
+    [ProducesResponseType(typeof(PagedResult<EnterpriseSettingDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetEnterpriseSettingsPaged(
+        [FromQuery] EnterpriseSettingPagedQuery query,
+        CancellationToken cancellationToken)
+        => Ok(await settingService.GetPagedAsync(query, cancellationToken));
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetEnterpriseSetting(int id, CancellationToken cancellationToken)

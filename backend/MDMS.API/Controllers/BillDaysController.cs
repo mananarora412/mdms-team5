@@ -1,3 +1,4 @@
+using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,6 +11,18 @@ public class BillDaysController(IBillDayReadService billDayService) : Controller
     [HttpGet]
     public async Task<IActionResult> GetBillDays(CancellationToken cancellationToken)
         => Ok(await billDayService.GetAllAsync(cancellationToken));
+
+    [HttpGet("paged")]
+    [ProducesResponseType(typeof(PagedResult<BillDayDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetBillDaysPaged([FromQuery] BillDayPagedQuery query, CancellationToken cancellationToken)
+    {
+        var result = await billDayService.GetPagedAsync(query, cancellationToken);
+        return result.Value is null
+            ? NotFound(new { message = result.NotFoundMessage })
+            : Ok(result.Value);
+    }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetBillDay(int id, CancellationToken cancellationToken)

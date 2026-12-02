@@ -12,6 +12,20 @@ public class ZoneSettingsController(IZoneSettingReadService settingService) : Co
     public async Task<IActionResult> GetZoneSettings(CancellationToken cancellationToken)
         => Ok(await settingService.GetAllAsync(cancellationToken));
 
+    [HttpGet("paged")]
+    [ProducesResponseType(typeof(PagedResult<ZoneSettingDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetZoneSettingsPaged(
+        [FromQuery] ZoneSettingPagedQuery query,
+        CancellationToken cancellationToken)
+    {
+        var result = await settingService.GetPagedAsync(query, cancellationToken);
+        return result.Value is null
+            ? NotFound(new { message = result.NotFoundMessage })
+            : Ok(result.Value);
+    }
+
     [HttpGet("details")]
     [ProducesResponseType(typeof(IReadOnlyList<ZoneSettingDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetZoneSettingsDetails(CancellationToken cancellationToken)
