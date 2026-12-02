@@ -5,7 +5,7 @@ namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class ZoneSettingsController(IZoneSettingReadService settingService) : ControllerBase
+public class ZoneSettingsController(IZoneSettingReadService settingService, ICorePagedReadService coreReadService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetZoneSettings(CancellationToken cancellationToken)
@@ -23,5 +23,12 @@ public class ZoneSettingsController(IZoneSettingReadService settingService) : Co
     {
         var setting = await settingService.GetByZoneAsync(zoneId, cancellationToken);
         return setting is null ? NotFound(new { message = "Settings not found for this zone" }) : Ok(setting);
+    }
+
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPaged([FromQuery] MDMS.Application.DTOs.CorePagedQuery query, CancellationToken ct)
+    {
+        try { return Ok(await coreReadService.GetZoneSettingsAsync(query, ct)); }
+        catch (ArgumentException ex) { ModelState.AddModelError("query", ex.Message); return ValidationProblem(ModelState); }
     }
 }

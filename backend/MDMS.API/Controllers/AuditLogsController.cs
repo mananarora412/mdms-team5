@@ -5,7 +5,7 @@ namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class AuditLogsController(IAuditLogReadService auditLogService) : ControllerBase
+public class AuditLogsController(IAuditLogReadService auditLogService, ICorePagedReadService coreReadService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAuditLogs(CancellationToken cancellationToken)
@@ -21,4 +21,11 @@ public class AuditLogsController(IAuditLogReadService auditLogService) : Control
     [HttpGet("user/{userId}")]
     public async Task<IActionResult> GetAuditLogsByUser(int userId, CancellationToken cancellationToken)
         => Ok(await auditLogService.GetByUserAsync(userId, cancellationToken));
+
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPaged([FromQuery] MDMS.Application.DTOs.CorePagedQuery query, CancellationToken ct)
+    {
+        try { return Ok(await coreReadService.GetAuditLogsAsync(query, ct)); }
+        catch (ArgumentException ex) { ModelState.AddModelError("query", ex.Message); return ValidationProblem(ModelState); }
+    }
 }
