@@ -2,21 +2,60 @@ using System.Diagnostics;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 
 namespace MDMS.Web.Controllers;
 
-public sealed class HomeController(IOptions<ApiSettings> apiSettings) : Controller
+public sealed class HomeController(IMdmsApiClient apiClient) : Controller
 {
-    public IActionResult Index()
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        ViewData["ApiBaseUrl"] = apiSettings.Value.BaseUrl;
-        return View();
+        var zonesTask = apiClient.GetZonesAsync(cancellationToken);
+        var usersTask = apiClient.GetUsersAsync(cancellationToken);
+        await Task.WhenAll(zonesTask, usersTask);
+
+        var zones = await zonesTask;
+        var users = await usersTask;
+        var zoneNames = (zones.Value ?? [])
+            .ToDictionary(zone => zone.ZoneId, zone => zone.ZoneName);
+
+        var identities = (users.Value ?? [])
+            .OrderBy(user => user.Role)
+            .ThenBy(user => user.FullName, StringComparer.OrdinalIgnoreCase)
+            .Select(user => new DemoIdentityOptionViewModel(
+                user.UserId,
+                user.FullName,
+                user.Email,
+                user.Role,
+                user.ZoneId,
+                user.ZoneId is int zoneId && zoneNames.TryGetValue(zoneId, out var zoneName)
+                    ? zoneName
+                    : null))
+            .ToArray();
+
+        return View(new HomeIndexViewModel
+        {
+            Zones = zones.Value ?? [],
+            DemoIdentities = identities,
+            ZoneError = zones.ErrorMessage,
+            IdentityError = users.ErrorMessage,
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> RolePreview(int userId, CancellationToken cancellationToken)
+    {
+        var result = userId > 0
+            ? await apiClient.GetUserAsync(userId, cancellationToken)
+            : ApiReadResult<UserApiResponse>.Failure("Choose a valid demo identity.");
+
+        ViewData["DemoUserId"] = result.Value?.UserId;
+        return View(new RolePreviewViewModel(result.Value, result.ErrorMessage));
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
     {
+        Response.StatusCode = StatusCodes.Status500InternalServerError;
         return View(new ErrorViewModel
         {
             RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier,

@@ -8,21 +8,25 @@ builder.Services.AddControllersWithViews();
 builder.Services
     .AddOptions<ApiSettings>()
     .Bind(builder.Configuration.GetSection(ApiSettings.SectionName))
-    .Validate(settings => Uri.TryCreate(settings.BaseUrl, UriKind.Absolute, out _),
-        "ApiSettings:BaseUrl must be a valid absolute URI.")
+    .Validate(settings =>
+            Uri.TryCreate(settings.BaseUrl, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps),
+        "ApiSettings:BaseUrl must be an absolute HTTP or HTTPS URI.")
     .ValidateOnStart();
 
-builder.Services.AddHttpClient("MdmsApi", (sp, client) =>
+builder.Services.AddHttpClient<IMdmsApiClient, MdmsApiClient>((sp, client) =>
 {
     var settings = sp.GetRequiredService<IOptions<ApiSettings>>().Value;
     client.BaseAddress = new Uri(settings.BaseUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(10);
 });
 
 var app = builder.Build();
 
+app.UseExceptionHandler("/Home/Error");
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 

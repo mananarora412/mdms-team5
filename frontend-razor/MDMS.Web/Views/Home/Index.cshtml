@@ -1,9 +1,108 @@
+@model HomeIndexViewModel
 @{
-    ViewData["Title"] = "Home";
+    ViewData["Title"] = "Development preview";
 }
 
-<section class="scaffold-card">
-    <h1>MDMS Razor Frontend</h1>
-    <p>ASP.NET Core MVC scaffold is running independently.</p>
-    <p>Configured Backend API Base URL: <code>@ViewData["ApiBaseUrl"]</code></p>
+<section class="page-heading">
+    <p class="eyebrow">ASP.NET Core MVC · Development only</p>
+    <h1>MDMS preview</h1>
+    <p class="lead">Choose a seeded identity to preview its role. This selector is navigation only; it does not sign you in or enforce access.</p>
 </section>
+
+<div class="content-grid">
+    <section class="panel" aria-labelledby="identity-heading">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">Role preview</p>
+                <h2 id="identity-heading">Choose a demo identity</h2>
+            </div>
+        </div>
+
+        @if (Model.IdentityError is not null)
+        {
+            <div class="notice notice-error" role="alert">
+                <strong>Demo identities are unavailable.</strong>
+                <p>@Model.IdentityError</p>
+                <a asp-controller="Home" asp-action="Index" class="text-link">Retry</a>
+            </div>
+        }
+        else if (Model.DemoIdentities.Count == 0)
+        {
+            <p class="empty-state">The API is available, but it returned no demo identities.</p>
+        }
+        else
+        {
+            <form asp-controller="Home" asp-action="RolePreview" method="get" class="stack-form">
+                <label for="userId">Identity</label>
+                <select id="userId" name="userId" class="form-select" required>
+                    <option value="" selected disabled>Select a person</option>
+                    @foreach (var identity in Model.DemoIdentities)
+                    {
+                        var label = $"{identity.FullName} · {identity.RoleLabel}";
+                        if (!string.IsNullOrWhiteSpace(identity.ZoneName))
+                        {
+                            label += $" · {identity.ZoneName}";
+                        }
+                        <option value="@identity.UserId">@label</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-primary button button-primary">Open role preview</button>
+            </form>
+        }
+        <p class="supporting-copy">The preview identity comes from the backend API. No credentials are requested or stored.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="zones-heading">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">API reference page</p>
+                <h2 id="zones-heading">Zones</h2>
+            </div>
+            @if (Model.ZoneError is null)
+            {
+                <span class="count-pill">@Model.Zones.Count</span>
+            }
+        </div>
+
+        @if (Model.ZoneError is not null)
+        {
+            <div class="notice notice-error" role="alert">
+                <strong>Zones could not be loaded.</strong>
+                <p>@Model.ZoneError</p>
+                <a asp-controller="Home" asp-action="Index" class="text-link">Retry</a>
+            </div>
+        }
+        else if (Model.Zones.Count == 0)
+        {
+            <p class="empty-state">No zones were returned by the API.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table table-hover align-middle mb-0">
+                    <caption class="visually-hidden">Zones returned by the MDMS API</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Zone</th>
+                            <th scope="col">Location</th>
+                            <th scope="col">Pincode</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var zone in Model.Zones.OrderBy(zone => zone.ZoneName))
+                    {
+                        <tr>
+                            <th scope="row">@zone.ZoneName</th>
+                            <td>@(string.IsNullOrWhiteSpace(zone.Location) ? "—" : zone.Location)</td>
+                            <td>@(string.IsNullOrWhiteSpace(zone.Pincode) ? "—" : zone.Pincode)</td>
+                            <td><span class="status-pill">@zone.Status</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <p class="supporting-copy">Loaded through <code>HomeController</code> → typed <code>IMdmsApiClient</code> → <code>GET /api/zones</code>.</p>
+    </section>
+</div>

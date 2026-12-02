@@ -1,0 +1,37 @@
+@model SharedProfileViewModel
+@{
+    ViewData["Title"] = "Profile";
+}
+
+<section class="page-heading">
+    <p class="eyebrow">Shared page · Development preview</p>
+    <h1>Profile</h1>
+    <p class="lead">This route is shared by all role previews. Profile editing is not part of this foundation batch.</p>
+</section>
+
+@if (Model.ErrorMessage is not null || Model.Identity is null)
+{
+    <div class="notice @(Model.ErrorMessage is not null ? "notice-error" : "")" role="status">
+        <strong>Profile preview</strong>
+        <p>@(Model.ErrorMessage ?? "Choose a demo identity to view its profile details.")</p>
+        <a asp-controller="Home" asp-action="Index" class="text-link">Choose identity</a>
+    </div>
+}
+else
+{
+    <section class="panel" aria-label="Read-only demo profile">
+        <dl class="identity-card">
+            <dt>Name</dt>
+            <dd>@Model.Identity.FullName</dd>
+            <dt>Email</dt>
+            <dd>@Model.Identity.Email</dd>
+            <dt>Phone</dt>
+            <dd>@(Model.Identity.Phone ?? "Not provided")</dd>
+            <dt>Role</dt>
+            <dd>@Model.Identity.Role</dd>
+            <dt>Zone ID</dt>
+            <dd>@(Model.Identity.ZoneId?.ToString() ?? "All zones")</dd>
+        </dl>
+        <a class="text-link" asp-controller="Home" asp-action="RolePreview" asp-route-userId="@Model.Identity.UserId">Back to role preview</a>
+    </section>
+}
