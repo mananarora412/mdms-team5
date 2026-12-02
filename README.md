@@ -1,75 +1,70 @@
-# React + TypeScript + Vite
+# MDMS — Meter Data Management System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+MDMS is a monorepo containing the React frontend, the ASP.NET Core MVC (Razor Views) frontend, and the reserved directory for the shared ASP.NET Core Web API backend (SQL Server + EF Core).
 
-Currently, two official plugins are available:
+## Repository structure
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```text
+MDMS/
+├── backend/          # Shared ASP.NET Core Web API backend (reserved for Task 2)
+├── frontend-react/   # Vite + React + TypeScript frontend (JSON Server for Phase 1)
+├── frontend-razor/   # ASP.NET Core MVC + Razor Views frontend (MDMS.Web)
+├── docs/             # Requirements, design system, data model, execution plans
+├── references/       # Reference components and existing backend source
+├── AGENTS.md         # Monorepo agent instructions
+├── README.md         # Setup and run instructions
+└── .gitignore        # Monorepo ignore rules
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Development ports
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Application | URL | Notes |
+|---|---|---|
+| React Frontend (`frontend-react/`) | `http://localhost:5173` | Vite dev server |
+| JSON Server (`frontend-react/`) | `http://localhost:3000` | Mock REST API (`db.json`) |
+| Razor Frontend (`frontend-razor/MDMS.Web/`) | `http://localhost:5180` (HTTP), `https://localhost:7180` (HTTPS) | ASP.NET Core MVC |
+| Shared Backend API (`backend/`, Task 2) | `http://localhost:5175` (HTTP), `https://localhost:7218` (HTTPS) | Configured in `ApiSettings:BaseUrl` |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Running the applications
 
+### 1. React Frontend & JSON Server (`frontend-react/`)
+
+```bash
+cd frontend-react
+npm install
 ```
+
+Start JSON Server (terminal 1):
+
+```bash
+npm run server
+```
+
+Start React dev server (terminal 2):
+
+```bash
+npm run dev
+```
+
+Other useful React commands (run inside `frontend-react/`):
+
+```bash
+npm run build                        # Type-check and production build
+npm run lint                         # ESLint check
+node scripts/generate-data.mjs       # Regenerate db.json seed data
+node scripts/validate-data.mjs       # Validate db.json seed data
+```
+
+### 2. Razor Frontend (`frontend-razor/MDMS.Web/`)
+
+```bash
+cd frontend-razor/MDMS.Web
+dotnet build
+dotnet run --launch-profile http
+```
+
+The backend API base URL is configured in `frontend-razor/MDMS.Web/appsettings.json` and `appsettings.Development.json` under `ApiSettings:BaseUrl` (default: `http://localhost:5175`).
+
+### 3. Shared Backend (`backend/`)
+
+Reserved for Task 2. The reference backend source is located in `references/existing-backend/`.
