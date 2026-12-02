@@ -1,3 +1,4 @@
+using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,13 +12,26 @@ public class ZonesController(IZoneReadService zoneService, ICorePagedReadService
     public async Task<IActionResult> GetZones(CancellationToken cancellationToken)
         => Ok(await zoneService.GetAllAsync(cancellationToken));
 
-    [HttpGet("{id}")]
+    [HttpGet("paged")]
+    [ProducesResponseType(typeof(PagedResult<ZoneListItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetZonesPaged([FromQuery] ZonePagedQuery query, CancellationToken cancellationToken)
+        => Ok(await zoneService.GetPagedAsync(query, cancellationToken));
+
+    [HttpGet("{id:int}")]
     public async Task<IActionResult> GetZone(int id, CancellationToken cancellationToken)
     {
         var zone = await zoneService.GetByIdAsync(id, cancellationToken);
         return zone is null ? NotFound(new { message = "Zone not found" }) : Ok(zone);
     }
 
+    [HttpGet("{id:int}/details")]
+    [ProducesResponseType(typeof(ZoneDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetZoneDetails(int id, CancellationToken cancellationToken)
+    {
+        var zone = await zoneService.GetDetailsAsync(id, cancellationToken);
+        return zone is null ? NotFound(new { message = "Zone not found" }) : Ok(zone);
     [HttpGet("paged")]
     public async Task<IActionResult> GetPaged([FromQuery] MDMS.Application.DTOs.CorePagedQuery query, CancellationToken ct)
         => await CoreQueryResult(async () => await coreReadService.GetZonesAsync(query, ct));
