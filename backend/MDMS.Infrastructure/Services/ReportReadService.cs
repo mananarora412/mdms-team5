@@ -37,7 +37,9 @@ public sealed class ReportReadService(MdmsDbContext context) : IReportReadServic
         {
             var meterValid = await context.Meters
                 .AsNoTracking()
-                .AnyAsync(m => m.MeterId == meterId.Value && m.ZoneId == zoneId, cancellationToken);
+                .AnyAsync(m => m.MeterId == meterId.Value
+                    && m.ZoneId == zoneId
+                    && (!userId.HasValue || m.OwnerUserId == userId.Value), cancellationToken);
             if (!meterValid)
             {
                 return null;

@@ -4,7 +4,7 @@
 
 **Naming status:** The application name is yet to be decided. Until the team approves a name, refer to the application only as MDMS (Meter Data Management System) in documentation, UI labels, page titles and new code. The Lovable prototype name is not an approved product name.
 
-This is the shared visual specification for End-user, Zone Admin and Enterprise. It is intended for developers and coding agents building screens using the team's shared React components. It is not a component API contract, screen-by-screen functional specification or architecture guide.
+This is the shared visual specification for End-user, Zone Admin and Enterprise across both `frontend-react/` and `frontend-razor/`. For `frontend-razor/` (ASP.NET Core MVC + Razor Views), developers and coding agents must replicate the exact same UI, layout, tokens, light/dark themes, and component visual structure as `frontend-react/` using Bootstrap, Razor partials/View Components, custom CSS tokens, and Chart.js. It is not a component API contract, screen-by-screen functional specification or architecture guide.
 
 ## 1. Authority and freedom
 

@@ -297,7 +297,7 @@ All dashboard endpoints are read-only `GET` endpoints under `/api/dashboards/*`,
 
 ### Analytics & Report Read APIs (Phase 1 — M4 Group 5)
 
-All analytics and report endpoints are read-only `GET` endpoints under `/api/analytics/*` and `/api/reports/*`. All `MeterReadings` and `UserStatusHistories` boundaries use `Asia/Kolkata` (IST, `UTC+05:30`), consumption is reported in `kWh`, and final response values are rounded to `2` decimal places (`1` decimal place for percentage deltas).
+All analytics and report endpoints are read-only `GET` endpoints under `/api/analytics/*` and `/api/reports/*`, following the shared conventions in [docs/API_CONVENTIONS.md](../docs/API_CONVENTIONS.md) (`Asia/Kolkata` IST boundaries, `kWh` units, final 2-decimal rounding, `PagedResult<T>`, and `ValidationProblemDetails`).
 
 #### 1. Consumption Analytics — `GET /api/analytics/consumption`
 
@@ -371,7 +371,51 @@ All analytics and report endpoints are read-only `GET` endpoints under `/api/ana
   - `userId` (optional, integer `>= 1`, must be a `Consumer` in `zoneId`).
   - Pagination/search/sort (`PagedQuery`): `page` (`1`), `pageSize` (`10`, max `100`), `search` (matches `MeterNumber` or `OwnerName` via `ILike`), `sortDir` (`asc`/`desc`), `sortBy` (`meterNumber`, `ownerName`, `status`, `tariffCategory`, `totalConsumptionKwh`, `averageDailyKwh`, `readingCount`, `lastReadingAt`).
 - **Response DTO:** `ZoneUsageReportDto` (`zoneId`, `zoneName`, `from`, `to`, `meterId`, `userId`, `unit`, `totalConsumptionKwh`, `averageDailyConsumptionKwh`, `meterCount`, `activeMeterCount`, `readingCount`, `hasData`, `trendSeries`, `meterSummaries` as `PagedResult<ZoneUsageReportRowDto>`).
-- **Errors:** `400` on invalid dates/paging/sortBy; `404` `{ "message": "Zone or scoped resource not found" }` if zone/meter/user is missing or outside `zoneId`.
+- **Errors:** `400` on invalid dates/paging/sortBy; `404` `{ "message": "Zone or scoped resource not found" }` if zone/meter/user is missing, outside `zoneId`, or `meterId` does not belong to `userId`.
+
+```json
+{
+  "zoneId": 1,
+  "zoneName": "Mangalore",
+  "from": "2026-11-01",
+  "to": "2026-11-29",
+  "meterId": null,
+  "userId": null,
+  "unit": "kWh",
+  "totalConsumptionKwh": 4752.04,
+  "averageDailyConsumptionKwh": 163.86,
+  "meterCount": 15,
+  "activeMeterCount": 14,
+  "readingCount": 506,
+  "hasData": true,
+  "trendSeries": [
+    { "label": "Nov 1", "periodStart": "2026-11-01", "periodEnd": "2026-11-01", "currentKwh": 153.00, "previousKwh": 158.00, "hasData": true }
+  ],
+  "meterSummaries": {
+    "items": [
+      {
+        "meterId": 8,
+        "meterNumber": "KA-MNG-0081",
+        "ownerUserId": 7,
+        "ownerName": "Nikhil Kamath",
+        "status": "Active",
+        "tariffCategory": "Commercial",
+        "totalConsumptionKwh": 400.10,
+        "averageDailyKwh": 13.80,
+        "readingCount": 29,
+        "lastReadingAt": "2026-11-28T23:59:00Z",
+        "lastReadingValue": 5762.80
+      }
+    ],
+    "page": 1,
+    "pageSize": 5,
+    "totalCount": 15,
+    "totalPages": 3,
+    "hasPrevious": false,
+    "hasNext": true
+  }
+}
+```
 
 #### 4. Enterprise Zone Comparison Report — `GET /api/reports/zone-comparison`
 
@@ -379,6 +423,37 @@ All analytics and report endpoints are read-only `GET` endpoints under `/api/ana
   - `timeRange` (optional, default `Month`): `Week`, `Month`, or `Year`.
   - `from`, `to` (optional `DateOnly` `YYYY-MM-DD`, inclusive; overrides `timeRange` window when both are provided).
 - **Response DTO:** `ZoneComparisonReportDto` (`timeRange`, `from`, `to`, `previousFrom`, `previousTo`, `unit`, `totalCurrentKwh`, `totalPreviousKwh`, `networkAveragePerMeterKwh`, `hasData`, `zones` of `ZoneComparisonItemDto`).
+- **Errors:** `400 ValidationProblemDetails` on invalid `timeRange`, single-sided `from`/`to`, or `from > to`.
+
+```json
+{
+  "timeRange": "Month",
+  "from": "2026-11-01",
+  "to": "2026-11-29",
+  "previousFrom": "2026-10-01",
+  "previousTo": "2026-10-29",
+  "unit": "kWh",
+  "totalCurrentKwh": 17597.84,
+  "totalPreviousKwh": 17697.00,
+  "networkAveragePerMeterKwh": 293.30,
+  "hasData": true,
+  "zones": [
+    {
+      "zoneId": 1,
+      "zoneName": "Mangalore",
+      "status": "Active",
+      "meterCount": 15,
+      "activeMeterCount": 14,
+      "currentTotalKwh": 4752.04,
+      "previousTotalKwh": 4827.00,
+      "currentAvgPerMeterKwh": 316.80,
+      "previousAvgPerMeterKwh": 321.80,
+      "changePercent": -1.6,
+      "hasData": true
+    }
+  ]
+}
+```
 
 #### Historical Data Limitations
 
