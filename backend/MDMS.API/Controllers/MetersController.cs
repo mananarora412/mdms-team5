@@ -7,7 +7,7 @@ namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class MetersController(IMeterReadService meterService) : ControllerBase
+public class MetersController(IMeterReadService meterService, ICorePagedReadService coreReadService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetMeters(CancellationToken cancellationToken)
@@ -53,4 +53,21 @@ public class MetersController(IMeterReadService meterService) : ControllerBase
     [HttpGet("user/{userId:int}")]
     public async Task<IActionResult> GetMetersByUser(int userId, CancellationToken cancellationToken)
         => Ok(await meterService.GetByUserAsync(userId, cancellationToken));
+
+    [HttpGet("paged")]
+    public async Task<IActionResult> GetPaged([FromQuery] MDMS.Application.DTOs.CorePagedQuery query, CancellationToken ct)
+        => await CoreQueryResult(async () => await coreReadService.GetMetersAsync(query, ct));
+
+    [HttpGet("{id:int}/details")]
+    public async Task<IActionResult> GetDetails(int id, CancellationToken ct)
+    {
+        var result = await coreReadService.GetMeterDetailsAsync(id, ct);
+        return result is null ? NotFound(new { message = "Meter not found" }) : Ok(result);
+    }
+
+    private async Task<IActionResult> CoreQueryResult<T>(Func<Task<T>> query)
+    {
+        try { return Ok(await query()); }
+        catch (ArgumentException ex) { ModelState.AddModelError("query", ex.Message); return ValidationProblem(ModelState); }
+    }
 }
