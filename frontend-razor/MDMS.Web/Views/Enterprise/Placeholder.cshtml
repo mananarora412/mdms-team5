@@ -1,0 +1,72 @@
+@model EnterprisePlaceholderViewModel
+@{
+    ViewData["Title"] = Model.PageTitle;
+}
+
+@if (Model.ErrorMessage is not null || Model.Identity is null)
+{
+    var errorModel = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.ErrorMessage ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@errorModel" />
+}
+else
+{
+    var headerModel = new PageHeaderViewModel(
+        Model.PageTitle,
+        Model.RouteDescription,
+        "Enterprise Admin · Integration Placeholder",
+        "Switch identity",
+        Url.Action("Index", "Home"));
+
+    <partial name="Components/_PageHeader" model="@headerModel" />
+
+    <section class="panel role-preview-panel" aria-labelledby="enterprise-placeholder-title">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">Routing &amp; shell verified · Feature UI pending</p>
+                <h2 id="enterprise-placeholder-title">@Model.PageTitle</h2>
+            </div>
+            <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel("Info"))" />
+        </div>
+
+        <p class="lead">
+            This Enterprise route is wired to the shared application shell and typed API client foundation.
+            Feature UI will be implemented in the next task.
+        </p>
+
+        <dl class="identity-card">
+            <dt>Demo identity</dt><dd>@Model.Identity.FullName (@Model.Identity.Role)</dd>
+            <dt>Active nav key</dt><dd><code>@Model.ActiveKey</code></dd>
+            <dt>API endpoints</dt><dd><code>@Model.ApiDependencies</code></dd>
+            @if (Model.ZoneId is int zoneId)
+            {
+                <dt>Route Zone ID</dt><dd>@zoneId</dd>
+            }
+        </dl>
+
+        <div class="action-row">
+            @if (Model.ActiveKey == "zones" && Model.ZoneId is null)
+            {
+                <a class="button button-secondary"
+                   asp-controller="Enterprise"
+                   asp-action="ZoneDetails"
+                   asp-route-id="1"
+                   asp-route-userId="@Model.Identity.UserId">Preview Zone Details (#1)</a>
+            }
+            else if (Model.ZoneId is not null)
+            {
+                <a class="button button-secondary"
+                   asp-controller="Enterprise"
+                   asp-action="Zones"
+                   asp-route-userId="@Model.Identity.UserId">Back to Zone Management</a>
+            }
+            <a class="button button-primary"
+               asp-controller="Profile"
+               asp-action="Index"
+               asp-route-userId="@Model.Identity.UserId">Open shared profile</a>
+        </div>
+    </section>
+}

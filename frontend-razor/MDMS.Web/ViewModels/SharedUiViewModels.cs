@@ -115,12 +115,28 @@ public sealed record TimeRangeToggleViewModel(
     public IReadOnlyList<string> Options => Ranges ?? ["Day", "Week", "Month", "Year"];
 }
 
+public sealed record ChartDatasetViewModel(
+    string Label,
+    IReadOnlyList<decimal> Data,
+    int? ColorIndex = null,
+    string? ColorToken = null,
+    bool Fill = false);
+
+public sealed record ChartConfigViewModel(
+    string Type,
+    IReadOnlyList<string> Labels,
+    IReadOnlyList<ChartDatasetViewModel> Datasets,
+    string? Unit = null,
+    bool Stacked = false,
+    bool ShowLegend = true);
+
 public sealed record ChartCardViewModel(
     string CanvasId,
     string Title,
     string? Subtitle = null,
     string? AccessibleDescription = null,
-    TimeRangeToggleViewModel? TimeRange = null);
+    TimeRangeToggleViewModel? TimeRange = null,
+    ChartConfigViewModel? Chart = null);
 
 public sealed record EmptyStateViewModel(
     string Title,
