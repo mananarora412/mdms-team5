@@ -50,6 +50,47 @@ Run the idempotent development seeder (non-Production only):
 dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed
 ```
 
+Verify seed counts, relationships, and integrity checks:
+
+```bash
+dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed
+```
+
+### Safe Local Database Reset (Development Only)
+
+If your local development database was seeded with an earlier baseline and you want a clean re-seed (for example, to reconcile `Bill.TotalAmount` with `SUM(BillDays.Cost)`):
+
+```bash
+dotnet ef database drop --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj --force
+dotnet ef database update --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj
+dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed
+dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed
+```
+
+> Never run `database drop` against shared, staging, or production databases.
+
+### Verified Seed Counts & Demo Identities
+
+| Entity / Table | Verified Count | Notes |
+|---|---|---|
+| `Zones` | 4 | Mangalore, Udupi, Surathkal, Mulki |
+| `Users` | 53 | 1 EnterpriseAdmin, 4 ZoneAdmins, 48 Consumers (12/zone) |
+| `Meters` | 60 | 15/zone; 12 multi-meter customers |
+| `Bills` / `BillDays` | 576 / 17,520 | 12 months/customer (`Paid`, `Pending`, `Overdue`) |
+| `MeterReadings` | 25,536 | 393 days across 60 meters + 7-day hourly series on 12 demo meters |
+| `Alerts` / `Notifications` / `AuditLogs` | 24 / 20+ / 40 | Varied severities, statuses, and read/unread states |
+| `ZoneSettings` / `EnterpriseSettings` | 4 / 1 | 1 per zone + 1 organization-wide |
+| `UserNotificationPreferences` / `UserStatusHistories` | 53 / 61 | All users covered across 2024–2026 |
+
+| Role | Name | Email | `UserId` | `ZoneId` |
+|---|---|---|---|---|
+| Enterprise Admin | Vikramaditya Kulkarni | `vikram.kulkarni@example.com` | `53` | `null` |
+| Zone Admin (Mangalore) | Raghavendra Kamath | `raghavendra.kamath@example.com` | `1` | `1` |
+| Zone Admin (Udupi) | Meenakshi Bhat | `meenakshi.bhat@example.com` | `14` | `2` |
+| Zone Admin (Surathkal) | Prashanth Hegde | `prashanth.hegde@example.com` | `27` | `3` |
+| Zone Admin (Mulki) | Deepika Alva | `deepika.alva@example.com` | `40` | `4` |
+| End-user (Default Demo) | Ananya Shenoy | `ananya.shenoy@example.com` | `2` | `1` |
+
 ## Build and Run
 
 ```bash
@@ -81,5 +122,5 @@ Implemented read-only GET endpoints:
 ## Known Gaps (Tracked for Subsequent Tasks)
 
 - Schema status: Phase 1 schema gaps (`UserNotificationPreferences`, `MeterReadings.Source`/`Notes`, and `UserStatusHistories`) are resolved in migration `20261202093442_CompletePhase1Schema`.
-- Seed gaps: `MeterReadings` currently seeds 24 hourly readings for 1 sample meter only; daily/hourly coverage across all zones, comparison periods, `UserNotificationPreferences`, and `UserStatusHistories` is pending data-foundation expansion.
+- Seed status: Phase 1 seed coverage is implemented and idempotent via `--seed` (and verifiable via `--verify-seed`). Databases seeded prior to this update retain earlier `Bill.TotalAmount` values until reset locally via the safe local reset procedure above.
 - API gaps: dashboard, analytics, report, and filtered/paged endpoints (plus read exposure for the newly added schema fields/tables) are tracked separately.

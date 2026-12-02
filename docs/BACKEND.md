@@ -81,9 +81,8 @@ backend/
 - **Execution:** Invoked explicitly via `dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed` (handled in `Program.cs` before `app.Run()`).
 - **Environment guard:** Refuses to run when `app.Environment.IsProduction()`. Seeding never runs automatically on normal API startup.
 - **Transaction & ordering:** Executes inside a single database transaction, inserting entities in dependency order (`Zones` → `Users` → `Zones.AdminUserId` → `Meters` → `Bills` → `BillDays` → `MeterReadings` & `Alerts` & `Notifications` & `AuditLogs` & `ZoneSettings` & `EnterpriseSettings`).
-- **Baseline coverage:** 4 zones, 1 enterprise admin, 4 zone admins, 48 consumers, 60 meters, 576 bills, 17,520 bill days, 24 hourly meter readings (for 1 sample meter), 24 alerts, 20 notifications, 40 audit logs, 4 zone settings, and 1 enterprise setting.
-- **Repeat-execution guard:** Currently checks `Users.AnyAsync(u => u.Email.StartsWith("mdms.demo.") && u.Email.EndsWith("@example.com"))` and exits with `false` (no rows inserted) if any demo user exists.
-  - *Implication for future seed expansion:* Subsequent tasks expanding seed data (e.g., adding readings across more meters/periods) must account for previously seeded databases by checking/upserting missing datasets idempotently rather than relying solely on the demo-user existence check or destructively resetting the database.
+- **Coverage:** 4 zones, 1 enterprise admin, 4 zone admins, 48 consumers, 60 meters, 576 bills, 17,520 bill days, 25,536+ meter readings (393-day coverage across 60 meters plus 7-day hourly telemetry on 12 demo meters), 24 alerts, 20–24 notifications, 40 audit logs, 4 zone settings, 1 enterprise setting, 53 user notification preferences, and 61 user status history intervals.
+- **Repeat-execution & validation:** `--seed` is idempotent (backfills missing datasets without overwriting existing rows, and inserts 0 rows when already complete). Use `--verify-seed` (`MdmsSeedValidator.ValidateAsync`) to verify counts, relationships, and bill-day reconciliation. See [backend/README.md](../backend/README.md) for the safe local reset procedure.
 
 ## 8. Historical database reference materials
 

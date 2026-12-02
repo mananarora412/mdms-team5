@@ -27,6 +27,31 @@ if (args.Contains("--seed", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
+if (args.Contains("--verify-seed", StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+    var result = await MdmsSeedValidator.ValidateAsync(dbContext);
+    foreach (var line in result.SummaryLines)
+    {
+        Console.WriteLine(line);
+    }
+
+    if (!result.Passed)
+    {
+        foreach (var failure in result.Failures)
+        {
+            Console.Error.WriteLine($"FAIL: {failure}");
+        }
+        Environment.ExitCode = 1;
+    }
+    else
+    {
+        Console.WriteLine("MDMS Phase 1 seed validation PASSED.");
+    }
+    return;
+}
+
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
