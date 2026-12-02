@@ -6,11 +6,25 @@ namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class ZoneSettingsController(IZoneSettingReadService settingService, ICorePagedReadService coreReadService) : ControllerBase
+public class ZoneSettingsController(IZoneSettingReadService settingService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetZoneSettings(CancellationToken cancellationToken)
         => Ok(await settingService.GetAllAsync(cancellationToken));
+
+    [HttpGet("paged")]
+    [ProducesResponseType(typeof(PagedResult<ZoneSettingDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetZoneSettingsPaged(
+        [FromQuery] ZoneSettingPagedQuery query,
+        CancellationToken cancellationToken)
+    {
+        var result = await settingService.GetPagedAsync(query, cancellationToken);
+        return result.Value is null
+            ? NotFound(new { message = result.NotFoundMessage })
+            : Ok(result.Value);
+    }
 
     [HttpGet("details")]
     [ProducesResponseType(typeof(IReadOnlyList<ZoneSettingDetailDto>), StatusCodes.Status200OK)]
@@ -38,10 +52,5 @@ public class ZoneSettingsController(IZoneSettingReadService settingService, ICor
     {
         var setting = await settingService.GetDetailsByZoneAsync(zoneId, cancellationToken);
         return setting is null ? NotFound(new { message = "Settings not found for this zone" }) : Ok(setting);
-    [HttpGet("paged")]
-    public async Task<IActionResult> GetPaged([FromQuery] MDMS.Application.DTOs.CorePagedQuery query, CancellationToken ct)
-    {
-        try { return Ok(await coreReadService.GetZoneSettingsAsync(query, ct)); }
-        catch (ArgumentException ex) { ModelState.AddModelError("query", ex.Message); return ValidationProblem(ModelState); }
     }
 }

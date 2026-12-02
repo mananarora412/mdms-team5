@@ -32,12 +32,14 @@ public interface IBillDayReadService
     Task<IReadOnlyList<BillDayDto>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<BillDayDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<BillDayDto>> GetByBillAsync(int billId, CancellationToken cancellationToken = default);
+    Task<ScopedReadResult<PagedResult<BillDayDto>>> GetPagedAsync(BillDayPagedQuery query, CancellationToken cancellationToken = default);
 }
 
 public interface IEnterpriseSettingReadService
 {
     Task<IReadOnlyList<EnterpriseSettingDto>> GetAllAsync(CancellationToken cancellationToken = default);
     Task<EnterpriseSettingDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+    Task<PagedResult<EnterpriseSettingDto>> GetPagedAsync(EnterpriseSettingPagedQuery query, CancellationToken cancellationToken = default);
 }
 
 public interface IMeterReadService
@@ -91,4 +93,5 @@ public interface IZoneSettingReadService
     Task<ZoneSettingDto?> GetByZoneAsync(int zoneId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ZoneSettingDetailDto>> GetAllDetailsAsync(CancellationToken cancellationToken = default);
     Task<ZoneSettingDetailDto?> GetDetailsByZoneAsync(int zoneId, CancellationToken cancellationToken = default);
+    Task<ScopedReadResult<PagedResult<ZoneSettingDto>>> GetPagedAsync(ZoneSettingPagedQuery query, CancellationToken cancellationToken = default);
 }

@@ -6,7 +6,7 @@ namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class AlertsController(IAlertReadService alertService, ICorePagedReadService coreReadService) : ControllerBase
+public class AlertsController(IAlertReadService alertService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAlerts(CancellationToken cancellationToken)
@@ -34,11 +34,4 @@ public class AlertsController(IAlertReadService alertService, ICorePagedReadServ
     [HttpGet("zone/{zoneId:int}")]
     public async Task<IActionResult> GetAlertsByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await alertService.GetByZoneAsync(zoneId, cancellationToken));
-
-    [HttpGet("paged")]
-    public async Task<IActionResult> GetPaged([FromQuery] MDMS.Application.DTOs.CorePagedQuery query, CancellationToken ct)
-    {
-        try { return Ok(await coreReadService.GetAlertsAsync(query, ct)); }
-        catch (ArgumentException ex) { ModelState.AddModelError("query", ex.Message); return ValidationProblem(ModelState); }
-    }
 }

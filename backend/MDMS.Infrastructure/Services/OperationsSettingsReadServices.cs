@@ -452,6 +452,58 @@ public sealed class ZoneSettingReadService(MdmsDbContext context) : IZoneSetting
                 s.EmailNotifications,
                 s.Smsnotifications))
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<ScopedReadResult<PagedResult<ZoneSettingDto>>> GetPagedAsync(
+        ZoneSettingPagedQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        if (query.ZoneId.HasValue)
+        {
+            var zoneExists = await context.Zones
+                .AsNoTracking()
+                .AnyAsync(z => z.ZoneId == query.ZoneId.Value, cancellationToken);
+            if (!zoneExists)
+            {
+                return ScopedReadResult<PagedResult<ZoneSettingDto>>.NotFound("Zone not found");
+            }
+        }
+
+        var baseQuery = context.ZoneSettings.AsNoTracking();
+
+        if (query.ZoneId.HasValue)
+        {
+            baseQuery = baseQuery.Where(s => s.ZoneId == query.ZoneId.Value);
+        }
+
+        var desc = SearchPatternHelper.IsDescending(query.SortDir);
+        var sortBy = query.SortBy?.Trim().ToLowerInvariant();
+
+        var ordered = sortBy switch
+        {
+            "settingid" => desc
+                ? baseQuery.OrderByDescending(s => s.SettingId)
+                : baseQuery.OrderBy(s => s.SettingId),
+            "highconsumptionthreshold" => desc
+                ? baseQuery.OrderByDescending(s => s.HighConsumptionThreshold).ThenBy(s => s.SettingId)
+                : baseQuery.OrderBy(s => s.HighConsumptionThreshold).ThenBy(s => s.SettingId),
+            _ => desc
+                ? baseQuery.OrderByDescending(s => s.ZoneId).ThenBy(s => s.SettingId)
+                : baseQuery.OrderBy(s => s.ZoneId).ThenBy(s => s.SettingId)
+        };
+
+        var projected = ordered.Select(s => new ZoneSettingDto(
+            s.SettingId,
+            s.ZoneId,
+            s.HighConsumptionThreshold,
+            s.LowConsumptionThreshold,
+            s.AbnormalReadingFrequency,
+            s.InactiveMeterDuration,
+            s.EmailNotifications,
+            s.Smsnotifications));
+
+        return ScopedReadResult<PagedResult<ZoneSettingDto>>.Ok(
+            await projected.ToPagedResultAsync(query, cancellationToken));
+    }
 }
 
 public sealed class EnterpriseSettingReadService(MdmsDbContext context) : IEnterpriseSettingReadService
@@ -469,4 +521,40 @@ public sealed class EnterpriseSettingReadService(MdmsDbContext context) : IEnter
             .Where(s => s.SettingId == id)
             .Select(s => new EnterpriseSettingDto(s.SettingId, s.DataRetentionPeriod, s.AutoLogoutTimer, s.AuditLogRetention, s.TimeZone, s.DefaultLanguage, s.Currency, s.EmailNotifications, s.Smsnotifications))
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<PagedResult<EnterpriseSettingDto>> GetPagedAsync(
+        EnterpriseSettingPagedQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var baseQuery = context.EnterpriseSettings.AsNoTracking();
+
+        var desc = SearchPatternHelper.IsDescending(query.SortDir);
+        var sortBy = query.SortBy?.Trim().ToLowerInvariant();
+
+        var ordered = sortBy switch
+        {
+            "currency" => desc
+                ? baseQuery.OrderByDescending(s => s.Currency).ThenBy(s => s.SettingId)
+                : baseQuery.OrderBy(s => s.Currency).ThenBy(s => s.SettingId),
+            "timezone" => desc
+                ? baseQuery.OrderByDescending(s => s.TimeZone).ThenBy(s => s.SettingId)
+                : baseQuery.OrderBy(s => s.TimeZone).ThenBy(s => s.SettingId),
+            _ => desc
+                ? baseQuery.OrderByDescending(s => s.SettingId)
+                : baseQuery.OrderBy(s => s.SettingId)
+        };
+
+        var projected = ordered.Select(s => new EnterpriseSettingDto(
+            s.SettingId,
+            s.DataRetentionPeriod,
+            s.AutoLogoutTimer,
+            s.AuditLogRetention,
+            s.TimeZone,
+            s.DefaultLanguage,
+            s.Currency,
+            s.EmailNotifications,
+            s.Smsnotifications));
+
+        return await projected.ToPagedResultAsync(query, cancellationToken);
+    }
 }

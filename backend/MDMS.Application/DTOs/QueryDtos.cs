@@ -272,3 +272,58 @@ public sealed record AuditLogPagedQuery : PagedQuery
             yield return sortErr;
     }
 }
+
+public sealed record BillDayPagedQuery : PagedQuery
+{
+    [Range(1, int.MaxValue, ErrorMessage = "BillId must be a positive integer.")]
+    public int? BillId { get; init; }
+
+    public DateOnly? From { get; init; }
+
+    public DateOnly? To { get; init; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+
+        if (QueryValidationHelper.ValidateDateRange(From, To) is { } rangeErr)
+            yield return rangeErr;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                SortBy,
+                nameof(SortBy),
+                "readingDate", "billDayId", "consumption", "cost") is { } sortErr)
+            yield return sortErr;
+    }
+}
+
+public sealed record ZoneSettingPagedQuery : PagedQuery
+{
+    [Range(1, int.MaxValue, ErrorMessage = "ZoneId must be a positive integer.")]
+    public int? ZoneId { get; init; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                SortBy,
+                nameof(SortBy),
+                "zoneId", "settingId", "highConsumptionThreshold") is { } sortErr)
+            yield return sortErr;
+    }
+}
+
+public sealed record EnterpriseSettingPagedQuery : PagedQuery
+{
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                SortBy,
+                nameof(SortBy),
+                "settingId", "currency", "timeZone") is { } sortErr)
+            yield return sortErr;
+    }
+}
