@@ -24,6 +24,7 @@ Read only the documents and sections relevant to your assigned task. Use existin
 
 | Document | Purpose |
 |---|---|
+| `docs/API_CONVENTIONS.md` | Shared Phase 1 backend read API conventions (routes, paging, errors, scoping, dates) |
 | `docs/BACKEND.md` | Backend architecture, PostgreSQL/EF Core conventions, owner-zone constraint, seeding, and verification |
 | `docs/DATA_MODEL.md` | Domain entities, relationships, enums, demo identities, and React Phase 1 seed contract |
 | `docs/DESIGN_SYSTEM.md` | Visual direction, styling, responsiveness, and UI conventions |
