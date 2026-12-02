@@ -34,7 +34,7 @@ backend/
   - Unhandled exceptions are caught by `ExceptionHandlingMiddleware` (`MDMS.API/Middleware/ExceptionHandlingMiddleware.cs`), logged, and returned as `500` JSON `{ "message": "An unexpected error occurred while processing the request." }`.
 - **Contract stability:** Preserve existing routes and DTO shapes unless coordinated with frontend consumers.
 - **Route inventory:** Maintained in [backend/README.md](../backend/README.md#existing-read-api-coverage).
-- **Pending conventions:** Pagination, filtering, sorting, dashboard, analytics, and report contracts are not yet established and will be defined during subsequent Phase 1 API tasks.
+- **Shared Phase 1 API conventions & pagination:** Refer to [docs/API_CONVENTIONS.md](./API_CONVENTIONS.md) for `/paged` routes, `PagedResult<T>`, `PagedQuery`, `ToPagedResultAsync`, filtering/sorting, IST (`Asia/Kolkata`) reporting boundaries, chart granularity, validation errors, and dashboard/analytics contracts.
 
 ## 4. PostgreSQL and EF Core conventions
 

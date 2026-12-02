@@ -152,18 +152,26 @@ Applies to all `/paged` table endpoints.
 ## 5. Date, Time & Aggregation
 
 - **Formats:**
-  - `DateOnly` (`YYYY-MM-DD`) for calendar dates (`from`, `to`, `billingMonth`, `dueDate`, `paidOn`, `readingDate`, `installedDate`).
+  - `DateOnly` (`YYYY-MM-DD`) for calendar dates (`from`, `to`, `billingMonth`, `dueDate`, `paidOn`, `readingDate`, `installedDate`). Treat `DateOnly` billing fields as calendar dates without timezone conversion.
   - `DateTime` UTC ISO-8601 (`YYYY-MM-DDTHH:mm:ssZ`) for timestamps (`readingTime`, `createdAt`, `timestamp`).
-- **Timezone convention:** All PostgreSQL `timestamptz` values and `MdmsDbSeeder` timestamps are stored in **UTC**. Perform date-range filtering and daily/hourly bucketing in **UTC** in Phase 1 so `MeterReadings.ReadingTime` aligns directly with `DateOnly` query bounds (`>= from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)` and `< to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)`).
+- **Timezone & reporting boundaries (Finalized):**
+  - Store all timestamps in **UTC** (`timestamptz` in PostgreSQL, `DateTimeKind.Utc` in C#).
+  - Use **`Asia/Kolkata` (IST, UTC+05:30)** for business reporting and chart aggregation boundaries. Convert requested IST `DateOnly` range boundaries (`from 00:00:00+05:30` inclusive to `to+1 00:00:00+05:30` exclusive) to UTC before querying `timestamptz` columns.
+  - **Compatibility note with existing seeded timestamps:** `MdmsDbSeeder` seeds daily `MeterReadings` at `23:59:00Z` and hourly readings at `00:00:00Z..23:00:00Z`. In `Asia/Kolkata` (`+05:30`), `23:59:00Z` corresponds to `05:29:00+05:30` on the *following* IST calendar day. Analytics/chart queries should account for this boundary shift when grouping or interpreting seeded demo series.
 - **Inclusive boundaries:** `from` and `to` `DateOnly` parameters are **inclusive** on both ends.
-- **Time-range buckets:**
-  - `Day`: 24 hourly buckets (`00:00`–`23:00`).
-  - `Week`: 7 daily buckets.
-  - `Month`: 4–5 weekly buckets (`Week 1`..`Week 5`) or daily buckets depending on chart view.
-  - `Year`: 12 monthly buckets (`Jan`..`Dec`).
+- **Chart granularity (Finalized):**
+  - **End-user Dashboard Consumption Overview `Month` view:** 4–5 weekly buckets (`Week 1` to `Week 5`), per explicit Phase 1 requirement in Section 07 of `MDMS_DOTNET_PHASE_1_REQUIREMENTS.md`.
+  - **All other chart views (default):**
+    - `Day`: Hourly buckets (24).
+    - `Week`: Daily buckets (7).
+    - `Month`: Daily buckets (e.g., Zone Admin Dashboard `Month` view and End-user Meter Data `Month` view).
+    - `Year`: Monthly buckets (12).
 - **Previous period comparisons:** The previous period immediately precedes the current window with the exact same day/month span.
 - **Missing readings vs. zero consumption:** Include `hasData` (`bool`) or nullable `decimal?` on chart buckets where appropriate so UI charts can distinguish missing telemetry from a genuine `0.00 kWh` reading.
-- **Units, currency & rounding:** Consumption in `kWh`, currency from `EnterpriseSettings.Currency` (`INR`), monetary/reading values rounded to 2 decimal places (`Math.Round(value, 2, MidpointRounding.AwayFromZero)`).
+- **Aggregation precision, units & currency (Finalized):**
+  - Perform all sums and averages using the underlying stored `decimal` precision.
+  - Apply rounding (`Math.Round(value, 2, MidpointRounding.AwayFromZero)`) only to final response values, not to individual records before aggregation.
+  - Consumption unit is `kWh`; currency is `INR` (from `EnterpriseSettings.Currency`).
 
 ---
 
@@ -198,17 +206,48 @@ Before merging any new read API PR:
 
 ---
 
-## 9. Essential Shared Work Before Parallel Development
+## 9. Implemented Shared Pagination Infrastructure
 
-Implement these small shared building blocks once before Developer 1 and Developer 2 branch out:
-1. `MDMS.Application/DTOs/CommonDtos.cs`: `PagedResult<T>` and `PagedQuery` (`Page = 1`, `PageSize = 10`, `Search`, `SortBy`, `SortDir`).
-2. `MDMS.Infrastructure/Extensions/QueryableExtensions.cs`: `ToPagedResultAsync<T>(...)` helper using `CountAsync` + `Skip`/`Take` + `ToListAsync`.
-3. Confirm `UserNotificationPreferenceDto`, `UserStatusHistoryDto`, and `MeterReadingDetailDto` (with `Source` and `Notes`) in `MDMS.Application/DTOs/`.
+The following shared building blocks are implemented and ready for parallel API development:
+
+- [CommonDtos.cs](../backend/MDMS.Application/DTOs/CommonDtos.cs):
+  - `PagedResult<T>(Items, Page, PageSize, TotalCount, TotalPages, HasPrevious, HasNext)` with `PagedResult<T>.Create(...)`.
+  - `PagedQuery` (`Page = 1`, `PageSize = 10`, `MaxPageSize = 100`, `Search`, `SortBy`, `SortDir`, `NormalizedSearch`) with `DataAnnotations` + `IValidatableObject` validation so `[ApiController]` automatically returns `400 ValidationProblemDetails` on invalid parameters.
+- [QueryableExtensions.cs](../backend/MDMS.Infrastructure/Extensions/QueryableExtensions.cs):
+  - `ToPagedResultAsync<T>(this IQueryable<T> query, PagedQuery pagedQuery, CancellationToken cancellationToken = default)` (and `(page, pageSize)` overload) executing `CountAsync` and `Skip`/`Take` + `ToListAsync` in PostgreSQL.
+
+### Concise Pagination Usage Example
+
+```csharp
+// Controller (MDMS.API)
+[HttpGet("paged")]
+public async Task<ActionResult<PagedResult<MeterListItemDto>>> GetPagedMeters(
+    [FromQuery] PagedQuery query,
+    [FromQuery] int? zoneId,
+    CancellationToken cancellationToken)
+    => Ok(await meterService.GetPagedAsync(query, zoneId, cancellationToken));
+
+// Service (MDMS.Infrastructure)
+var baseQuery = context.Meters
+    .AsNoTracking()
+    .Where(m => !zoneId.HasValue || m.ZoneId == zoneId.Value);
+
+var ordered = baseQuery
+    .OrderBy(m => m.MeterNumber)
+    .ThenBy(m => m.MeterId) // deterministic tie-breaker
+    .Select(m => new MeterListItemDto(...));
+
+return await ordered.ToPagedResultAsync(query, cancellationToken);
+```
+
+### Remaining Shared DTOs (Planned by Feature Owners)
+- Coordinate `UserNotificationPreferenceDto`, `UserStatusHistoryDto`, and `MeterReadingDetailDto` (with `Source` and `Notes`) in `MDMS.Application/DTOs/` as core read endpoints are added.
 
 ---
 
-## 10. Decisions Requiring Developer Agreement
+## 10. Finalized Decisions Summary
 
-1. **Paginated route path (`/paged` vs. modifying existing `GET /api/<resource>`):** This document specifies `/paged` sub-routes so the 32 existing `GET` endpoints remain 100% backwards-compatible. Confirm if both developers agree, or if you prefer replacing the unpaged `GET` routes before MVC typed clients are written.
-2. **UTC vs. IST (`Asia/Kolkata`) chart bucketing:** This document standardizes on UTC bucketing in Phase 1 to match the UTC timestamps in `MdmsDbSeeder`. Confirm if any chart needs `+05:30` offset shifting in Phase 1.
-3. **`Month` chart granularity:** Confirm whether the End-user `Month` consumption chart should return 4–5 weekly buckets (`Week 1`–`Week 5`, per brief Section 07) or daily buckets for both End-user and Zone Admin.
+1. **Paginated route paths:** Use `/paged` sub-routes; all 32 existing `GET` endpoints and contracts remain unchanged.
+2. **Timezone & reporting boundaries:** Store timestamps in UTC; use `Asia/Kolkata` (IST) for business reporting and chart aggregation boundaries; keep `DateOnly` billing fields as calendar dates.
+3. **Chart granularity:** End-user Dashboard Consumption Overview `Month` uses `Week 1`–`Week 5` (per explicit Phase 1 brief); all other `Day`/`Week`/`Month`/`Year` charts default to Hourly / Daily / Daily / Monthly.
+4. **Aggregation precision:** Aggregate using full stored `decimal` precision and round (`2` decimal places) only on final response values.
