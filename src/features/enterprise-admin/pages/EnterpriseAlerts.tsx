@@ -14,7 +14,7 @@ import {
   StatusBadge,
   type BadgeTone,
 } from "../../../shared/components";
-import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import { getEnterpriseAlertsData } from "../services/enterpriseAlertService";
 import type { Alert, Zone } from "../types/EnterpriseAlerts";
 
 
@@ -77,13 +77,10 @@ export default function EnterpriseAlerts() {
       try {
         setLoading(true);
 
-        const [alertsRes, zonesRes] = await Promise.all([
-          enterpriseAdminService.getAlerts(),
-          enterpriseAdminService.getZones(),
-        ]);
+        const { alerts, zones } = await getEnterpriseAlertsData();
 
-        setAlerts(alertsRes.data);
-        setZones(zonesRes.data);
+        setAlerts(alerts);
+        setZones(zones);
       } catch (error) {
         console.error("Failed to load enterprise alerts:", error);
       } finally {

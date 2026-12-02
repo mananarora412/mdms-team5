@@ -24,7 +24,7 @@ import {
   TabsTrigger,
 } from "../../../shared/components";
 
-import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import { getEnterpriseZoneDetailsData } from "../services/enterpriseZoneService";
 import type { Zone, User, Meter, Alert, ConsumptionSeries, MeterRow, AlertRow } from "../types/EnterpriseZoneDetails";
 
 
@@ -55,25 +55,14 @@ export default function EnterpriseZoneDetails() {
         setLoading(true);
         setError(null);
 
-        const [
-          zonesResponse,
-          usersResponse,
-          metersResponse,
-          alertsResponse,
-          consumptionResponse,
-        ] = await Promise.all([
-          enterpriseAdminService.getZones(),
-          enterpriseAdminService.getUsers(),
-          enterpriseAdminService.getMeters(),
-          enterpriseAdminService.getAlerts(),
-          enterpriseAdminService.getConsumptionSeries(),
-        ]);
+        const { zones, users, meters, alerts, consumptionSeries } =
+          await getEnterpriseZoneDetailsData();
 
-        setZones(zonesResponse.data);
-        setUsers(usersResponse.data);
-        setMeters(metersResponse.data);
-        setAlerts(alertsResponse.data);
-        setConsumptionSeries(consumptionResponse.data);
+        setZones(zones);
+        setUsers(users);
+        setMeters(meters);
+        setAlerts(alerts);
+        setConsumptionSeries(consumptionSeries);
       } catch (err) {
         console.error("Failed to fetch zone details:", err);
         setError("Unable to load zone details. Please check the API server.");

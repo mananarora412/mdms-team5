@@ -35,7 +35,7 @@ import {
   type RowActionItem,
 } from "../../../shared/components";
 
-import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import { getEnterpriseUsersData } from "../services/enterpriseUserService";
 import type { User, Zone, UserRow } from "../types/EnterpriseUsers";
 
 
@@ -61,13 +61,10 @@ export default function EnterpriseUsers() {
         setLoading(true);
         setError(null);
 
-        const [usersResponse, zonesResponse] = await Promise.all([
-          enterpriseAdminService.getUsers(),
-          enterpriseAdminService.getZones(),
-        ]);
+        const { users, zones } = await getEnterpriseUsersData();
 
-        setUsers(usersResponse.data);
-        setZones(zonesResponse.data);
+        setUsers(users);
+        setZones(zones);
       } catch (err) {
         console.error("Failed to fetch enterprise user data:", err);
         setError(

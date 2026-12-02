@@ -17,7 +17,7 @@ import {
   StatusBadge,
 } from "../../../shared/components";
 
-import API from "../../../services/http";
+import { getEnterpriseDashboardData } from "../services/enterpriseDashboardService";
 import { EnterpriseConsumptionTooltip } from "../components/EnterpriseConsumptionTooltip";
 
 import type { Zone, Meter, Alert, ConsumptionSeries } from "../types/EnterpriseDashboard";
@@ -53,22 +53,13 @@ export default function EnterpriseDashboard() {
       try {
         setLoading(true);
 
-        const [
-          zonesResponse,
-          metersResponse,
-          alertsResponse,
-          consumptionResponse,
-        ] = await Promise.all([
-          API.get("/zones"),
-          API.get("/meters"),
-          API.get("/alerts"),
-          API.get("/consumptionSeries?scope=zone&timeRange=Month"),
-        ]);
+        const { zones, meters, alerts, consumption } =
+          await getEnterpriseDashboardData();
 
-        setZones(zonesResponse.data);
-        setMeters(metersResponse.data);
-        setAlerts(alertsResponse.data);
-        setConsumption(consumptionResponse.data);
+        setZones(zones);
+        setMeters(meters);
+        setAlerts(alerts);
+        setConsumption(consumption);
       } catch (err) {
         console.error("Failed to load Enterprise Dashboard:", err);
         setError("Unable to load dashboard data. Please check the API server.");

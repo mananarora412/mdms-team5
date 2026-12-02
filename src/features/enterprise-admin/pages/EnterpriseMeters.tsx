@@ -25,7 +25,7 @@ import {
   type MeterTableRow,
 } from "../../../shared/components";
 
-import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import { getEnterpriseMetersData } from "../services/enterpriseMeterService";
 import type { Meter, Zone, User, ConsumptionSeries } from "../types/EnterpriseMeters";
 
 
@@ -59,22 +59,13 @@ export default function EnterpriseMeters() {
         setLoading(true);
         setError(null);
 
-        const [
-          metersResponse,
-          zonesResponse,
-          usersResponse,
-          consumptionResponse,
-        ] = await Promise.all([
-          enterpriseAdminService.getMeters(),
-          enterpriseAdminService.getZones(),
-          enterpriseAdminService.getUsers(),
-          enterpriseAdminService.getConsumptionSeries(),
-        ]);
+        const { meters, zones, users, consumption } =
+          await getEnterpriseMetersData();
 
-        setMeters(metersResponse.data);
-        setZones(zonesResponse.data);
-        setUsers(usersResponse.data);
-        setConsumption(consumptionResponse.data);
+        setMeters(meters);
+        setZones(zones);
+        setUsers(users);
+        setConsumption(consumption);
       } catch (err) {
         console.error("Failed to fetch enterprise meter data:", err);
         setError(

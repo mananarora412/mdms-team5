@@ -1,22 +1,38 @@
 import API from "../../../services/http";
 
-export const enterpriseAdminService = {
-  getZones: () => API.get("/zones"),
-  getUsers: () => API.get("/users"),
-  getMeters: () => API.get("/meters"),
-  getAlerts: () => API.get("/alerts"),
-  getAuditLogs: () => API.get("/auditLogs"),
-  getConsumptionSeries: () => API.get("/consumptionSeries"),
-  getBills: () => API.get("/bills"),
-  getEnterpriseSettings: () => API.get("/enterpriseSettings"),
+export async function getZones<T = unknown>() {
+  const { data } = await API.get<T[]>("/zones");
+  return data;
+}
 
-  updateEnterpriseSettings: (id: string, data: Record<string, unknown>) =>
-    API.patch(`/enterpriseSettings/${id}`, data),
+export async function getUsers<T = unknown>() {
+  const { data } = await API.get<T[]>("/users");
+  return data;
+}
 
-  getZoneManagementData: () =>
-    Promise.all([
-      API.get("/zones"),
-      API.get("/users"),
-      API.get("/meters"),
-    ]),
-};
+export async function getMeters<T = unknown>() {
+  const { data } = await API.get<T[]>("/meters");
+  return data;
+}
+
+export async function getAlerts<T = unknown>() {
+  const { data } = await API.get<T[]>("/alerts");
+  return data;
+}
+
+export async function getAuditLogs<T = unknown>() {
+  const { data } = await API.get<T[]>("/auditLogs");
+  return data;
+}
+
+export async function getConsumptionSeries<T = unknown>(
+  params?: Record<string, string>,
+) {
+  const { data } = await API.get<T[]>("/consumptionSeries", { params });
+  return data;
+}
+
+export async function getBills<T = unknown>() {
+  const { data } = await API.get<T[]>("/bills");
+  return data;
+}

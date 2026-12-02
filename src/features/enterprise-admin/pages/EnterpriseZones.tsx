@@ -32,7 +32,7 @@ import {
   type RowActionItem,
 } from "../../../shared/components";
 
-import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import { getZoneManagementData } from "../services/enterpriseZoneService";
 import type { Zone, User, Meter, ZoneRow, ZoneFormValues, ZoneFormErrors } from "../types/EnterpriseZones";
 
 
@@ -77,12 +77,11 @@ export default function EnterpriseZones() {
         setLoading(true);
         setError(null);
 
-        const [zonesResponse, usersResponse, metersResponse] =
-          await enterpriseAdminService.getZoneManagementData();
+        const { zones, users, meters } = await getZoneManagementData();
 
-        setZones(zonesResponse.data);
-        setUsers(usersResponse.data);
-        setMeters(metersResponse.data);
+        setZones(zones);
+        setUsers(users);
+        setMeters(meters);
       } catch (err) {
         console.error("Failed to fetch zone management data:", err);
         setError(

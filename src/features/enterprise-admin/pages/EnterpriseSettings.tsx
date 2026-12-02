@@ -16,7 +16,10 @@ import {
   Switch,
   toast,
 } from "../../../shared/components";
-import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import {
+  getEnterpriseSettings,
+  updateEnterpriseSettings,
+} from "../services/enterpriseSettingsService";
 import type { EnterpriseSettingsData, SettingsErrors } from "../types/EnterpriseSettings";
 
 
@@ -49,12 +52,11 @@ export default function EnterpriseSettings() {
       try {
         setLoading(true);
 
-        const response =
-          await enterpriseAdminService.getEnterpriseSettings();
+        const responseData = await getEnterpriseSettings();
 
-        const data = Array.isArray(response.data)
-          ? response.data[0]
-          : response.data;
+        const data = Array.isArray(responseData)
+          ? responseData[0]
+          : responseData;
 
         if (data) {
           setSettings({
@@ -136,7 +138,7 @@ export default function EnterpriseSettings() {
         updatedAt: new Date().toISOString().slice(0, 19),
       };
 
-      await enterpriseAdminService.updateEnterpriseSettings(
+      await updateEnterpriseSettings(
         settings.id,
         updatedSettings,
       );

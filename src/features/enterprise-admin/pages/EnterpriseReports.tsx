@@ -25,7 +25,7 @@ import {
   TimeRangeToggle,
   type TimeRange,
 } from "../../../shared/components";
-import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import { getEnterpriseReportsData } from "../services/enterpriseReportsService";
 import type { Zone, Meter, User, Consumption } from "../types/EnterpriseReports";
 
 
@@ -51,18 +51,13 @@ export default function EnterpriseReports() {
       try {
         setLoading(true);
 
-        const [zonesRes, metersRes, usersRes, consumptionRes] =
-          await Promise.all([
-            enterpriseAdminService.getZones(),
-            enterpriseAdminService.getMeters(),
-            enterpriseAdminService.getUsers(),
-            enterpriseAdminService.getConsumptionSeries(),
-          ]);
+        const { zones, meters, users, consumption } =
+          await getEnterpriseReportsData();
 
-        setZones(zonesRes.data);
-        setMeters(metersRes.data);
-        setUsers(usersRes.data);
-        setConsumption(consumptionRes.data);
+        setZones(zones);
+        setMeters(meters);
+        setUsers(users);
+        setConsumption(consumption);
       } catch (error) {
         console.error("Failed to load enterprise reports:", error);
       } finally {

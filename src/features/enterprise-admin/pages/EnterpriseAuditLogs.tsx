@@ -15,7 +15,7 @@ import {
   StatusBadge,
   type BadgeTone,
 } from "../../../shared/components";
-import { enterpriseAdminService } from "../services/enterpriseAdminService";
+import { getEnterpriseAuditLogsData } from "../services/enterpriseAuditLogService";
 import type { AuditLog, Zone } from "../types/EnterpriseAuditLogs";
 
 
@@ -66,13 +66,10 @@ export default function EnterpriseAuditLogs() {
       try {
         setLoading(true);
 
-        const [logsRes, zonesRes] = await Promise.all([
-          enterpriseAdminService.getAuditLogs(),
-          enterpriseAdminService.getZones(),
-        ]);
+        const { auditLogs, zones } = await getEnterpriseAuditLogsData();
 
-        setAuditLogs(logsRes.data);
-        setZones(zonesRes.data);
+        setAuditLogs(auditLogs);
+        setZones(zones);
       } catch (error) {
         console.error("Failed to load audit logs:", error);
       } finally {
