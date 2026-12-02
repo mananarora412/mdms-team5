@@ -23,6 +23,7 @@ public static class DependencyInjection
             options.UseNpgsql(connectionString));
 
         services.AddScoped<IAlertReadService, AlertReadService>();
+        services.AddScoped<IAnalyticsReadService, AnalyticsReadService>();
         services.AddScoped<IAuditLogReadService, AuditLogReadService>();
         services.AddScoped<IBillReadService, BillReadService>();
         services.AddScoped<IBillDayReadService, BillDayReadService>();
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IMeterReadService, MeterReadService>();
         services.AddScoped<IMeterReadingReadService, MeterReadingReadService>();
         services.AddScoped<INotificationReadService, NotificationReadService>();
+        services.AddScoped<IReportReadService, ReportReadService>();
         services.AddScoped<IUserReadService, UserReadService>();
         services.AddScoped<IZoneReadService, ZoneReadService>();
         services.AddScoped<IZoneSettingReadService, ZoneSettingReadService>();

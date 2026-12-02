@@ -293,10 +293,100 @@ All dashboard endpoints are read-only `GET` endpoints under `/api/dashboards/*`,
 #### Known Limitations & Notes
 
 - Because `MdmsDbSeeder` stores daily `MeterReadings` at `23:59:00Z`, converting to `Asia/Kolkata` (`+05:30`) places `2026-11-28T23:59:00Z` on IST calendar date `2026-11-29`. All dashboard period boundaries consistently use IST so current and prior month spans remain aligned.
-- End-user `Consumption overview` (`Day`/`Week`/`Month`/`Year`) chart series belong to `GET /api/analytics/consumption` (M4 Group 5) and are not duplicated in `/api/dashboards/end-user`.
+- End-user `Consumption overview` (`Day`/`Week`/`Month`/`Year`) chart series are served by `GET /api/analytics/consumption` below.
+
+### Analytics & Report Read APIs (Phase 1 — M4 Group 5)
+
+All analytics and report endpoints are read-only `GET` endpoints under `/api/analytics/*` and `/api/reports/*`. All `MeterReadings` and `UserStatusHistories` boundaries use `Asia/Kolkata` (IST, `UTC+05:30`), consumption is reported in `kWh`, and final response values are rounded to `2` decimal places (`1` decimal place for percentage deltas).
+
+#### 1. Consumption Analytics — `GET /api/analytics/consumption`
+
+- **Query parameters:**
+  - `scope` (required): `user`, `zone`, `meter`, or `enterprise` (case-insensitive).
+  - `scopeId` (required for `user`, `zone`, `meter`; ignored for `enterprise`): positive integer (`>= 1`).
+  - `meterId` (optional): positive integer (`>= 1`). Validated for ownership (`OwnerUserId == scopeId` for `user`, `ZoneId == scopeId` for `zone`).
+  - `timeRange` (optional, default `Week`): `Day`, `Week`, `Month`, or `Year`.
+  - `granularity` (optional): `hourly`, `daily`, `weekly`, or `monthly`. Defaults: `Day` -> `hourly` (24), `Week` -> `daily` (7), `Month` -> `weekly` (`Week 1`–`Week 5`) for `scope=user` without `meterId` and `daily` otherwise, `Year` -> `monthly` (12).
+  - `from`, `to` (optional `DateOnly` `YYYY-MM-DD`, inclusive): must be provided together with `from <= to`. When omitted, windows anchor to the latest `ReadingTime` in the requested scope.
+- **Response DTO:** `ChartSeriesDto` (`scope`, `scopeId`, `meterId`, `timeRange`, `granularity`, `from`, `to`, `previousFrom`, `previousTo`, `unit`, `totalCurrentKwh`, `totalPreviousKwh`, `averagePerBucketKwh`, `changePercent`, `peakLabel`, `peakKwh`, `hasData`, `points` of `ChartPointDto`).
+- **Errors:** `400 ValidationProblemDetails` on invalid parameters or `from > to`; `404` `{ "message": "Requested scope resource not found" }` if user/zone/meter does not exist or fails ownership/zone validation.
+
+```json
+{
+  "scope": "user",
+  "scopeId": 2,
+  "meterId": null,
+  "timeRange": "Month",
+  "granularity": "weekly",
+  "from": "2026-11-01",
+  "to": "2026-11-29",
+  "previousFrom": "2026-10-01",
+  "previousTo": "2026-10-29",
+  "unit": "kWh",
+  "totalCurrentKwh": 576.86,
+  "totalPreviousKwh": 565.10,
+  "averagePerBucketKwh": 115.37,
+  "changePercent": 2.1,
+  "peakLabel": "Week 1",
+  "peakKwh": 141.70,
+  "hasData": true,
+  "points": [
+    { "label": "Week 1", "periodStart": "2026-11-01", "periodEnd": "2026-11-07", "currentKwh": 141.70, "previousKwh": 140.40, "hasData": true }
+  ]
+}
+```
+
+#### 2. Historical User Status Analytics — `GET /api/analytics/user-status`
+
+- **Query parameters:**
+  - `year` (optional, integer `2000..2100`, defaults to current UTC year).
+  - `role` (optional): `EnterpriseAdmin`, `ZoneAdmin`, or `Consumer`.
+- **Calculation:** Queries `UserStatusHistories` overlapping `[year-01-01 00:00 IST, (year+1)-01-01 00:00 IST)` and takes each user's latest effective status within that year.
+- **Response DTO:** `UserStatusAnalyticsDto` (`year`, `roleFilter`, `totalUsers`, `activeUsers`, `deactivatedUsers`, `pendingUsers`, `hasData`, `availableYears`, `breakdown`).
+
+```json
+{
+  "year": 2026,
+  "roleFilter": null,
+  "totalUsers": 53,
+  "activeUsers": 50,
+  "deactivatedUsers": 2,
+  "pendingUsers": 1,
+  "hasData": true,
+  "availableYears": [2024, 2025, 2026],
+  "breakdown": [
+    { "status": "Active", "count": 50, "percentage": 94.3 },
+    { "status": "Deactivated", "count": 2, "percentage": 3.8 },
+    { "status": "Pending", "count": 1, "percentage": 1.9 }
+  ]
+}
+```
+
+#### 3. Zone Usage Report — `GET /api/reports/zone-usage`
+
+- **Query parameters:**
+  - `zoneId` (required, integer `>= 1`).
+  - `from`, `to` (optional `DateOnly` `YYYY-MM-DD`, inclusive; must be provided together with `from <= to`; defaults to IST month-to-latest-reading-date).
+  - `meterId` (optional, integer `>= 1`, must belong to `zoneId`).
+  - `userId` (optional, integer `>= 1`, must be a `Consumer` in `zoneId`).
+  - Pagination/search/sort (`PagedQuery`): `page` (`1`), `pageSize` (`10`, max `100`), `search` (matches `MeterNumber` or `OwnerName` via `ILike`), `sortDir` (`asc`/`desc`), `sortBy` (`meterNumber`, `ownerName`, `status`, `tariffCategory`, `totalConsumptionKwh`, `averageDailyKwh`, `readingCount`, `lastReadingAt`).
+- **Response DTO:** `ZoneUsageReportDto` (`zoneId`, `zoneName`, `from`, `to`, `meterId`, `userId`, `unit`, `totalConsumptionKwh`, `averageDailyConsumptionKwh`, `meterCount`, `activeMeterCount`, `readingCount`, `hasData`, `trendSeries`, `meterSummaries` as `PagedResult<ZoneUsageReportRowDto>`).
+- **Errors:** `400` on invalid dates/paging/sortBy; `404` `{ "message": "Zone or scoped resource not found" }` if zone/meter/user is missing or outside `zoneId`.
+
+#### 4. Enterprise Zone Comparison Report — `GET /api/reports/zone-comparison`
+
+- **Query parameters:**
+  - `timeRange` (optional, default `Month`): `Week`, `Month`, or `Year`.
+  - `from`, `to` (optional `DateOnly` `YYYY-MM-DD`, inclusive; overrides `timeRange` window when both are provided).
+- **Response DTO:** `ZoneComparisonReportDto` (`timeRange`, `from`, `to`, `previousFrom`, `previousTo`, `unit`, `totalCurrentKwh`, `totalPreviousKwh`, `networkAveragePerMeterKwh`, `hasData`, `zones` of `ZoneComparisonItemDto`).
+
+#### Historical Data Limitations
+
+- Seeded `MeterReadings` span `2025-11-01` through `2026-11-28` UTC (`2026-11-29` IST), with hourly readings on 12 demo meters for `2026-11-22`–`2026-11-28`. Requests outside seeded ranges return `hasData: false` and `0.00` bucket values rather than fabricated data.
+- `UserStatusHistories` cover `2024–2026`; querying earlier years returns `totalUsers: 0` and `hasData: false`.
 
 ## Known Gaps (Tracked for Subsequent Tasks)
 
 - Schema status: Phase 1 schema gaps (`UserNotificationPreferences`, `MeterReadings.Source`/`Notes`, and `UserStatusHistories`) are resolved in migration `20261202093442_CompletePhase1Schema`.
 - Seed status: Phase 1 seed coverage is implemented and idempotent via `--seed` (and verifiable via `--verify-seed`). Databases seeded prior to this update retain earlier `Bill.TotalAmount` values until reset locally via the safe local reset procedure above.
-- API gaps: dashboard read APIs (`/api/dashboards/*`) are implemented; standalone analytics/report APIs (M4 Group 5) and filtered/paged core endpoints (M4 Groups 1–3) are tracked separately.
+- API gaps: dashboard (`M4 Group 4`) and analytics/report (`M4 Group 5`) read APIs are implemented; filtered/paged core endpoints (`M4 Groups 1–3`) are tracked separately.
