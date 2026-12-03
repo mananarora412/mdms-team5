@@ -130,8 +130,14 @@ else
                         ? (wrap?.dataset.monthlyFooter || "")
                         : (wrap?.dataset.weeklyFooter || "");
                 }
-                if (window.mdmsCharts && typeof window.mdmsCharts.renderAll === "function") {
-                    window.mdmsCharts.renderAll(wrap || document);
+                if (window.mdmsCharts && typeof window.mdmsCharts.update === "function") {
+                    try {
+                        window.mdmsCharts.update(canvas, JSON.parse(nextJson));
+                    } catch {
+                        window.location.assign(url.toString());
+                    }
+                } else {
+                    window.location.assign(url.toString());
                 }
             });
         })();

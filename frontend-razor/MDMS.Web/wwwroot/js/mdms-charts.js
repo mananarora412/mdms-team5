@@ -161,7 +161,7 @@
     const destroy = (target) => {
         const canvas = resolveCanvas(target);
         if (!canvas) return;
-        const existing = registry.get(canvas.id) || window.Chart?.getChart?.(canvas);
+        const existing = registry.get(canvas.id)?.instance || window.Chart?.getChart?.(canvas);
         if (existing) {
             existing.destroy();
             registry.delete(canvas.id);

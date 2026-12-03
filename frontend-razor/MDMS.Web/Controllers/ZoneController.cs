@@ -85,6 +85,7 @@ public sealed class ZoneController(IMdmsApiClient apiClient) : Controller
             string.IsNullOrWhiteSpace(d.Location) ? $"{d.ZoneName} Zone" : $"{d.ZoneName} Zone · {d.Location}");
 
         var metersUrl = Url.Action(nameof(Meters), new { userId = identity.UserId }) ?? "#";
+        var alertsUrl = Url.Action(nameof(Alerts), new { userId = identity.UserId }) ?? "#";
         var addMeterUrl = Url.Action(nameof(Meters), new { userId = identity.UserId, openAdd = true }) ?? metersUrl;
         var generateReportUrl = Url.Action(nameof(Reports), new { userId = identity.UserId }) ?? "#";
 
@@ -107,7 +108,8 @@ public sealed class ZoneController(IMdmsApiClient apiClient) : Controller
             new(
                 "Pending Alerts",
                 d.PendingAlerts.ToString("N0", CultureInfo.InvariantCulture),
-                $"{d.OpenAlerts} open · {d.AcknowledgedAlerts} acknowledged"),
+                $"{d.OpenAlerts} open · {d.AcknowledgedAlerts} acknowledged",
+                alertsUrl),
         };
 
         var weeklySeries = d.WeeklyConsumptionSeries ?? [];
@@ -363,6 +365,7 @@ public sealed class ZoneController(IMdmsApiClient apiClient) : Controller
         CancellationToken cancellationToken = default)
     {
         var isPartial = IsAsyncTablePartialRequest();
+        var isChartPartial = string.Equals(Request.Headers["X-MDMS-Chart-Partial"], "1", StringComparison.Ordinal);
         var identityResult = await LoadIdentityAsync(userId, "meters", cancellationToken);
         var backUrl = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
             ? returnUrl
@@ -373,6 +376,10 @@ public sealed class ZoneController(IMdmsApiClient apiClient) : Controller
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
+            if (isChartPartial)
+            {
+                return Json(new { hasData = false, error = identityResult.ErrorMessage ?? "The backend returned no identity." });
+            }
             if (isPartial)
             {
                 return AsyncTablePartial(
@@ -395,6 +402,10 @@ public sealed class ZoneController(IMdmsApiClient apiClient) : Controller
         if (identity.ZoneId is not int zoneId)
         {
             var zoneErr = "The selected Zone Admin identity is not assigned to a development zone.";
+            if (isChartPartial)
+            {
+                return Json(new { hasData = false, error = zoneErr });
+            }
             if (isPartial)
             {
                 return AsyncTablePartial(
@@ -409,6 +420,33 @@ public sealed class ZoneController(IMdmsApiClient apiClient) : Controller
                 BackToMetersUrl = backUrl,
                 SelectedRange = selectedRange,
                 ReturnUrl = backUrl,
+            });
+        }
+
+        if (isChartPartial)
+        {
+            Response.Headers.Append("Vary", "X-MDMS-Chart-Partial");
+            Response.Headers.CacheControl = "no-store";
+            var chartOnlyResult = await apiClient.GetConsumptionAnalyticsAsync("meter", scopeId: id, meterId: id, timeRange: selectedRange, cancellationToken: cancellationToken);
+            if (!chartOnlyResult.IsSuccess || chartOnlyResult.Value is null)
+            {
+                return Json(new
+                {
+                    hasData = false,
+                    subtitle = $"{selectedRange} consumption trend.",
+                    error = chartOnlyResult.ErrorMessage ?? "Usage chart data could not be loaded.",
+                });
+            }
+
+            var chartOnlyPoints = chartOnlyResult.Value.Points ?? [];
+            var chartOnlyHasData = chartOnlyResult.Value.HasData && chartOnlyPoints.Any(p => p.HasData);
+            var chartOnlyConfig = chartOnlyHasData ? BuildMeterUsageChartConfig(chartOnlyResult.Value, chartOnlyPoints) : null;
+            return Json(new
+            {
+                hasData = chartOnlyHasData,
+                subtitle = $"{selectedRange} consumption trend in {chartOnlyResult.Value.Unit}.",
+                error = (string?)null,
+                chart = chartOnlyConfig,
             });
         }
 
@@ -447,7 +485,7 @@ public sealed class ZoneController(IMdmsApiClient apiClient) : Controller
         }
 
         var meterTask = apiClient.GetMeterDetailsAsync(id, zoneId: zoneId, cancellationToken: cancellationToken);
-        var chartTask = apiClient.GetConsumptionAnalyticsAsync("meter", scopeId: zoneId, meterId: id, timeRange: selectedRange, cancellationToken: cancellationToken);
+        var chartTask = apiClient.GetConsumptionAnalyticsAsync("meter", scopeId: id, meterId: id, timeRange: selectedRange, cancellationToken: cancellationToken);
         var readingsTask = apiClient.GetMeterReadingsPagedAsync(
             new MeterReadingPagedApiQuery
             {
@@ -516,22 +554,7 @@ public sealed class ZoneController(IMdmsApiClient apiClient) : Controller
                     $"{selectedRange} consumption trend in {chartResult.Value.Unit}.",
                     $"Line chart showing {selectedRange.ToLowerInvariant()} consumption for meter {meter.MeterNumber}",
                     new TimeRangeToggleViewModel("meter-usage-range", selectedRange, MeterDetailRanges),
-                    new ChartConfigViewModel(
-                        "line",
-                        points.Select(p => p.Label).ToArray(),
-                        [
-                            new ChartDatasetViewModel(
-                                $"Current ({chartResult.Value.Unit})",
-                                points.Select(p => p.CurrentKwh).ToArray(),
-                                ColorToken: "--chart-1",
-                                Fill: true),
-                            new ChartDatasetViewModel(
-                                $"Previous ({chartResult.Value.Unit})",
-                                points.Select(p => p.PreviousKwh).ToArray(),
-                                ColorToken: "--chart-4",
-                                Fill: false),
-                        ],
-                        chartResult.Value.Unit));
+                    BuildMeterUsageChartConfig(chartResult.Value, points));
             }
         }
 
@@ -1937,6 +1960,26 @@ public sealed class ZoneController(IMdmsApiClient apiClient) : Controller
             }) ?? "#"),
         };
     }
+
+    private static ChartConfigViewModel BuildMeterUsageChartConfig(
+        ChartSeriesApiResponse series,
+        IReadOnlyList<ChartPointApiResponse> points)
+        => new(
+            "line",
+            points.Select(p => p.Label).ToArray(),
+            [
+                new ChartDatasetViewModel(
+                    $"Current ({series.Unit})",
+                    points.Select(p => p.CurrentKwh).ToArray(),
+                    ColorToken: "--chart-1",
+                    Fill: true),
+                new ChartDatasetViewModel(
+                    $"Previous ({series.Unit})",
+                    points.Select(p => p.PreviousKwh).ToArray(),
+                    ColorToken: "--chart-4",
+                    Fill: false),
+            ],
+            series.Unit);
 
     private static ChartCardViewModel BuildDashboardChartCard(
         string title,

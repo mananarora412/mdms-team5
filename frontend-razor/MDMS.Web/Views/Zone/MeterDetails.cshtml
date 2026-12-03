@@ -1,4 +1,5 @@
 @using System.Globalization
+@using System.Text.Json
 @model ZoneMeterDetailsViewModel
 @{
     ViewData["Title"] = Model.Header.Title;
@@ -61,36 +62,38 @@ else
                 </dl>
             </section>
 
-            @if (Model.ChartError is not null)
-            {
-                <section class="panel" aria-labelledby="meter-usage-error-heading">
-                    <div class="panel-heading">
-                        <div>
-                            <h2 id="meter-usage-error-heading">Meter Usage</h2>
-                            <p class="stat-hint">Consumption history for @meter.MeterNumber.</p>
-                        </div>
-                        <partial name="Components/_TimeRangeToggle" model='@(new TimeRangeToggleViewModel("meter-usage-range", Model.SelectedRange, new[] { "Day", "Week", "Month", "Year" }))' />
+            @{
+                var chartJson = Model.HasChartData && Model.UsageChart?.Chart is not null
+                    ? JsonSerializer.Serialize(Model.UsageChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                    : null;
+                var canvasId = $"meter-usage-chart-{meter.MeterId}";
+                var chartSubtitle = Model.UsageChart?.Subtitle ?? $"Consumption history for {meter.MeterNumber}.";
+            }
+            <section class="panel chart-card" id="meter-usage-section" aria-labelledby="meter-usage-heading" data-canvas-id="@canvasId" data-meter-number="@meter.MeterNumber">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="meter-usage-heading">Meter Usage</h2>
+                        <p class="stat-hint" id="meter-usage-subtitle">@chartSubtitle</p>
                     </div>
-                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Usage chart unavailable", Model.ChartError, "Retry", Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl })))' />
-                </section>
-            }
-            else if (Model.HasChartData && Model.UsageChart is not null)
-            {
-                <partial name="Components/_ChartCard" model="@Model.UsageChart" />
-            }
-            else
-            {
-                <section class="panel" aria-labelledby="meter-usage-empty-heading">
-                    <div class="panel-heading">
-                        <div>
-                            <h2 id="meter-usage-empty-heading">Meter Usage</h2>
-                            <p class="stat-hint">Consumption history for @meter.MeterNumber.</p>
+                    <partial name="Components/_TimeRangeToggle" model='@(new TimeRangeToggleViewModel("meter-usage-range", Model.SelectedRange, new[] { "Day", "Week", "Month", "Year" }))' />
+                </div>
+                <div id="meter-usage-body">
+                    @if (Model.ChartError is not null)
+                    {
+                        <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Usage chart unavailable", Model.ChartError, "Retry", Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl })))' />
+                    }
+                    else if (chartJson is not null)
+                    {
+                        <div class="chart-placeholder">
+                            <canvas id="@canvasId" role="img" aria-label="Line chart showing @Model.SelectedRange.ToLowerInvariant() consumption for meter @meter.MeterNumber" data-mdms-chart="@chartJson"></canvas>
                         </div>
-                        <partial name="Components/_TimeRangeToggle" model='@(new TimeRangeToggleViewModel("meter-usage-range", Model.SelectedRange, new[] { "Day", "Week", "Month", "Year" }))' />
-                    </div>
-                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No usage data available", "No consumption readings were found for the selected time range."))' />
-                </section>
-            }
+                    }
+                    else
+                    {
+                        <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No usage data available", "No consumption readings were found for the selected time range."))' />
+                    }
+                </div>
+            </section>
 
             @{
                 ErrorStateViewModel? readingsRegionError = Model.ReadingsError is not null
@@ -144,13 +147,91 @@ else
 @section Scripts {
     <script>
         (() => {
-            document.addEventListener("mdms:timerangechange", (event) => {
+            const section = document.getElementById("meter-usage-section");
+            const body = document.getElementById("meter-usage-body");
+            const subtitle = document.getElementById("meter-usage-subtitle");
+            let activeController = null;
+
+            function renderNotice(title, message, isError) {
+                if (!body) return;
+                const canvasId = section?.dataset.canvasId;
+                if (canvasId && window.mdmsCharts) {
+                    window.mdmsCharts.destroy(canvasId);
+                }
+                const box = document.createElement("div");
+                box.className = isError ? "notice notice-error" : "notice";
+                const heading = document.createElement("strong");
+                heading.textContent = title;
+                const text = document.createElement("p");
+                text.className = "mb-0";
+                text.textContent = message;
+                box.append(heading, text);
+                body.replaceChildren(box);
+            }
+
+            document.addEventListener("mdms:timerangechange", async (event) => {
                 const detail = event.detail;
-                if (!detail || detail.name !== "meter-usage-range") return;
+                if (!detail || detail.name !== "meter-usage-range" || !section || !body) return;
 
                 const url = new URL(window.location.href);
                 url.searchParams.set("range", detail.range);
-                window.location.assign(url.toString());
+
+                if (activeController) {
+                    activeController.abort();
+                }
+                activeController = new AbortController();
+
+                try {
+                    const response = await fetch(url.toString(), {
+                        headers: {
+                            "X-MDMS-Chart-Partial": "1",
+                            "Accept": "application/json"
+                        },
+                        signal: activeController.signal
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const payload = await response.json();
+                    window.history.replaceState({}, "", url.toString());
+
+                    if (subtitle && payload.subtitle) {
+                        subtitle.textContent = payload.subtitle;
+                    }
+
+                    if (payload.error) {
+                        renderNotice("Usage chart unavailable", payload.error, true);
+                        return;
+                    }
+
+                    if (!payload.hasData || !payload.chart) {
+                        renderNotice("No usage data available", "No consumption readings were found for the selected time range.", false);
+                        return;
+                    }
+
+                    const canvasId = section.dataset.canvasId || "meter-usage-chart";
+                    const meterNumber = section.dataset.meterNumber || "";
+                    let canvas = document.getElementById(canvasId);
+
+                    if (!canvas) {
+                        const placeholder = document.createElement("div");
+                        placeholder.className = "chart-placeholder";
+                        canvas = document.createElement("canvas");
+                        canvas.id = canvasId;
+                        canvas.setAttribute("role", "img");
+                        canvas.setAttribute("aria-label", `Line chart showing ${detail.range.toLowerCase()} consumption for meter ${meterNumber}`);
+                        placeholder.append(canvas);
+                        body.replaceChildren(placeholder);
+                        window.mdmsCharts?.init(canvas, payload.chart);
+                    } else {
+                        window.mdmsCharts?.update(canvas, payload.chart);
+                    }
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                    renderNotice("Usage chart unavailable", "Unable to refresh chart data right now.", true);
+                }
             });
         })();
     </script>
