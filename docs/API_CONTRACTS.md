@@ -5,7 +5,7 @@
 **OpenAPI Document (Development):** `GET /openapi/v1.json`
 
 > [!IMPORTANT]
-> **Current Security Status:** All 57 existing `GET` endpoints documented below are **Phase 1 unauthenticated** endpoints. `userId` and `zoneId` parameters currently act as prototype data filters, **not** authorization. JWT Bearer authentication and role/zone/customer resource scoping will be enforced in **M03–M04**.
+> **Current Security Status (Post-M02):** ASP.NET Core Identity (`User : IdentityUser<int>` mapped to `Users` with `UserId` PK and authoritative `AspNetRoles`) is integrated at the persistence and service layers. All 57 existing `GET` endpoints documented below remain **unauthenticated** until **M03–M04**, when login/JWT issuance and role/zone/customer resource scoping will be enforced.
 
 ---
 
@@ -13,11 +13,12 @@
 
 Derived directly from `backend/MDMS.Application/DTOs/` and `backend/MDMS.API/`:
 
-- **Numeric Domain Identifiers:** Primary and foreign keys are numeric (`int` for `UserId`, `ZoneId`, `MeterId`, `BillId`, `AlertId`, `NotificationId`, `ZoneSettingId`, `EnterpriseSettingId`, `PreferenceId`, `StatusHistoryId`; `long` for `ReadingId`, `LogId`, `BillDayId`).
-- **Authoritative Role Names:** Stored and serialized as strings:
+- **Unified User Identity & Numeric Identifiers:** Each account has a single persistent `Users` record (`User : IdentityUser<int>`) with numeric `int` `UserId` as the primary key. All primary and foreign keys remain numeric (`int` for `UserId`, `ZoneId`, `MeterId`, `BillId`, `AlertId`, `NotificationId`, `ZoneSettingId`, `EnterpriseSettingId`, `PreferenceId`, `StatusHistoryId`; `long` for `ReadingId`, `LogId`, `BillDayId`). Internal Identity security fields (`PasswordHash`, `SecurityStamp`, `ConcurrencyStamp`, lockout/token fields) are never exposed in API DTOs.
+- **Authoritative Role Representation:** Roles are managed authoritatively via ASP.NET Core Identity (`AspNetRoles` / `AspNetUserRoles`) with a strict single-role-per-user invariant, and projected into existing DTO `Role` string fields:
   - `EnterpriseAdmin` (organization-wide scope, subject to policy; no Add Customer)
   - `ZoneAdmin` (assigned `ZoneId` scope only)
   - `Consumer` (End-user; own `UserId` scope only)
+- **Account Status Conventions:** Business lifecycle status (`Active`, `Deactivated`, `Pending`) on `User` and `UserStatusHistories` is distinct from Identity security lockout, email confirmation, and initial password setup. Existing external DTO shapes (`UserDto`, `UserListItemDto`, `UserDetailDto`, `ZoneDto`, `AuditLogListItemDto`, etc.) remain backward-compatible.
 - **Date/Time & Timezone Handling:**
   - Persisted timestamps (`CreatedAt`, `UpdatedAt`, `ReadingTime`, `Timestamp`, `LastSyncedAt`) use UTC (`DateTime` / ISO-8601 `Z`).
   - Calendar date fields (`InstalledDate`, `DueDate`, `BillingMonth`, `ReadingDate`, `from`, `to`) use `DateOnly` (`YYYY-MM-DD`).

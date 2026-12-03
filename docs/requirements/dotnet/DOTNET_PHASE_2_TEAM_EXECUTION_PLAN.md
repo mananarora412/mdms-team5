@@ -71,12 +71,12 @@ A dependency means the named task must deliver the relevant contract or working 
 
 **Unblocks / output:** M03; coordinates and lifecycle data for M12.
 
-- **Identity:** introduce ASP.NET Core Identity linked one-to-one to existing domain Users; preserve numeric UserId, zone/customer FKs and all 13 entities. Use Identity hashing and supported schema, not a parallel password store. Define one authoritative role/status mapping and keep profile email and Identity email synchronized.
-- **Migrations:** add coordinates, required deactivation/lifecycle fields, audit metadata and any token-consumption mechanism needed; retain unique email/meter number and composite owner-zone FK. Use UTC timestamps and concurrency protection. Manan alone authors migrations.
-- **Seed:** create repeatable development accounts for all roles via Identity; use local configured passwords, not committed secrets. Preserve existing bills, readings, history and IDs; add coordinates for every zone and several months of hourly readings for selected customers without duplicating daily totals. Existing hourly coverage is only seven days on 12 meters.
-- **Verification:** test migration from existing Phase 1 DB and fresh DB; run seed twice; verify existing relationships and counts, unique normalized email, valid coordinates and history intervals.
+- **Identity:** integrate ASP.NET Core Identity using a **unified integer-key user model** (`User : IdentityUser<int>` mapped to the existing `Users` table with `Id` mapped to `UserId`); preserve numeric `UserId`, zone/customer FKs, and all 13 entities. Use Identity hashing and supported schema—no separate authentication user table, linked authentication profile, or parallel password store. Use Identity roles (`EnterpriseAdmin`, `ZoneAdmin`, `Consumer`) as the single authoritative role source with a single-role-per-user invariant (`UQ_AspNetUserRoles_UserId` + `SingleRoleAssignmentService`), and keep `UserName`/`Email` synchronized.
+- **Migrations:** add zone coordinates (`Latitude`, `Longitude` with range constraints), user deactivation/lifecycle fields (`UpdatedAt`, `DeactivatedAt`, `DeactivatedByUserId`, `DeactivationReason`, `UserStatusHistories.ChangedByUserId`, effective-range constraint), audit `Details` metadata, and Identity supporting tables (`AspNetRoles`, `AspNetUserRoles`, `AspNetUserTokens`, etc.); retain unique email/normalized email/meter number and owner-zone integrity. Use UTC timestamps and Identity `ConcurrencyStamp` protection. Manan alone authors migrations.
+- **Seed:** create repeatable development accounts for all roles via `UserManager<User>` and `SingleRoleAssignmentService`; obtain development passwords from local User Secrets or environment variables (`Seed:DefaultPassword`), never committed secrets. Preserve existing bills, readings, history, and IDs; add coordinates for every zone and 120 days (~4 months) of hourly readings for 12 selected meters without duplicating daily totals.
+- **Verification:** test migration from existing Phase 1 DB and fresh DB; run seed twice; verify existing relationships and counts, unique normalized email, single-role invariant, valid coordinates, and history intervals.
 
-**Acceptance:** Existing data survives upgrade; Identity accounts link correctly; seed is repeatable; migration commands documented.
+**Acceptance:** Existing data survives upgrade; unified Identity accounts and single roles work; seed is repeatable; migration commands documented.
 
 
 ### M03 | Login, JWT and session contracts
@@ -156,7 +156,7 @@ A dependency means the named task must deliver the relevant contract or working 
 
 **Unblocks / output:** G3; M09 customer/admin creation; M05/M06 final auth flows.
 
-- **Provisioning:** create linked domain/Identity account and correct role/zone atomically; no public signup. Enterprise creates zone administrators; Zone Admin creates customers. Use unique normalized email and initialize status history/preferences.
+- **Provisioning:** create unified `User` account via `UserManager<User>` with its single authoritative Identity role (`SingleRoleAssignmentService`) and zone atomically; no public signup. Enterprise creates zone administrators; Zone Admin creates customers. Use unique normalized email and initialize status history/preferences.
 - **Email:** use .NET SMTP via secrets; provide documented development mail preview/test SMTP fallback if needed. **Project decision:** both React and Razor use secure, expiring, single-use account setup links (via ASP.NET Core Identity) rather than emailing plaintext, temporary, or reusable passwords—intentionally following the more secure .NET requirement (resolving the React brief §3.3 discrepancy).
 - **Reset/setup:** generate purpose-bound, expiring, single-use tokens; verify account status, password policy and token consumption; invalidate on successful use and test replay/concurrent use. Generic check-email response for unknown/existing addresses; no raw tokens in application logs/tables. Encode links correctly for intended frontend origin.
 - **Delivery:** handle SMTP failure after account transaction predictably, expose safe status and authorized retry/resend where needed; do not claim email sent on failure. Publish payloads and test both frontend link targets.
@@ -185,7 +185,7 @@ A dependency means the named task must deliver the relevant contract or working 
 
 **Unblocks / output:** G4; S05/S06/S08.
 
-- **Profile:** own name/email/phone edits only; synchronize normalized Identity email and domain profile with uniqueness. Change password verifies current password and policy; invalidate sessions/tokens as appropriate. No role/zone/status escalation via profile.
+- **Profile:** own name/email/phone edits only; update unified `User` email/normalized email/username via `UserManager<User>` with uniqueness. Change password verifies current password and policy; invalidate sessions/tokens as appropriate. No role/zone/status escalation via profile.
 - **Settings:** scoped zone thresholds, frequency/duration and notification defaults; Enterprise retention, policies, localization/timezone/currency and configured idle timeout value. Validate values and persist; optional idle timeout behavior is separate.
 - **Notifications:** scoped paged list, latest items, unread count, mark one/all read and saved email/SMS preferences. Mark-all affects only current recipient; return updated count or refetch. Use seeded and permitted action-generated notifications, no automatic live alert generation.
 - **Alerts:** scoped severity/status filters and permitted acknowledge/resolve transitions for Zone/Enterprise; persist and audit. End-user notification read state is distinct from operational alert status. SMS may be simulated; never claim actual delivery.
@@ -528,7 +528,7 @@ The following are existing route families from audit section 6, not a promise of
 ## 9. Decisions, limitations and optional scope
 
 - **Account provisioning email decision (Resolved):** React brief §3.3 asks for a credentials email with a password, whereas the .NET/Razor brief (§05) requires a secure setup link without reusable passwords. **Project-level decision:** both React and Razor follow the more secure .NET requirement—administrators create accounts in their authorized scope, the shared backend generates an expiring, single-use ASP.NET Core Identity setup token, and the user receives a setup link to set their own password. No plaintext, temporary, or reusable passwords are sent via email. Future agents must follow this decision (implemented in M08 and frontend auth tasks) rather than flagging it as an unresolved blocker.
-- **Identity:** full Identity linked to existing domain profile is the proposed architecture; audit suggested a custom hasher alternative, but Razor brief explicitly requires Identity and no parallel password store.
+- **Identity (Resolved — M02):** unified ASP.NET Core Identity model (`User : IdentityUser<int>` mapped to `Users` with `UserId` PK and integer Identity roles) is the implemented architecture; no parallel password store or separate auth profile table.
 - **Deactivation/roles:** agree zone/customer cascade behavior, affected meter count meaning, permitted role transitions and last-admin safeguards before M09. Existing brief requires confirmation and rules but does not fully specify cascades.
 - **CSV:** proposed all-or-nothing import and per-record bulk outcomes; document policy before UI integration. Confirm with team if valid-row import is preferred.
 - **Tokens and analytics:** decide browser token persistence, expiry/invalidation, timezone/week boundaries, lifecycle year semantics and missing hourly data treatment in contracts. No raw secrets or fabricated data.

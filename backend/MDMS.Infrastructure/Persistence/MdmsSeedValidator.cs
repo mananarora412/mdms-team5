@@ -1,3 +1,4 @@
+using MDMS.Domain.Constants;
 using Microsoft.EntityFrameworkCore;
 
 namespace MDMS.Infrastructure.Persistence;
@@ -8,7 +9,7 @@ public sealed record SeedValidationResult(
     IReadOnlyList<string> Failures);
 
 /// <summary>
-/// Repeatable Phase 1 seed data count and integrity validator.
+/// Repeatable seed data count and integrity validator for unified Identity and Phase 2 schema additions.
 /// </summary>
 public static class MdmsSeedValidator
 {
@@ -20,9 +21,16 @@ public static class MdmsSeedValidator
         var failures = new List<string>();
 
         var zoneCount = await context.Zones.CountAsync(cancellationToken);
-        var zoneAdminCount = await context.Users.CountAsync(u => u.Role == "ZoneAdmin", cancellationToken);
-        var consumerCount = await context.Users.CountAsync(u => u.Role == "Consumer", cancellationToken);
-        var enterpriseAdminCount = await context.Users.CountAsync(u => u.Role == "EnterpriseAdmin" && u.ZoneId == null, cancellationToken);
+        var zoneAdminCount = await context.Users.CountAsync(u =>
+            context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.ZoneAdmin)),
+            cancellationToken);
+        var consumerCount = await context.Users.CountAsync(u =>
+            context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)),
+            cancellationToken);
+        var enterpriseAdminCount = await context.Users.CountAsync(u =>
+            u.ZoneId == null &&
+            context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.EnterpriseAdmin)),
+            cancellationToken);
         var userCount = await context.Users.CountAsync(cancellationToken);
         var meterCount = await context.Meters.CountAsync(cancellationToken);
         var billCount = await context.Bills.CountAsync(cancellationToken);
@@ -54,9 +62,23 @@ public static class MdmsSeedValidator
         if (prefCount < userCount) failures.Add($"Expected UserNotificationPreferences ({prefCount}) >= Users ({userCount}).");
         if (historyCount < userCount) failures.Add($"Expected UserStatusHistories ({historyCount}) >= Users ({userCount}).");
 
+        // Identity single-role invariant & password hashes
+        var usersWithoutSingleRole = await context.Users
+            .CountAsync(u => context.UserRoles.Count(ur => ur.UserId == u.Id) != 1, cancellationToken);
+        if (usersWithoutSingleRole > 0) failures.Add($"Found {usersWithoutSingleRole} users without exactly 1 Identity role.");
+
+        var usersWithoutPasswordHash = await context.Users
+            .CountAsync(u => string.IsNullOrEmpty(u.PasswordHash), cancellationToken);
+        if (usersWithoutPasswordHash > 0) failures.Add($"Found {usersWithoutPasswordHash} seeded users missing PasswordHash.");
+
+        // Zone coordinates
+        var invalidZoneCoords = await context.Zones
+            .CountAsync(z => z.Latitude == null || z.Longitude == null || z.Latitude < -90m || z.Latitude > 90m || z.Longitude < -180m || z.Longitude > 180m, cancellationToken);
+        if (invalidZoneCoords > 0) failures.Add($"Found {invalidZoneCoords} zones with missing or out-of-range coordinates.");
+
         // Consumers per zone >= 12
         var consumersPerZone = await context.Users
-            .Where(u => u.Role == "Consumer")
+            .Where(u => context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)))
             .GroupBy(u => u.ZoneId)
             .Select(g => new { ZoneId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
@@ -74,7 +96,8 @@ public static class MdmsSeedValidator
 
         // Zone admin assignments
         var invalidZoneAdmins = await context.Zones
-            .Where(z => z.AdminUserId == null || z.AdminUser!.Role != "ZoneAdmin" || z.AdminUser.ZoneId != z.ZoneId)
+            .Where(z => z.AdminUserId == null || z.AdminUser!.ZoneId != z.ZoneId ||
+                !context.UserRoles.Any(ur => ur.UserId == z.AdminUserId && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.ZoneAdmin)))
             .CountAsync(cancellationToken);
         if (invalidZoneAdmins > 0) failures.Add($"Found {invalidZoneAdmins} zones with missing or mismatched ZoneAdmin.");
 
@@ -105,7 +128,7 @@ public static class MdmsSeedValidator
         summary.Add($"Bills with mismatched BillDay cost sums: {mismatchedBills}");
         if (mismatchedBills > 0) failures.Add($"Found {mismatchedBills} bills where TotalAmount != SUM(BillDays.Cost) or BillDays is empty.");
 
-        // Reading coverage: at least 12 distinct months for at least 1 meter & >= 24 hourly readings in 1 day
+        // Reading coverage: at least 12 distinct months for at least 1 meter & >= 90 days of 24 hourly readings without double-counting
         var readingTimes = await context.MeterReadings
             .AsNoTracking()
             .Select(r => new { r.MeterId, r.ReadingTime })
@@ -116,14 +139,19 @@ public static class MdmsSeedValidator
             .Select(g => g.Select(r => (r.ReadingTime.Year, r.ReadingTime.Month)).Distinct().Count())
             .DefaultIfEmpty(0)
             .Max();
-        var maxReadingsInDay = readingTimes
+        var dayGroups = readingTimes
             .GroupBy(r => (r.MeterId, r.ReadingTime.Date))
-            .Select(g => g.Count())
-            .DefaultIfEmpty(0)
-            .Max();
-        summary.Add($"Max distinct reading months for a meter: {maxMonthsForMeter}; max readings in a single day: {maxReadingsInDay}");
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToList();
+        var maxReadingsInDay = dayGroups.Select(g => g.Count).DefaultIfEmpty(0).Max();
+        var hourlyDaysCount = dayGroups.Count(g => g.Count == 24);
+        var overCountedDays = dayGroups.Count(g => g.Count > 24);
+
+        summary.Add($"Max distinct reading months for a meter: {maxMonthsForMeter}; max readings in a single day: {maxReadingsInDay}; 24-hour days across meters: {hourlyDaysCount}");
         if (maxMonthsForMeter < 12) failures.Add($"Expected >= 12 distinct months of MeterReadings for at least one meter, found {maxMonthsForMeter}.");
         if (maxReadingsInDay < 24) failures.Add($"Expected >= 24 hourly readings in a single day, found {maxReadingsInDay}.");
+        if (hourlyDaysCount < 90 * 12) failures.Add($"Expected >= {90 * 12} meter-days with 24 hourly readings (3+ months across 12 meters), found {hourlyDaysCount}.");
+        if (overCountedDays > 0) failures.Add($"Found {overCountedDays} meter-days with > 24 readings (possible daily/hourly overlap).");
 
         // Notification read/unread diversity
         var hasUnread = await context.Notifications.AnyAsync(n => !n.IsRead, cancellationToken);
@@ -132,10 +160,20 @@ public static class MdmsSeedValidator
 
         // Demo identities summary
         var demoUsers = await context.Users
-            .Where(u => u.Email.EndsWith("@example.com"))
-            .Where(u => u.Role != "Consumer" || u.UserId == 2)
-            .OrderBy(u => u.UserId)
-            .Select(u => new { u.UserId, u.Role, u.ZoneId, u.FullName, u.Email })
+            .Where(u => u.Email != null && u.Email.EndsWith("@example.com"))
+            .OrderBy(u => u.Id)
+            .Select(u => new
+            {
+                UserId = u.Id,
+                Role = context.UserRoles
+                    .Where(ur => ur.UserId == u.Id)
+                    .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .FirstOrDefault() ?? string.Empty,
+                u.ZoneId,
+                u.FullName,
+                u.Email
+            })
+            .Where(u => u.Role != MdmsRoles.Consumer || u.Email == "ananya.shenoy@example.com")
             .ToListAsync(cancellationToken);
         foreach (var du in demoUsers)
         {

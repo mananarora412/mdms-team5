@@ -65,10 +65,13 @@ If instructions, requirements, documentation, or implementation materially confl
 ## Authentication and security conventions
 
 > [!NOTE]
-> **Baseline vs. Target Architecture:** In the current `phase1-baseline` snapshot, the 54 existing GET endpoints are **unauthenticated** and ASP.NET Core Identity / JWT are **not yet implemented**. The rules below define the **intended Phase 2 security architecture** (M02–M04, M08).
+> **Baseline vs. Target Architecture:** **M02** integrated the unified ASP.NET Core Identity schema (`User : IdentityUser<int>`), while the 57 existing GET endpoints remain **unauthenticated** until **M03–M04** (JWT Bearer authentication and authorization policies).
 
-- Use **ASP.NET Core Identity** for user and password management (linked 1:1 to domain `Users`, preserving numeric `UserId` and FKs; no parallel password store).
-- Use **JWT Bearer authentication** for protected API access; validate signature, issuer, audience, expiry, and required claims on every protected request.
+- **Unified Identity user model:** `User` in `MDMS.Domain` inherits directly from `IdentityUser<int>`, mapped to the single `Users` table with `Id` mapped to the `UserId` column, `Email` as the login username, and `PhoneNumber` mapped to `Phone`. Direct inheritance from `IdentityUser<int>` (`Microsoft.Extensions.Identity.Stores`) in `MDMS.Domain` is an accepted pragmatic architectural trade-off; keep `UserManager`, `RoleManager`, and `MdmsDbContext` within `MDMS.Infrastructure` and never expose Identity entities or internal security properties (`PasswordHash`, `SecurityStamp`, `ConcurrencyStamp`, lockout/token fields) in public DTOs or API responses.
+- **Single persistent user record:** Maintain one persistent `Users` record per account. Never create a separate authentication user table, linked authentication profile, or parallel password store.
+- **Authoritative Identity roles & single-role invariant:** ASP.NET Core Identity roles (`EnterpriseAdmin`, `ZoneAdmin`, `Consumer`) are the single authoritative source of role assignments. Every MDMS user must have **exactly one effective role**, enforced at both the database level (`UQ_AspNetUserRoles_UserId` unique index on `AspNetUserRoles.UserId`) and application/infrastructure level (`SingleRoleAssignmentService`).
+- **MDMS account status conventions:** Retain MDMS `Status` (`Active`, `Deactivated`, `Pending`) and `UserStatusHistories` as business lifecycle data on `User`, kept distinct from Identity security lockout, email confirmation, and initial password setup.
+- Use **JWT Bearer authentication** (M03–M04) for protected API access; validate signature, issuer, audience, expiry, and required claims on every protected request.
 - Enforce role, zone, and customer authorization on the backend:
   - **Enterprise Admin:** organization-wide access subject to policy (no Add Customer action).
   - **Zone Admin:** restricted to their assigned zone.
