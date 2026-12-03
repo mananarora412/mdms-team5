@@ -30,6 +30,25 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         CancellationToken cancellationToken = default)
         => GetAsync<UserApiResponse>($"api/users/{userId}", cancellationToken);
 
+    public Task<ApiReadResult<EndUserDashboardApiResponse>> GetEndUserDashboardAsync(
+        int userId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<EndUserDashboardApiResponse>(
+            $"api/dashboards/end-user?userId={userId}",
+            cancellationToken);
+
+    public Task<ApiReadResult<ChartSeriesApiResponse>> GetUserConsumptionAnalyticsAsync(
+        int userId,
+        string timeRange,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedTimeRange = string.IsNullOrWhiteSpace(timeRange)
+            ? "Week"
+            : timeRange.Trim();
+        var relativeUri = $"api/analytics/consumption?scope=user&scopeId={userId}&timeRange={Uri.EscapeDataString(normalizedTimeRange)}";
+        return GetAsync<ChartSeriesApiResponse>(relativeUri, cancellationToken);
+    }
+
     private async Task<ApiReadResult<T>> GetAsync<T>(
         string relativeUri,
         CancellationToken cancellationToken)

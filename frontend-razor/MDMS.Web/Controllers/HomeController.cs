@@ -49,6 +49,14 @@ public sealed class HomeController(IMdmsApiClient apiClient) : Controller
             ? await apiClient.GetUserAsync(userId, cancellationToken)
             : ApiReadResult<UserApiResponse>.Failure("Choose a valid demo identity.");
 
+        if (result.IsSuccess &&
+            result.Value is not null &&
+            string.Equals(result.Value.Role, "Consumer", StringComparison.OrdinalIgnoreCase) &&
+            (string.IsNullOrWhiteSpace(page) || string.Equals(page, "dashboard", StringComparison.OrdinalIgnoreCase)))
+        {
+            return RedirectToAction("Dashboard", "EndUserDashboard", new { userId = result.Value.UserId });
+        }
+
         var navigation = RoleNavigationCatalog.Create(result.Value, page ?? "dashboard");
         ViewData["DemoUserId"] = result.Value?.UserId;
         ViewData["RoleNavigation"] = navigation;

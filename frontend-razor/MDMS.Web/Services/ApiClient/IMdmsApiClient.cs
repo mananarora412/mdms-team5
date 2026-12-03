@@ -11,4 +11,13 @@ public interface IMdmsApiClient
     Task<ApiReadResult<UserApiResponse>> GetUserAsync(
         int userId,
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<EndUserDashboardApiResponse>> GetEndUserDashboardAsync(
+        int userId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ChartSeriesApiResponse>> GetUserConsumptionAnalyticsAsync(
+        int userId,
+        string timeRange,
+        CancellationToken cancellationToken = default);
 }

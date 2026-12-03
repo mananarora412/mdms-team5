@@ -21,3 +21,68 @@ public sealed record UserApiResponse(
     string Status,
     int? ZoneId,
     DateTime? CreatedAt);
+
+public sealed record EndUserDashboardApiResponse(
+    int UserId,
+    string CustomerName,
+    int? ZoneId,
+    string? ZoneName,
+    int MeterCount,
+    int ActiveMeterCount,
+    int? SourceMeterId,
+    string? SourceMeterNumber,
+    DateTime? LastSyncedAt,
+    string? LastReadingSource,
+    DateOnly? LatestReadingDate,
+    decimal CurrentConsumptionKwh,
+    decimal LatestDayConsumptionKwh,
+    bool HasConsumptionData,
+    int? CurrentBillId,
+    DateOnly? CurrentBillingMonth,
+    decimal? CurrentBillAmount,
+    DateOnly? CurrentBillDueDate,
+    string? CurrentBillStatus,
+    decimal OutstandingBalance,
+    int UnpaidBillCount,
+    decimal? LastPaymentAmount,
+    DateOnly? LastPaidOn,
+    string Unit,
+    string Currency,
+    IReadOnlyList<EndUserDashboardMeterApiResponse> Meters);
+
+public sealed record EndUserDashboardMeterApiResponse(
+    int MeterId,
+    string MeterNumber,
+    string Status,
+    string? TariffCategory,
+    decimal? LastReading,
+    DateTime? LastSyncedAt,
+    string? LastReadingSource);
+
+public sealed record ChartSeriesApiResponse(
+    string Scope,
+    int? ScopeId,
+    int? MeterId,
+    string TimeRange,
+    string Granularity,
+    DateOnly From,
+    DateOnly To,
+    DateOnly PreviousFrom,
+    DateOnly PreviousTo,
+    string Unit,
+    decimal TotalCurrentKwh,
+    decimal TotalPreviousKwh,
+    decimal AveragePerBucketKwh,
+    decimal? ChangePercent,
+    string? PeakLabel,
+    decimal? PeakKwh,
+    bool HasData,
+    IReadOnlyList<ChartPointApiResponse> Points);
+
+public sealed record ChartPointApiResponse(
+    string Label,
+    DateOnly PeriodStart,
+    DateOnly PeriodEnd,
+    decimal CurrentKwh,
+    decimal PreviousKwh,
+    bool HasData);
