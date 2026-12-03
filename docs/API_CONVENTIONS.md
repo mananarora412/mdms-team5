@@ -242,7 +242,6 @@ return await ordered.ToPagedResultAsync(query, cancellationToken);
 
 ### Implemented Core Query & Detail DTOs
 - [QueryDtos.cs](../backend/MDMS.Application/DTOs/QueryDtos.cs) and [DetailDtos.cs](../backend/MDMS.Application/DTOs/DetailDtos.cs) implement all M4 Groups 1–3 `/paged`, `/details`, and `/notification-preferences` contracts (see [backend/README.md](../backend/README.md#core-read-apis-phase-1--m4-groups-13) for full route and parameter tables).
-### Shared DTOs
 - Core read contracts include `UserNotificationPreferenceDto` and `MeterReadingListItemDto` (with `Source` and `Notes`) in `MDMS.Application/DTOs/DetailDtos.cs`. `UserStatusHistoryDto` remains specific to historical user-status analytics.
 
 ---

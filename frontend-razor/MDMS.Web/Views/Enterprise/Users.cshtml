@@ -1,0 +1,247 @@
+@using System.Globalization
+@using System.Text.Json
+@model EnterpriseUsersViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+    var showDetailModal = Model.SelectedUserDetail is not null || Model.UserDetailError is not null;
+    var donutJson = Model.HasAnalyticsData && Model.StatusDonutChart?.Chart is not null
+        ? JsonSerializer.Serialize(Model.StatusDonutChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        : null;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    <div class="d-grid gap-4">
+        <section class="panel chart-card" aria-labelledby="user-status-analytics-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="user-status-analytics-heading">@(Model.StatusDonutChart?.Title ?? $"User Status Distribution ({Model.SelectedYear})")</h2>
+                    <p class="stat-hint">@(Model.StatusDonutChart?.Subtitle ?? $"Historical active and deactivated user counts across all roles for {Model.SelectedYear}.")</p>
+                </div>
+                <form method="get" asp-controller="Enterprise" asp-action="Users" class="d-flex align-items-center gap-2">
+                    <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                    <input type="hidden" name="tab" value="@Model.ActiveTab" />
+                    @if (Model.ActiveTab == "admins" && !string.IsNullOrWhiteSpace(Model.Role))
+                    {
+                        <input type="hidden" name="role" value="@Model.Role" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Search))
+                    {
+                        <input type="hidden" name="search" value="@Model.Search" />
+                    }
+                    @if (Model.ZoneId.HasValue)
+                    {
+                        <input type="hidden" name="zoneId" value="@Model.ZoneId" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Status))
+                    {
+                        <input type="hidden" name="status" value="@Model.Status" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+                    {
+                        <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                    }
+                    <input type="hidden" name="page" value="@Model.Page" />
+                    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                    <label class="filter-label" for="users-analytics-year">Year</label>
+                    <select class="form-select" id="users-analytics-year" name="year" onchange="this.form.submit()">
+                        @foreach (var option in Model.YearOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </form>
+            </div>
+
+            @if (Model.AnalyticsError is not null)
+            {
+                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("User status analytics unavailable", Model.AnalyticsError, "Retry", Url.Action("Users", "Enterprise", new { userId = Model.Identity.UserId, tab = Model.ActiveTab, year = Model.SelectedYear })))' />
+            }
+            else if (donutJson is not null && Model.StatusDonutChart is not null)
+            {
+                <div class="chart-placeholder">
+                    <canvas id="@Model.StatusDonutChart.CanvasId" role="img" aria-label="@(Model.StatusDonutChart.AccessibleDescription ?? Model.StatusDonutChart.Title)" data-mdms-chart="@donutJson"></canvas>
+                </div>
+            }
+            else
+            {
+                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel($"No user status history for {Model.SelectedYear}", "Historical user status records are not available for the selected year."))' />
+            }
+        </section>
+
+        <section class="panel" aria-labelledby="users-directory-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="users-directory-heading">User Directory</h2>
+                    <p class="stat-hint">Browse administrators and consumers across the organization.</p>
+                </div>
+                @if (Model.UsersError is null)
+                {
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.TotalCount} users"))" />
+                }
+            </div>
+
+            <partial name="Components/_Tabs" model="@Model.Tabs" />
+
+            <form method="get" asp-controller="Enterprise" asp-action="Users" class="filter-toolbar mt-3" role="search">
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                <input type="hidden" name="tab" value="@Model.ActiveTab" />
+                <input type="hidden" name="year" value="@Model.SelectedYear" />
+                @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                {
+                    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+                {
+                    <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                }
+                <div class="filter-field filter-field-search">
+                    <label class="filter-label" for="users-search">Search</label>
+                    <input class="form-control" id="users-search" name="search" value="@Model.Search" placeholder="Search full name, email, or phone" maxlength="100" />
+                </div>
+                @if (Model.ActiveTab == "admins")
+                {
+                    <div class="filter-field filter-field-select">
+                        <label class="filter-label" for="users-admin-role">Admin Role</label>
+                        <select class="form-select" id="users-admin-role" name="role">
+                            @foreach (var option in Model.AdminRoleOptions)
+                            {
+                                <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                }
+                @if (Model.Role != "EnterpriseAdmin")
+                {
+                    <div class="filter-field filter-field-select">
+                        <label class="filter-label" for="users-zone">Zone</label>
+                        <select class="form-select" id="users-zone" name="zoneId">
+                            @foreach (var option in Model.ZoneOptions)
+                            {
+                                <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                }
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="users-status">Status</label>
+                    <select class="form-select" id="users-status" name="status">
+                        @foreach (var option in Model.StatusOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-rows">
+                    <label class="filter-label" for="users-pagesize">Rows</label>
+                    <select class="form-select" id="users-pagesize" name="pageSize">
+                        @foreach (var option in Model.PageSizeOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button class="button button-primary" type="submit">Apply</button>
+                    @if (Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
+                    }
+                </div>
+            </form>
+
+            @if (Model.UsersError is not null)
+            {
+                var usersError = new ErrorStateViewModel(
+                    "Users could not be loaded",
+                    Model.UsersError,
+                    "Retry",
+                    Url.Action("Users", "Enterprise", new { userId = Model.Identity.UserId, tab = Model.ActiveTab, role = Model.Role, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, year = Model.SelectedYear }));
+                <partial name="Components/_ErrorState" model="@usersError" />
+            }
+            else
+            {
+                <partial name="Components/_DataTable" model="@Model.UsersTable" />
+            }
+        </section>
+    </div>
+
+    <dialog class="mdms-dialog" id="user-details-modal" aria-labelledby="user-details-modal-title">
+        <div class="mdms-dialog-form">
+            <div class="mdms-dialog-header">
+                <h2 id="user-details-modal-title">@(Model.SelectedUserDetail is not null ? Model.SelectedUserDetail.FullName : "User Details")</h2>
+                <a class="icon-button" href="@Model.CloseDetailUrl" aria-label="Close dialog">×</a>
+            </div>
+            <div class="mdms-dialog-body">
+                @if (Model.UserDetailError is not null)
+                {
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("User details unavailable", Model.UserDetailError))' />
+                }
+                else if (Model.SelectedUserDetail is { } user)
+                {
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(user.Status))" />
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(user.Role))" />
+                    </div>
+                    <dl class="identity-card my-0">
+                        <dt>User ID</dt><dd>@user.UserId</dd>
+                        <dt>Full Name</dt><dd>@user.FullName</dd>
+                        <dt>Email</dt><dd>@user.Email</dd>
+                        <dt>Phone</dt><dd>@(string.IsNullOrWhiteSpace(user.Phone) ? "—" : user.Phone)</dd>
+                        <dt>Zone</dt><dd>@(string.IsNullOrWhiteSpace(user.ZoneName) ? (string.Equals(user.Role, "EnterpriseAdmin", StringComparison.OrdinalIgnoreCase) ? "Enterprise" : "—") : user.ZoneName)</dd>
+                        <dt>Meters</dt><dd>@user.MeterCount total (@user.ActiveMeterCount active)</dd>
+                        <dt>Created</dt><dd>@(user.CreatedAt.HasValue ? user.CreatedAt.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
+                    </dl>
+                    @if (user.Meters.Count > 0)
+                    {
+                        <hr class="my-3" />
+                        <h3 class="h6 mb-2">Assigned Meters</h3>
+                        <ul class="list-unstyled mb-0 d-grid gap-1">
+                            @foreach (var meter in user.Meters)
+                            {
+                                <li class="d-flex align-items-center justify-content-between py-1">
+                                    <span>@meter.MeterNumber · @meter.ZoneName</span>
+                                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(meter.Status))" />
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+            </div>
+            <div class="mdms-dialog-footer">
+                <a class="button button-secondary" href="@Model.CloseDetailUrl">Close</a>
+            </div>
+        </div>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const detailModal = document.getElementById("user-details-modal");
+            @if (showDetailModal)
+            {
+                <text>
+                if (detailModal && typeof detailModal.showModal === "function") {
+                    detailModal.showModal();
+                }
+                </text>
+            }
+        })();
+    </script>
+}

@@ -1,0 +1,225 @@
+@model EnterpriseZonesViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+    string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
+    {
+        <div class="notice mb-4" role="status" aria-live="polite">
+            <strong>Validation preview</strong>
+            <p class="mb-0">@Model.PreviewNotice</p>
+        </div>
+    }
+
+    <div class="d-grid gap-4">
+        <section class="panel" aria-labelledby="zones-table-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="zones-table-heading">Distribution Zones</h2>
+                    <p class="stat-hint">View and manage distribution zones, assigned admins, and meter coverage.</p>
+                </div>
+                @if (Model.ZonesError is null)
+                {
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.TotalCount} zones"))" />
+                }
+            </div>
+
+            <form method="get" asp-controller="Enterprise" asp-action="Zones" class="filter-toolbar" role="search">
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                {
+                    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+                {
+                    <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                }
+                <div class="filter-field filter-field-search">
+                    <label class="filter-label" for="zones-search">Search</label>
+                    <input class="form-control" id="zones-search" name="search" value="@Model.Search" placeholder="Search zone name, location, pincode, or admin" maxlength="100" />
+                </div>
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="zones-status">Status</label>
+                    <select class="form-select" id="zones-status" name="status">
+                        @foreach (var option in Model.StatusOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-rows">
+                    <label class="filter-label" for="zones-pagesize">Rows</label>
+                    <select class="form-select" id="zones-pagesize" name="pageSize">
+                        @foreach (var option in Model.PageSizeOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button class="button button-primary" type="submit">Apply</button>
+                    @if (Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
+                    }
+                </div>
+            </form>
+
+            @if (Model.ZonesError is not null)
+            {
+                var zonesError = new ErrorStateViewModel(
+                    "Zones could not be loaded",
+                    Model.ZonesError,
+                    "Retry",
+                    Url.Action("Zones", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }));
+                <partial name="Components/_ErrorState" model="@zonesError" />
+            }
+            else
+            {
+                <partial name="Components/_DataTable" model="@Model.ZonesTable" />
+            }
+        </section>
+    </div>
+
+    <dialog class="mdms-dialog" id="zone-form-modal" aria-labelledby="zone-form-modal-title">
+        <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="ValidateZonePreview">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+            <input type="hidden" name="search" value="@Model.Search" />
+            <input type="hidden" name="status" value="@Model.Status" />
+            <input type="hidden" name="sortBy" value="@Model.SortBy" />
+            <input type="hidden" name="sortDir" value="@Model.SortDir" />
+            <input type="hidden" name="page" value="@Model.Page" />
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <input type="hidden" id="zone-form-id" name="FormInput.ZoneId" value="@Model.FormInput.ZoneId" />
+
+            <div class="mdms-dialog-header">
+                <h2 id="zone-form-modal-title">@(Model.FormInput.ZoneId.HasValue ? "Edit Zone" : "Add Zone")</h2>
+                <button class="icon-button" type="button" data-close-zone-modal aria-label="Close dialog">×</button>
+            </div>
+
+            <div class="mdms-dialog-body">
+                <p class="supporting-copy mt-0 mb-3">Read-only preview: entries are validated only and will not be saved.</p>
+
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.ZoneName", "Zone name", Model.FormInput.ZoneName, Placeholder: "e.g. Mangalore South", ErrorMessage: FieldError("ZoneName"), Required: true))' />
+                <partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.AdminUserId", "Assigned Zone Admin", Model.ZoneAdminOptions, ErrorMessage: FieldError("AdminUserId"), Required: true))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Location", "Location", Model.FormInput.Location, Placeholder: "e.g. Mangalore, Karnataka", ErrorMessage: FieldError("Location"), Required: true))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Pincode", "Pincode", Model.FormInput.Pincode, Placeholder: "6-digit pincode (e.g. 575001)", HelpText: "Must be a 6-digit numeric postal code.", ErrorMessage: FieldError("Pincode"), Required: true))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Description", "Description", Model.FormInput.Description ?? string.Empty, InputType: "textarea", Placeholder: "Optional zone notes", ErrorMessage: FieldError("Description")))' />
+            </div>
+
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-zone-modal>Cancel</button>
+                <button class="button button-primary" type="submit">Validate Preview</button>
+            </div>
+        </form>
+    </dialog>
+
+    <partial name="Components/_ConfirmDialog" model='@(new ModalViewModel("zone-status-confirm-dialog", "Confirm zone status change", "Phase 1 preview only: zone status changes are not persisted.", "Confirm preview", "Cancel", "primary"))' />
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const modal = document.getElementById("zone-form-modal");
+            const confirmDialog = document.getElementById("zone-status-confirm-dialog");
+            if (!modal) return;
+
+            const titleEl = document.getElementById("zone-form-modal-title");
+            const idInput = document.getElementById("zone-form-id");
+            const nameInput = document.getElementById("field-FormInput.ZoneName");
+            const adminSelect = document.getElementById("field-FormInput.AdminUserId");
+            const locationInput = document.getElementById("field-FormInput.Location");
+            const pincodeInput = document.getElementById("field-FormInput.Pincode");
+            const descriptionInput = document.getElementById("field-FormInput.Description");
+
+            if (pincodeInput) {
+                pincodeInput.setAttribute("pattern", "\\d{6}");
+                pincodeInput.setAttribute("maxlength", "6");
+                pincodeInput.setAttribute("inputmode", "numeric");
+            }
+
+            document.addEventListener("click", (event) => {
+                if (!(event.target instanceof Element)) return;
+                const trigger = event.target.closest("[data-dialog-target]");
+                if (!trigger) return;
+
+                if (trigger.dataset.dialogTarget === "zone-form-modal") {
+                    const editId = trigger.dataset.zoneEditId;
+                    if (editId) {
+                        if (titleEl) titleEl.textContent = "Edit Zone";
+                        if (idInput) idInput.value = editId;
+                        if (nameInput) nameInput.value = trigger.dataset.zoneName || "";
+                        if (adminSelect) {
+                            adminSelect.value = trigger.dataset.zoneAdminId || "";
+                            adminSelect.dispatchEvent(new CustomEvent("mdms:selectsync"));
+                        }
+                        if (locationInput) locationInput.value = trigger.dataset.zoneLocation || "";
+                        if (pincodeInput) pincodeInput.value = trigger.dataset.zonePincode || "";
+                        if (descriptionInput) descriptionInput.value = trigger.dataset.zoneDescription || "";
+                    } else {
+                        if (titleEl) titleEl.textContent = "Add Zone";
+                        if (idInput) idInput.value = "";
+                        if (nameInput) nameInput.value = "";
+                        if (adminSelect) {
+                            adminSelect.value = "";
+                            adminSelect.dispatchEvent(new CustomEvent("mdms:selectsync"));
+                        }
+                        if (locationInput) locationInput.value = "";
+                        if (pincodeInput) pincodeInput.value = "";
+                        if (descriptionInput) descriptionInput.value = "";
+                    }
+                }
+
+                if (trigger.dataset.dialogTarget === "zone-status-confirm-dialog" && confirmDialog) {
+                    const zoneName = trigger.dataset.zoneToggleName || "this zone";
+                    const action = trigger.dataset.zoneToggleAction || "Update";
+                    const heading = confirmDialog.querySelector("h2");
+                    const body = confirmDialog.querySelector("p");
+                    const confirmBtn = confirmDialog.querySelector("button[value='confirm']");
+                    if (heading) heading.textContent = `${action} ${zoneName}?`;
+                    if (body) body.textContent = `This is a read-only preview. ${zoneName} will not be ${action.toLowerCase()}d.`;
+                    if (confirmBtn) {
+                        confirmBtn.textContent = `${action} (Preview)`;
+                        confirmBtn.className = action.toLowerCase() === "deactivate"
+                            ? "button button-destructive"
+                            : "button button-primary";
+                    }
+                }
+            });
+
+            modal.querySelectorAll("[data-close-zone-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => modal.close());
+            });
+
+            confirmDialog?.addEventListener("close", () => {
+                if (confirmDialog.returnValue === "confirm" && typeof window.mdmsToast === "function") {
+                    window.mdmsToast("Phase 1 preview only — zone status was not modified.");
+                }
+            });
+
+            @if (Model.OpenFormModal)
+            {
+                <text>
+                if (typeof modal.showModal === "function") {
+                    modal.showModal();
+                }
+                </text>
+            }
+        })();
+    </script>
+}

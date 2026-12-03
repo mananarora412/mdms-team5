@@ -1,0 +1,317 @@
+@model EnterpriseAuditLogsViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+}
+
+<style>
+    .audit-status-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .audit-status-card {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md, 10px);
+        background: var(--surface-subtle, var(--card));
+        padding: 14px 16px;
+    }
+
+    .audit-status-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .audit-status-label {
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--muted-foreground);
+    }
+
+    .audit-status-count {
+        font-size: 22px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .audit-status-count.audit-tone-success { color: var(--success); }
+    .audit-status-count.audit-tone-danger { color: var(--destructive); }
+    .audit-status-count.audit-tone-info { color: var(--info); }
+    .audit-status-count.audit-tone-warning { color: var(--warning); }
+
+    .audit-status-track {
+        margin-top: 10px;
+        height: 8px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: var(--muted);
+    }
+
+    .audit-status-fill {
+        height: 100%;
+        border-radius: 999px;
+    }
+
+    .audit-status-fill.audit-tone-success { background: var(--success); }
+    .audit-status-fill.audit-tone-danger { background: var(--destructive); }
+    .audit-status-fill.audit-tone-info { background: var(--info); }
+    .audit-status-fill.audit-tone-warning { background: var(--warning); }
+
+    .audit-status-pct {
+        margin: 8px 0 0;
+        font-size: 12px;
+        color: var(--muted-foreground);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .filter-field-date {
+        min-width: 148px;
+    }
+
+    @@media (max-width: 1199px) {
+        .audit-status-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @@media (max-width: 639px) {
+        .audit-status-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    <div class="d-grid gap-4">
+        @if (Model.HasSummaryCounts)
+        {
+            <div class="stat-grid">
+                @foreach (var card in Model.SummaryCards)
+                {
+                    <partial name="Components/_StatCard" model="card" />
+                }
+            </div>
+
+            <section class="panel" aria-labelledby="audit-overview-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="audit-overview-heading">Activity Status Overview</h2>
+                        <p class="stat-hint">Distribution of recorded activities by result status.</p>
+                    </div>
+                </div>
+                <div class="audit-status-grid">
+                    @foreach (var item in Model.StatusBreakdown)
+                    {
+                        var pctText = item.Percentage.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                        <div class="audit-status-card">
+                            <div class="audit-status-top">
+                                <span class="audit-status-label">@item.Label</span>
+                                <span class="audit-status-count @item.ToneClass">@item.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</span>
+                            </div>
+                            <div class="audit-status-track"
+                                 role="progressbar"
+                                 aria-label="@item.Label share"
+                                 aria-valuenow="@pctText"
+                                 aria-valuemin="0"
+                                 aria-valuemax="100">
+                                <div class="audit-status-fill @item.ToneClass" style="width: @(pctText)%"></div>
+                            </div>
+                            <p class="audit-status-pct">@pctText% of all activities</p>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        <section class="panel" aria-labelledby="audit-logs-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="audit-logs-heading">Organization Audit Logs</h2>
+                    <p class="stat-hint">Read-only organization-wide activity trail with IST timestamps.</p>
+                </div>
+                @if (Model.AuditLogsError is null && Model.FilterValidationError is null)
+                {
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.TotalCount} logs"))" />
+                }
+            </div>
+
+            <form method="get" asp-controller="Enterprise" asp-action="AuditLogs" class="filter-toolbar" role="search">
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                {
+                    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+                {
+                    <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                }
+                <div class="filter-field filter-field-search">
+                    <label class="filter-label" for="audit-search">Search</label>
+                    <input class="form-control" id="audit-search" name="search" value="@Model.Search" placeholder="Search user, action, or resource" maxlength="100" />
+                </div>
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="audit-user">User</label>
+                    <select class="form-select" id="audit-user" name="filterUserId">
+                        @foreach (var option in Model.UserOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="audit-status">Status</label>
+                    <select class="form-select" id="audit-status" name="status">
+                        @foreach (var option in Model.StatusOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="audit-action">Action</label>
+                    <select class="form-select" id="audit-action" name="actionFilter">
+                        @foreach (var option in Model.ActionOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-date">
+                    <label class="filter-label" for="audit-from">From (IST)</label>
+                    <input class="form-control" id="audit-from" name="from" type="date" value="@Model.From" />
+                </div>
+                <div class="filter-field filter-field-date">
+                    <label class="filter-label" for="audit-to">To (IST)</label>
+                    <input class="form-control" id="audit-to" name="to" type="date" value="@Model.To" />
+                </div>
+                <div class="filter-field filter-field-rows">
+                    <label class="filter-label" for="audit-pagesize">Rows</label>
+                    <select class="form-select" id="audit-pagesize" name="pageSize">
+                        @foreach (var option in Model.PageSizeOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button class="button button-primary" type="submit">Apply</button>
+                    @if (Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
+                    }
+                </div>
+            </form>
+
+            @if (Model.FilterValidationError is not null)
+            {
+                var filterError = new ErrorStateViewModel(
+                    "Invalid filter parameters",
+                    Model.FilterValidationError,
+                    "Reset filters",
+                    Model.ResetUrl);
+                <partial name="Components/_ErrorState" model="@filterError" />
+            }
+            else if (Model.AuditLogsError is not null)
+            {
+                var logsError = new ErrorStateViewModel(
+                    "Audit logs could not be loaded",
+                    Model.AuditLogsError,
+                    "Retry",
+                    Url.Action("AuditLogs", "Enterprise", new
+                    {
+                        userId = Model.Identity.UserId,
+                        search = Model.Search,
+                        filterUserId = Model.FilterUserId,
+                        status = Model.Status,
+                        actionFilter = Model.ActionFilter,
+                        from = Model.From,
+                        to = Model.To,
+                        sortBy = Model.SortBy,
+                        sortDir = Model.SortDir,
+                        page = Model.Page,
+                        pageSize = Model.PageSize
+                    }));
+                <partial name="Components/_ErrorState" model="@logsError" />
+            }
+            else
+            {
+                <partial name="Components/_DataTable" model="@Model.AuditLogsTable" />
+            }
+        </section>
+    </div>
+
+    <dialog class="mdms-dialog" id="audit-log-details-modal" aria-labelledby="audit-log-details-modal-title">
+        <div class="mdms-dialog-form">
+            <div class="mdms-dialog-header">
+                <h2 id="audit-log-details-modal-title">Audit Log Details</h2>
+                <button class="icon-button" type="button" data-close-audit-modal aria-label="Close dialog">×</button>
+            </div>
+            <div class="mdms-dialog-body">
+                <dl class="detail-grid mb-0">
+                    <div><dt>Log ID</dt><dd id="audit-detail-id">—</dd></div>
+                    <div><dt>Timestamp</dt><dd id="audit-detail-timestamp">—</dd></div>
+                    <div><dt>User</dt><dd id="audit-detail-user">—</dd></div>
+                    <div><dt>Email</dt><dd id="audit-detail-email">—</dd></div>
+                    <div><dt>Role</dt><dd id="audit-detail-role">—</dd></div>
+                    <div><dt>Status</dt><dd id="audit-detail-status">—</dd></div>
+                    <div class="detail-grid-full"><dt>Action</dt><dd id="audit-detail-action">—</dd></div>
+                    <div class="detail-grid-full"><dt>Resource</dt><dd id="audit-detail-resource">—</dd></div>
+                </dl>
+            </div>
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-audit-modal>Close</button>
+            </div>
+        </div>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const modal = document.getElementById("audit-log-details-modal");
+            if (!modal) return;
+
+            const setText = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = value || "—";
+            };
+
+            document.addEventListener("click", (event) => {
+                if (!(event.target instanceof Element)) return;
+                const trigger = event.target.closest("[data-dialog-target='audit-log-details-modal']");
+                if (!trigger) return;
+
+                const logId = trigger.dataset.logId || "";
+                const titleEl = document.getElementById("audit-log-details-modal-title");
+                if (titleEl) titleEl.textContent = logId ? `Audit Log ${logId}` : "Audit Log Details";
+
+                setText("audit-detail-id", logId);
+                setText("audit-detail-timestamp", trigger.dataset.logTimestamp);
+                setText("audit-detail-user", trigger.dataset.logUser);
+                setText("audit-detail-email", trigger.dataset.logEmail);
+                setText("audit-detail-role", trigger.dataset.logRole);
+                setText("audit-detail-status", trigger.dataset.logStatus);
+                setText("audit-detail-action", trigger.dataset.logAction);
+                setText("audit-detail-resource", trigger.dataset.logResource);
+            });
+
+            modal.querySelectorAll("[data-close-audit-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => modal.close());
+            });
+        })();
+    </script>
+}

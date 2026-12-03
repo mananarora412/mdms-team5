@@ -5,7 +5,8 @@ public sealed record PageHeaderViewModel(
     string? Subtitle = null,
     string? Eyebrow = null,
     string? ActionLabel = null,
-    string? ActionUrl = null);
+    string? ActionUrl = null,
+    string? ActionDialogTarget = null);
 
 public sealed record StatCardViewModel(
     string Label,
@@ -17,10 +18,10 @@ public sealed record StatusBadgeViewModel(string Label)
 {
     public string Variant => Label.Trim().ToLowerInvariant() switch
     {
-        "active" or "paid" or "resolved" or "acknowledged" => "success",
+        "active" or "paid" or "resolved" or "acknowledged" or "success" => "success",
         "pending" or "warning" or "open" => "warning",
         "deactivated" or "overdue" or "critical" or "failed" => "danger",
-        "info" or "processing" => "info",
+        "info" or "processing" or "denied" => "info",
         _ => "neutral",
     };
 }
@@ -34,7 +35,14 @@ public sealed record DataTableColumnViewModel(
 
 public sealed record DataTableCellViewModel(string Text, string? Status = null);
 
-public sealed record DataTableActionViewModel(string Label, string Url, string? Variant = null);
+public sealed record DataTableActionViewModel(
+    string Label,
+    string Url,
+    string? Variant = null,
+    string? DialogTarget = null,
+    IReadOnlyDictionary<string, string>? DataAttributes = null,
+    string? Icon = null,
+    bool SeparatorBefore = false);
 
 public sealed record DataTableRowViewModel(
     string Key,
@@ -51,6 +59,7 @@ public sealed class DataTableViewModel
     public string? SearchAction { get; init; }
     public string? SearchValue { get; init; }
     public string SearchPlaceholder { get; init; } = "Search records";
+    public IReadOnlyDictionary<string, string>? HiddenInputs { get; init; }
     public string EmptyTitle { get; init; } = "No records found";
     public string EmptyDescription { get; init; } = "There are no records to display.";
     public PaginationViewModel? Pagination { get; init; }
@@ -115,12 +124,29 @@ public sealed record TimeRangeToggleViewModel(
     public IReadOnlyList<string> Options => Ranges ?? ["Day", "Week", "Month", "Year"];
 }
 
+public sealed record ChartDatasetViewModel(
+    string Label,
+    IReadOnlyList<decimal> Data,
+    int? ColorIndex = null,
+    string? ColorToken = null,
+    bool Fill = false,
+    IReadOnlyList<string>? PointColorTokens = null);
+
+public sealed record ChartConfigViewModel(
+    string Type,
+    IReadOnlyList<string> Labels,
+    IReadOnlyList<ChartDatasetViewModel> Datasets,
+    string? Unit = null,
+    bool Stacked = false,
+    bool ShowLegend = true);
+
 public sealed record ChartCardViewModel(
     string CanvasId,
     string Title,
     string? Subtitle = null,
     string? AccessibleDescription = null,
-    TimeRangeToggleViewModel? TimeRange = null);
+    TimeRangeToggleViewModel? TimeRange = null,
+    ChartConfigViewModel? Chart = null);
 
 public sealed record EmptyStateViewModel(
     string Title,

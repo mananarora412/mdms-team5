@@ -1,0 +1,167 @@
+@model EnterpriseAlertsViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    <div class="d-grid gap-4">
+        <section class="panel" aria-labelledby="alerts-table-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="alerts-table-heading">Organization Alerts</h2>
+                    <p class="stat-hint">All alerts and incidents across distribution zones.</p>
+                </div>
+                @if (Model.AlertsError is null)
+                {
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.TotalCount} alerts"))" />
+                }
+            </div>
+
+            <form method="get" asp-controller="Enterprise" asp-action="Alerts" class="filter-toolbar" role="search">
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                {
+                    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+                {
+                    <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                }
+                <div class="filter-field filter-field-search">
+                    <label class="filter-label" for="alerts-search">Search</label>
+                    <input class="form-control" id="alerts-search" name="search" value="@Model.Search" placeholder="Search alert title, description, or meter" maxlength="100" />
+                </div>
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="alerts-zone">Zone</label>
+                    <select class="form-select" id="alerts-zone" name="zoneId">
+                        @foreach (var option in Model.ZoneOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="alerts-severity">Severity</label>
+                    <select class="form-select" id="alerts-severity" name="severity">
+                        @foreach (var option in Model.SeverityOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="alerts-status">Status</label>
+                    <select class="form-select" id="alerts-status" name="status">
+                        @foreach (var option in Model.StatusOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-rows">
+                    <label class="filter-label" for="alerts-pagesize">Rows</label>
+                    <select class="form-select" id="alerts-pagesize" name="pageSize">
+                        @foreach (var option in Model.PageSizeOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button class="button button-primary" type="submit">Apply</button>
+                    @if (Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
+                    }
+                </div>
+            </form>
+
+            @if (Model.AlertsError is not null)
+            {
+                var alertsError = new ErrorStateViewModel(
+                    "Alerts could not be loaded",
+                    Model.AlertsError,
+                    "Retry",
+                    Url.Action("Alerts", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, severity = Model.Severity, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }));
+                <partial name="Components/_ErrorState" model="@alertsError" />
+            }
+            else
+            {
+                <partial name="Components/_DataTable" model="@Model.AlertsTable" />
+            }
+        </section>
+    </div>
+
+    <dialog class="mdms-dialog" id="alert-details-modal" aria-labelledby="alert-details-modal-title">
+        <div class="mdms-dialog-form">
+            <div class="mdms-dialog-header">
+                <h2 id="alert-details-modal-title">Alert Details</h2>
+                <button class="icon-button" type="button" data-close-alert-modal aria-label="Close dialog">×</button>
+            </div>
+            <div class="mdms-dialog-body">
+                <dl class="detail-grid mb-0">
+                    <div><dt>Alert ID</dt><dd id="alert-detail-id">—</dd></div>
+                    <div><dt>Zone</dt><dd id="alert-detail-zone">—</dd></div>
+                    <div><dt>Meter</dt><dd id="alert-detail-meter">—</dd></div>
+                    <div><dt>Severity</dt><dd id="alert-detail-severity">—</dd></div>
+                    <div><dt>Status</dt><dd id="alert-detail-status">—</dd></div>
+                    <div><dt>Created</dt><dd id="alert-detail-created">—</dd></div>
+                    <div class="detail-grid-full"><dt>Title</dt><dd id="alert-detail-title">—</dd></div>
+                    <div class="detail-grid-full"><dt>Description</dt><dd id="alert-detail-description">—</dd></div>
+                </dl>
+            </div>
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-alert-modal>Close</button>
+            </div>
+        </div>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const modal = document.getElementById("alert-details-modal");
+            if (!modal) return;
+
+            const setText = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = value || "—";
+            };
+
+            document.addEventListener("click", (event) => {
+                if (!(event.target instanceof Element)) return;
+                const trigger = event.target.closest("[data-dialog-target='alert-details-modal']");
+                if (!trigger) return;
+
+                const alertId = trigger.dataset.alertId || "";
+                const titleEl = document.getElementById("alert-details-modal-title");
+                if (titleEl) titleEl.textContent = alertId ? `Alert ${alertId}` : "Alert Details";
+
+                setText("alert-detail-id", alertId);
+                setText("alert-detail-zone", trigger.dataset.alertZone);
+                setText("alert-detail-meter", trigger.dataset.alertMeter);
+                setText("alert-detail-severity", trigger.dataset.alertSeverity);
+                setText("alert-detail-status", trigger.dataset.alertStatus);
+                setText("alert-detail-created", trigger.dataset.alertCreated);
+                setText("alert-detail-title", trigger.dataset.alertTitle);
+                setText("alert-detail-description", trigger.dataset.alertDescription);
+            });
+
+            modal.querySelectorAll("[data-close-alert-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => modal.close());
+            });
+        })();
+    </script>
+}

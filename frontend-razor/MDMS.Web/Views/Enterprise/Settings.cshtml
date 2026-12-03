@@ -1,0 +1,271 @@
+@model EnterpriseSettingsViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+    string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
+}
+
+<style>
+    .settings-grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .settings-grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+    }
+
+    .settings-retention-field {
+        max-width: 420px;
+    }
+
+    .settings-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    @@media (max-width: 991px) {
+        .settings-grid-3 {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @@media (max-width: 767px) {
+        .settings-grid-2 {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    @if (Model.SettingsError is not null)
+    {
+        var settingsError = new ErrorStateViewModel(
+            "Enterprise settings could not be loaded",
+            Model.SettingsError,
+            "Retry",
+            Model.ResetUrl);
+        <partial name="Components/_ErrorState" model="@settingsError" />
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
+        {
+            <div class="notice mb-4" role="status" aria-live="polite">
+                <strong>Validation preview</strong>
+                <p class="mb-0">@Model.PreviewNotice</p>
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.ValidationErrorSummary))
+        {
+            <div class="notice notice-error mb-4" role="alert">
+                <strong>Validation failed</strong>
+                <p class="mb-0">@Model.ValidationErrorSummary</p>
+            </div>
+        }
+
+        <form method="post"
+              asp-controller="Enterprise"
+              asp-action="ValidateSettingsPreview"
+              id="enterprise-settings-form"
+              class="d-grid gap-4"
+              novalidate>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+            <input type="hidden" name="SettingId" value="@Model.FormInput.SettingId" />
+
+            <div class="stat-grid">
+                @foreach (var card in Model.SummaryCards)
+                {
+                    <partial name="Components/_StatCard" model="card" />
+                }
+            </div>
+
+            <section class="panel" aria-labelledby="settings-retention-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="settings-retention-heading">Data Retention</h2>
+                        <p class="stat-hint">Define how long meter telemetry and consumption records are retained.</p>
+                    </div>
+                </div>
+                <div class="settings-retention-field">
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel(
+                        "DataRetentionPeriod",
+                        "Meter Data Retention Period (Days)",
+                        Model.FormInput.DataRetentionPeriod?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                        "number",
+                        HelpText: "Allowed range: 30 to 3,650 days.",
+                        ErrorMessage: FieldError("DataRetentionPeriod"),
+                        Required: true))' />
+                </div>
+            </section>
+
+            <section class="panel" aria-labelledby="settings-policies-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="settings-policies-heading">Policies &amp; Rules</h2>
+                        <p class="stat-hint">Configure session timeout and audit-log retention policies.</p>
+                    </div>
+                </div>
+                <div class="settings-grid-2">
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel(
+                        "AutoLogoutTimer",
+                        "Auto-Logout Timer (Minutes)",
+                        Model.FormInput.AutoLogoutTimer?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                        "number",
+                        HelpText: "Allowed range: 1 to 240 minutes.",
+                        ErrorMessage: FieldError("AutoLogoutTimer"),
+                        Required: true))' />
+
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel(
+                        "AuditLogRetention",
+                        "Audit-Log Retention (Days)",
+                        Model.FormInput.AuditLogRetention?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                        "number",
+                        HelpText: "Allowed range: 30 to 3,650 days.",
+                        ErrorMessage: FieldError("AuditLogRetention"),
+                        Required: true))' />
+                </div>
+            </section>
+
+            <section class="panel" aria-labelledby="settings-localisation-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="settings-localisation-heading">Localisation</h2>
+                        <p class="stat-hint">Set default regional time zone, language, and billing currency.</p>
+                    </div>
+                </div>
+                <div class="settings-grid-3">
+                    <partial name="Components/_SelectField" model='@(new SelectFieldViewModel(
+                        "TimeZone",
+                        "Time Zone",
+                        Model.TimeZoneOptions,
+                        ErrorMessage: FieldError("TimeZone"),
+                        Required: true))' />
+
+                    <partial name="Components/_SelectField" model='@(new SelectFieldViewModel(
+                        "DefaultLanguage",
+                        "Default Language",
+                        Model.LanguageOptions,
+                        ErrorMessage: FieldError("DefaultLanguage"),
+                        Required: true))' />
+
+                    <partial name="Components/_SelectField" model='@(new SelectFieldViewModel(
+                        "Currency",
+                        "Currency",
+                        Model.CurrencyOptions,
+                        ErrorMessage: FieldError("Currency"),
+                        Required: true))' />
+                </div>
+            </section>
+
+            <section class="panel" aria-labelledby="settings-notifications-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="settings-notifications-heading">Notification Defaults</h2>
+                        <p class="stat-hint">Choose default organization-wide notification channels.</p>
+                    </div>
+                </div>
+                <div class="d-grid gap-3">
+                    <partial name="Components/_ToggleField" model='@(new ToggleFieldViewModel(
+                        "EmailNotifications",
+                        "Email Notifications",
+                        Model.FormInput.EmailNotifications,
+                        "Receive enterprise notifications through email."))' />
+
+                    <partial name="Components/_ToggleField" model='@(new ToggleFieldViewModel(
+                        "SmsNotifications",
+                        "SMS Notifications",
+                        Model.FormInput.SmsNotifications,
+                        "Receive enterprise notifications through SMS."))' />
+                </div>
+            </section>
+
+            <div class="settings-actions">
+                <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
+                <button class="button button-primary" type="submit">Validate &amp; Save Changes (Preview)</button>
+            </div>
+        </form>
+    }
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById("enterprise-settings-form");
+            if (!form) return;
+
+            const setFieldAttributes = (id, min, max) => {
+                const input = document.getElementById(id);
+                if (!input) return;
+                input.min = String(min);
+                input.max = String(max);
+                input.step = "1";
+            };
+
+            setFieldAttributes("field-DataRetentionPeriod", 30, 3650);
+            setFieldAttributes("field-AutoLogoutTimer", 1, 240);
+            setFieldAttributes("field-AuditLogRetention", 30, 3650);
+
+            form.addEventListener("submit", (event) => {
+                const rules = [
+                    { id: "field-DataRetentionPeriod", min: 30, max: 3650, label: "Data retention must be between 30 and 3,650 days." },
+                    { id: "field-AutoLogoutTimer", min: 1, max: 240, label: "Auto-logout timer must be between 1 and 240 minutes." },
+                    { id: "field-AuditLogRetention", min: 30, max: 3650, label: "Audit log retention must be between 30 and 3,650 days." }
+                ];
+
+                let firstInvalid = null;
+                rules.forEach((rule) => {
+                    const input = document.getElementById(rule.id);
+                    if (!input) return;
+                    const raw = input.value.trim();
+                    const num = Number(raw);
+                    const valid = raw !== "" && Number.isInteger(num) && num >= rule.min && num <= rule.max;
+
+                    const container = input.closest(".form-field");
+                    let errorEl = document.getElementById(`${rule.id}-error`);
+                    if (!valid) {
+                        input.setAttribute("aria-invalid", "true");
+                        if (!errorEl && container) {
+                            errorEl = document.createElement("small");
+                            errorEl.id = `${rule.id}-error`;
+                            errorEl.className = "field-error";
+                            container.appendChild(errorEl);
+                        }
+                        if (errorEl) errorEl.textContent = rule.label;
+                        if (!firstInvalid) firstInvalid = input;
+                    } else {
+                        input.setAttribute("aria-invalid", "false");
+                        if (errorEl) errorEl.remove();
+                    }
+                });
+
+                if (firstInvalid) {
+                    event.preventDefault();
+                    firstInvalid.focus();
+                    if (window.mdmsToast) {
+                        window.mdmsToast("Please fix the highlighted validation errors.");
+                    }
+                }
+            });
+        })();
+    </script>
+}

@@ -1,6 +1,12 @@
 namespace MDMS.Web.ViewModels;
 
-public sealed record NavigationItemViewModel(string Key, string Label, string Icon, string? Badge = null);
+public sealed record NavigationItemViewModel(
+    string Key,
+    string Label,
+    string Icon,
+    string? Badge = null,
+    string? Controller = null,
+    string? Action = null);
 
 public sealed record NavigationGroupViewModel(
     string Section,

@@ -9,8 +9,8 @@ public static class RoleNavigationCatalog
     [
         new("My account",
         [
-            new("dashboard", "Dashboard", "layout-grid"),
-            new("bills", "Bills & Payments", "file-text"),
+            new("dashboard", "Dashboard", "grid"),
+            new("bills", "Bills & Payments", "file"),
             new("meter-data", "Meter Data", "gauge"),
             new("alerts", "Alerts", "bell", "2"),
         ]),
@@ -20,14 +20,14 @@ public static class RoleNavigationCatalog
     [
         new("Operations",
         [
-            new("dashboard", "Dashboard", "layout-grid"),
+            new("dashboard", "Dashboard", "grid"),
             new("meters", "Meter Management", "gauge"),
             new("users", "User Management", "users"),
         ]),
         new("Administration",
         [
             new("reports", "Reports & Analytics", "chart"),
-            new("alerts", "Alerts", "shield-alert", "5"),
+            new("alerts", "Alerts", "shield", "5"),
             new("settings", "Settings", "settings"),
         ]),
     ];
@@ -36,17 +36,17 @@ public static class RoleNavigationCatalog
     [
         new("Operations",
         [
-            new("dashboard", "Dashboard", "layout-grid"),
-            new("zones", "Zone Management", "map"),
-            new("meters", "Meter Management", "gauge"),
+            new("dashboard", "Dashboard", "grid", Controller: "Enterprise", Action: "Dashboard"),
+            new("zones", "Zone Management", "map", Controller: "Enterprise", Action: "Zones"),
+            new("meters", "Meter Management", "gauge", Controller: "Enterprise", Action: "Meters"),
         ]),
         new("Administration",
         [
-            new("users", "User & Role Management", "users"),
-            new("reports", "Reports & Analytics", "chart"),
-            new("alerts", "Alerts", "shield-alert", "23"),
-            new("audit-logs", "Audit Logs", "scroll-text"),
-            new("settings", "Settings", "settings"),
+            new("users", "User & Role Management", "users", Controller: "Enterprise", Action: "Users"),
+            new("reports", "Reports & Analytics", "chart", Controller: "Enterprise", Action: "Reports"),
+            new("alerts", "Alerts", "shield", "23", Controller: "Enterprise", Action: "Alerts"),
+            new("audit-logs", "Audit Logs", "scroll", Controller: "Enterprise", Action: "AuditLogs"),
+            new("settings", "Settings", "settings", Controller: "Enterprise", Action: "Settings"),
         ]),
     ];
 

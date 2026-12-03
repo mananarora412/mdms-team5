@@ -133,13 +133,12 @@ Existing collection and detail routes above remain unchanged for compatibility. 
 | `GET /api/meters/{id}/details` | — | — |
 | `GET /api/bills/paged` | `userId`, `status`, `from`, `to`, `search` (customer name) | `billingMonth`, `totalAmount`, `dueDate`, `status`, `customerName` |
 | `GET /api/bills/{id}/details` | — | — |
-| `GET /api/billdays/paged` | `billId`, `from`, `to` | `readingDate`, `consumption`, `cost` |
-| `GET /api/meterreadings/paged` | `meterId`, `userId`, `zoneId`, `from`, `to`, `search` | `readingTime`, `readingValue`, `consumption`, `meterNumber` |
-| `GET /api/alerts/paged` | `zoneId`, `meterId`, `status`, `severity`, `search` | `createdAt`, `severity`, `status`, `zoneName` |
-| `GET /api/notifications/paged` | `userId`, `isRead`, `type`, `search` | `createdAt`, `title`, `type`, `isRead` |
-| `GET /api/auditlogs/paged` | `userId`, `status`, `from`, `to`, `search` | `timestamp`, `action`, `status`, `userName` |
-| `GET /api/zonesettings/paged` | `zoneId` | `zoneId`, `highConsumptionThreshold` |
-| `GET /api/enterprisesettings/paged` | — | `settingId`, `currency`, `timeZone` |
+| `GET /api/meterreadings/paged` | `meterId`, `userId`, `zoneId`, `source`, `from`, `to`, `search` | `readingTime`, `readingId`, `readingValue`, `consumption`, `meterNumber` |
+| `GET /api/alerts/paged` | `zoneId`, `meterId`, `status`, `severity`, `from`, `to`, `search` | `createdAt`, `alertId`, `severity`, `status`, `title`, `zoneName` |
+| `GET /api/notifications/paged` | `userId`, `isRead`, `type`, `from`, `to`, `search` | `createdAt`, `notificationId`, `title`, `type`, `isRead` |
+| `GET /api/auditlogs/paged` | `userId`, `status`, `action`, `from`, `to`, `search` | `timestamp`, `logId`, `action`, `resource`, `status`, `userName` |
+| `GET /api/zonesettings/details` | — | — |
+| `GET /api/zonesettings/zone/{zoneId}/details` | — | — |
 | `GET /api/users/{userId}/notification-preferences` | — | — |
 
 `from` and `to` are inclusive `YYYY-MM-DD` bounds and must be supplied in chronological order if both are present. Meter reading and audit timestamp bounds represent IST calendar dates and are converted to UTC before querying. Zone and user scoping are preview filters only; no authentication is added.

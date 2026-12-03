@@ -1,0 +1,282 @@
+@using System.Globalization
+@model EnterpriseMetersViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+    string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
+    var showDetailModal = Model.SelectedMeterDetail is not null || Model.MeterDetailError is not null;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
+    {
+        <div class="notice mb-4" role="status" aria-live="polite">
+            <strong>Validation preview</strong>
+            <p class="mb-0">@Model.PreviewNotice</p>
+        </div>
+    }
+
+    <div class="d-grid gap-4">
+        @if (Model.ChartError is not null)
+        {
+            <section class="panel" aria-labelledby="meters-chart-error-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="meters-chart-error-heading">Consumption by Zone</h2>
+                        <p class="stat-hint">Zone-level electricity consumption across the network.</p>
+                    </div>
+                </div>
+                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumption chart unavailable", Model.ChartError, "Retry", Url.Action("Meters", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize })))' />
+            </section>
+        }
+        else if (Model.HasConsumptionData && Model.ConsumptionChart is not null)
+        {
+            <partial name="Components/_ChartCard" model="@Model.ConsumptionChart" />
+        }
+        else
+        {
+            <section class="panel" aria-labelledby="meters-chart-empty-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="meters-chart-empty-heading">Consumption by Zone</h2>
+                        <p class="stat-hint">Zone-level electricity consumption across the network.</p>
+                    </div>
+                </div>
+                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No consumption data available", "Zone consumption readings are not available for the current reporting period."))' />
+            </section>
+        }
+
+        <section class="panel" aria-labelledby="meters-table-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="meters-table-heading">Meter Inventory</h2>
+                    <p class="stat-hint">Smart meters registered across all distribution zones.</p>
+                </div>
+                @if (Model.MetersError is null)
+                {
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.TotalCount} meters"))" />
+                }
+            </div>
+
+            <form method="get" asp-controller="Enterprise" asp-action="Meters" class="filter-toolbar" role="search">
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                {
+                    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+                {
+                    <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                }
+                <div class="filter-field filter-field-search">
+                    <label class="filter-label" for="meters-search">Search</label>
+                    <input class="form-control" id="meters-search" name="search" value="@Model.Search" placeholder="Search meter number or owner name" maxlength="100" />
+                </div>
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="meters-zone">Zone</label>
+                    <select class="form-select" id="meters-zone" name="zoneId">
+                        @foreach (var option in Model.ZoneOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-select">
+                    <label class="filter-label" for="meters-status">Status</label>
+                    <select class="form-select" id="meters-status" name="status">
+                        @foreach (var option in Model.StatusOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-field filter-field-rows">
+                    <label class="filter-label" for="meters-pagesize">Rows</label>
+                    <select class="form-select" id="meters-pagesize" name="pageSize">
+                        @foreach (var option in Model.PageSizeOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button class="button button-primary" type="submit">Apply</button>
+                    @if (Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
+                    }
+                </div>
+            </form>
+
+            @if (Model.MetersError is not null)
+            {
+                var metersError = new ErrorStateViewModel(
+                    "Meters could not be loaded",
+                    Model.MetersError,
+                    "Retry",
+                    Url.Action("Meters", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }));
+                <partial name="Components/_ErrorState" model="@metersError" />
+            }
+            else
+            {
+                <partial name="Components/_DataTable" model="@Model.MetersTable" />
+            }
+        </section>
+    </div>
+
+    <dialog class="mdms-dialog" id="meter-details-modal" aria-labelledby="meter-details-modal-title">
+        <div class="mdms-dialog-form">
+            <div class="mdms-dialog-header">
+                <h2 id="meter-details-modal-title">@(Model.SelectedMeterDetail is not null ? $"Meter {Model.SelectedMeterDetail.MeterNumber}" : "Meter Details")</h2>
+                <a class="icon-button" href="@Model.CloseDetailUrl" aria-label="Close dialog">×</a>
+            </div>
+            <div class="mdms-dialog-body">
+                @if (Model.MeterDetailError is not null)
+                {
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Meter details unavailable", Model.MeterDetailError))' />
+                }
+                else if (Model.SelectedMeterDetail is { } meter)
+                {
+                    <div class="mb-3">
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(meter.Status))" />
+                    </div>
+                    <dl class="identity-card my-0">
+                        <dt>Meter ID</dt><dd>@meter.MeterId</dd>
+                        <dt>Meter Number</dt><dd>@meter.MeterNumber</dd>
+                        <dt>Zone</dt><dd>@meter.ZoneName</dd>
+                        <dt>Owner</dt><dd>@meter.OwnerName</dd>
+                        <dt>Owner Email</dt><dd>@meter.OwnerEmail</dd>
+                        <dt>Owner Phone</dt><dd>@(string.IsNullOrWhiteSpace(meter.OwnerPhone) ? "—" : meter.OwnerPhone)</dd>
+                        <dt>Address</dt><dd>@(string.IsNullOrWhiteSpace(meter.Address) ? "—" : meter.Address)</dd>
+                        <dt>Tariff Category</dt><dd>@(string.IsNullOrWhiteSpace(meter.TariffCategory) ? "—" : meter.TariffCategory)</dd>
+                        <dt>Installed Date</dt><dd>@(meter.InstalledDate.HasValue ? meter.InstalledDate.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
+                        <dt>Last Reading</dt><dd>@(meter.LastReading.HasValue ? $"{meter.LastReading.Value.ToString("N2", CultureInfo.InvariantCulture)} kWh" : "—")</dd>
+                        <dt>Reading Source</dt><dd>@(string.IsNullOrWhiteSpace(meter.LastReadingSource) ? "—" : meter.LastReadingSource)</dd>
+                    </dl>
+                }
+            </div>
+            <div class="mdms-dialog-footer">
+                <a class="button button-secondary" href="@Model.CloseDetailUrl">Close</a>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="mdms-dialog" id="meter-edit-modal" aria-labelledby="meter-edit-modal-title">
+        <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="ValidateMeterPreview">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+            <input type="hidden" name="search" value="@Model.Search" />
+            <input type="hidden" name="zoneId" value="@Model.ZoneId" />
+            <input type="hidden" name="status" value="@Model.Status" />
+            <input type="hidden" name="sortBy" value="@Model.SortBy" />
+            <input type="hidden" name="sortDir" value="@Model.SortDir" />
+            <input type="hidden" name="page" value="@Model.Page" />
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <input type="hidden" id="meter-edit-id" name="FormInput.MeterId" value="@Model.FormInput.MeterId" />
+
+            <div class="mdms-dialog-header">
+                <h2 id="meter-edit-modal-title">Edit Meter</h2>
+                <button class="icon-button" type="button" data-close-meter-modal aria-label="Close dialog">×</button>
+            </div>
+            <div class="mdms-dialog-body">
+                <p class="supporting-copy mt-0 mb-3">Read-only preview: entries are validated only and will not be saved.</p>
+
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.MeterNumber", "Meter number", Model.FormInput.MeterNumber, Placeholder: "e.g. KA-MNG-0021", ErrorMessage: FieldError("MeterNumber"), Required: true))' />
+                <partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.TariffCategory", "Tariff category", Model.TariffOptions, ErrorMessage: FieldError("TariffCategory"), Required: true))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Address", "Service address", Model.FormInput.Address ?? string.Empty, InputType: "textarea", Placeholder: "Installation address", ErrorMessage: FieldError("Address")))' />
+            </div>
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-meter-modal>Cancel</button>
+                <button class="button button-primary" type="submit">Validate Preview</button>
+            </div>
+        </form>
+    </dialog>
+
+    <partial name="Components/_ConfirmDialog" model='@(new ModalViewModel("meter-status-confirm-dialog", "Confirm meter status change", "This is a read-only preview. Meter status will not be modified.", "Confirm (Preview)", "Cancel", "primary"))' />
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const editModal = document.getElementById("meter-edit-modal");
+            const detailModal = document.getElementById("meter-details-modal");
+            const confirmDialog = document.getElementById("meter-status-confirm-dialog");
+
+            const idInput = document.getElementById("meter-edit-id");
+            const numberInput = document.getElementById("field-FormInput.MeterNumber");
+            const tariffSelect = document.getElementById("field-FormInput.TariffCategory");
+            const addressInput = document.getElementById("field-FormInput.Address");
+
+            document.addEventListener("click", (event) => {
+                if (!(event.target instanceof Element)) return;
+                const trigger = event.target.closest("[data-dialog-target]");
+                if (!trigger) return;
+
+                if (trigger.dataset.dialogTarget === "meter-edit-modal" && editModal) {
+                    if (idInput) idInput.value = trigger.dataset.meterEditId || "";
+                    if (numberInput) numberInput.value = trigger.dataset.meterNumber || "";
+                    if (tariffSelect) {
+                        tariffSelect.value = trigger.dataset.meterTariff || "";
+                        tariffSelect.dispatchEvent(new CustomEvent("mdms:selectsync"));
+                    }
+                    if (addressInput) addressInput.value = trigger.dataset.meterAddress || "";
+                }
+
+                if (trigger.dataset.dialogTarget === "meter-status-confirm-dialog" && confirmDialog) {
+                    const meterNumber = trigger.dataset.meterToggleNumber || "this meter";
+                    const action = trigger.dataset.meterToggleAction || "Update";
+                    const heading = confirmDialog.querySelector("h2");
+                    const body = confirmDialog.querySelector("p");
+                    const confirmBtn = confirmDialog.querySelector("button[value='confirm']");
+                    if (heading) heading.textContent = `${action} ${meterNumber}?`;
+                    if (body) body.textContent = `This is a read-only preview. ${meterNumber} will not be ${action.toLowerCase()}d.`;
+                    if (confirmBtn) {
+                        confirmBtn.textContent = `${action} (Preview)`;
+                        confirmBtn.className = action.toLowerCase() === "deactivate"
+                            ? "button button-destructive"
+                            : "button button-primary";
+                    }
+                }
+            });
+
+            editModal?.querySelectorAll("[data-close-meter-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => editModal.close());
+            });
+
+            confirmDialog?.addEventListener("close", () => {
+                if (confirmDialog.returnValue === "confirm" && typeof window.mdmsToast === "function") {
+                    window.mdmsToast("Read-only preview — meter status was not modified.");
+                }
+            });
+
+            @if (Model.OpenEditModal)
+            {
+                <text>
+                if (editModal && typeof editModal.showModal === "function") {
+                    editModal.showModal();
+                }
+                </text>
+            }
+
+            @if (showDetailModal)
+            {
+                <text>
+                if (detailModal && typeof detailModal.showModal === "function") {
+                    detailModal.showModal();
+                }
+                </text>
+            }
+        })();
+    </script>
+}
