@@ -7,7 +7,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { isValidElement, useEffect, useMemo, useState, type ReactNode } from "react";
+import { isValidElement, useMemo, useState, type ReactNode } from "react";
 
 import { cn } from "../utils/cn";
 import { EmptyState } from "./EmptyState";
@@ -146,6 +146,7 @@ export function DataTable<T>({
     dir: "asc" | "desc";
   } | null>(null);
   const [internalPage, setInternalPage] = useState(1);
+  const [prevRows, setPrevRows] = useState(rows);
 
   const activeSortColumn =
     externalSortColumn !== undefined
@@ -156,15 +157,16 @@ export function DataTable<T>({
       ? externalSortDirection
       : (internalSort?.dir ?? null);
 
-  // Use the external page when pagination is controlled; otherwise use local state.
-  const activePage = onPageChange ? currentPage : internalPage;
-
   // Reset local pagination when the dataset changes (e.g. search or filters).
-  useEffect(() => {
+  if (prevRows !== rows) {
+    setPrevRows(rows);
     if (!onPageChange) {
       setInternalPage(1);
     }
-  }, [rows, onPageChange]);
+  }
+
+  // Use the external page when pagination is controlled; otherwise use local state.
+  const activePage = onPageChange ? currentPage : internalPage;
 
   const handleSortToggle = (col: Column<T>) => {
     if (!col.sortable && !col.sortValue) return;

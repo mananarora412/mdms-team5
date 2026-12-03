@@ -7,7 +7,7 @@ MDMS is a monorepo containing the React frontend, the ASP.NET Core MVC (Razor Vi
 ```text
 MDMS/
 ├── backend/                  # Shared ASP.NET Core Web API (MDMS.Domain, MDMS.Application, MDMS.Infrastructure, MDMS.API)
-├── frontend-react/           # Vite + React + TypeScript frontend (continues using JSON Server until React Phase 2)
+├── frontend-react/           # Vite + React + TypeScript frontend (Phase 1 baseline uses JSON Server; Phase 2 migrates to shared API)
 ├── frontend-razor/           # ASP.NET Core MVC + Razor Views frontend (MDMS.Web)
 ├── docs/                     # Shared requirements, design system, data model, execution plans
 ├── references/               # Reference components and original backend source (read-only)
@@ -70,10 +70,24 @@ dotnet build
 dotnet run --launch-profile http
 ```
 
-- HTTP: `http://localhost:5175`
-- OpenAPI (Development): `http://localhost:5175/openapi/v1.json`
+- HTTP: `http://localhost:5175` (HTTPS `https://localhost:7218` / HSTS enforced outside Development)
+- OpenAPI (Development): `http://localhost:5175/openapi/v1.json` (documents the planned Phase 2 `Bearer` JWT scheme)
+- CORS: Configured via `Cors:AllowedOrigins` (Development defaults to `http://localhost:5173` and `http://127.0.0.1:5173`).
+- Future Phase 2 User Secrets (`Jwt:SigningKey` mandatory in **M03**, `Smtp:*` mandatory in **M08**; optional during Phase 1):
 
-See [backend/README.md](backend/README.md) for architecture details, endpoint inventory, and schema/seed notes.
+```bash
+dotnet user-secrets set "Jwt:SigningKey" "<at-least-32-character-secret>"
+dotnet user-secrets set "Smtp:Host" "<smtp-host>"
+dotnet user-secrets set "Smtp:SenderEmail" "<sender-email>"
+```
+
+- Run backend tests:
+
+```bash
+dotnet test backend/MDMS.Tests/MDMS.Tests.csproj
+```
+
+See [backend/README.md](backend/README.md) for architecture details and [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) for the full endpoint inventory and handoff format.
 
 ### 2. Razor Frontend (`frontend-razor/MDMS.Web/`)
 
@@ -85,11 +99,11 @@ dotnet run --launch-profile http
 
 The backend API base URL is configured in `frontend-razor/MDMS.Web/appsettings.json` under `ApiSettings:BaseUrl` (default: `http://localhost:5175`).
 
-The MVC home page is the current foundation/reference page: it loads zones and demo identities through the typed `IMdmsApiClient` (`GET /api/zones` and `GET /api/users`). Selecting an identity opens a development-only role preview; it is navigation, not authentication or access control. The shared Profile route is a read-only placeholder for the profile batch. The MVC frontend has no database connection and communicates with PostgreSQL only through the Backend API.
+The MVC frontend (`frontend-razor/MDMS.Web/`) has no direct database connection and communicates with PostgreSQL exclusively through the shared Backend API (`IMdmsApiClient`). In the Phase 1 baseline, Enterprise, Zone, and account/utility views are implemented using development-only identity selection (`?userId=...`); End-user/Profile completion and Phase 2 Identity/JWT authentication are tracked in [docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md](docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md).
 
 ### 3. React Frontend & JSON Server (`frontend-react/`)
 
-`frontend-react/` continues using JSON Server (`db.json`) for read-only data until React Phase 2.
+In the Phase 1 baseline, `frontend-react/` uses JSON Server (`db.json`) for read-only data; Phase 2 tasks migrate it to the shared authenticated `.NET` API using `VITE_API_BASE_URL` (see [frontend-react/.env.example](frontend-react/.env.example)).
 
 ```bash
 cd frontend-react
@@ -107,13 +121,15 @@ node scripts/generate-data.mjs       # Regenerate db.json seed data
 node scripts/validate-data.mjs       # Validate db.json seed data
 ```
 
-## Current integration status & known limitations
+## Current integration status & Phase 2 transition
 
-- **Backend**: Migrated to PostgreSQL + Npgsql, EF Core `InitialCreate` migration and idempotent `MdmsDbSeeder` verified against `MDMS_DB`, all 11 read controllers (32 GET endpoints) verified.
-- **Known gaps (tracked for Phase 1 follow-up)**:
-  - Schema/seed gaps: notification preferences, reading notes/source, historical user status data for the year selector, and full multi-meter/multi-month `MeterReadings` coverage.
-  - API gaps: dashboard, analytics, report, and filtered/paged endpoints.
-  - React lint: `frontend-react/src/shared/components/DataTable.tsx` has 1 pre-existing `react-hooks/set-state-in-effect` lint error.
+- **Phase 1 baseline (`phase1-baseline`)**: Backend runs PostgreSQL + Npgsql with 2 applied EF Core migrations (`InitialCreate`, `CompletePhase1Schema`), idempotent `MdmsDbSeeder`, 14 read controllers (54 GET endpoints, including `/paged`, dashboards, analytics, and reports). Razor has Enterprise, Zone, and account/utility views; React runs against JSON Server (`db.json`).
+- **Phase 2 target architecture (active)**: ASP.NET Core Identity + JWT Bearer API security, role/zone/customer authorization, CRUD/write endpoints, CSV import/export, PDF/CSV reports, dynamic analytics, Enterprise map, and persisted notifications across both frontends without JSON Server or demo identity fallbacks.
+- **Key Phase 2 references**:
+  - [docs/PHASE_2_BASELINE.md](docs/PHASE_2_BASELINE.md) — Verified baseline state, checks, and immediate blockers
+  - [docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md](docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md) — Task ownership, dependencies, and gates
+  - [docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md](docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md) — Backend & Razor Phase 2 requirements
+  - [docs/requirements/react/PHASE_2_REQUIREMENTS.md](docs/requirements/react/PHASE_2_REQUIREMENTS.md) — React Phase 2 requirements
 
 ## Common setup issues
 
