@@ -109,6 +109,42 @@ public sealed record EnterpriseRecentAlertApiResponse(
     string Status,
     DateTime? CreatedAt);
 
+public sealed record ZoneDashboardApiResponse(
+    int ZoneId,
+    string ZoneName,
+    string? Location,
+    string Status,
+    int TotalMeters,
+    int ActiveMeters,
+    int DeactivatedMeters,
+    int PendingMeters,
+    int PendingAlerts,
+    int OpenAlerts,
+    int AcknowledgedAlerts,
+    int ResolvedAlerts,
+    int CriticalPendingAlerts,
+    decimal CurrentTotalKwh,
+    decimal CurrentAvgPerMeterKwh,
+    decimal? PreviousAvgPerMeterKwh,
+    decimal? UsageDeltaPercent,
+    bool HasConsumptionData,
+    bool IsCurrentMonthPartial,
+    DateTime? LatestReadingAt,
+    DateOnly? LatestReadingDate,
+    string? CurrentPeriodLabel,
+    string? ComparisonPeriodLabel,
+    string Unit,
+    string Currency,
+    IReadOnlyList<ZoneDashboardChartPointApiResponse> WeeklyConsumptionSeries,
+    IReadOnlyList<ZoneDashboardChartPointApiResponse> MonthlyConsumptionSeries);
+
+public sealed record ZoneDashboardChartPointApiResponse(
+    string Label,
+    DateOnly Date,
+    decimal CurrentKwh,
+    decimal PreviousKwh,
+    bool HasData);
+
 public sealed record ChartSeriesApiResponse(
     string Scope,
     int? ScopeId,

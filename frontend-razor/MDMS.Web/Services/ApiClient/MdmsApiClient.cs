@@ -47,6 +47,11 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         CancellationToken cancellationToken = default)
         => GetAsync<EnterpriseDashboardApiResponse>("api/dashboards/enterprise", cancellationToken);
 
+    public Task<ApiReadResult<ZoneDashboardApiResponse>> GetZoneDashboardAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<ZoneDashboardApiResponse>($"api/dashboards/zone?zoneId={zoneId}", cancellationToken);
+
     public Task<ApiReadResult<ChartSeriesApiResponse>> GetConsumptionAnalyticsAsync(
         string scope,
         int? scopeId = null,
