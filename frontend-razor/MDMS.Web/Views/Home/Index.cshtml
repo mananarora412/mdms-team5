@@ -1,7 +1,7 @@
 @model HomeIndexViewModel
 @{
     ViewData["Title"] = "Development preview";
-    var pageHeader = new PageHeaderViewModel("MDMS preview", "Choose a seeded identity to preview its role. This selector is navigation only; it does not sign you in or enforce access.", "ASP.NET Core MVC · Development only");
+    var pageHeader = new PageHeaderViewModel("MDMS preview", "Choose a seeded identity to preview its role. This selector is navigation only; it does not sign you in or enforce access.", "ASP.NET Core MVC · Development only", "Open login screen", Url.Action("Login", "Account"));
     var zoneTable = new DataTableViewModel
     {
         Caption = "Zones returned by the MDMS API",
