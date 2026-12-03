@@ -21,6 +21,14 @@ public interface IMdmsApiClient
         string timeRange,
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<ChartSeriesApiResponse>> GetUserConsumptionAnalyticsAsync(
+        int userId,
+        string timeRange,
+        int? meterId,
+        DateOnly? from,
+        DateOnly? to,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<PagedApiResponse<BillListItemApiResponse>>> GetBillsPagedAsync(
         int? userId = null,
         int page = 1,
@@ -33,5 +41,28 @@ public interface IMdmsApiClient
     Task<ApiReadResult<BillDetailApiResponse>> GetBillDetailsAsync(
         int billId,
         int? userId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<MeterListItemApiResponse>>> GetMetersPagedAsync(
+        int? userId = null,
+        int? zoneId = null,
+        int page = 1,
+        int pageSize = 20,
+        string? status = null,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<MeterReadingListItemApiResponse>>> GetMeterReadingsPagedAsync(
+        int? userId = null,
+        int? meterId = null,
+        int? zoneId = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int page = 1,
+        int pageSize = 10,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken cancellationToken = default);
 }

@@ -137,3 +137,30 @@ public sealed record BillDetailApiResponse(
     string Currency,
     IReadOnlyList<string> MeterNumbers,
     IReadOnlyList<BillDayApiResponse> BillDays);
+
+public sealed record MeterListItemApiResponse(
+    int MeterId,
+    string MeterNumber,
+    int OwnerUserId,
+    string OwnerName,
+    int ZoneId,
+    string ZoneName,
+    string? Address,
+    string Status,
+    DateOnly? InstalledDate,
+    string? TariffCategory,
+    decimal? LastReading);
+
+public sealed record MeterReadingListItemApiResponse(
+    long ReadingId,
+    int MeterId,
+    string MeterNumber,
+    int OwnerUserId,
+    string OwnerName,
+    int ZoneId,
+    string ZoneName,
+    DateTime ReadingTime,
+    decimal ReadingValue,
+    decimal? Consumption,
+    string? Source,
+    string? Notes);

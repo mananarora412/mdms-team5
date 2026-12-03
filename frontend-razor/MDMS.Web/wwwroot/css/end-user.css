@@ -376,7 +376,8 @@
     font-weight: 600;
 }
 
-.bills-panel .pagination {
+.bills-panel .pagination,
+.meter-readings-panel .pagination {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -385,7 +386,8 @@
     margin-top: 4px;
 }
 
-.bills-panel .page-link {
+.bills-panel .page-link,
+.meter-readings-panel .page-link {
     display: inline-flex;
     min-width: 30px;
     height: 30px;
@@ -403,13 +405,15 @@
     transition: background-color 150ms, border-color 150ms, color 150ms;
 }
 
-.bills-panel a.page-link:hover {
+.bills-panel a.page-link:hover,
+.meter-readings-panel a.page-link:hover {
     border-color: var(--border);
     background: var(--surface-hover);
     color: var(--primary);
 }
 
-.bills-panel .page-link.is-current {
+.bills-panel .page-link.is-current,
+.meter-readings-panel .page-link.is-current {
     border-color: var(--border);
     background: var(--surface);
     color: var(--foreground);
@@ -417,14 +421,16 @@
     cursor: default;
 }
 
-.bills-panel .page-link.is-disabled {
+.bills-panel .page-link.is-disabled,
+.meter-readings-panel .page-link.is-disabled {
     background: transparent;
     color: var(--subtle-foreground);
     opacity: 0.6;
     cursor: not-allowed;
 }
 
-.bills-panel .page-summary {
+.bills-panel .page-summary,
+.meter-readings-panel .page-summary {
     margin-inline: 6px;
     color: var(--muted-foreground);
     font-size: 12px;
@@ -687,5 +693,113 @@
         padding: 6px 10px !important;
         font-size: 12px !important;
     }
+}
+
+/* End-user Meter Data */
+.meter-data-stack {
+    display: grid;
+    gap: 20px;
+}
+
+.meter-data-stack .page-heading {
+    margin-bottom: 4px;
+}
+
+.meter-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+}
+
+.meter-filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.meter-filter-group label {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.meter-select-input {
+    width: auto;
+    min-width: 190px;
+    min-height: 32px;
+    padding: 4px 28px 4px 10px;
+    font-size: 12.5px;
+}
+
+.meter-date-input {
+    width: auto;
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 12.5px;
+}
+
+.meter-date-input.is-input-error {
+    border-color: var(--destructive);
+}
+
+.meter-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.meter-filter-btn {
+    min-height: 30px;
+    padding: 0 12px;
+    font-size: 12px;
+}
+
+.meter-reset-link {
+    font-size: 12px;
+}
+
+.meter-chart-legend {
+    display: flex;
+    margin-left: auto;
+}
+
+.meter-date-error {
+    margin: 0 0 12px;
+}
+
+.meter-readings-panel {
+    display: grid;
+    gap: 14px;
+    padding: 20px;
+}
+
+.meter-readings-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.meter-readings-table th.is-right,
+.meter-readings-table td.is-right {
+    text-align: right;
+}
+
+.meter-code-cell {
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--foreground);
+}
+
+.meter-notes-cell {
+    color: var(--muted-foreground);
+    white-space: normal !important;
+    min-width: 180px;
 }
 

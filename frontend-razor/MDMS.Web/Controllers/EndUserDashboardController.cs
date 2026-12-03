@@ -165,7 +165,7 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
                 Hint: dashboard.LatestReadingDate is DateOnly readingDate
                     ? $"Latest day: {dashboard.LatestDayConsumptionKwh.ToString("N2", IndianCulture)} {dashboard.Unit} ({readingDate.ToString("dd MMM yyyy", IndianCulture)})"
                     : "No recent readings available",
-                Url: Url.Action("RolePreview", "Home", new { userId = dashboard.UserId, page = "meter-data" })),
+                Url: Url.Action("MeterData", "EndUserMeterData", new { userId = dashboard.UserId })),
             new(
                 Label: "Current Monthly Bill",
                 Value: dashboard.CurrentBillAmount is decimal billAmount
@@ -212,7 +212,7 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
                 "meter-data",
                 "View Detailed Usage",
                 "Inspect interval readings across your meters",
-                Url.Action("RolePreview", "Home", new { userId = dashboard.UserId, page = "meter-data" }) ?? "/Home/Index"),
+                Url.Action("MeterData", "EndUserMeterData", new { userId = dashboard.UserId }) ?? "/user/meter-data"),
             new(
                 "alerts",
                 "Manage Notifications",

@@ -62,6 +62,11 @@ public sealed class HomeController(IMdmsApiClient apiClient) : Controller
             {
                 return RedirectToAction("Bills", "EndUserBills", new { userId = result.Value.UserId });
             }
+
+            if (string.Equals(page, "meter-data", StringComparison.OrdinalIgnoreCase))
+            {
+                return RedirectToAction("MeterData", "EndUserMeterData", new { userId = result.Value.UserId });
+            }
         }
 
         var navigation = RoleNavigationCatalog.Create(result.Value, page ?? "dashboard");

@@ -41,11 +41,38 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         int userId,
         string timeRange,
         CancellationToken cancellationToken = default)
+        => GetUserConsumptionAnalyticsAsync(userId, timeRange, null, null, null, cancellationToken);
+
+    public Task<ApiReadResult<ChartSeriesApiResponse>> GetUserConsumptionAnalyticsAsync(
+        int userId,
+        string timeRange,
+        int? meterId,
+        DateOnly? from,
+        DateOnly? to,
+        CancellationToken cancellationToken = default)
     {
         var normalizedTimeRange = string.IsNullOrWhiteSpace(timeRange)
             ? "Week"
             : timeRange.Trim();
-        var relativeUri = $"api/analytics/consumption?scope=user&scopeId={userId}&timeRange={Uri.EscapeDataString(normalizedTimeRange)}";
+        var queryParts = new List<string>
+        {
+            "scope=user",
+            $"scopeId={userId}",
+            $"timeRange={Uri.EscapeDataString(normalizedTimeRange)}",
+        };
+
+        if (meterId is > 0)
+        {
+            queryParts.Add($"meterId={meterId.Value}");
+        }
+
+        if (from.HasValue && to.HasValue)
+        {
+            queryParts.Add($"from={from.Value:yyyy-MM-dd}");
+            queryParts.Add($"to={to.Value:yyyy-MM-dd}");
+        }
+
+        var relativeUri = $"api/analytics/consumption?{string.Join("&", queryParts)}";
         return GetAsync<ChartSeriesApiResponse>(relativeUri, cancellationToken);
     }
 
@@ -97,6 +124,66 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             ? $"api/bills/{billId}/details?userId={userId.Value}"
             : $"api/bills/{billId}/details";
         return GetAsync<BillDetailApiResponse>(relativeUri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<PagedApiResponse<MeterListItemApiResponse>>> GetMetersPagedAsync(
+        int? userId = null,
+        int? zoneId = null,
+        int page = 1,
+        int pageSize = 20,
+        string? status = null,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>
+        {
+            $"page={Math.Max(1, page)}",
+            $"pageSize={Math.Clamp(pageSize, 1, 100)}",
+        };
+
+        if (userId is > 0) queryParts.Add($"userId={userId.Value}");
+        if (zoneId is > 0) queryParts.Add($"zoneId={zoneId.Value}");
+        if (!string.IsNullOrWhiteSpace(status)) queryParts.Add($"status={Uri.EscapeDataString(status.Trim())}");
+        if (!string.IsNullOrWhiteSpace(search)) queryParts.Add($"search={Uri.EscapeDataString(search.Trim())}");
+        if (!string.IsNullOrWhiteSpace(sortBy)) queryParts.Add($"sortBy={Uri.EscapeDataString(sortBy.Trim())}");
+        if (!string.IsNullOrWhiteSpace(sortDir)) queryParts.Add($"sortDir={Uri.EscapeDataString(sortDir.Trim())}");
+
+        return GetAsync<PagedApiResponse<MeterListItemApiResponse>>(
+            $"api/meters/paged?{string.Join("&", queryParts)}",
+            cancellationToken);
+    }
+
+    public Task<ApiReadResult<PagedApiResponse<MeterReadingListItemApiResponse>>> GetMeterReadingsPagedAsync(
+        int? userId = null,
+        int? meterId = null,
+        int? zoneId = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int page = 1,
+        int pageSize = 10,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>
+        {
+            $"page={Math.Max(1, page)}",
+            $"pageSize={Math.Clamp(pageSize, 1, 100)}",
+        };
+
+        if (userId is > 0) queryParts.Add($"userId={userId.Value}");
+        if (meterId is > 0) queryParts.Add($"meterId={meterId.Value}");
+        if (zoneId is > 0) queryParts.Add($"zoneId={zoneId.Value}");
+        if (from.HasValue) queryParts.Add($"from={from.Value:yyyy-MM-dd}");
+        if (to.HasValue) queryParts.Add($"to={to.Value:yyyy-MM-dd}");
+        if (!string.IsNullOrWhiteSpace(sortBy)) queryParts.Add($"sortBy={Uri.EscapeDataString(sortBy.Trim())}");
+        if (!string.IsNullOrWhiteSpace(sortDir)) queryParts.Add($"sortDir={Uri.EscapeDataString(sortDir.Trim())}");
+
+        return GetAsync<PagedApiResponse<MeterReadingListItemApiResponse>>(
+            $"api/meterreadings/paged?{string.Join("&", queryParts)}",
+            cancellationToken);
     }
 
     private async Task<ApiReadResult<T>> GetAsync<T>(
