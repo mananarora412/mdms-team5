@@ -26,9 +26,9 @@ public static class RoleNavigationCatalog
         ]),
         new("Administration",
         [
-            new("reports", "Reports & Analytics", "chart"),
-            new("alerts", "Alerts", "shield", "5"),
-            new("settings", "Settings", "settings"),
+            new("reports", "Reports & Analytics", "chart", Controller: "Zone", Action: "Reports"),
+            new("alerts", "Alerts", "shield", "5", Controller: "Zone", Action: "Alerts"),
+            new("settings", "Settings", "settings", Controller: "Zone", Action: "Settings"),
         ]),
     ];
 

@@ -103,6 +103,31 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         return GetAsync<ZoneComparisonReportApiResponse>(uri, cancellationToken);
     }
 
+    public Task<ApiReadResult<ZoneUsageReportApiResponse>> GetZoneUsageReportAsync(
+        int zoneId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int? meterId = null,
+        int page = 1,
+        int pageSize = 10,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .Add("zoneId", zoneId)
+            .Add("from", from)
+            .Add("to", to)
+            .Add("meterId", meterId)
+            .Add("page", page)
+            .Add("pageSize", pageSize)
+            .Add("sortBy", sortBy)
+            .Add("sortDir", sortDir)
+            .BuildUri("api/reports/zone-usage");
+
+        return GetAsync<ZoneUsageReportApiResponse>(uri, cancellationToken);
+    }
+
     public Task<ApiReadResult<IReadOnlyList<AlertApiResponse>>> GetAlertsAsync(
         CancellationToken cancellationToken = default)
         => GetListAsync<AlertApiResponse>("api/alerts", "The backend returned no alert data.", cancellationToken);

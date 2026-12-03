@@ -189,6 +189,36 @@ public sealed record UserStatusCountApiResponse(
     int Count,
     decimal Percentage);
 
+public sealed record ZoneUsageReportApiResponse(
+    int ZoneId,
+    string ZoneName,
+    DateOnly From,
+    DateOnly To,
+    int? MeterId,
+    int? UserId,
+    string Unit,
+    decimal TotalConsumptionKwh,
+    decimal AverageDailyConsumptionKwh,
+    int MeterCount,
+    int ActiveMeterCount,
+    int ReadingCount,
+    bool HasData,
+    IReadOnlyList<ChartPointApiResponse> TrendSeries,
+    PagedApiResponse<ZoneUsageReportRowApiResponse> MeterSummaries);
+
+public sealed record ZoneUsageReportRowApiResponse(
+    int MeterId,
+    string MeterNumber,
+    int OwnerUserId,
+    string OwnerName,
+    string Status,
+    string? TariffCategory,
+    decimal TotalConsumptionKwh,
+    decimal AverageDailyKwh,
+    int ReadingCount,
+    DateTime? LastReadingAt,
+    decimal? LastReadingValue);
+
 public sealed record ZoneComparisonReportApiResponse(
     string TimeRange,
     DateOnly From,

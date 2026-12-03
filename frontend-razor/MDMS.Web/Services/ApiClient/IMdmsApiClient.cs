@@ -59,6 +59,17 @@ public interface IMdmsApiClient
         DateOnly? to = null,
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<ZoneUsageReportApiResponse>> GetZoneUsageReportAsync(
+        int zoneId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int? meterId = null,
+        int page = 1,
+        int pageSize = 10,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<IReadOnlyList<AlertApiResponse>>> GetAlertsAsync(
         CancellationToken cancellationToken = default);
 
