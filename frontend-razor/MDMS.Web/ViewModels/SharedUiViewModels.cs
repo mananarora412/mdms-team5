@@ -18,10 +18,10 @@ public sealed record StatusBadgeViewModel(string Label)
 {
     public string Variant => Label.Trim().ToLowerInvariant() switch
     {
-        "active" or "paid" or "resolved" or "acknowledged" => "success",
+        "active" or "paid" or "resolved" or "acknowledged" or "success" => "success",
         "pending" or "warning" or "open" => "warning",
         "deactivated" or "overdue" or "critical" or "failed" => "danger",
-        "info" or "processing" => "info",
+        "info" or "processing" or "denied" => "info",
         _ => "neutral",
     };
 }

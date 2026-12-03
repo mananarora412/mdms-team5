@@ -1410,24 +1410,539 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
     }
 
     [HttpGet]
-    public Task<IActionResult> AuditLogs(int userId, CancellationToken cancellationToken)
-        => RenderPlaceholderAsync(
-            userId,
-            "audit-logs",
-            "Audit Logs",
-            "Read-only organization audit trail with user, status, and date filters.",
-            "GET /api/auditlogs, GET /api/users",
-            cancellationToken: cancellationToken);
+    public async Task<IActionResult> AuditLogs(
+        int userId,
+        string? search = null,
+        int? filterUserId = null,
+        string? status = null,
+        string? actionFilter = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = await LoadIdentityAsync(userId, "audit-logs", cancellationToken);
+        var header = new PageHeaderViewModel(
+            "Enterprise Audit Logs",
+            "Monitor user activity, security events, and system operations across the enterprise.",
+            "Enterprise");
+
+        if (!identityResult.IsSuccess || identityResult.Value is null)
+        {
+            return View("AuditLogs", new EnterpriseAuditLogsViewModel
+            {
+                IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
+                Header = header,
+            });
+        }
+
+        var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var effectiveFilterUserId = filterUserId is > 0 ? filterUserId : null;
+        var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
+        var normalizedAction = string.IsNullOrWhiteSpace(actionFilter) ? null : actionFilter.Trim();
+        var normalizedPage = NormalizePage(page);
+        var normalizedPageSize = NormalizePageSize(pageSize);
+
+        var allowedSorts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "timestamp", "logId", "action", "resource", "status", "userName"
+        };
+        var effectiveSortBy = !string.IsNullOrWhiteSpace(sortBy) && allowedSorts.Contains(sortBy.Trim())
+            ? sortBy.Trim()
+            : "timestamp";
+        var effectiveSortDir = string.Equals(sortDir?.Trim(), "asc", StringComparison.OrdinalIgnoreCase)
+            ? "asc"
+            : "desc";
+
+        var fromText = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var toText = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var resetUrl = Url.Action(nameof(AuditLogs), new { userId = identityResult.Value.UserId }) ?? "#";
+
+        string? filterValidationError = null;
+        if (from.HasValue && to.HasValue && from.Value > to.Value)
+        {
+            filterValidationError = "The 'From' date cannot be later than the 'To' date.";
+        }
+
+        var usersTask = apiClient.GetUsersAsync(cancellationToken);
+        var successCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Success", Page = 1, PageSize = 1 }, cancellationToken);
+        var failedCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Failed", Page = 1, PageSize = 1 }, cancellationToken);
+        var deniedCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Denied", Page = 1, PageSize = 1 }, cancellationToken);
+        var warningCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Warning", Page = 1, PageSize = 1 }, cancellationToken);
+        var totalSummaryTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Page = 1, PageSize = 1 }, cancellationToken);
+
+        Task<ApiReadResult<PagedApiResponse<AuditLogListItemApiResponse>>>? logsTask = null;
+        if (filterValidationError is null)
+        {
+            logsTask = apiClient.GetAuditLogsPagedAsync(
+                new AuditLogPagedApiQuery
+                {
+                    Page = normalizedPage,
+                    PageSize = normalizedPageSize,
+                    Search = normalizedSearch,
+                    UserId = effectiveFilterUserId,
+                    Status = normalizedStatus,
+                    Action = normalizedAction,
+                    From = from,
+                    To = to,
+                    SortBy = effectiveSortBy,
+                    SortDir = effectiveSortDir,
+                },
+                cancellationToken);
+
+            await Task.WhenAll(usersTask, successCountTask, failedCountTask, deniedCountTask, warningCountTask, totalSummaryTask, logsTask);
+        }
+        else
+        {
+            await Task.WhenAll(usersTask, successCountTask, failedCountTask, deniedCountTask, warningCountTask, totalSummaryTask);
+        }
+
+        var usersResult = usersTask.Result;
+        var userOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All users", !effectiveFilterUserId.HasValue),
+        };
+        if (usersResult.IsSuccess && usersResult.Value is not null)
+        {
+            foreach (var u in usersResult.Value.OrderBy(u => u.FullName))
+            {
+                userOptions.Add(new SelectOptionViewModel(
+                    u.UserId.ToString(CultureInfo.InvariantCulture),
+                    $"{u.FullName} ({u.Role})",
+                    effectiveFilterUserId == u.UserId));
+            }
+        }
+
+        IReadOnlyList<SelectOptionViewModel> statusOptions =
+        [
+            new("", "All statuses", normalizedStatus is null),
+            new("Success", "Success", string.Equals(normalizedStatus, "Success", StringComparison.OrdinalIgnoreCase)),
+            new("Failed", "Failed", string.Equals(normalizedStatus, "Failed", StringComparison.OrdinalIgnoreCase)),
+            new("Denied", "Denied", string.Equals(normalizedStatus, "Denied", StringComparison.OrdinalIgnoreCase)),
+            new("Warning", "Warning", string.Equals(normalizedStatus, "Warning", StringComparison.OrdinalIgnoreCase)),
+        ];
+
+        string[] knownActions =
+        [
+            "Viewed meter telemetry",
+            "Generated monthly billing batch",
+            "Signed into MDMS portal",
+            "Updated notification preferences",
+            "Reviewed zone consumption report",
+            "Acknowledged peak load alert",
+            "Inspected consumer account",
+            "Invalid credential attempt",
+            "Cross-zone meter edit blocked",
+            "Threshold configuration warning",
+        ];
+
+        var actionOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All actions", normalizedAction is null),
+        };
+        foreach (var act in knownActions)
+        {
+            actionOptions.Add(new SelectOptionViewModel(
+                act,
+                act,
+                string.Equals(normalizedAction, act, StringComparison.OrdinalIgnoreCase)));
+        }
+        if (normalizedAction is not null && !knownActions.Any(a => string.Equals(a, normalizedAction, StringComparison.OrdinalIgnoreCase)))
+        {
+            actionOptions.Add(new SelectOptionViewModel(normalizedAction, normalizedAction, true));
+        }
+
+        var hasSummaryCounts = totalSummaryTask.Result.IsSuccess
+            && totalSummaryTask.Result.Value is not null
+            && successCountTask.Result.IsSuccess
+            && successCountTask.Result.Value is not null
+            && failedCountTask.Result.IsSuccess
+            && failedCountTask.Result.Value is not null
+            && deniedCountTask.Result.IsSuccess
+            && deniedCountTask.Result.Value is not null
+            && warningCountTask.Result.IsSuccess
+            && warningCountTask.Result.Value is not null;
+
+        IReadOnlyList<StatCardViewModel> summaryCards = [];
+        IReadOnlyList<AuditStatusSummaryViewModel> statusBreakdown = [];
+        if (hasSummaryCounts)
+        {
+            var totalAll = totalSummaryTask.Result.Value!.TotalCount;
+            var successCount = successCountTask.Result.Value!.TotalCount;
+            var failedCount = failedCountTask.Result.Value!.TotalCount;
+            var deniedCount = deniedCountTask.Result.Value!.TotalCount;
+            var warningCount = warningCountTask.Result.Value!.TotalCount;
+
+            summaryCards =
+            [
+                new("Total Activities", totalAll.ToString("N0", CultureInfo.InvariantCulture), "Recorded audit events"),
+                new("Successful", successCount.ToString("N0", CultureInfo.InvariantCulture), "Successfully completed"),
+                new("Failed", failedCount.ToString("N0", CultureInfo.InvariantCulture), "Failed operations"),
+                new("Denied", deniedCount.ToString("N0", CultureInfo.InvariantCulture), $"{warningCount.ToString("N0", CultureInfo.InvariantCulture)} warning events"),
+            ];
+
+            decimal Pct(int count) => totalAll > 0 ? Math.Round(count * 100m / totalAll, 1, MidpointRounding.AwayFromZero) : 0m;
+            statusBreakdown =
+            [
+                new("Success", successCount, Pct(successCount), "audit-tone-success"),
+                new("Failed", failedCount, Pct(failedCount), "audit-tone-danger"),
+                new("Denied", deniedCount, Pct(deniedCount), "audit-tone-info"),
+                new("Warning", warningCount, Pct(warningCount), "audit-tone-warning"),
+            ];
+        }
+
+        if (filterValidationError is not null)
+        {
+            return View("AuditLogs", new EnterpriseAuditLogsViewModel
+            {
+                Identity = identityResult.Value,
+                Header = header,
+                FilterValidationError = filterValidationError,
+                Search = normalizedSearch,
+                FilterUserId = effectiveFilterUserId,
+                Status = normalizedStatus,
+                ActionFilter = normalizedAction,
+                From = fromText,
+                To = toText,
+                SortBy = sortBy,
+                SortDir = sortDir,
+                Page = normalizedPage,
+                PageSize = normalizedPageSize,
+                ResetUrl = resetUrl,
+                HasSummaryCounts = hasSummaryCounts,
+                SummaryCards = summaryCards,
+                StatusBreakdown = statusBreakdown,
+                UserOptions = userOptions,
+                StatusOptions = statusOptions,
+                ActionOptions = actionOptions,
+                PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
+            });
+        }
+
+        var logsResult = logsTask!.Result;
+        if (!logsResult.IsSuccess || logsResult.Value is null)
+        {
+            return View("AuditLogs", new EnterpriseAuditLogsViewModel
+            {
+                Identity = identityResult.Value,
+                Header = header,
+                AuditLogsError = logsResult.ErrorMessage ?? "The backend returned no audit log data.",
+                Search = normalizedSearch,
+                FilterUserId = effectiveFilterUserId,
+                Status = normalizedStatus,
+                ActionFilter = normalizedAction,
+                From = fromText,
+                To = toText,
+                SortBy = sortBy,
+                SortDir = sortDir,
+                Page = normalizedPage,
+                PageSize = normalizedPageSize,
+                ResetUrl = resetUrl,
+                HasSummaryCounts = hasSummaryCounts,
+                SummaryCards = summaryCards,
+                StatusBreakdown = statusBreakdown,
+                UserOptions = userOptions,
+                StatusOptions = statusOptions,
+                ActionOptions = actionOptions,
+                PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
+            });
+        }
+
+        var paged = logsResult.Value;
+
+        string AuditSortUrl(string col) => Url.Action(nameof(AuditLogs), new
+        {
+            userId = identityResult.Value.UserId,
+            search = normalizedSearch,
+            filterUserId = effectiveFilterUserId,
+            status = normalizedStatus,
+            actionFilter = normalizedAction,
+            from = fromText,
+            to = toText,
+            sortBy = col,
+            sortDir = NextSortDir(effectiveSortBy, effectiveSortDir, col),
+            page = 1,
+            pageSize = normalizedPageSize,
+        }) ?? "#";
+
+        string AuditPageUrl(int targetPage) => Url.Action(nameof(AuditLogs), new
+        {
+            userId = identityResult.Value.UserId,
+            search = normalizedSearch,
+            filterUserId = effectiveFilterUserId,
+            status = normalizedStatus,
+            actionFilter = normalizedAction,
+            from = fromText,
+            to = toText,
+            sortBy = effectiveSortBy,
+            sortDir = effectiveSortDir,
+            page = targetPage,
+            pageSize = normalizedPageSize,
+        }) ?? "#";
+
+        var table = new DataTableViewModel
+        {
+            Caption = "Organization-wide audit logs",
+            Columns =
+            [
+                new("logId", "Log ID", true, AuditSortUrl("logId"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "logId")),
+                new("timestamp", "Timestamp", true, AuditSortUrl("timestamp"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "timestamp")),
+                new("userName", "User", true, AuditSortUrl("userName"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "userName")),
+                new("userRole", "Role"),
+                new("action", "Action", true, AuditSortUrl("action"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "action")),
+                new("resource", "Resource", true, AuditSortUrl("resource"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "resource")),
+                new("status", "Status", true, AuditSortUrl("status"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "status")),
+            ],
+            Rows = paged.Items.Select(log =>
+            {
+                var logIdDisplay = $"#{log.LogId.ToString(CultureInfo.InvariantCulture)}";
+                var timestampDisplay = FormatIstTimestamp(log.Timestamp);
+                var userDisplay = !string.IsNullOrWhiteSpace(log.UserName)
+                    ? log.UserName
+                    : log.UserId.HasValue
+                        ? $"User #{log.UserId.Value.ToString(CultureInfo.InvariantCulture)}"
+                        : "System";
+                var roleDisplay = string.IsNullOrWhiteSpace(log.UserRole) ? "System" : log.UserRole;
+                var resourceDisplay = string.IsNullOrWhiteSpace(log.Resource) ? "—" : log.Resource;
+                var statusDisplay = string.IsNullOrWhiteSpace(log.Status) ? "Unknown" : log.Status;
+
+                return new DataTableRowViewModel(
+                    log.LogId.ToString(CultureInfo.InvariantCulture),
+                    new Dictionary<string, DataTableCellViewModel>
+                    {
+                        ["logId"] = new(logIdDisplay),
+                        ["timestamp"] = new(timestampDisplay),
+                        ["userName"] = new(userDisplay),
+                        ["userRole"] = new(roleDisplay, roleDisplay),
+                        ["action"] = new(log.Action),
+                        ["resource"] = new(resourceDisplay),
+                        ["status"] = new(statusDisplay, statusDisplay),
+                    },
+                    [
+                        new("View details", "#", DialogTarget: "audit-log-details-modal", Icon: "eye", DataAttributes: new Dictionary<string, string>
+                        {
+                            ["log-id"] = logIdDisplay,
+                            ["log-timestamp"] = timestampDisplay,
+                            ["log-user"] = userDisplay,
+                            ["log-email"] = string.IsNullOrWhiteSpace(log.UserEmail) ? "—" : log.UserEmail,
+                            ["log-role"] = roleDisplay,
+                            ["log-action"] = log.Action,
+                            ["log-resource"] = resourceDisplay,
+                            ["log-status"] = statusDisplay,
+                        }),
+                    ]);
+            }).ToArray(),
+            EmptyTitle = "No audit logs found",
+            EmptyDescription = "No audit log entries match your current search or filter criteria.",
+            Pagination = BuildPagination(paged, AuditPageUrl),
+        };
+
+        return View("AuditLogs", new EnterpriseAuditLogsViewModel
+        {
+            Identity = identityResult.Value,
+            Header = header,
+            Search = normalizedSearch,
+            FilterUserId = effectiveFilterUserId,
+            Status = normalizedStatus,
+            ActionFilter = normalizedAction,
+            From = fromText,
+            To = toText,
+            SortBy = effectiveSortBy,
+            SortDir = effectiveSortDir,
+            Page = paged.Page,
+            PageSize = paged.PageSize,
+            TotalCount = paged.TotalCount,
+            ResetUrl = resetUrl,
+            HasSummaryCounts = hasSummaryCounts,
+            SummaryCards = summaryCards,
+            StatusBreakdown = statusBreakdown,
+            AuditLogsTable = table,
+            UserOptions = userOptions,
+            StatusOptions = statusOptions,
+            ActionOptions = actionOptions,
+            PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
+        });
+    }
 
     [HttpGet]
     public Task<IActionResult> Settings(int userId, CancellationToken cancellationToken)
-        => RenderPlaceholderAsync(
+        => BuildSettingsViewAsync(userId, null, null, null, null, cancellationToken);
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> ValidateSettingsPreview(
+        int userId,
+        EnterpriseSettingsFormInput formInput,
+        CancellationToken cancellationToken)
+    {
+        var formErrors = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!ModelState.IsValid)
+        {
+            foreach (var (key, entry) in ModelState)
+            {
+                if (entry.Errors.Count > 0)
+                {
+                    formErrors[key] = entry.Errors[0].ErrorMessage;
+                }
+            }
+
+            return BuildSettingsViewAsync(
+                userId,
+                formInput,
+                formErrors,
+                "Please fix the highlighted validation errors.",
+                null,
+                cancellationToken);
+        }
+
+        var notice = $"Validation succeeded for enterprise settings (preview only — changes are not saved to the database in Phase 1). "
+            + $"Retention: {formInput.DataRetentionPeriod} days, Auto-logout: {formInput.AutoLogoutTimer} min, Audit retention: {formInput.AuditLogRetention} days, "
+            + $"Locale: {formInput.TimeZone} / {formInput.DefaultLanguage} / {formInput.Currency}.";
+
+        return BuildSettingsViewAsync(
             userId,
-            "settings",
-            "Settings & Configuration",
-            "Enterprise retention, security policy, localization, and notification defaults (read-only preview).",
-            "GET /api/enterprisesettings",
-            cancellationToken: cancellationToken);
+            formInput,
+            formErrors,
+            null,
+            notice,
+            cancellationToken);
+    }
+
+    private async Task<IActionResult> BuildSettingsViewAsync(
+        int userId,
+        EnterpriseSettingsFormInput? postedInput,
+        IReadOnlyDictionary<string, string>? formErrors,
+        string? validationErrorSummary,
+        string? previewNotice,
+        CancellationToken cancellationToken)
+    {
+        var identityResult = await LoadIdentityAsync(userId, "settings", cancellationToken);
+        var header = new PageHeaderViewModel(
+            "Enterprise Settings",
+            "Configure organization-wide retention, policies, localisation, and notification defaults.",
+            "Enterprise");
+
+        if (!identityResult.IsSuccess || identityResult.Value is null)
+        {
+            return View("Settings", new EnterpriseSettingsViewModel
+            {
+                IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
+                Header = header,
+            });
+        }
+
+        var resetUrl = Url.Action(nameof(Settings), new { userId = identityResult.Value.UserId }) ?? "#";
+
+        EnterpriseSettingsFormInput input;
+        if (postedInput is not null)
+        {
+            input = postedInput;
+        }
+        else
+        {
+            var settingsResult = await apiClient.GetEnterpriseSettingsAsync(cancellationToken);
+            if (!settingsResult.IsSuccess || settingsResult.Value is null)
+            {
+                return View("Settings", new EnterpriseSettingsViewModel
+                {
+                    Identity = identityResult.Value,
+                    Header = header,
+                    SettingsError = settingsResult.ErrorMessage ?? "The backend returned no enterprise settings.",
+                    ResetUrl = resetUrl,
+                });
+            }
+
+            var current = settingsResult.Value.FirstOrDefault();
+            if (current is null)
+            {
+                return View("Settings", new EnterpriseSettingsViewModel
+                {
+                    Identity = identityResult.Value,
+                    Header = header,
+                    SettingsError = "No enterprise settings record was found in the backend.",
+                    ResetUrl = resetUrl,
+                });
+            }
+
+            input = new EnterpriseSettingsFormInput
+            {
+                SettingId = current.SettingId,
+                DataRetentionPeriod = current.DataRetentionPeriod,
+                AutoLogoutTimer = current.AutoLogoutTimer,
+                AuditLogRetention = current.AuditLogRetention,
+                TimeZone = current.TimeZone ?? string.Empty,
+                DefaultLanguage = current.DefaultLanguage ?? string.Empty,
+                Currency = current.Currency ?? string.Empty,
+                EmailNotifications = current.EmailNotifications ?? false,
+                SmsNotifications = current.SmsNotifications ?? false,
+            };
+        }
+
+        IReadOnlyList<StatCardViewModel> summaryCards =
+        [
+            new("Data Retention", input.DataRetentionPeriod.HasValue ? $"{input.DataRetentionPeriod.Value.ToString("N0", CultureInfo.InvariantCulture)} days" : "—", "Meter telemetry retention"),
+            new("Auto Logout", input.AutoLogoutTimer.HasValue ? $"{input.AutoLogoutTimer.Value.ToString("N0", CultureInfo.InvariantCulture)} min" : "—", "Session inactivity timeout"),
+            new("Audit Log Retention", input.AuditLogRetention.HasValue ? $"{input.AuditLogRetention.Value.ToString("N0", CultureInfo.InvariantCulture)} days" : "—", "Security & activity history"),
+        ];
+
+        var timeZones = new List<(string Value, string Label)>
+        {
+            ("Asia/Kolkata", "Asia/Kolkata (India)"),
+            ("UTC", "UTC"),
+            ("Asia/Dubai", "Asia/Dubai"),
+            ("Europe/London", "Europe/London"),
+            ("America/New_York", "America/New_York"),
+            ("Asia/Singapore", "Asia/Singapore"),
+        };
+        if (!string.IsNullOrWhiteSpace(input.TimeZone) && !timeZones.Any(t => string.Equals(t.Value, input.TimeZone, StringComparison.OrdinalIgnoreCase)))
+        {
+            timeZones.Add((input.TimeZone, input.TimeZone));
+        }
+
+        var languages = new List<(string Value, string Label)>
+        {
+            ("English", "English"),
+            ("Hindi", "Hindi"),
+            ("Kannada", "Kannada"),
+            ("Tamil", "Tamil"),
+            ("Telugu", "Telugu"),
+        };
+        if (!string.IsNullOrWhiteSpace(input.DefaultLanguage) && !languages.Any(l => string.Equals(l.Value, input.DefaultLanguage, StringComparison.OrdinalIgnoreCase)))
+        {
+            languages.Add((input.DefaultLanguage, input.DefaultLanguage));
+        }
+
+        var currencies = new List<(string Value, string Label)>
+        {
+            ("INR", "INR - Indian Rupee"),
+            ("USD", "USD - US Dollar"),
+            ("EUR", "EUR - Euro"),
+            ("GBP", "GBP - British Pound"),
+            ("AED", "AED - UAE Dirham"),
+        };
+        if (!string.IsNullOrWhiteSpace(input.Currency) && !currencies.Any(c => string.Equals(c.Value, input.Currency, StringComparison.OrdinalIgnoreCase)))
+        {
+            currencies.Add((input.Currency, input.Currency));
+        }
+
+        return View("Settings", new EnterpriseSettingsViewModel
+        {
+            Identity = identityResult.Value,
+            Header = header,
+            SummaryCards = summaryCards,
+            FormInput = input,
+            FormErrors = formErrors ?? new Dictionary<string, string>(),
+            ValidationErrorSummary = validationErrorSummary,
+            PreviewNotice = previewNotice,
+            ResetUrl = resetUrl,
+            TimeZoneOptions = timeZones.Select(t => new SelectOptionViewModel(t.Value, t.Label, string.Equals(input.TimeZone, t.Value, StringComparison.OrdinalIgnoreCase))).ToArray(),
+            LanguageOptions = languages.Select(l => new SelectOptionViewModel(l.Value, l.Label, string.Equals(input.DefaultLanguage, l.Value, StringComparison.OrdinalIgnoreCase))).ToArray(),
+            CurrencyOptions = currencies.Select(c => new SelectOptionViewModel(c.Value, c.Label, string.Equals(input.Currency, c.Value, StringComparison.OrdinalIgnoreCase))).ToArray(),
+        });
+    }
 
     private async Task<IActionResult> BuildMetersViewAsync(
         int userId,

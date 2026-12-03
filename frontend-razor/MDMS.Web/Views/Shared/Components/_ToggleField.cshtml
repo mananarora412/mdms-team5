@@ -1,5 +1,5 @@
 @model ToggleFieldViewModel
 @{ var inputId = $"field-{Model.Name}"; }
 <div class="toggle-field"><div><label for="@inputId">@Model.Label</label>@if (Model.HelpText is not null) { <small class="field-help">@Model.HelpText</small> }</div>
-    <input id="@inputId" name="@Model.Name" type="checkbox" role="switch" checked="@(Model.IsChecked ? "checked" : null)" disabled="@Model.Disabled" />
+    <input id="@inputId" name="@Model.Name" type="checkbox" value="true" role="switch" checked="@(Model.IsChecked ? "checked" : null)" disabled="@Model.Disabled" />
 </div>
