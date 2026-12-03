@@ -23,7 +23,7 @@ builder.Services.AddHttpClient<IMdmsApiClient, MdmsApiClient>((sp, client) =>
 
 var app = builder.Build();
 
-app.UseExceptionHandler("/Home/Error");
+app.UseExceptionHandler("/error");
 
 if (!app.Environment.IsDevelopment())
 {
@@ -31,6 +31,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStaticFiles();
+app.UseStatusCodePagesWithReExecute("/status/{0}");
 app.UseRouting();
 app.UseAuthorization();
 
