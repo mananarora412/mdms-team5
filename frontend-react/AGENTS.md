@@ -2,15 +2,18 @@
 
 ## Project and scope
 
-MDMS (Meter Data Management System) is a Vite + React + TypeScript application for three roles: End-user, Zone Admin and Enterprise. The application name is undecided; use MDMS throughout.
+MDMS (Meter Data Management System) is a Vite + React + TypeScript application for three roles: End-user, Zone Admin and Enterprise. Use `MDMS` throughout as the application name.
 
-Work only on Phase 1: Foundation and Navigation. Use JSON Server for read-only data (GET). Forms validate without persisting changes. Authentication is screens and validation only; retain the temporary role switcher. Implement only behavior required by the Phase 1 brief. Do not implement a backend or database integration in this phase.
+**Active phase: Phase 2 (Behaviour and Access).** Phase 2 migrates the application from the Phase 1 JSON Server prototype to the shared, JWT-secured ASP.NET Core Web API (`VITE_API_BASE_URL`), with real login, role/zone guards, server-side tables, CRUD persistence, CSV/PDF workflows, API-derived charts, Google Map, and persisted notifications. JSON Server (`db.json`) remains only on the preserved `phase1-baseline` tag and pre-migration branches; do not treat it or demo role switching as valid Phase 2 patterns.
 
 ## Required context
 
 | Reference (relative to `frontend-react/`)        | Use                                                                                                                                         |
 |-------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
-| `../docs/requirements/react/PHASE_1_REQUIREMENTS.md` | Functional requirements, routes, architecture, shared components, data rules and Git workflow.                                         |
+| `../AGENTS.md`                                  | Monorepo-wide Phase 2 architecture, security rules, ownership, and workflow.                                                                |
+| `../docs/requirements/react/PHASE_2_REQUIREMENTS.md` | Phase 2 functional requirements, authentication, CRUD, server-side tables, charts, map, and evaluation criteria.                        |
+| `../docs/requirements/react/PHASE_1_REQUIREMENTS.md` | Retained Phase 1 screen structure, navigation, and shared UI requirements.                                                              |
+| `../docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` | Authoritative task IDs (`M05`, `A01`, `A03`–`A08`, `S04`–`S09`), dependencies, and handoff gates.                                |
 | `../docs/DESIGN_SYSTEM.md`                      | Visual direction, UI conventions, component patterns, responsiveness and accessibility.                                                     |
 | `../docs/COMPONENTS.md`                         | Shared reusable component API contracts, props, types, usage patterns and DataTable integration guidelines.                                 |
 | `src/styles/globals.css`                        | Semantic design tokens, Tailwind CSS v4 theme mappings and shared utilities.                                                                |
@@ -43,11 +46,10 @@ The requirements govern scope and behavior; the design system governs visual int
 
 ## Data consistency
 
-- Use one coordinated JSON Server dataset and shared types. Follow §4 for collections, minimum data quantities and the data generation script.
-- Respect role-specific data scope: End-user sees own data, Zone Admin sees its zone, Enterprise sees all zones. This is data selection, not authorization.
-- Each meter belongs to exactly one customer and one zone; customers may own multiple meters. Keep IDs, relationships, statuses and displayed totals consistent across roles.
-- Use the installed JSON Server version's filtering, sorting and pagination options. Do not fetch all records merely to filter them in the browser.
-- Coordinate changes to shared data contracts and services; do not create independent per-role datasets.
+- In Phase 2, consume the shared authenticated `.NET` API (`VITE_API_BASE_URL`) using typed DTOs and numeric domain IDs; derive role/zone scope from the authenticated session (`AuthContext` / `me`), not client-side demo IDs.
+- Each meter belongs to exactly one customer and one zone; customers may own multiple meters. Keep IDs, relationships, statuses and displayed totals consistent with the backend.
+- Use server-side `/paged` endpoints for search, filtering, sorting and pagination, preserving URL query state (`useSearchParams`) where required. Do not fetch all records merely to filter them in the browser.
+- Coordinate changes to shared API client (`src/services/http.ts`), auth session, and data contracts with Manan (`M05`); do not maintain parallel JSON Server datasets in Phase 2 features.
 
 ## Team workflow and execution
 

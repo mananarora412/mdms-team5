@@ -1,11 +1,11 @@
-using System.Net;
-using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Middleware;
 
 public sealed class ExceptionHandlingMiddleware(
     RequestDelegate next,
-    ILogger<ExceptionHandlingMiddleware> logger)
+    ILogger<ExceptionHandlingMiddleware> logger,
+    IProblemDetailsService problemDetailsService)
 {
     public async Task InvokeAsync(HttpContext context)
     {
@@ -15,18 +15,31 @@ public sealed class ExceptionHandlingMiddleware(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Unhandled exception while processing {Method} {Path}",
-                context.Request.Method, context.Request.Path);
+            logger.LogError(ex, "Unhandled exception while processing {Method} {Path} (TraceId: {TraceId})",
+                context.Request.Method, context.Request.Path, context.TraceIdentifier);
 
-            context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
-            context.Response.ContentType = "application/json";
-
-            var payload = JsonSerializer.Serialize(new
+            if (context.Response.HasStarted)
             {
-                message = "An unexpected error occurred while processing the request."
-            });
+                throw;
+            }
 
-            await context.Response.WriteAsync(payload);
+            context.Response.Clear();
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+
+            var problemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status500InternalServerError,
+                Title = "An unexpected error occurred.",
+                Detail = "An unexpected error occurred while processing the request.",
+                Instance = context.Request.Path,
+            };
+            problemDetails.Extensions["traceId"] = context.TraceIdentifier;
+
+            await problemDetailsService.WriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = context,
+                ProblemDetails = problemDetails
+            });
         }
     }
 }
