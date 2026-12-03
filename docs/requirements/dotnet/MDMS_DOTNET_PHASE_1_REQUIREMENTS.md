@@ -74,7 +74,7 @@ Phase 1 establishes the full application shell and page structure. Screens shoul
 
 | Responsibility | Phase 1 technology |
 | --- | --- |
-| Frontend pages and routing | ASP.NET Core MVC controllers and Razor Views |
+| Frontend pages and routing | ASP.NET Core MVC controllers and Razor Views (with progressive-enhancement Fetch + Razor Partial Views for DataTable search, filter, sort, and pagination) |
 | Reusable UI | Razor Partial Views, View Components and shared helpers |
 | Frontend-to-Backend calls | HttpClient through typed API-client services |
 | Backend endpoints | ASP.NET Core Web API controllers |

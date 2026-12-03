@@ -160,4 +160,11 @@ public sealed record ErrorStateViewModel(
     string? RetryLabel = null,
     string? RetryUrl = null);
 
+public sealed record AsyncTableRegionViewModel(
+    DataTableViewModel? Table,
+    ErrorStateViewModel? Error = null,
+    string? BadgeText = null,
+    bool HasActiveFilters = false,
+    string? ResetUrl = null);
+
 public sealed record SkeletonViewModel(int Rows = 3, int Columns = 2);

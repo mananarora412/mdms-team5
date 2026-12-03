@@ -89,6 +89,7 @@
         activeRowMenu = null;
         if (restoreFocus) trigger.focus();
     };
+    window.mdmsCloseRowMenu = () => closeActiveRowMenu(false);
 
     const positionRowMenu = (trigger, popover) => {
         const rect = trigger.getBoundingClientRect();
@@ -215,131 +216,140 @@
         popover.style.left = `${left}px`;
     };
 
-    document.querySelectorAll("select.form-select").forEach((nativeSelect) => {
-        if (nativeSelect.dataset.mdmsEnhanced === "true") return;
-        nativeSelect.dataset.mdmsEnhanced = "true";
+    const enhanceSelects = (scope = document) => {
+        if (!(scope instanceof Element || scope instanceof Document)) return;
+        scope.querySelectorAll("select.form-select").forEach((nativeSelect) => {
+            if (nativeSelect.dataset.mdmsEnhanced === "true") return;
+            nativeSelect.dataset.mdmsEnhanced = "true";
 
-        const wrapper = document.createElement("div");
-        wrapper.className = "mdms-select";
-        nativeSelect.parentNode.insertBefore(wrapper, nativeSelect);
-        wrapper.appendChild(nativeSelect);
-        nativeSelect.classList.add("mdms-native-select-hidden");
-        nativeSelect.tabIndex = -1;
-        nativeSelect.setAttribute("aria-hidden", "true");
+            const wrapper = document.createElement("div");
+            wrapper.className = "mdms-select";
+            nativeSelect.parentNode.insertBefore(wrapper, nativeSelect);
+            wrapper.appendChild(nativeSelect);
+            nativeSelect.classList.add("mdms-native-select-hidden");
+            nativeSelect.tabIndex = -1;
+            nativeSelect.setAttribute("aria-hidden", "true");
 
-        const trigger = document.createElement("button");
-        trigger.type = "button";
-        trigger.className = "mdms-select-trigger";
-        if (nativeSelect.getAttribute("aria-invalid") === "true") {
-            trigger.classList.add("is-invalid");
-        }
-        trigger.disabled = nativeSelect.disabled;
-        trigger.setAttribute("role", "combobox");
-        trigger.setAttribute("aria-haspopup", "listbox");
-        trigger.setAttribute("aria-expanded", "false");
-        if (nativeSelect.id) {
-            const label = document.querySelector(`label[for="${CSS.escape(nativeSelect.id)}"]`);
-            if (label) {
-                if (!label.id) label.id = `${nativeSelect.id}-label`;
-                trigger.setAttribute("aria-labelledby", label.id);
+            const trigger = document.createElement("button");
+            trigger.type = "button";
+            trigger.className = "mdms-select-trigger";
+            if (nativeSelect.getAttribute("aria-invalid") === "true") {
+                trigger.classList.add("is-invalid");
             }
-        }
+            trigger.disabled = nativeSelect.disabled;
+            trigger.setAttribute("role", "combobox");
+            trigger.setAttribute("aria-haspopup", "listbox");
+            trigger.setAttribute("aria-expanded", "false");
+            if (nativeSelect.id) {
+                const label = document.querySelector(`label[for="${CSS.escape(nativeSelect.id)}"]`);
+                if (label) {
+                    if (!label.id) label.id = `${nativeSelect.id}-label`;
+                    trigger.setAttribute("aria-labelledby", label.id);
+                }
+            }
 
-        const valueSpan = document.createElement("span");
-        valueSpan.className = "mdms-select-value";
-        const chevronSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        chevronSvg.setAttribute("class", "mdms-select-chevron");
-        chevronSvg.setAttribute("aria-hidden", "true");
-        const useEl = document.createElementNS("http://www.w3.org/2000/svg", "use");
-        useEl.setAttribute("href", "#icon-chevron");
-        chevronSvg.appendChild(useEl);
-        trigger.append(valueSpan, chevronSvg);
+            const valueSpan = document.createElement("span");
+            valueSpan.className = "mdms-select-value";
+            const chevronSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            chevronSvg.setAttribute("class", "mdms-select-chevron");
+            chevronSvg.setAttribute("aria-hidden", "true");
+            const useEl = document.createElementNS("http://www.w3.org/2000/svg", "use");
+            useEl.setAttribute("href", "#icon-chevron");
+            chevronSvg.appendChild(useEl);
+            trigger.append(valueSpan, chevronSvg);
 
-        const popover = document.createElement("div");
-        popover.className = "mdms-select-popover";
-        popover.setAttribute("role", "listbox");
-        popover.hidden = true;
+            const popover = document.createElement("div");
+            popover.className = "mdms-select-popover";
+            popover.setAttribute("role", "listbox");
+            popover.hidden = true;
 
-        const optionButtons = [];
-        const syncFromNative = () => {
-            const selectedOpt = nativeSelect.options[nativeSelect.selectedIndex] || nativeSelect.options[0];
-            valueSpan.textContent = selectedOpt ? selectedOpt.textContent : "";
-            valueSpan.classList.toggle("is-placeholder", Boolean(selectedOpt && selectedOpt.value === ""));
-            optionButtons.forEach(({ btn, opt }) => {
-                const isSelected = opt.value === nativeSelect.value;
-                btn.setAttribute("aria-selected", String(isSelected));
-                btn.classList.toggle("is-selected", isSelected);
+            const optionButtons = [];
+            const syncFromNative = () => {
+                const selectedOpt = nativeSelect.options[nativeSelect.selectedIndex] || nativeSelect.options[0];
+                valueSpan.textContent = selectedOpt ? selectedOpt.textContent : "";
+                valueSpan.classList.toggle("is-placeholder", Boolean(selectedOpt && selectedOpt.value === ""));
+                optionButtons.forEach(({ btn, opt }) => {
+                    const isSelected = opt.value === nativeSelect.value;
+                    btn.setAttribute("aria-selected", String(isSelected));
+                    btn.classList.toggle("is-selected", isSelected);
+                });
+            };
+
+            Array.from(nativeSelect.options).forEach((opt) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "mdms-select-option";
+                btn.setAttribute("role", "option");
+                btn.disabled = opt.disabled;
+
+                const textSpan = document.createElement("span");
+                textSpan.textContent = opt.textContent;
+                const checkSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                checkSvg.setAttribute("class", "mdms-select-check");
+                checkSvg.setAttribute("aria-hidden", "true");
+                const checkUse = document.createElementNS("http://www.w3.org/2000/svg", "use");
+                checkUse.setAttribute("href", "#icon-check");
+                checkSvg.appendChild(checkUse);
+                btn.append(textSpan, checkSvg);
+
+                btn.addEventListener("click", () => {
+                    if (opt.disabled) return;
+                    const changed = nativeSelect.value !== opt.value;
+                    nativeSelect.value = opt.value;
+                    syncFromNative();
+                    closeActiveSelect(true);
+                    if (changed) {
+                        nativeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+                    }
+                });
+
+                popover.appendChild(btn);
+                optionButtons.push({ btn, opt });
             });
-        };
 
-        Array.from(nativeSelect.options).forEach((opt) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "mdms-select-option";
-            btn.setAttribute("role", "option");
-            btn.disabled = opt.disabled;
+            syncFromNative();
+            wrapper.append(trigger, popover);
 
-            const textSpan = document.createElement("span");
-            textSpan.textContent = opt.textContent;
-            const checkSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-            checkSvg.setAttribute("class", "mdms-select-check");
-            checkSvg.setAttribute("aria-hidden", "true");
-            const checkUse = document.createElementNS("http://www.w3.org/2000/svg", "use");
-            checkUse.setAttribute("href", "#icon-check");
-            checkSvg.appendChild(checkUse);
-            btn.append(textSpan, checkSvg);
+            nativeSelect.addEventListener("mdms:selectsync", syncFromNative);
+            nativeSelect.addEventListener("change", syncFromNative);
 
-            btn.addEventListener("click", () => {
-                if (opt.disabled) return;
-                const changed = nativeSelect.value !== opt.value;
-                nativeSelect.value = opt.value;
-                syncFromNative();
-                closeActiveSelect(true);
-                if (changed) {
-                    nativeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+            trigger.addEventListener("click", () => {
+                if (nativeSelect.disabled) return;
+                const isSame = activeSelect?.popover === popover;
+                closeActiveSelect(false);
+                closeActiveRowMenu(false);
+                if (!isSame) {
+                    trigger.setAttribute("aria-expanded", "true");
+                    activeSelect = { trigger, popover };
+                    positionSelectPopover(trigger, popover);
+                    const selectedBtn = optionButtons.find((item) => item.opt.value === nativeSelect.value)?.btn || optionButtons[0]?.btn;
+                    selectedBtn?.focus();
                 }
             });
 
-            popover.appendChild(btn);
-            optionButtons.push({ btn, opt });
+            popover.addEventListener("keydown", (event) => {
+                const enabled = optionButtons.filter((item) => !item.btn.disabled).map((item) => item.btn);
+                const idx = enabled.indexOf(document.activeElement);
+                if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    enabled[(idx + 1) % enabled.length]?.focus();
+                } else if (event.key === "ArrowUp") {
+                    event.preventDefault();
+                    enabled[(idx - 1 + enabled.length) % enabled.length]?.focus();
+                } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    closeActiveSelect(true);
+                }
+            });
         });
+    };
 
-        syncFromNative();
-        wrapper.append(trigger, popover);
+    window.mdmsInitUi = (scope = document) => {
+        enhanceSelects(scope);
+    };
 
-        nativeSelect.addEventListener("mdms:selectsync", syncFromNative);
-        nativeSelect.addEventListener("change", syncFromNative);
-
-        trigger.addEventListener("click", () => {
-            if (nativeSelect.disabled) return;
-            const isSame = activeSelect?.popover === popover;
-            closeActiveSelect(false);
-            closeActiveRowMenu(false);
-            if (!isSame) {
-                trigger.setAttribute("aria-expanded", "true");
-                activeSelect = { trigger, popover };
-                positionSelectPopover(trigger, popover);
-                const selectedBtn = optionButtons.find((item) => item.opt.value === nativeSelect.value)?.btn || optionButtons[0]?.btn;
-                selectedBtn?.focus();
-            }
-        });
-
-        popover.addEventListener("keydown", (event) => {
-            const enabled = optionButtons.filter((item) => !item.btn.disabled).map((item) => item.btn);
-            const idx = enabled.indexOf(document.activeElement);
-            if (event.key === "ArrowDown") {
-                event.preventDefault();
-                enabled[(idx + 1) % enabled.length]?.focus();
-            } else if (event.key === "ArrowUp") {
-                event.preventDefault();
-                enabled[(idx - 1 + enabled.length) % enabled.length]?.focus();
-            } else if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                closeActiveSelect(true);
-            }
-        });
-    });
+    window.mdmsInitUi(document);
 
     document.addEventListener("click", (event) => {
         if (!activeSelect || !(event.target instanceof Element)) return;

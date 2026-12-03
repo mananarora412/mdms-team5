@@ -84,21 +84,44 @@ else
             }
         </section>
 
-        <section class="panel" aria-labelledby="users-directory-heading">
+        @{
+            var usersShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
+            ErrorStateViewModel? usersRegionError = Model.UsersError is not null
+                ? new ErrorStateViewModel(
+                    "Users could not be loaded",
+                    Model.UsersError,
+                    "Retry",
+                    Url.Action("Users", "Enterprise", new { userId = Model.Identity.UserId, tab = Model.ActiveTab, role = Model.Role, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, year = Model.SelectedYear }))
+                : null;
+            var usersBadgeText = usersRegionError is null ? $"{Model.TotalCount} users" : null;
+            var usersRegionModel = new AsyncTableRegionViewModel(
+                usersRegionError is null ? Model.UsersTable : null,
+                usersRegionError,
+                usersBadgeText,
+                usersShowReset,
+                Model.ResetUrl);
+        }
+        <section class="panel"
+                 aria-labelledby="users-directory-heading"
+                 data-mdms-async-table
+                 data-async-table-id="enterprise-users-@Model.ActiveTab"
+                 data-async-table-url="@Url.Action("Users", "Enterprise")">
             <div class="panel-heading">
                 <div>
                     <h2 id="users-directory-heading">User Directory</h2>
                     <p class="stat-hint">Browse administrators and consumers across the organization.</p>
                 </div>
-                @if (Model.UsersError is null)
-                {
-                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.TotalCount} users"))" />
-                }
+                <div data-async-table-badge>
+                    @if (usersBadgeText is not null)
+                    {
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(usersBadgeText))" />
+                    }
+                </div>
             </div>
 
             <partial name="Components/_Tabs" model="@Model.Tabs" />
 
-            <form method="get" asp-controller="Enterprise" asp-action="Users" class="filter-toolbar mt-3" role="search">
+            <form method="get" asp-controller="Enterprise" asp-action="Users" class="filter-toolbar mt-3" role="search" data-async-table-form>
                 <input type="hidden" name="userId" value="@Model.Identity.UserId" />
                 <input type="hidden" name="tab" value="@Model.ActiveTab" />
                 <input type="hidden" name="year" value="@Model.SelectedYear" />
@@ -149,7 +172,7 @@ else
                 </div>
                 <div class="filter-field filter-field-rows">
                     <label class="filter-label" for="users-pagesize">Rows</label>
-                    <select class="form-select" id="users-pagesize" name="pageSize">
+                    <select class="form-select" id="users-pagesize" name="pageSize" data-async-table-pagesize>
                         @foreach (var option in Model.PageSizeOptions)
                         {
                             <option value="@option.Value" selected="@option.Selected">@option.Label</option>
@@ -158,26 +181,19 @@ else
                 </div>
                 <div class="filter-actions">
                     <button class="button button-primary" type="submit">Apply</button>
-                    @if (Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy))
-                    {
-                        <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
-                    }
+                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!usersShowReset)">Reset</a>
                 </div>
             </form>
 
-            @if (Model.UsersError is not null)
-            {
-                var usersError = new ErrorStateViewModel(
-                    "Users could not be loaded",
-                    Model.UsersError,
-                    "Retry",
-                    Url.Action("Users", "Enterprise", new { userId = Model.Identity.UserId, tab = Model.ActiveTab, role = Model.Role, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, year = Model.SelectedYear }));
-                <partial name="Components/_ErrorState" model="@usersError" />
-            }
-            else
-            {
-                <partial name="Components/_DataTable" model="@Model.UsersTable" />
-            }
+            <div class="async-table-region" data-async-table-region aria-busy="false">
+                <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
+                    <partial name="Components/_Loader" />
+                    <span>Refreshing users…</span>
+                </div>
+                <div class="async-table-content" data-async-table-content>
+                    <partial name="Components/_AsyncTableRegion" model="@usersRegionModel" />
+                </div>
+            </div>
         </section>
     </div>
 

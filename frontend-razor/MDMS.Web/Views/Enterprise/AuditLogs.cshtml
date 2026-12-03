@@ -137,19 +137,65 @@ else
             </section>
         }
 
-        <section class="panel" aria-labelledby="audit-logs-heading">
+        @{
+            var auditShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
+            ErrorStateViewModel? auditRegionError = null;
+            if (Model.FilterValidationError is not null)
+            {
+                auditRegionError = new ErrorStateViewModel(
+                    "Invalid filter parameters",
+                    Model.FilterValidationError,
+                    "Reset filters",
+                    Model.ResetUrl);
+            }
+            else if (Model.AuditLogsError is not null)
+            {
+                auditRegionError = new ErrorStateViewModel(
+                    "Audit logs could not be loaded",
+                    Model.AuditLogsError,
+                    "Retry",
+                    Url.Action("AuditLogs", "Enterprise", new
+                    {
+                        userId = Model.Identity.UserId,
+                        search = Model.Search,
+                        filterUserId = Model.FilterUserId,
+                        status = Model.Status,
+                        actionFilter = Model.ActionFilter,
+                        from = Model.From,
+                        to = Model.To,
+                        sortBy = Model.SortBy,
+                        sortDir = Model.SortDir,
+                        page = Model.Page,
+                        pageSize = Model.PageSize
+                    }));
+            }
+            var auditBadgeText = auditRegionError is null ? $"{Model.TotalCount} logs" : null;
+            var auditRegionModel = new AsyncTableRegionViewModel(
+                auditRegionError is null ? Model.AuditLogsTable : null,
+                auditRegionError,
+                auditBadgeText,
+                auditShowReset,
+                Model.ResetUrl);
+        }
+        <section class="panel"
+                 aria-labelledby="audit-logs-heading"
+                 data-mdms-async-table
+                 data-async-table-id="enterprise-audit-logs"
+                 data-async-table-url="@Url.Action("AuditLogs", "Enterprise")">
             <div class="panel-heading">
                 <div>
                     <h2 id="audit-logs-heading">Organization Audit Logs</h2>
                     <p class="stat-hint">Read-only organization-wide activity trail with IST timestamps.</p>
                 </div>
-                @if (Model.AuditLogsError is null && Model.FilterValidationError is null)
-                {
-                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.TotalCount} logs"))" />
-                }
+                <div data-async-table-badge>
+                    @if (auditBadgeText is not null)
+                    {
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(auditBadgeText))" />
+                    }
+                </div>
             </div>
 
-            <form method="get" asp-controller="Enterprise" asp-action="AuditLogs" class="filter-toolbar" role="search">
+            <form method="get" asp-controller="Enterprise" asp-action="AuditLogs" class="filter-toolbar" role="search" data-async-table-form>
                 <input type="hidden" name="userId" value="@Model.Identity.UserId" />
                 @if (!string.IsNullOrWhiteSpace(Model.SortBy))
                 {
@@ -200,7 +246,7 @@ else
                 </div>
                 <div class="filter-field filter-field-rows">
                     <label class="filter-label" for="audit-pagesize">Rows</label>
-                    <select class="form-select" id="audit-pagesize" name="pageSize">
+                    <select class="form-select" id="audit-pagesize" name="pageSize" data-async-table-pagesize>
                         @foreach (var option in Model.PageSizeOptions)
                         {
                             <option value="@option.Value" selected="@option.Selected">@option.Label</option>
@@ -209,48 +255,19 @@ else
                 </div>
                 <div class="filter-actions">
                     <button class="button button-primary" type="submit">Apply</button>
-                    @if (Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy))
-                    {
-                        <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
-                    }
+                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!auditShowReset)">Reset</a>
                 </div>
             </form>
 
-            @if (Model.FilterValidationError is not null)
-            {
-                var filterError = new ErrorStateViewModel(
-                    "Invalid filter parameters",
-                    Model.FilterValidationError,
-                    "Reset filters",
-                    Model.ResetUrl);
-                <partial name="Components/_ErrorState" model="@filterError" />
-            }
-            else if (Model.AuditLogsError is not null)
-            {
-                var logsError = new ErrorStateViewModel(
-                    "Audit logs could not be loaded",
-                    Model.AuditLogsError,
-                    "Retry",
-                    Url.Action("AuditLogs", "Enterprise", new
-                    {
-                        userId = Model.Identity.UserId,
-                        search = Model.Search,
-                        filterUserId = Model.FilterUserId,
-                        status = Model.Status,
-                        actionFilter = Model.ActionFilter,
-                        from = Model.From,
-                        to = Model.To,
-                        sortBy = Model.SortBy,
-                        sortDir = Model.SortDir,
-                        page = Model.Page,
-                        pageSize = Model.PageSize
-                    }));
-                <partial name="Components/_ErrorState" model="@logsError" />
-            }
-            else
-            {
-                <partial name="Components/_DataTable" model="@Model.AuditLogsTable" />
-            }
+            <div class="async-table-region" data-async-table-region aria-busy="false">
+                <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
+                    <partial name="Components/_Loader" />
+                    <span>Refreshing audit logs…</span>
+                </div>
+                <div class="async-table-content" data-async-table-content>
+                    <partial name="Components/_AsyncTableRegion" model="@auditRegionModel" />
+                </div>
+            </div>
         </section>
     </div>
 

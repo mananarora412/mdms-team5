@@ -136,5 +136,85 @@ Reference implementation: `EnterpriseController.Zones` (`Views/Enterprise/Zones.
   - Destructive or separated action: `new("Deactivate", "#", Variant: "destructive", DialogTarget: "zone-status-confirm-dialog", Icon: "power", SeparatorBefore: true, DataAttributes: ...)`
   - Available sprite icons in `_Layout.cshtml`: `eye`, `pencil`, `power`, `more-horizontal` (plus shell icons `grid`, `file`, `gauge`, `bell`, `users`, `chart`, `shield`, `settings`, `map`, `scroll`). Only one menu stays open at a time; clicking an action, clicking outside, scrolling, or pressing `Escape` closes it.
 - **Error & empty states:** Render `_ErrorState` (with a Retry link preserving parameters) when `ApiReadResult<T>.IsSuccess` is `false`; let `_DataTable` render `_EmptyState` when `Rows.Count == 0` on a successful response.
-- **Theme-aware select dropdowns:** `site.js` progressively enhances every `<select class="form-select">` into an accessible `.mdms-select` combobox/listbox popover (`position: fixed`, keyboard Arrow/Escape navigation, light/dark tokens) while keeping the underlying `<select>` synced for form submission, model binding, and `change` events. When setting `.value` programmatically in page scripts, dispatch `new CustomEvent("mdms:selectsync")` on the `<select>` element.
+- **Theme-aware select dropdowns:** `site.js` progressively enhances every `<select class="form-select">` via `window.mdmsInitUi(scope)` into an accessible `.mdms-select` combobox/listbox popover (`position: fixed`, keyboard Arrow/Escape navigation, light/dark tokens) while keeping the underlying `<select>` synced for form submission, model binding, and `change` events. When setting `.value` programmatically in page scripts, dispatch `new CustomEvent("mdms:selectsync")` on the `<select>` element.
 - **Explicit chart segment colors:** `ChartDatasetViewModel` supports optional `PointColorTokens` (e.g., `["--chart-2", "--chart-1", "--chart-3"]`) so doughnut charts can map statuses to explicit CSS tokens regardless of dataset order.
+
+## Shared asynchronous DataTable interactions
+
+All filterable, searchable, sortable, and paginated DataTables in `frontend-razor/MDMS.Web` use a single shared progressive-enhancement mechanism (`wwwroot/js/mdms-data-table.js`) backed by Razor Partial Views (`Views/Shared/Components/_AsyncTableRegion.cshtml`). This supersedes full-page GET reloads for table-scoped interactions while keeping standard MVC GET navigation as the no-JS fallback.
+
+### Architecture & request convention
+
+- **JavaScript module:** `wwwroot/js/mdms-data-table.js` (loaded globally in `Views/Shared/_Layout.cshtml`). Do not write per-page fetch scripts for tables.
+- **Partial-request header:** Requests send `X-MDMS-Table-Partial: 1` and `Accept: text/html` to the existing MVC GET action URL. Internal partial-request parameters are never added to the query string.
+- **Controller pattern:** Controllers inspect `Request.Headers["X-MDMS-Table-Partial"] == "1"`. On partial requests, controllers skip unrelated page-level API calls (such as charts, summary counts, or modal dropdown lists), call only the required `IMdmsApiClient.Get*PagedAsync` method, set `Vary: X-MDMS-Table-Partial` and `Cache-Control: no-store`, and return `PartialView("Components/_AsyncTableRegion", model)`.
+- **Filter validation & API errors:** Validation errors (e.g., invalid date range) return HTTP `400` with `Components/_AsyncTableRegion` rendering `_ErrorState`. Backend API errors return `Components/_AsyncTableRegion` rendering `_ErrorState` with a Retry link. Unexpected 5xx or network failures preserve the last rendered table and display a dismissible inline `.async-table-error-banner` with a Retry button.
+
+### Declarative HTML contract
+
+| Attribute | Placement | Purpose |
+|---|---|---|
+| `data-mdms-async-table` | Table panel `<section>` | Registers an independent async table instance. |
+| `data-async-table-id` | Table panel `<section>` | Identifier recorded in `history.pushState` metadata. |
+| `data-async-table-url` | Table panel `<section>` | Fallback endpoint URL if the form has no `action`. |
+| `data-async-table-badge` | Header badge wrapper | Updated from `data-async-badge-text` after partial swaps. |
+| `data-async-table-form` | Filter `<form method="get">` | Intercepted on `submit`; omits `page` so filters reset to page 1. |
+| `data-async-table-pagesize` | `pageSize` `<select>` | Triggers immediate async refresh on `change`. |
+| `data-async-table-reset` | Reset `<a>` link | Intercepted on `click`; hidden/shown via `data-async-has-filters`. |
+| `data-async-table-region` | Wrapper around loader + content | Receives `.is-loading` and `aria-busy="true"` during requests. |
+| `data-async-table-loading` | Subtle loader element | Shown during in-flight requests without replacing the table. |
+| `data-async-table-content` | Swappable content container | Replaced with the `Components/_AsyncTableRegion` partial HTML. |
+
+Inside `[data-async-table-content]`, `mdms-data-table.js` delegates clicks on `a.sort-link`, `.pagination a.page-link`, and `.notice-error a.text-link` (modified clicks such as Ctrl/Cmd+Click or `target="_blank"` are not intercepted).
+
+### Concurrency, history, and component lifecycle
+
+- **Concurrency:** Each table instance tracks an `AbortController` and monotonic `requestSeq` so rapid interactions cancel obsolete requests and only the latest response updates the DOM.
+- **History & URL sync:** Successful updates call `history.pushState` only when the URL changes. On `popstate`, table-only changes sync form inputs (`mdms:selectsync`) and refresh the table; changes to `pathname` or page-level parameters (`userId`, `tab`, `year`, `detailMeterId`, `detailUserId`, `returnUrl`) fall back to `window.location.reload()`.
+- **Component lifecycle:** Before swapping content, `window.mdmsCloseRowMenu?.()` closes any open row action menu. After swapping, `window.mdmsInitUi?.(content)` initializes any newly inserted `select.form-select` controls idempotently, and `mdms:tableupdated` is dispatched on the table container. Row action menus and modal triggers use delegated `document` listeners.
+
+### Table-scoped vs. page-level filters
+
+- **Table-scoped (async):** Search, table status/role/zone/severity/action/date filters, column sorting, pagination, page size, and Reset.
+- **Page-level (full-page GET):** Controls that update charts, KPIs, or page mode (e.g., `Reports` zone and reporting period selectors, `Users` analytics `year` selector, `_Tabs` navigation, and row `View` detail page links).
+
+### Minimal integration example
+
+```cshtml
+@{
+    var regionModel = new AsyncTableRegionViewModel(
+        Model.ItemsError is null ? Model.ItemsTable : null,
+        Model.ItemsError is not null ? new ErrorStateViewModel("Unable to load items", Model.ItemsError, "Retry", retryUrl) : null,
+        BadgeText: Model.ItemsError is null ? $"{Model.TotalCount} items" : null,
+        HasActiveFilters: showReset,
+        ResetUrl: Model.ResetUrl);
+}
+<section class="panel" data-mdms-async-table data-async-table-id="my-items" data-async-table-url="@Url.Action("Items")">
+    <div class="panel-heading">
+        <div><h2>Items</h2></div>
+        <div data-async-table-badge>
+            @if (regionModel.BadgeText is not null)
+            {
+                <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(regionModel.BadgeText))" />
+            }
+        </div>
+    </div>
+    <form method="get" asp-action="Items" class="filter-toolbar" data-async-table-form>
+        <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+        <input type="hidden" name="sortBy" value="@Model.SortBy" />
+        <input type="hidden" name="sortDir" value="@Model.SortDir" />
+        <input class="form-control" name="search" value="@Model.Search" />
+        <select class="form-select" name="pageSize" data-async-table-pagesize>...</select>
+        <button class="button button-primary" type="submit">Apply</button>
+        <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!showReset)">Reset</a>
+    </form>
+    <div class="async-table-region" data-async-table-region aria-busy="false">
+        <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
+            <partial name="Components/_Loader" /><span>Refreshing…</span>
+        </div>
+        <div class="async-table-content" data-async-table-content>
+            <partial name="Components/_AsyncTableRegion" model="@regionModel" />
+        </div>
+    </div>
+</section>
+```
