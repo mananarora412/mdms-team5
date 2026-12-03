@@ -1,0 +1,19 @@
+@model string?
+<div class="auth-header">
+    <div class="auth-brand">
+        <svg class="auth-brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+            <rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)" />
+            <g fill="var(--background)">
+                <rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92" />
+                <rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92" />
+                <rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38" />
+            </g>
+            <rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)" />
+        </svg>
+        <span class="auth-brand-name">MDMS</span>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model))
+    {
+        <span class="eyebrow">@Model</span>
+    }
+</div>
