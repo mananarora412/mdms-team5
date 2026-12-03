@@ -1,3 +1,16 @@
 @model ModalViewModel
-<dialog class="mdms-dialog" id="@Model.Id" aria-labelledby="@Model.Id-title"><form method="dialog"><div class="panel-heading"><h2 id="@Model.Id-title">@Model.Title</h2><button class="icon-button" value="cancel" aria-label="Close dialog">×</button></div>
-    <p>@Model.Body</p><div class="action-row"><button class="button button-secondary" value="cancel">@Model.CancelLabel</button><button class="button button-@Model.ConfirmVariant" value="confirm">@Model.ConfirmLabel</button></div></form></dialog>
+<dialog class="mdms-dialog" id="@Model.Id" aria-labelledby="@Model.Id-title">
+    <form class="mdms-dialog-form" method="dialog">
+        <div class="mdms-dialog-header">
+            <h2 id="@Model.Id-title">@Model.Title</h2>
+            <button class="icon-button" value="cancel" aria-label="Close dialog">×</button>
+        </div>
+        <div class="mdms-dialog-body">
+            <p class="mb-0">@Model.Body</p>
+        </div>
+        <div class="mdms-dialog-footer">
+            <button class="button button-secondary" value="cancel">@Model.CancelLabel</button>
+            <button class="button button-@Model.ConfirmVariant" value="confirm">@Model.ConfirmLabel</button>
+        </div>
+    </form>
+</dialog>

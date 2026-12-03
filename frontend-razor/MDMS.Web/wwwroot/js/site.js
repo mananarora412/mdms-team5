@@ -78,6 +78,65 @@
         if (dialog instanceof HTMLDialogElement) dialog.showModal();
     });
 
+    let activeRowMenu = null;
+    const closeActiveRowMenu = (restoreFocus = false) => {
+        if (!activeRowMenu) return;
+        const { trigger, popover } = activeRowMenu;
+        popover.hidden = true;
+        popover.style.top = "";
+        popover.style.left = "";
+        trigger.setAttribute("aria-expanded", "false");
+        activeRowMenu = null;
+        if (restoreFocus) trigger.focus();
+    };
+
+    const positionRowMenu = (trigger, popover) => {
+        const rect = trigger.getBoundingClientRect();
+        popover.hidden = false;
+        const menuWidth = popover.offsetWidth || 168;
+        const menuHeight = popover.offsetHeight || 120;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const openAbove = spaceBelow < menuHeight + 12 && rect.top > menuHeight + 12;
+        const top = openAbove ? Math.max(8, rect.top - menuHeight - 6) : Math.min(window.innerHeight - menuHeight - 8, rect.bottom + 6);
+        const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
+        popover.style.top = `${top}px`;
+        popover.style.left = `${left}px`;
+    };
+
+    document.addEventListener("click", (event) => {
+        if (!(event.target instanceof Element)) return;
+        const trigger = event.target.closest("[data-row-menu-trigger]");
+        if (trigger) {
+            const container = trigger.closest("[data-row-menu]");
+            const popover = container?.querySelector("[data-row-menu-popover]");
+            if (!popover) return;
+            const isSame = activeRowMenu?.popover === popover;
+            closeActiveRowMenu(false);
+            if (!isSame) {
+                trigger.setAttribute("aria-expanded", "true");
+                activeRowMenu = { trigger, popover };
+                positionRowMenu(trigger, popover);
+            }
+            return;
+        }
+        if (activeRowMenu) {
+            if (event.target.closest("[data-row-menu-popover] [role='menuitem']")) {
+                closeActiveRowMenu(false);
+            } else if (!activeRowMenu.popover.contains(event.target)) {
+                closeActiveRowMenu(false);
+            }
+        }
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && activeRowMenu) {
+            closeActiveRowMenu(true);
+        }
+    });
+
+    window.addEventListener("resize", () => closeActiveRowMenu(false));
+    document.addEventListener("scroll", () => closeActiveRowMenu(false), true);
+
     document.querySelectorAll("[data-language-option]").forEach((option) => {
         option.addEventListener("click", () => {
             const selectedCode = option.dataset.languageOption;

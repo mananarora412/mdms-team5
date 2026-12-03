@@ -118,3 +118,21 @@ var billResult = await apiClient.GetBillDetailsAsync(
     userId: 2,
     cancellationToken: cancellationToken);
 ```
+
+## Backend-driven `DataTable` pattern
+
+Reference implementation: `EnterpriseController.Zones` (`Views/Enterprise/Zones.cshtml`) and `EnterpriseController.ZoneDetails` (`Views/Enterprise/ZoneDetails.cshtml`).
+
+- **Query parameter handling:** Bind `userId`, `search`, filter parameters (`status`, `role`), `sortBy`, `sortDir`, `page` (normalized `>= 1`), and `pageSize` (allowlisted `10`, `25`, `50`) from GET query strings.
+- **API query mapping:** Map normalized MVC parameters directly into `*PagedApiQuery` (`ZonePagedApiQuery`, `MeterPagedApiQuery`, `UserPagedApiQuery`) and call `IMdmsApiClient.Get*PagedAsync(...)`. Never fetch unpaged lists to filter or sort in memory.
+- **Pagination metadata mapping:** Build `PaginationViewModel` from `PagedApiResponse<T>` (`Page`, `PageSize`, `TotalCount`, `TotalPages`, `HasPrevious`, `HasNext`) with `Url.Action(...)` links that preserve `userId`, active filters, `sortBy`, `sortDir`, and `pageSize`.
+- **Filter and sort state preservation:**
+  - Filter `<form method="get">` includes hidden inputs for `userId`, `sortBy`, `sortDir` (and `tab`, `returnUrl` on tabbed pages), omitting `page` so filter/page-size changes reset to `page=1`.
+  - Column `SortUrl` links set `page=1` and toggle `sortDir` (`asc` ↔ `desc`) when clicking the active column.
+  - Row `View` links pass `returnUrl` (validated with `Url.IsLocalUrl`) so `Back to Zone Management` restores the originating list state.
+- **Row action URLs & reusable three-dot menu:** `_DataTable` renders row actions inside a compact, right-aligned three-dot overflow menu (`.row-action-menu`) positioned with `position: fixed` in `site.js` so menus never clip inside `.table-wrap` and flip upward near the bottom of the viewport. Configure items via `DataTableActionViewModel`:
+  - Navigation link: `new("View", viewUrl, Icon: "eye")`
+  - Modal / confirmation trigger: `new("Edit", "#", DialogTarget: "zone-form-modal", Icon: "pencil", DataAttributes: ...)`
+  - Destructive or separated action: `new("Deactivate", "#", Variant: "destructive", DialogTarget: "zone-status-confirm-dialog", Icon: "power", SeparatorBefore: true, DataAttributes: ...)`
+  - Available sprite icons in `_Layout.cshtml`: `eye`, `pencil`, `power`, `more-horizontal` (plus shell icons `grid`, `file`, `gauge`, `bell`, `users`, `chart`, `shield`, `settings`, `map`, `scroll`). Only one menu stays open at a time; clicking an action, clicking outside, scrolling, or pressing `Escape` closes it.
+- **Error & empty states:** Render `_ErrorState` (with a Retry link preserving parameters) when `ApiReadResult<T>.IsSuccess` is `false`; let `_DataTable` render `_EmptyState` when `Rows.Count == 0` on a successful response.

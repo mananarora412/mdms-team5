@@ -5,7 +5,8 @@ public sealed record PageHeaderViewModel(
     string? Subtitle = null,
     string? Eyebrow = null,
     string? ActionLabel = null,
-    string? ActionUrl = null);
+    string? ActionUrl = null,
+    string? ActionDialogTarget = null);
 
 public sealed record StatCardViewModel(
     string Label,
@@ -34,7 +35,14 @@ public sealed record DataTableColumnViewModel(
 
 public sealed record DataTableCellViewModel(string Text, string? Status = null);
 
-public sealed record DataTableActionViewModel(string Label, string Url, string? Variant = null);
+public sealed record DataTableActionViewModel(
+    string Label,
+    string Url,
+    string? Variant = null,
+    string? DialogTarget = null,
+    IReadOnlyDictionary<string, string>? DataAttributes = null,
+    string? Icon = null,
+    bool SeparatorBefore = false);
 
 public sealed record DataTableRowViewModel(
     string Key,
@@ -51,6 +59,7 @@ public sealed class DataTableViewModel
     public string? SearchAction { get; init; }
     public string? SearchValue { get; init; }
     public string SearchPlaceholder { get; init; } = "Search records";
+    public IReadOnlyDictionary<string, string>? HiddenInputs { get; init; }
     public string EmptyTitle { get; init; } = "No records found";
     public string EmptyDescription { get; init; } = "There are no records to display.";
     public PaginationViewModel? Pagination { get; init; }
