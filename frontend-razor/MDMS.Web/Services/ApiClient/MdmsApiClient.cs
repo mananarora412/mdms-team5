@@ -186,6 +186,33 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             cancellationToken);
     }
 
+    public Task<ApiReadResult<PagedApiResponse<NotificationListItemApiResponse>>> GetNotificationsPagedAsync(
+        int? userId = null,
+        bool? isRead = null,
+        string? type = null,
+        int page = 1,
+        int pageSize = 10,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>
+        {
+            $"page={Math.Max(1, page)}",
+            $"pageSize={Math.Clamp(pageSize, 1, 100)}",
+        };
+
+        if (userId is > 0) queryParts.Add($"userId={userId.Value}");
+        if (isRead.HasValue) queryParts.Add($"isRead={isRead.Value.ToString().ToLowerInvariant()}");
+        if (!string.IsNullOrWhiteSpace(type)) queryParts.Add($"type={Uri.EscapeDataString(type.Trim())}");
+        if (!string.IsNullOrWhiteSpace(sortBy)) queryParts.Add($"sortBy={Uri.EscapeDataString(sortBy.Trim())}");
+        if (!string.IsNullOrWhiteSpace(sortDir)) queryParts.Add($"sortDir={Uri.EscapeDataString(sortDir.Trim())}");
+
+        return GetAsync<PagedApiResponse<NotificationListItemApiResponse>>(
+            $"api/notifications/paged?{string.Join("&", queryParts)}",
+            cancellationToken);
+    }
+
     private async Task<ApiReadResult<T>> GetAsync<T>(
         string relativeUri,
         CancellationToken cancellationToken)

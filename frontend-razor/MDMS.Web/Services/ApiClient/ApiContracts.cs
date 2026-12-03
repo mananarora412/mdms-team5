@@ -164,3 +164,13 @@ public sealed record MeterReadingListItemApiResponse(
     decimal? Consumption,
     string? Source,
     string? Notes);
+
+public sealed record NotificationListItemApiResponse(
+    int NotificationId,
+    int UserId,
+    string UserName,
+    string Title,
+    string? Message,
+    string? Type,
+    bool IsRead,
+    DateTime? CreatedAt);

@@ -65,4 +65,14 @@ public interface IMdmsApiClient
         string? sortBy = null,
         string? sortDir = null,
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<NotificationListItemApiResponse>>> GetNotificationsPagedAsync(
+        int? userId = null,
+        bool? isRead = null,
+        string? type = null,
+        int page = 1,
+        int pageSize = 10,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default);
 }

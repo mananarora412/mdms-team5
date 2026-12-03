@@ -217,7 +217,7 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
                 "alerts",
                 "Manage Notifications",
                 "View billing, usage, and maintenance alerts",
-                Url.Action("RolePreview", "Home", new { userId = dashboard.UserId, page = "alerts" }) ?? "/Home/Index"),
+                Url.Action("Alerts", "EndUserAlerts", new { userId = dashboard.UserId }) ?? "/user/alerts"),
         };
 
         var meters = dashboard.Meters
