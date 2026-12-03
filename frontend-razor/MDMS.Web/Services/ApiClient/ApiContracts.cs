@@ -174,3 +174,12 @@ public sealed record NotificationListItemApiResponse(
     string? Type,
     bool IsRead,
     DateTime? CreatedAt);
+
+public sealed record UserNotificationPreferenceApiResponse(
+    int PreferenceId,
+    int UserId,
+    string FullName,
+    string Email,
+    bool EmailNotifications,
+    bool SmsNotifications,
+    DateTime? UpdatedAt);

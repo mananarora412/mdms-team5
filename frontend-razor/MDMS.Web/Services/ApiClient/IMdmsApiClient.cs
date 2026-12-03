@@ -75,4 +75,8 @@ public interface IMdmsApiClient
         string? sortBy = null,
         string? sortDir = null,
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<UserNotificationPreferenceApiResponse>> GetUserNotificationPreferencesAsync(
+        int userId,
+        CancellationToken cancellationToken = default);
 }

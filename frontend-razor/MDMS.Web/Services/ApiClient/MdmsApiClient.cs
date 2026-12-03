@@ -213,6 +213,13 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             cancellationToken);
     }
 
+    public Task<ApiReadResult<UserNotificationPreferenceApiResponse>> GetUserNotificationPreferencesAsync(
+        int userId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<UserNotificationPreferenceApiResponse>(
+            $"api/users/{userId}/notification-preferences",
+            cancellationToken);
+
     private async Task<ApiReadResult<T>> GetAsync<T>(
         string relativeUri,
         CancellationToken cancellationToken)
