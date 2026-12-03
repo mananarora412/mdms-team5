@@ -214,6 +214,164 @@ public sealed class EndUserBillsController(IMdmsApiClient apiClient) : Controlle
         });
     }
 
+    [HttpGet("/user/bills/{billId:int}")]
+    public async Task<IActionResult> BillDetails(
+        int billId,
+        int? userId,
+        CancellationToken cancellationToken = default)
+    {
+        ViewData["Title"] = "Bill Details";
+
+        if (userId is <= 0)
+        {
+            return View(new EndUserBillDetailsViewModel
+            {
+                BillId = billId,
+                ErrorMessage = "Choose a valid consumer identity to view bill details.",
+                BackToBillsUrl = Url.Action("Index", "Home") ?? "/",
+            });
+        }
+
+        UserApiResponse? demoUser;
+        ApiReadResult<BillDetailApiResponse> billResult;
+
+        if (userId is > 0)
+        {
+            var userTask = apiClient.GetUserAsync(userId.Value, cancellationToken);
+            var billTask = billId > 0
+                ? apiClient.GetBillDetailsAsync(billId, userId.Value, cancellationToken)
+                : Task.FromResult(ApiReadResult<BillDetailApiResponse>.Failure("The requested demo record was not found."));
+
+            await Task.WhenAll(userTask, billTask);
+            var userResult = await userTask;
+            demoUser = userResult.Value;
+            billResult = await billTask;
+
+            if (!userResult.IsSuccess && demoUser is null)
+            {
+                return View(new EndUserBillDetailsViewModel
+                {
+                    BillId = billId,
+                    ErrorMessage = billResult.ErrorMessage ?? userResult.ErrorMessage ?? "The requested consumer identity was not found.",
+                    BackToBillsUrl = Url.Action("Index", "Home") ?? "/",
+                });
+            }
+        }
+        else
+        {
+            var usersResult = await apiClient.GetUsersAsync(cancellationToken);
+            if (!usersResult.IsSuccess)
+            {
+                return View(new EndUserBillDetailsViewModel
+                {
+                    BillId = billId,
+                    ErrorMessage = usersResult.ErrorMessage ?? "Demo consumer identities could not be loaded.",
+                    BackToBillsUrl = Url.Action("Index", "Home") ?? "/",
+                });
+            }
+
+            demoUser = (usersResult.Value ?? [])
+                .Where(u => string.Equals(u.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(u => string.Equals(u.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                .ThenBy(u => u.UserId)
+                .FirstOrDefault();
+
+            if (demoUser is null)
+            {
+                return View(new EndUserBillDetailsViewModel
+                {
+                    BillId = billId,
+                    ErrorMessage = "No consumer identities are available to preview.",
+                    BackToBillsUrl = Url.Action("Index", "Home") ?? "/",
+                });
+            }
+
+            billResult = billId > 0
+                ? await apiClient.GetBillDetailsAsync(billId, demoUser.UserId, cancellationToken)
+                : ApiReadResult<BillDetailApiResponse>.Failure("The requested demo record was not found.");
+        }
+
+        if (demoUser is null)
+        {
+            return View(new EndUserBillDetailsViewModel
+            {
+                BillId = billId,
+                ErrorMessage = "The requested consumer identity was not found.",
+                BackToBillsUrl = Url.Action("Index", "Home") ?? "/",
+            });
+        }
+
+        var navigation = RoleNavigationCatalog.Create(demoUser, "bills");
+        ViewData["DemoUserId"] = demoUser.UserId;
+        ViewData["RoleNavigation"] = navigation;
+
+        var backUrl = Url.Action("Bills", "EndUserBills", new { userId = demoUser.UserId }) ?? "/user/bills";
+
+        if (!string.Equals(demoUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
+        {
+            return View(new EndUserBillDetailsViewModel
+            {
+                UserId = demoUser.UserId,
+                BillId = billId,
+                BackToBillsUrl = backUrl,
+                ErrorMessage = "Bill details are available only for Consumer demo identities.",
+                Navigation = navigation,
+            });
+        }
+
+        if (!billResult.IsSuccess || billResult.Value is null)
+        {
+            var notFound = billId <= 0 ||
+                (billResult.ErrorMessage?.Contains("not found", StringComparison.OrdinalIgnoreCase) ?? false);
+
+            return View(new EndUserBillDetailsViewModel
+            {
+                UserId = demoUser.UserId,
+                BillId = billId,
+                BackToBillsUrl = backUrl,
+                IsNotFound = notFound,
+                ErrorMessage = notFound ? null : (billResult.ErrorMessage ?? "Bill details could not be loaded."),
+                Navigation = navigation,
+            });
+        }
+
+        var detail = billResult.Value;
+        var currencyPrefix = string.Equals(detail.Currency, "INR", StringComparison.OrdinalIgnoreCase)
+            ? "₹"
+            : $"{detail.Currency} ";
+
+        var dailyCostSubtotal = detail.BillDays.Sum(d => d.Cost);
+        var billDays = detail.BillDays
+            .Select(day => new EndUserBillDayRowViewModel(
+                BillDayId: day.BillDayId,
+                ReadingDateLabel: day.ReadingDate.ToString("dd MMM yyyy", IndianCulture),
+                MeterReadingLabel: $"{day.MeterReading.ToString("N2", IndianCulture)} kWh",
+                ConsumptionLabel: $"{day.Consumption.ToString("N2", IndianCulture)} kWh",
+                CostLabel: $"{currencyPrefix}{day.Cost.ToString("N2", IndianCulture)}"))
+            .ToArray();
+
+        return View(new EndUserBillDetailsViewModel
+        {
+            UserId = demoUser.UserId,
+            BillId = detail.BillId,
+            CustomerName = detail.CustomerName,
+            CustomerEmail = detail.CustomerEmail,
+            CustomerPhone = detail.CustomerPhone,
+            ZoneName = detail.ZoneName,
+            BillingMonthLabel = detail.BillingMonth.ToString("MMMM yyyy", IndianCulture),
+            TotalAmountLabel = $"{currencyPrefix}{detail.TotalAmount.ToString("N2", IndianCulture)}",
+            DailyCostSubtotalLabel = $"{currencyPrefix}{dailyCostSubtotal.ToString("N2", IndianCulture)}",
+            TotalConsumptionLabel = $"{detail.TotalConsumptionKwh.ToString("N2", IndianCulture)} kWh",
+            DueDateLabel = detail.DueDate.ToString("dd MMM yyyy", IndianCulture),
+            PaidOnLabel = detail.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", IndianCulture) : null,
+            Status = new StatusBadgeViewModel(detail.Status),
+            MeterNumbers = detail.MeterNumbers,
+            BillDays = billDays,
+            BackToBillsUrl = backUrl,
+            Navigation = navigation,
+        });
+    }
+
     private IReadOnlyList<EndUserBillColumnViewModel> BuildColumns(
         int userId,
         string status,

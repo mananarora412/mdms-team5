@@ -88,6 +88,17 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         return GetAsync<PagedApiResponse<BillListItemApiResponse>>(relativeUri, cancellationToken);
     }
 
+    public Task<ApiReadResult<BillDetailApiResponse>> GetBillDetailsAsync(
+        int billId,
+        int? userId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var relativeUri = userId is > 0
+            ? $"api/bills/{billId}/details?userId={userId.Value}"
+            : $"api/bills/{billId}/details";
+        return GetAsync<BillDetailApiResponse>(relativeUri, cancellationToken);
+    }
+
     private async Task<ApiReadResult<T>> GetAsync<T>(
         string relativeUri,
         CancellationToken cancellationToken)

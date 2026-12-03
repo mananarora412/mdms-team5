@@ -376,3 +376,316 @@
     font-weight: 600;
 }
 
+.bills-panel .pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.bills-panel .page-link {
+    display: inline-flex;
+    min-width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--primary);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 150ms, border-color 150ms, color 150ms;
+}
+
+.bills-panel a.page-link:hover {
+    border-color: var(--border);
+    background: var(--surface-hover);
+    color: var(--primary);
+}
+
+.bills-panel .page-link.is-current {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--foreground);
+    font-weight: 600;
+    cursor: default;
+}
+
+.bills-panel .page-link.is-disabled {
+    background: transparent;
+    color: var(--subtle-foreground);
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.bills-panel .page-summary {
+    margin-inline: 6px;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* End-user Bill Details & Print */
+.bill-details-stack {
+    display: grid;
+    gap: 16px;
+}
+
+.bill-details-stack .page-heading {
+    margin-bottom: 0;
+}
+
+.bill-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.bill-toolbar-btn {
+    gap: 6px;
+}
+
+.bill-toolbar-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.bill-btn-icon {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.bill-back-link {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted-foreground);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color 150ms;
+}
+
+.bill-back-link:hover {
+    color: var(--foreground);
+}
+
+.bill-summary-panel {
+    display: grid;
+    gap: 16px;
+    padding: 20px;
+}
+
+.bill-summary-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+}
+
+.bill-summary-item .eyebrow {
+    margin-bottom: 6px;
+}
+
+.bill-summary-value {
+    margin: 0;
+    color: var(--foreground);
+    font-size: 14.5px;
+    font-weight: 550;
+}
+
+.bill-summary-value.is-emphasis {
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+}
+
+.bill-status-wrap {
+    padding-top: 2px;
+}
+
+.bill-meta-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px 20px;
+    margin: 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.bill-meta-strip dt {
+    color: var(--muted-foreground);
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.bill-meta-strip dd {
+    margin: 2px 0 0;
+    color: var(--foreground);
+    font-size: 13px;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+}
+
+.bill-breakdown-panel {
+    padding: 20px;
+}
+
+.bill-days-table th.is-right,
+.bill-days-table td.is-right {
+    text-align: right;
+}
+
+.bill-days-table tfoot th,
+.bill-days-table tfoot td {
+    padding: 11px 16px;
+    border-top: 1px solid var(--border);
+    border-bottom: 0;
+    background: var(--surface);
+    font-size: 13px;
+}
+
+.bill-days-subtotal-row th,
+.bill-days-subtotal-row td {
+    color: var(--muted-foreground);
+    font-weight: 500;
+}
+
+.bill-days-total-row th,
+.bill-days-total-row td {
+    color: var(--foreground);
+    font-weight: 650;
+}
+
+.bill-print-header {
+    display: none;
+}
+
+.bill-print-brand {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #555;
+}
+
+.bill-print-title {
+    margin: 4px 0 0;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+}
+
+.bill-print-meta {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: #444;
+}
+
+.bill-print-account {
+    text-align: right;
+    font-size: 12px;
+    color: #333;
+}
+
+.bill-print-account p {
+    margin: 2px 0;
+}
+
+@media (min-width: 640px) {
+    .bill-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1024px) {
+    .bill-summary-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media print {
+    .print-hidden {
+        display: none !important;
+    }
+
+    .bill-print-header {
+        display: flex !important;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid #d4d4d4;
+    }
+
+    .app-content {
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+
+    .bill-details-stack {
+        gap: 14px;
+    }
+
+    .panel {
+        box-shadow: none !important;
+        border-color: #d4d4d4 !important;
+    }
+
+    .bill-summary-panel {
+        padding: 14px !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .bill-summary-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+
+    .bill-breakdown-panel {
+        padding: 14px !important;
+        break-inside: auto;
+        page-break-inside: auto;
+    }
+
+    .bill-breakdown-panel .table-wrap {
+        overflow: visible !important;
+        border-color: #d4d4d4 !important;
+    }
+
+    .bill-days-table thead {
+        display: table-header-group;
+    }
+
+    .bill-days-table tfoot {
+        display: table-row-group;
+    }
+
+    .bill-days-table tr {
+        height: auto !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .bill-days-table th,
+    .bill-days-table td {
+        padding: 6px 10px !important;
+        font-size: 12px !important;
+    }
+}
+

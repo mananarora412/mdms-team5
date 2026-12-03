@@ -16,4 +16,10 @@
             }
         });
     });
+
+    document.querySelectorAll("[data-print-bill]").forEach((button) => {
+        button.addEventListener("click", () => {
+            window.print();
+        });
+    });
 })();

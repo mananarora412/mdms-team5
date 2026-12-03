@@ -110,3 +110,30 @@ public sealed record BillListItemApiResponse(
     DateTime? CreatedAt,
     decimal TotalConsumptionKwh,
     int BillDayCount);
+
+public sealed record BillDayApiResponse(
+    int BillDayId,
+    int BillId,
+    DateOnly ReadingDate,
+    decimal MeterReading,
+    decimal Consumption,
+    decimal Cost);
+
+public sealed record BillDetailApiResponse(
+    int BillId,
+    int UserId,
+    string CustomerName,
+    string CustomerEmail,
+    string? CustomerPhone,
+    int? ZoneId,
+    string? ZoneName,
+    DateOnly BillingMonth,
+    decimal TotalAmount,
+    DateOnly DueDate,
+    string Status,
+    DateOnly? PaidOn,
+    DateTime? CreatedAt,
+    decimal TotalConsumptionKwh,
+    string Currency,
+    IReadOnlyList<string> MeterNumbers,
+    IReadOnlyList<BillDayApiResponse> BillDays);

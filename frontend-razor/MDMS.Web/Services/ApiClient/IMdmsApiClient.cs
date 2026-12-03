@@ -29,4 +29,9 @@ public interface IMdmsApiClient
         string? sortBy = null,
         string? sortDir = null,
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<BillDetailApiResponse>> GetBillDetailsAsync(
+        int billId,
+        int? userId = null,
+        CancellationToken cancellationToken = default);
 }
