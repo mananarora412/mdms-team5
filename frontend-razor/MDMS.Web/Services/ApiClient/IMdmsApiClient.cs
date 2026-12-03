@@ -20,4 +20,13 @@ public interface IMdmsApiClient
         int userId,
         string timeRange,
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<BillListItemApiResponse>>> GetBillsPagedAsync(
+        int? userId = null,
+        int page = 1,
+        int pageSize = 10,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default);
 }

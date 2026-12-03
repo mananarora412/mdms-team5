@@ -51,10 +51,17 @@ public sealed class HomeController(IMdmsApiClient apiClient) : Controller
 
         if (result.IsSuccess &&
             result.Value is not null &&
-            string.Equals(result.Value.Role, "Consumer", StringComparison.OrdinalIgnoreCase) &&
-            (string.IsNullOrWhiteSpace(page) || string.Equals(page, "dashboard", StringComparison.OrdinalIgnoreCase)))
+            string.Equals(result.Value.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
         {
-            return RedirectToAction("Dashboard", "EndUserDashboard", new { userId = result.Value.UserId });
+            if (string.IsNullOrWhiteSpace(page) || string.Equals(page, "dashboard", StringComparison.OrdinalIgnoreCase))
+            {
+                return RedirectToAction("Dashboard", "EndUserDashboard", new { userId = result.Value.UserId });
+            }
+
+            if (string.Equals(page, "bills", StringComparison.OrdinalIgnoreCase))
+            {
+                return RedirectToAction("Bills", "EndUserBills", new { userId = result.Value.UserId });
+            }
         }
 
         var navigation = RoleNavigationCatalog.Create(result.Value, page ?? "dashboard");

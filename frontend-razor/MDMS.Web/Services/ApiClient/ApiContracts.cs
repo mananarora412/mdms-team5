@@ -86,3 +86,27 @@ public sealed record ChartPointApiResponse(
     decimal CurrentKwh,
     decimal PreviousKwh,
     bool HasData);
+
+public sealed record PagedApiResponse<T>(
+    IReadOnlyList<T> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPages,
+    bool HasPrevious,
+    bool HasNext);
+
+public sealed record BillListItemApiResponse(
+    int BillId,
+    int UserId,
+    string CustomerName,
+    int? ZoneId,
+    string? ZoneName,
+    DateOnly BillingMonth,
+    decimal TotalAmount,
+    DateOnly DueDate,
+    string Status,
+    DateOnly? PaidOn,
+    DateTime? CreatedAt,
+    decimal TotalConsumptionKwh,
+    int BillDayCount);

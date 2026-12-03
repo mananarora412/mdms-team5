@@ -174,7 +174,7 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
                 Hint: dashboard.CurrentBillDueDate is DateOnly dueDate
                     ? $"Due {dueDate.ToString("dd MMM yyyy", IndianCulture)} · {dashboard.CurrentBillStatus ?? "Pending"}"
                     : "No bill generated yet",
-                Url: Url.Action("RolePreview", "Home", new { userId = dashboard.UserId, page = "bills" })),
+                Url: Url.Action("Bills", "EndUserBills", new { userId = dashboard.UserId })),
             new(
                 Label: "Outstanding Balance",
                 Value: FormatCurrency(dashboard.OutstandingBalance, dashboard.Currency),
@@ -184,7 +184,7 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
                     1 => "1 unpaid bill",
                     _ => $"{dashboard.UnpaidBillCount} unpaid bills",
                 },
-                Url: Url.Action("RolePreview", "Home", new { userId = dashboard.UserId, page = "bills" })),
+                Url: Url.Action("Bills", "EndUserBills", new { userId = dashboard.UserId })),
             new(
                 Label: "Last Payment",
                 Value: dashboard.LastPaymentAmount is decimal paidAmount
@@ -193,7 +193,7 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
                 Hint: dashboard.LastPaidOn is DateOnly paidOn
                     ? $"Paid on {paidOn.ToString("dd MMM yyyy", IndianCulture)}"
                     : "No payments recorded",
-                Url: Url.Action("RolePreview", "Home", new { userId = dashboard.UserId, page = "bills" })),
+                Url: Url.Action("Bills", "EndUserBills", new { userId = dashboard.UserId })),
         };
 
         var quickActions = new List<EndUserQuickActionViewModel>
@@ -202,12 +202,12 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
                 "pay-bill",
                 "Pay Bill",
                 "Review current due amount and billing status",
-                Url.Action("RolePreview", "Home", new { userId = dashboard.UserId, page = "bills" }) ?? "/Home/Index"),
+                Url.Action("Bills", "EndUserBills", new { userId = dashboard.UserId }) ?? "/user/bills"),
             new(
                 "bill-history",
                 "View Bill History",
                 "Browse all monthly statements since joining",
-                Url.Action("RolePreview", "Home", new { userId = dashboard.UserId, page = "bills" }) ?? "/Home/Index"),
+                Url.Action("Bills", "EndUserBills", new { userId = dashboard.UserId }) ?? "/user/bills"),
             new(
                 "meter-data",
                 "View Detailed Usage",

@@ -265,3 +265,114 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
+
+/* End-user Bills & Payments */
+.bills-stack {
+    display: grid;
+    gap: 16px;
+}
+
+.bills-stack .page-heading {
+    margin-bottom: 8px;
+}
+
+.bills-panel {
+    display: grid;
+    gap: 14px;
+    padding: 16px;
+}
+
+.bills-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.bills-toolbar-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.bills-toolbar-meta strong {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.bills-count {
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+.bills-filter-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.bills-filter-label {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.bills-status-select {
+    width: 148px;
+    min-height: 34px;
+    font-size: 13px;
+}
+
+.bills-table th.is-right,
+.bills-table td.is-right {
+    text-align: right;
+}
+
+.bills-table th.is-center,
+.bills-table td.is-center {
+    text-align: center;
+}
+
+.bills-month-cell,
+.bills-amount-cell {
+    color: var(--foreground);
+    font-weight: 550;
+}
+
+.bills-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.bills-action-btn {
+    min-height: 28px;
+    padding: 0 11px;
+    font-size: 12px;
+}
+
+.button-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted-foreground);
+}
+
+.button-ghost:hover {
+    background: var(--surface-hover);
+    color: var(--foreground);
+}
+
+.bills-footnote {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+.bills-footnote strong {
+    color: var(--foreground);
+    font-weight: 600;
+}
+

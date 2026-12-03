@@ -1,0 +1,135 @@
+@model EndUserBillsViewModel
+@{
+    ViewData["Title"] = "Bills & Payments";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/end-user.css" asp-append-version="true" />
+}
+
+<div class="bills-stack">
+    <partial name="Components/_PageHeader" model="Model.Header" />
+
+    @if (Model.ErrorMessage is not null)
+    {
+        var errorModel = new ErrorStateViewModel(
+            "Bills could not be loaded",
+            Model.ErrorMessage,
+            Model.UserId is > 0 ? "Retry" : "Choose demo identity",
+            Model.UserId is > 0
+                ? Url.Action("Bills", "EndUserBills", new { userId = Model.UserId, status = Model.SelectedStatus == "All" ? null : Model.SelectedStatus, page = Model.Page, sortBy = Model.SortBy, sortDir = Model.SortDir })
+                : Url.Action("Index", "Home"));
+        <partial name="Components/_ErrorState" model="@errorModel" />
+    }
+    else
+    {
+        <section class="panel bills-panel" aria-label="Bills and payment history">
+            <div class="bills-toolbar">
+                <div class="bills-toolbar-meta">
+                    <strong>All statements</strong>
+                    <span class="bills-count num">@Model.TotalCount @(Model.TotalCount == 1 ? "bill" : "bills")</span>
+                </div>
+
+                <form method="get" asp-controller="EndUserBills" asp-action="Bills" class="bills-filter-form" id="bills-filter-form">
+                    <input type="hidden" name="userId" value="@Model.UserId" />
+                    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                    <input type="hidden" name="sortDir" value="@Model.SortDir" />
+
+                    <label for="bill-status-filter" class="bills-filter-label">Status</label>
+                    <select id="bill-status-filter" name="status" class="form-select bills-status-select" data-auto-submit>
+                        @foreach (var option in Model.StatusOptions)
+                        {
+                            <option value="@option.Value" selected="@(option.Selected ? "selected" : null)">@option.Label</option>
+                        }
+                    </select>
+                    <noscript>
+                        <button type="submit" class="button button-secondary">Apply</button>
+                    </noscript>
+                </form>
+            </div>
+
+            @if (Model.Rows.Count == 0)
+            {
+                var emptyModel = new EmptyStateViewModel(
+                    "No bills found",
+                    Model.SelectedStatus == "All"
+                        ? "This consumer account does not have any monthly bills yet."
+                        : $"No bills match the \"{Model.SelectedStatus}\" status filter.",
+                    Model.SelectedStatus == "All" ? null : "Show all bills",
+                    Model.SelectedStatus == "All" ? null : Url.Action("Bills", "EndUserBills", new { userId = Model.UserId }));
+                <partial name="Components/_EmptyState" model="@emptyModel" />
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table bills-table">
+                        <caption class="visually-hidden">Monthly electricity bills for @Model.CustomerName</caption>
+                        <thead>
+                            <tr>
+                                @foreach (var column in Model.Columns)
+                                {
+                                    var alignClass = column.Align == "right" ? "is-right" : column.Align == "center" ? "is-center" : "";
+                                    <th scope="col" class="@alignClass">
+                                        @if (!string.IsNullOrEmpty(column.SortUrl))
+                                        {
+                                            <a class="sort-link" href="@column.SortUrl">
+                                                @column.Label
+                                                <span aria-hidden="true">@(column.SortDirection == "asc" ? "↑" : column.SortDirection == "desc" ? "↓" : "↕")</span>
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            @column.Label
+                                        }
+                                    </th>
+                                }
+                                <th scope="col" class="is-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Rows)
+                            {
+                                <tr>
+                                    <td class="bills-month-cell">@row.BillingMonthLabel</td>
+                                    <td class="is-right num">@row.UnitsLabel</td>
+                                    <td class="is-right num bills-amount-cell">@row.AmountLabel</td>
+                                    <td class="num">@row.DueDateLabel</td>
+                                    <td class="is-center">
+                                        <partial name="Components/_StatusBadge" model="row.Status" />
+                                    </td>
+                                    <td class="is-right">
+                                        <div class="bills-row-actions">
+                                            <a href="@row.ViewUrl" class="button button-ghost bills-action-btn">View</a>
+                                            @if (row.IsPayable)
+                                            {
+                                                <button type="button"
+                                                        class="button button-secondary bills-action-btn"
+                                                        data-pay-preview="@row.BillingMonthLabel"
+                                                        title="Payments are preview only in Phase 1">
+                                                    Pay (Preview)
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (Model.Pagination is not null)
+                {
+                    <partial name="Components/_Pagination" model="Model.Pagination" />
+                }
+            }
+        </section>
+
+        <p class="bills-footnote">
+            <strong>Note:</strong> Bills are generated on the 1st of every month. Online bill payment is disabled in Phase 1.
+        </p>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/end-user-bills.js" asp-append-version="true"></script>
+}

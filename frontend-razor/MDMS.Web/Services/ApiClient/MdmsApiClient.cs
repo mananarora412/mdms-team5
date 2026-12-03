@@ -49,6 +49,45 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         return GetAsync<ChartSeriesApiResponse>(relativeUri, cancellationToken);
     }
 
+    public Task<ApiReadResult<PagedApiResponse<BillListItemApiResponse>>> GetBillsPagedAsync(
+        int? userId = null,
+        int page = 1,
+        int pageSize = 10,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default)
+    {
+        var queryParts = new List<string>
+        {
+            $"page={Math.Max(1, page)}",
+            $"pageSize={Math.Clamp(pageSize, 1, 100)}",
+        };
+
+        if (userId is > 0)
+        {
+            queryParts.Add($"userId={userId.Value}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            queryParts.Add($"status={Uri.EscapeDataString(status.Trim())}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(sortBy))
+        {
+            queryParts.Add($"sortBy={Uri.EscapeDataString(sortBy.Trim())}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(sortDir))
+        {
+            queryParts.Add($"sortDir={Uri.EscapeDataString(sortDir.Trim())}");
+        }
+
+        var relativeUri = $"api/bills/paged?{string.Join("&", queryParts)}";
+        return GetAsync<PagedApiResponse<BillListItemApiResponse>>(relativeUri, cancellationToken);
+    }
+
     private async Task<ApiReadResult<T>> GetAsync<T>(
         string relativeUri,
         CancellationToken cancellationToken)
