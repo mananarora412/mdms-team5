@@ -1,0 +1,81 @@
+@using System.Globalization
+@model ZoneUserDetailsViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else if (Model.ZoneScopeError is not null)
+{
+    var scopeError = new ErrorStateViewModel(
+        "Zone context unavailable",
+        Model.ZoneScopeError,
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@scopeError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    @if (Model.IsNotFound || Model.CustomerError is not null || Model.Customer is null)
+    {
+        var customerError = new ErrorStateViewModel(
+            Model.IsNotFound ? "Customer not found" : "Customer details could not be loaded",
+            Model.CustomerError ?? "The requested customer could not be found.",
+            "Back to User Management",
+            Model.BackToUsersUrl);
+        <partial name="Components/_ErrorState" model="@customerError" />
+    }
+    else
+    {
+        var customer = Model.Customer;
+        <div class="d-grid gap-4">
+            <section class="stat-grid" aria-label="Customer meter summary">
+                @foreach (var card in Model.SummaryCards)
+                {
+                    <partial name="Components/_StatCard" model="card" />
+                }
+            </section>
+
+            <section class="panel" aria-labelledby="customer-profile-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="customer-profile-heading">Customer Information</h2>
+                        <p class="stat-hint">Contact details and zone membership for @customer.FullName.</p>
+                    </div>
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(customer.Status))" />
+                </div>
+
+                <dl class="identity-card my-0">
+                    <dt>Customer ID</dt><dd>#@customer.UserId</dd>
+                    <dt>Full Name</dt><dd>@customer.FullName</dd>
+                    <dt>Email</dt><dd>@customer.Email</dd>
+                    <dt>Phone</dt><dd>@(string.IsNullOrWhiteSpace(customer.Phone) ? "—" : customer.Phone)</dd>
+                    <dt>Zone</dt><dd>@(string.IsNullOrWhiteSpace(customer.ZoneName) ? $"Zone {customer.ZoneId}" : customer.ZoneName)</dd>
+                    <dt>Joined</dt><dd>@(customer.CreatedAt.HasValue ? customer.CreatedAt.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
+                </dl>
+            </section>
+
+            <section class="panel" aria-labelledby="customer-meters-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="customer-meters-heading">Associated Meters</h2>
+                        <p class="stat-hint">Smart meters registered to @customer.FullName in your zone.</p>
+                    </div>
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.MetersTable.Rows.Count} meters"))" />
+                </div>
+
+                <partial name="Components/_DataTable" model="@Model.MetersTable" />
+            </section>
+        </div>
+    }
+}

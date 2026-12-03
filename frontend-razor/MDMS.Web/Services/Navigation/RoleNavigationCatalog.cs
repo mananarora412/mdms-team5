@@ -20,15 +20,15 @@ public static class RoleNavigationCatalog
     [
         new("Operations",
         [
-            new("dashboard", "Dashboard", "grid"),
-            new("meters", "Meter Management", "gauge"),
-            new("users", "User Management", "users"),
+            new("dashboard", "Dashboard", "grid", Controller: "Zone", Action: "Dashboard"),
+            new("meters", "Meter Management", "gauge", Controller: "Zone", Action: "Meters"),
+            new("users", "User Management", "users", Controller: "Zone", Action: "Users"),
         ]),
         new("Administration",
         [
-            new("reports", "Reports & Analytics", "chart"),
-            new("alerts", "Alerts", "shield", "5"),
-            new("settings", "Settings", "settings"),
+            new("reports", "Reports & Analytics", "chart", Controller: "Zone", Action: "Reports"),
+            new("alerts", "Alerts", "shield", "5", Controller: "Zone", Action: "Alerts"),
+            new("settings", "Settings", "settings", Controller: "Zone", Action: "Settings"),
         ]),
     ];
 

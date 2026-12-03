@@ -34,6 +34,10 @@ public interface IMdmsApiClient
     Task<ApiReadResult<EnterpriseDashboardApiResponse>> GetEnterpriseDashboardAsync(
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<ZoneDashboardApiResponse>> GetZoneDashboardAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<ChartSeriesApiResponse>> GetConsumptionAnalyticsAsync(
         string scope,
         int? scopeId = null,
@@ -53,6 +57,17 @@ public interface IMdmsApiClient
         string? timeRange = null,
         DateOnly? from = null,
         DateOnly? to = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ZoneUsageReportApiResponse>> GetZoneUsageReportAsync(
+        int zoneId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int? meterId = null,
+        int page = 1,
+        int pageSize = 10,
+        string? sortBy = null,
+        string? sortDir = null,
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<IReadOnlyList<AlertApiResponse>>> GetAlertsAsync(

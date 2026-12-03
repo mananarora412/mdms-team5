@@ -47,6 +47,11 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         CancellationToken cancellationToken = default)
         => GetAsync<EnterpriseDashboardApiResponse>("api/dashboards/enterprise", cancellationToken);
 
+    public Task<ApiReadResult<ZoneDashboardApiResponse>> GetZoneDashboardAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<ZoneDashboardApiResponse>($"api/dashboards/zone?zoneId={zoneId}", cancellationToken);
+
     public Task<ApiReadResult<ChartSeriesApiResponse>> GetConsumptionAnalyticsAsync(
         string scope,
         int? scopeId = null,
@@ -96,6 +101,31 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             .BuildUri("api/reports/zone-comparison");
 
         return GetAsync<ZoneComparisonReportApiResponse>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<ZoneUsageReportApiResponse>> GetZoneUsageReportAsync(
+        int zoneId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int? meterId = null,
+        int page = 1,
+        int pageSize = 10,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .Add("zoneId", zoneId)
+            .Add("from", from)
+            .Add("to", to)
+            .Add("meterId", meterId)
+            .Add("page", page)
+            .Add("pageSize", pageSize)
+            .Add("sortBy", sortBy)
+            .Add("sortDir", sortDir)
+            .BuildUri("api/reports/zone-usage");
+
+        return GetAsync<ZoneUsageReportApiResponse>(uri, cancellationToken);
     }
 
     public Task<ApiReadResult<IReadOnlyList<AlertApiResponse>>> GetAlertsAsync(

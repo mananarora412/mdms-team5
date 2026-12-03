@@ -109,6 +109,42 @@ public sealed record EnterpriseRecentAlertApiResponse(
     string Status,
     DateTime? CreatedAt);
 
+public sealed record ZoneDashboardApiResponse(
+    int ZoneId,
+    string ZoneName,
+    string? Location,
+    string Status,
+    int TotalMeters,
+    int ActiveMeters,
+    int DeactivatedMeters,
+    int PendingMeters,
+    int PendingAlerts,
+    int OpenAlerts,
+    int AcknowledgedAlerts,
+    int ResolvedAlerts,
+    int CriticalPendingAlerts,
+    decimal CurrentTotalKwh,
+    decimal CurrentAvgPerMeterKwh,
+    decimal? PreviousAvgPerMeterKwh,
+    decimal? UsageDeltaPercent,
+    bool HasConsumptionData,
+    bool IsCurrentMonthPartial,
+    DateTime? LatestReadingAt,
+    DateOnly? LatestReadingDate,
+    string? CurrentPeriodLabel,
+    string? ComparisonPeriodLabel,
+    string Unit,
+    string Currency,
+    IReadOnlyList<ZoneDashboardChartPointApiResponse> WeeklyConsumptionSeries,
+    IReadOnlyList<ZoneDashboardChartPointApiResponse> MonthlyConsumptionSeries);
+
+public sealed record ZoneDashboardChartPointApiResponse(
+    string Label,
+    DateOnly Date,
+    decimal CurrentKwh,
+    decimal PreviousKwh,
+    bool HasData);
+
 public sealed record ChartSeriesApiResponse(
     string Scope,
     int? ScopeId,
@@ -152,6 +188,36 @@ public sealed record UserStatusCountApiResponse(
     string Status,
     int Count,
     decimal Percentage);
+
+public sealed record ZoneUsageReportApiResponse(
+    int ZoneId,
+    string ZoneName,
+    DateOnly From,
+    DateOnly To,
+    int? MeterId,
+    int? UserId,
+    string Unit,
+    decimal TotalConsumptionKwh,
+    decimal AverageDailyConsumptionKwh,
+    int MeterCount,
+    int ActiveMeterCount,
+    int ReadingCount,
+    bool HasData,
+    IReadOnlyList<ChartPointApiResponse> TrendSeries,
+    PagedApiResponse<ZoneUsageReportRowApiResponse> MeterSummaries);
+
+public sealed record ZoneUsageReportRowApiResponse(
+    int MeterId,
+    string MeterNumber,
+    int OwnerUserId,
+    string OwnerName,
+    string Status,
+    string? TariffCategory,
+    decimal TotalConsumptionKwh,
+    decimal AverageDailyKwh,
+    int ReadingCount,
+    DateTime? LastReadingAt,
+    decimal? LastReadingValue);
 
 public sealed record ZoneComparisonReportApiResponse(
     string TimeRange,
