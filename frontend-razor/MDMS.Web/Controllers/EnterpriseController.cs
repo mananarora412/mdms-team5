@@ -9,6 +9,18 @@ namespace MDMS.Web.Controllers;
 public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 {
     private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
+    private const string AsyncTablePartialHeader = "X-MDMS-Table-Partial";
+
+    private bool IsAsyncTablePartialRequest()
+        => string.Equals(Request.Headers[AsyncTablePartialHeader], "1", StringComparison.Ordinal);
+
+    private IActionResult AsyncTablePartial(AsyncTableRegionViewModel model, int statusCode = StatusCodes.Status200OK)
+    {
+        Response.Headers.Append("Vary", AsyncTablePartialHeader);
+        Response.Headers.CacheControl = "no-store";
+        Response.StatusCode = statusCode;
+        return PartialView("Components/_AsyncTableRegion", model);
+    }
 
     [HttpGet]
     public IActionResult Index(int userId)
@@ -239,6 +251,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         string? returnUrl = null,
         CancellationToken cancellationToken = default)
     {
+        var isPartial = IsAsyncTablePartialRequest();
         var identityResult = await LoadIdentityAsync(userId, "zones", cancellationToken);
         var backUrl = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
             ? returnUrl
@@ -246,6 +259,19 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
+            if (isPartial)
+            {
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel(
+                            "Identity could not be loaded",
+                            identityResult.ErrorMessage ?? "The backend returned no identity.",
+                            "Choose identity",
+                            Url.Action("Index", "Home"))),
+                    StatusCodes.Status400BadRequest);
+            }
+
             return View(new EnterpriseZoneDetailsViewModel
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
@@ -257,6 +283,15 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         var safeUserId = identityResult.Value.UserId;
         if (id <= 0)
         {
+            if (isPartial)
+            {
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel("Zone Not Found", "A valid positive zone ID is required.")),
+                    StatusCodes.Status400BadRequest);
+            }
+
             return View(new EnterpriseZoneDetailsViewModel
             {
                 Identity = identityResult.Value,
@@ -267,65 +302,77 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             });
         }
 
-        var zoneResult = await apiClient.GetZoneDetailsAsync(id, cancellationToken);
-        if (!zoneResult.IsSuccess || zoneResult.Value is null)
+        ZoneDetailApiResponse? zone = null;
+        if (!isPartial)
         {
-            var isNotFound = zoneResult.ErrorMessage?.Contains("not found", StringComparison.OrdinalIgnoreCase) == true;
-            return View(new EnterpriseZoneDetailsViewModel
+            var zoneResult = await apiClient.GetZoneDetailsAsync(id, cancellationToken);
+            if (!zoneResult.IsSuccess || zoneResult.Value is null)
             {
-                Identity = identityResult.Value,
-                IsNotFound = isNotFound,
-                ZoneError = zoneResult.ErrorMessage ?? "The requested zone could not be loaded.",
-                BackToZonesUrl = backUrl,
-                Header = new PageHeaderViewModel(
-                    isNotFound ? "Zone Not Found" : "Zone Details",
-                    isNotFound ? "The requested distribution zone does not exist." : "Unable to load zone details.",
-                    "Enterprise Administration",
-                    "Back to Zone Management",
-                    backUrl),
-            });
+                var isNotFound = zoneResult.ErrorMessage?.Contains("not found", StringComparison.OrdinalIgnoreCase) == true;
+                return View(new EnterpriseZoneDetailsViewModel
+                {
+                    Identity = identityResult.Value,
+                    IsNotFound = isNotFound,
+                    ZoneError = zoneResult.ErrorMessage ?? "The requested zone could not be loaded.",
+                    BackToZonesUrl = backUrl,
+                    Header = new PageHeaderViewModel(
+                        isNotFound ? "Zone Not Found" : "Zone Details",
+                        isNotFound ? "The requested distribution zone does not exist." : "Unable to load zone details.",
+                        "Enterprise Administration",
+                        "Back to Zone Management",
+                        backUrl),
+                });
+            }
+
+            zone = zoneResult.Value;
         }
 
-        var zone = zoneResult.Value;
+        var zoneIdValue = zone?.ZoneId ?? id;
+        var zoneNameDisplay = zone?.ZoneName ?? $"Zone #{zoneIdValue}";
         var activeTab = string.Equals(tab, "users", StringComparison.OrdinalIgnoreCase) ? "users" : "meters";
         var normalizedPage = NormalizePage(page);
         var normalizedPageSize = NormalizePageSize(pageSize);
         var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
         var normalizedRole = string.IsNullOrWhiteSpace(role) ? null : role.Trim();
-
-        var subtitleParts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(zone.Location)) subtitleParts.Add(zone.Location);
-        if (!string.IsNullOrWhiteSpace(zone.Pincode)) subtitleParts.Add($"Pincode {zone.Pincode}");
+        var resetUrl = Url.Action(nameof(ZoneDetails), new { id = zoneIdValue, userId = safeUserId, tab = activeTab, returnUrl }) ?? "#";
+        var hasResetState = normalizedSearch is not null
+            || normalizedStatus is not null
+            || (activeTab == "users" && normalizedRole is not null)
+            || normalizedPageSize != 10
+            || !string.IsNullOrWhiteSpace(sortBy);
 
         var header = new PageHeaderViewModel(
-            zone.ZoneName,
-            subtitleParts.Count > 0 ? string.Join(" · ", subtitleParts) : "Distribution zone overview and scoped resources.",
-            $"Zone Details · #{zone.ZoneId}",
+            zoneNameDisplay,
+            zone is not null && (!string.IsNullOrWhiteSpace(zone.Location) || !string.IsNullOrWhiteSpace(zone.Pincode))
+                ? string.Join(" · ", new[] { zone.Location, !string.IsNullOrWhiteSpace(zone.Pincode) ? $"Pincode {zone.Pincode}" : null }.Where(s => !string.IsNullOrWhiteSpace(s)))
+                : "Distribution zone overview and scoped resources.",
+            $"Zone Details · #{zoneIdValue}",
             "Back to Zone Management",
             backUrl);
 
-        var summaryCards = new List<StatCardViewModel>
-        {
-            new(
-                "Zone Status",
-                zone.Status,
-                $"Admin: {zone.AdminName ?? "Unassigned"}"),
-            new(
-                "Total Meters",
-                zone.MeterCount.ToString("N0", CultureInfo.InvariantCulture),
-                $"{zone.ActiveMeterCount} active · {zone.PendingMeterCount} pending · {zone.DeactivatedMeterCount} deactivated"),
-            new(
-                "Customers",
-                zone.CustomerCount.ToString("N0", CultureInfo.InvariantCulture),
-                "Registered consumers in zone"),
-        };
+        IReadOnlyList<StatCardViewModel> summaryCards = zone is null
+            ? []
+            : [
+                new(
+                    "Zone Status",
+                    zone.Status,
+                    $"Admin: {zone.AdminName ?? "Unassigned"}"),
+                new(
+                    "Total Meters",
+                    zone.MeterCount.ToString("N0", CultureInfo.InvariantCulture),
+                    $"{zone.ActiveMeterCount} active · {zone.PendingMeterCount} pending · {zone.DeactivatedMeterCount} deactivated"),
+                new(
+                    "Customers",
+                    zone.CustomerCount.ToString("N0", CultureInfo.InvariantCulture),
+                    "Registered consumers in zone"),
+            ];
 
         var tabs = new TabsViewModel(
             "Zone details sections",
             [
-                new("meters", $"Meters ({zone.MeterCount})", Url.Action(nameof(ZoneDetails), new { id = zone.ZoneId, userId = safeUserId, tab = "meters", returnUrl }) ?? "#", activeTab == "meters"),
-                new("users", "Users", Url.Action(nameof(ZoneDetails), new { id = zone.ZoneId, userId = safeUserId, tab = "users", returnUrl }) ?? "#", activeTab == "users"),
+                new("meters", $"Meters ({zone?.MeterCount ?? 0})", Url.Action(nameof(ZoneDetails), new { id = zoneIdValue, userId = safeUserId, tab = "meters", returnUrl }) ?? "#", activeTab == "meters"),
+                new("users", "Users", Url.Action(nameof(ZoneDetails), new { id = zoneIdValue, userId = safeUserId, tab = "users", returnUrl }) ?? "#", activeTab == "users"),
             ]);
 
         string? tabError = null;
@@ -337,7 +384,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             var usersResult = await apiClient.GetUsersPagedAsync(
                 new UserPagedApiQuery
                 {
-                    ZoneId = zone.ZoneId,
+                    ZoneId = zoneIdValue,
                     Search = normalizedSearch,
                     Role = normalizedRole,
                     Status = normalizedStatus,
@@ -360,7 +407,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
                 string UserSortUrl(string col) => Url.Action(nameof(ZoneDetails), new
                 {
-                    id = zone.ZoneId,
+                    id = zoneIdValue,
                     userId = safeUserId,
                     tab = "users",
                     search = normalizedSearch,
@@ -375,7 +422,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
                 string UserPageUrl(int targetPage) => Url.Action(nameof(ZoneDetails), new
                 {
-                    id = zone.ZoneId,
+                    id = zoneIdValue,
                     userId = safeUserId,
                     tab = "users",
                     search = normalizedSearch,
@@ -390,7 +437,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
                 activeTable = new DataTableViewModel
                 {
-                    Caption = $"Users in {zone.ZoneName}",
+                    Caption = $"Users in {zoneNameDisplay}",
                     Columns =
                     [
                         new("userId", "ID", Sortable: true, SortUrl: UserSortUrl("userId"), SortDirection: ActiveSortDir(sortBy, sortDir, "userId")),
@@ -412,90 +459,129 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
                             ["status"] = new(u.Status, u.Status),
                         })).ToArray(),
                     EmptyTitle = "No users match the current filters",
-                    EmptyDescription = $"No users were found in {zone.ZoneName} for the selected criteria.",
+                    EmptyDescription = $"No users were found in {zoneNameDisplay} for the selected criteria.",
                     Pagination = BuildPagination(paged, UserPageUrl),
                 };
             }
         }
         else
         {
-            var metersResult = await apiClient.GetMetersPagedAsync(
-                new MeterPagedApiQuery
-                {
-                    ZoneId = zone.ZoneId,
-                    Search = normalizedSearch,
-                    Status = normalizedStatus,
-                    SortBy = sortBy,
-                    SortDir = sortDir,
-                    Page = normalizedPage,
-                    PageSize = normalizedPageSize,
-                },
-                cancellationToken);
-
-            if (!metersResult.IsSuccess || metersResult.Value is null)
+        var metersResult = await apiClient.GetMetersPagedAsync(
+            new MeterPagedApiQuery
             {
-                tabError = metersResult.ErrorMessage ?? "Unable to load meters for this zone.";
-                activeTable = new DataTableViewModel { Caption = "Zone meters" };
-            }
-            else
-            {
-                var paged = metersResult.Value;
-                totalCount = paged.TotalCount;
+                ZoneId = zoneIdValue,
+                Search = normalizedSearch,
+                Status = normalizedStatus,
+                SortBy = sortBy,
+                SortDir = sortDir,
+                Page = normalizedPage,
+                PageSize = normalizedPageSize,
+            },
+            cancellationToken);
 
-                string MeterSortUrl(string col) => Url.Action(nameof(ZoneDetails), new
+        if (!metersResult.IsSuccess || metersResult.Value is null)
+        {
+            tabError = metersResult.ErrorMessage ?? "Unable to load meters for this zone.";
+            activeTable = new DataTableViewModel { Caption = "Zone meters" };
+        }
+        else
+        {
+            var paged = metersResult.Value;
+            totalCount = paged.TotalCount;
+
+            string MeterSortUrl(string col) => Url.Action(nameof(ZoneDetails), new
+            {
+                id = zoneIdValue,
+                userId = safeUserId,
+                tab = "meters",
+                search = normalizedSearch,
+                status = normalizedStatus,
+                sortBy = col,
+                sortDir = NextSortDir(sortBy, sortDir, col),
+                page = 1,
+                pageSize = normalizedPageSize,
+                returnUrl,
+            }) ?? "#";
+
+            string MeterPageUrl(int targetPage) => Url.Action(nameof(ZoneDetails), new
+            {
+                id = zoneIdValue,
+                userId = safeUserId,
+                tab = "meters",
+                search = normalizedSearch,
+                status = normalizedStatus,
+                sortBy,
+                sortDir,
+                page = targetPage,
+                pageSize = normalizedPageSize,
+                returnUrl,
+            }) ?? "#";
+
+            activeTable = new DataTableViewModel
+            {
+                Caption = $"Meters in {zoneNameDisplay}",
+                Columns =
+                [
+                    new("meterNumber", "Meter Number", Sortable: true, SortUrl: MeterSortUrl("meterNumber"), SortDirection: ActiveSortDir(sortBy, sortDir, "meterNumber")),
+                    new("ownerName", "Owner", Sortable: true, SortUrl: MeterSortUrl("ownerName"), SortDirection: ActiveSortDir(sortBy, sortDir, "ownerName")),
+                    new("tariffCategory", "Tariff", Sortable: true, SortUrl: MeterSortUrl("tariffCategory"), SortDirection: ActiveSortDir(sortBy, sortDir, "tariffCategory")),
+                    new("lastReading", "Last Reading", Sortable: true, SortUrl: MeterSortUrl("lastReading"), SortDirection: ActiveSortDir(sortBy, sortDir, "lastReading")),
+                    new("status", "Status", Sortable: true, SortUrl: MeterSortUrl("status"), SortDirection: ActiveSortDir(sortBy, sortDir, "status")),
+                ],
+                Rows = paged.Items.Select(m => new DataTableRowViewModel(
+                    m.MeterId.ToString(CultureInfo.InvariantCulture),
+                    new Dictionary<string, DataTableCellViewModel>
+                    {
+                        ["meterNumber"] = new(m.MeterNumber),
+                        ["ownerName"] = new(m.OwnerName),
+                        ["tariffCategory"] = new(string.IsNullOrWhiteSpace(m.TariffCategory) ? "—" : m.TariffCategory),
+                        ["lastReading"] = new(m.LastReading.HasValue ? $"{m.LastReading.Value.ToString("N2", CultureInfo.InvariantCulture)} kWh" : "—"),
+                        ["status"] = new(m.Status, m.Status),
+                    })).ToArray(),
+                EmptyTitle = "No meters match the current filters",
+                EmptyDescription = $"No meters were found in {zoneNameDisplay} for the selected criteria.",
+                Pagination = BuildPagination(paged, MeterPageUrl),
+            };
+        }
+        }
+
+        if (isPartial)
+        {
+            if (tabError is not null)
+            {
+                var retryUrl = Url.Action(nameof(ZoneDetails), new
                 {
-                    id = zone.ZoneId,
+                    id = zoneIdValue,
                     userId = safeUserId,
-                    tab = "meters",
+                    tab = activeTab,
                     search = normalizedSearch,
                     status = normalizedStatus,
-                    sortBy = col,
-                    sortDir = NextSortDir(sortBy, sortDir, col),
-                    page = 1,
-                    pageSize = normalizedPageSize,
-                    returnUrl,
-                }) ?? "#";
-
-                string MeterPageUrl(int targetPage) => Url.Action(nameof(ZoneDetails), new
-                {
-                    id = zone.ZoneId,
-                    userId = safeUserId,
-                    tab = "meters",
-                    search = normalizedSearch,
-                    status = normalizedStatus,
+                    role = normalizedRole,
                     sortBy,
                     sortDir,
-                    page = targetPage,
+                    page = normalizedPage,
                     pageSize = normalizedPageSize,
                     returnUrl,
-                }) ?? "#";
+                }) ?? resetUrl;
 
-                activeTable = new DataTableViewModel
-                {
-                    Caption = $"Meters in {zone.ZoneName}",
-                    Columns =
-                    [
-                        new("meterNumber", "Meter Number", Sortable: true, SortUrl: MeterSortUrl("meterNumber"), SortDirection: ActiveSortDir(sortBy, sortDir, "meterNumber")),
-                        new("ownerName", "Owner", Sortable: true, SortUrl: MeterSortUrl("ownerName"), SortDirection: ActiveSortDir(sortBy, sortDir, "ownerName")),
-                        new("tariffCategory", "Tariff", Sortable: true, SortUrl: MeterSortUrl("tariffCategory"), SortDirection: ActiveSortDir(sortBy, sortDir, "tariffCategory")),
-                        new("lastReading", "Last Reading", Sortable: true, SortUrl: MeterSortUrl("lastReading"), SortDirection: ActiveSortDir(sortBy, sortDir, "lastReading")),
-                        new("status", "Status", Sortable: true, SortUrl: MeterSortUrl("status"), SortDirection: ActiveSortDir(sortBy, sortDir, "status")),
-                    ],
-                    Rows = paged.Items.Select(m => new DataTableRowViewModel(
-                        m.MeterId.ToString(CultureInfo.InvariantCulture),
-                        new Dictionary<string, DataTableCellViewModel>
-                        {
-                            ["meterNumber"] = new(m.MeterNumber),
-                            ["ownerName"] = new(m.OwnerName),
-                            ["tariffCategory"] = new(string.IsNullOrWhiteSpace(m.TariffCategory) ? "—" : m.TariffCategory),
-                            ["lastReading"] = new(m.LastReading.HasValue ? $"{m.LastReading.Value.ToString("N2", CultureInfo.InvariantCulture)} kWh" : "—"),
-                            ["status"] = new(m.Status, m.Status),
-                        })).ToArray(),
-                    EmptyTitle = "No meters match the current filters",
-                    EmptyDescription = $"No meters were found in {zone.ZoneName} for the selected criteria.",
-                    Pagination = BuildPagination(paged, MeterPageUrl),
-                };
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel(
+                            $"Unable to load {(activeTab == "users" ? "users" : "meters")}",
+                            tabError,
+                            "Retry",
+                            retryUrl),
+                        HasActiveFilters: hasResetState,
+                        ResetUrl: resetUrl));
             }
+
+            return AsyncTablePartial(
+                new AsyncTableRegionViewModel(
+                    activeTable,
+                    BadgeText: $"{totalCount} {(activeTab == "users" ? "users" : "meters")}",
+                    HasActiveFilters: hasResetState,
+                    ResetUrl: resetUrl));
         }
 
         var statusOptions = new List<SelectOptionViewModel>
@@ -516,7 +602,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         return View(new EnterpriseZoneDetailsViewModel
         {
             Identity = identityResult.Value,
-            Zone = zone,
+            Zone = zone!,
             Header = header,
             SummaryCards = summaryCards,
             BackToZonesUrl = backUrl,
@@ -532,7 +618,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             Page = normalizedPage,
             PageSize = normalizedPageSize,
             TotalCount = totalCount,
-            ResetUrl = Url.Action(nameof(ZoneDetails), new { id = zone.ZoneId, userId = safeUserId, tab = activeTab, returnUrl }) ?? "#",
+            ResetUrl = resetUrl,
             StatusOptions = statusOptions,
             RoleOptions = roleOptions,
             PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
@@ -648,6 +734,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         int? detailUserId = null,
         CancellationToken cancellationToken = default)
     {
+        var isPartial = IsAsyncTablePartialRequest();
         var identityResult = await LoadIdentityAsync(userId, "users", cancellationToken);
         var header = new PageHeaderViewModel(
             "User & Role Management",
@@ -656,6 +743,19 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
+            if (isPartial)
+            {
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel(
+                            "Identity could not be loaded",
+                            identityResult.ErrorMessage ?? "The backend returned no identity.",
+                            "Choose identity",
+                            Url.Action("Index", "Home"))),
+                    StatusCodes.Status400BadRequest);
+            }
+
             return View(new EnterpriseUsersViewModel
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
@@ -677,8 +777,14 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
         var selectedYear = year is >= 2000 and <= 2100 ? year.Value : 2026;
+        var resetUrl = Url.Action(nameof(Users), new { userId = safeUserId, tab = activeTab, year = selectedYear }) ?? "#";
+        var hasResetState = normalizedSearch is not null
+            || effectiveZoneId.HasValue
+            || normalizedStatus is not null
+            || (activeTab == "admins" && effectiveRole != "ZoneAdmin")
+            || normalizedPageSize != 10
+            || !string.IsNullOrWhiteSpace(sortBy);
 
-        var zonesTask = apiClient.GetZonesAsync(cancellationToken);
         var usersTask = apiClient.GetUsersPagedAsync(
             new UserPagedApiQuery
             {
@@ -692,23 +798,31 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
                 SortDir = sortDir,
             },
             cancellationToken);
-        var analyticsTask = apiClient.GetUserStatusAnalyticsAsync(selectedYear, role: null, cancellationToken);
-        var detailTask = detailUserId is > 0
-            ? apiClient.GetUserDetailsAsync(detailUserId.Value, cancellationToken)
-            : null;
 
-        if (detailTask is not null)
+        Task<ApiReadResult<IReadOnlyList<ZoneApiResponse>>>? zonesTask = null;
+        Task<ApiReadResult<UserStatusAnalyticsApiResponse>>? analyticsTask = null;
+        Task<ApiReadResult<UserDetailApiResponse>>? detailTask = null;
+
+        if (!isPartial)
         {
-            await Task.WhenAll(zonesTask, usersTask, analyticsTask, detailTask);
+            zonesTask = apiClient.GetZonesAsync(cancellationToken);
+            analyticsTask = apiClient.GetUserStatusAnalyticsAsync(selectedYear, role: null, cancellationToken);
+            detailTask = detailUserId is > 0
+                ? apiClient.GetUserDetailsAsync(detailUserId.Value, cancellationToken)
+                : null;
+
+            var tasks = new List<Task> { zonesTask, usersTask, analyticsTask };
+            if (detailTask is not null) tasks.Add(detailTask);
+            await Task.WhenAll(tasks);
         }
         else
         {
-            await Task.WhenAll(zonesTask, usersTask, analyticsTask);
+            await usersTask;
         }
 
-        var zonesResult = zonesTask.Result;
+        var zonesResult = zonesTask?.Result;
         var usersResult = usersTask.Result;
-        var analyticsResult = analyticsTask.Result;
+        var analyticsResult = analyticsTask?.Result;
         var detailResult = detailTask?.Result;
 
         var tabs = new TabsViewModel(
@@ -728,7 +842,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         {
             new("", "All zones", !effectiveZoneId.HasValue),
         };
-        if (zonesResult.IsSuccess && zonesResult.Value is not null)
+        if (zonesResult is { IsSuccess: true, Value: not null })
         {
             foreach (var z in zonesResult.Value.OrderBy(z => z.ZoneName))
             {
@@ -747,7 +861,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             new("Deactivated", "Deactivated", string.Equals(normalizedStatus, "Deactivated", StringComparison.OrdinalIgnoreCase)),
         };
 
-        var analytics = analyticsResult.IsSuccess ? analyticsResult.Value : null;
+        var analytics = analyticsResult is { IsSuccess: true } ? analyticsResult.Value : null;
         var availableYears = analytics?.AvailableYears?.Count > 0
             ? analytics.AvailableYears.OrderByDescending(y => y).ToArray()
             : [2026, 2025, 2024];
@@ -808,6 +922,31 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             ? null
             : usersResult.ErrorMessage ?? "Unable to load users.";
         var totalCount = usersResult.Value?.TotalCount ?? 0;
+
+        if (isPartial && usersError is not null)
+        {
+            var retryUrl = Url.Action(nameof(Users), new
+            {
+                userId = safeUserId,
+                tab = activeTab,
+                role = activeTab == "admins" ? effectiveRole : null,
+                search = normalizedSearch,
+                zoneId = effectiveZoneId,
+                status = normalizedStatus,
+                sortBy,
+                sortDir,
+                page = normalizedPage,
+                pageSize = normalizedPageSize,
+                year = selectedYear,
+            }) ?? resetUrl;
+
+            return AsyncTablePartial(
+                new AsyncTableRegionViewModel(
+                    null,
+                    new ErrorStateViewModel("Users could not be loaded", usersError, "Retry", retryUrl),
+                    HasActiveFilters: hasResetState,
+                    ResetUrl: resetUrl));
+        }
 
         string UserSortUrl(string col) => Url.Action(nameof(Users), new
         {
@@ -892,6 +1031,16 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             Pagination = usersResult.Value is not null ? BuildPagination(usersResult.Value, UserPageUrl) : null,
         };
 
+        if (isPartial)
+        {
+            return AsyncTablePartial(
+                new AsyncTableRegionViewModel(
+                    usersTable,
+                    BadgeText: $"{totalCount} users",
+                    HasActiveFilters: hasResetState,
+                    ResetUrl: resetUrl));
+        }
+
         var closeDetailUrl = Url.Action(nameof(Users), new
         {
             userId = safeUserId,
@@ -911,7 +1060,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         {
             Identity = identityResult.Value,
             UsersError = usersError,
-            AnalyticsError = analyticsResult.IsSuccess ? null : (analyticsResult.ErrorMessage ?? "Unable to load user status analytics."),
+            AnalyticsError = analyticsResult is { IsSuccess: true } ? null : (analyticsResult?.ErrorMessage ?? "Unable to load user status analytics."),
             Header = header,
             ActiveTab = activeTab,
             Tabs = tabs,
@@ -1226,6 +1375,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
+        var isPartial = IsAsyncTablePartialRequest();
         var identityResult = await LoadIdentityAsync(userId, "alerts", cancellationToken);
         var header = new PageHeaderViewModel(
             "Alerts",
@@ -1234,6 +1384,19 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
+            if (isPartial)
+            {
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel(
+                            "Identity could not be loaded",
+                            identityResult.ErrorMessage ?? "The backend returned no identity.",
+                            "Choose identity",
+                            Url.Action("Index", "Home"))),
+                    StatusCodes.Status400BadRequest);
+            }
+
             return View(new EnterpriseAlertsViewModel
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
@@ -1250,8 +1413,17 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         var normalizedPageSize = pageSize is 10 or 25 or 50 ? pageSize : 10;
         var effectiveSortBy = string.IsNullOrWhiteSpace(sortBy) ? "createdAt" : sortBy.Trim();
         var effectiveSortDir = string.IsNullOrWhiteSpace(sortDir) ? "desc" : sortDir.Trim();
+        var resetUrl = Url.Action(nameof(Alerts), new { userId = safeUserId }) ?? "/Enterprise/Alerts";
+        var hasResetState = normalizedSearch is not null
+            || effectiveZoneId.HasValue
+            || normalizedSeverity is not null
+            || normalizedStatus is not null
+            || normalizedPageSize != 10
+            || !string.IsNullOrWhiteSpace(sortBy);
 
-        var zonesTask = apiClient.GetZonesAsync(cancellationToken);
+        Task<ApiReadResult<IReadOnlyList<ZoneApiResponse>>>? zonesTask = isPartial
+            ? null
+            : apiClient.GetZonesAsync(cancellationToken);
         var alertsTask = apiClient.GetAlertsPagedAsync(
             new AlertPagedApiQuery
             {
@@ -1266,16 +1438,23 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             },
             cancellationToken);
 
-        await Task.WhenAll(zonesTask, alertsTask);
+        if (zonesTask is not null)
+        {
+            await Task.WhenAll(zonesTask, alertsTask);
+        }
+        else
+        {
+            await alertsTask;
+        }
 
-        var zonesResult = zonesTask.Result;
+        var zonesResult = zonesTask?.Result;
         var alertsResult = alertsTask.Result;
 
         var zoneOptions = new List<SelectOptionViewModel>
         {
             new("", "All zones", !effectiveZoneId.HasValue),
         };
-        if (zonesResult.IsSuccess && zonesResult.Value is not null)
+        if (zonesResult is { IsSuccess: true, Value: not null })
         {
             foreach (var z in zonesResult.Value.OrderBy(z => z.ZoneName))
             {
@@ -1302,13 +1481,35 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             new("Resolved", "Resolved", string.Equals(normalizedStatus, "Resolved", StringComparison.OrdinalIgnoreCase)),
         };
 
-        var resetUrl = Url.Action(nameof(Alerts), new { userId = safeUserId }) ?? "/Enterprise/Alerts";
         string? alertsError = alertsResult.IsSuccess && alertsResult.Value is not null
             ? null
             : alertsResult.ErrorMessage ?? "Unable to load alerts.";
 
         var currentPage = alertsResult.Value?.Page ?? normalizedPage;
         var totalCount = alertsResult.Value?.TotalCount ?? 0;
+
+        if (isPartial && alertsError is not null)
+        {
+            var retryUrl = Url.Action(nameof(Alerts), new
+            {
+                userId = safeUserId,
+                search = normalizedSearch,
+                zoneId = effectiveZoneId,
+                severity = normalizedSeverity,
+                status = normalizedStatus,
+                sortBy,
+                sortDir,
+                page = normalizedPage,
+                pageSize = normalizedPageSize,
+            }) ?? resetUrl;
+
+            return AsyncTablePartial(
+                new AsyncTableRegionViewModel(
+                    null,
+                    new ErrorStateViewModel("Alerts could not be loaded", alertsError, "Retry", retryUrl),
+                    HasActiveFilters: hasResetState,
+                    ResetUrl: resetUrl));
+        }
 
         string AlertSortUrl(string col) => Url.Action(nameof(Alerts), new
         {
@@ -1386,6 +1587,16 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             Pagination = alertsResult.Value is not null ? BuildPagination(alertsResult.Value, AlertPageUrl) : null,
         };
 
+        if (isPartial)
+        {
+            return AsyncTablePartial(
+                new AsyncTableRegionViewModel(
+                    alertsTable,
+                    BadgeText: $"{totalCount} alerts",
+                    HasActiveFilters: hasResetState,
+                    ResetUrl: resetUrl));
+        }
+
         return View(new EnterpriseAlertsViewModel
         {
             Identity = identityResult.Value,
@@ -1424,6 +1635,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
+        var isPartial = IsAsyncTablePartialRequest();
         var identityResult = await LoadIdentityAsync(userId, "audit-logs", cancellationToken);
         var header = new PageHeaderViewModel(
             "Enterprise Audit Logs",
@@ -1432,6 +1644,19 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
+            if (isPartial)
+            {
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel(
+                            "Identity could not be loaded",
+                            identityResult.ErrorMessage ?? "The backend returned no identity.",
+                            "Choose identity",
+                            Url.Action("Index", "Home"))),
+                    StatusCodes.Status400BadRequest);
+            }
+
             return View("AuditLogs", new EnterpriseAuditLogsViewModel
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
@@ -1460,11 +1685,98 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         var fromText = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var toText = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var resetUrl = Url.Action(nameof(AuditLogs), new { userId = identityResult.Value.UserId }) ?? "#";
+        var hasResetState = normalizedSearch is not null
+            || effectiveFilterUserId.HasValue
+            || normalizedStatus is not null
+            || normalizedAction is not null
+            || from.HasValue
+            || to.HasValue
+            || normalizedPageSize != 10
+            || !string.IsNullOrWhiteSpace(sortBy);
 
         string? filterValidationError = null;
         if (from.HasValue && to.HasValue && from.Value > to.Value)
         {
             filterValidationError = "The 'From' date cannot be later than the 'To' date.";
+        }
+
+        if (isPartial)
+        {
+            if (filterValidationError is not null)
+            {
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel("Invalid filter parameters", filterValidationError, "Reset filters", resetUrl),
+                        HasActiveFilters: hasResetState,
+                        ResetUrl: resetUrl),
+                    StatusCodes.Status400BadRequest);
+            }
+
+            var partialLogsResult = await apiClient.GetAuditLogsPagedAsync(
+                new AuditLogPagedApiQuery
+                {
+                    Page = normalizedPage,
+                    PageSize = normalizedPageSize,
+                    Search = normalizedSearch,
+                    UserId = effectiveFilterUserId,
+                    Status = normalizedStatus,
+                    Action = normalizedAction,
+                    From = from,
+                    To = to,
+                    SortBy = effectiveSortBy,
+                    SortDir = effectiveSortDir,
+                },
+                cancellationToken);
+
+            if (!partialLogsResult.IsSuccess || partialLogsResult.Value is null)
+            {
+                var retryUrl = Url.Action(nameof(AuditLogs), new
+                {
+                    userId = identityResult.Value.UserId,
+                    search = normalizedSearch,
+                    filterUserId = effectiveFilterUserId,
+                    status = normalizedStatus,
+                    actionFilter = normalizedAction,
+                    from = fromText,
+                    to = toText,
+                    sortBy,
+                    sortDir,
+                    page = normalizedPage,
+                    pageSize = normalizedPageSize,
+                }) ?? resetUrl;
+
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel(
+                            "Audit logs could not be loaded",
+                            partialLogsResult.ErrorMessage ?? "The backend returned no audit log data.",
+                            "Retry",
+                            retryUrl),
+                        HasActiveFilters: hasResetState,
+                        ResetUrl: resetUrl));
+            }
+
+            var partialTable = BuildAuditLogsTable(
+                partialLogsResult.Value,
+                identityResult.Value.UserId,
+                normalizedSearch,
+                effectiveFilterUserId,
+                normalizedStatus,
+                normalizedAction,
+                fromText,
+                toText,
+                effectiveSortBy,
+                effectiveSortDir,
+                normalizedPageSize);
+
+            return AsyncTablePartial(
+                new AsyncTableRegionViewModel(
+                    partialTable,
+                    BadgeText: $"{partialLogsResult.Value.TotalCount} logs",
+                    HasActiveFilters: hasResetState,
+                    ResetUrl: resetUrl));
         }
 
         var usersTask = apiClient.GetUsersAsync(cancellationToken);
@@ -1652,10 +1964,62 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         }
 
         var paged = logsResult.Value;
+        var table = BuildAuditLogsTable(
+            paged,
+            identityResult.Value.UserId,
+            normalizedSearch,
+            effectiveFilterUserId,
+            normalizedStatus,
+            normalizedAction,
+            fromText,
+            toText,
+            effectiveSortBy,
+            effectiveSortDir,
+            normalizedPageSize);
 
+        return View("AuditLogs", new EnterpriseAuditLogsViewModel
+        {
+            Identity = identityResult.Value,
+            Header = header,
+            Search = normalizedSearch,
+            FilterUserId = effectiveFilterUserId,
+            Status = normalizedStatus,
+            ActionFilter = normalizedAction,
+            From = fromText,
+            To = toText,
+            SortBy = effectiveSortBy,
+            SortDir = effectiveSortDir,
+            Page = paged.Page,
+            PageSize = paged.PageSize,
+            TotalCount = paged.TotalCount,
+            ResetUrl = resetUrl,
+            HasSummaryCounts = hasSummaryCounts,
+            SummaryCards = summaryCards,
+            StatusBreakdown = statusBreakdown,
+            AuditLogsTable = table,
+            UserOptions = userOptions,
+            StatusOptions = statusOptions,
+            ActionOptions = actionOptions,
+            PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
+        });
+    }
+
+    private DataTableViewModel BuildAuditLogsTable(
+        PagedApiResponse<AuditLogListItemApiResponse> paged,
+        int identityUserId,
+        string? normalizedSearch,
+        int? effectiveFilterUserId,
+        string? normalizedStatus,
+        string? normalizedAction,
+        string? fromText,
+        string? toText,
+        string effectiveSortBy,
+        string effectiveSortDir,
+        int normalizedPageSize)
+    {
         string AuditSortUrl(string col) => Url.Action(nameof(AuditLogs), new
         {
-            userId = identityResult.Value.UserId,
+            userId = identityUserId,
             search = normalizedSearch,
             filterUserId = effectiveFilterUserId,
             status = normalizedStatus,
@@ -1670,7 +2034,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
         string AuditPageUrl(int targetPage) => Url.Action(nameof(AuditLogs), new
         {
-            userId = identityResult.Value.UserId,
+            userId = identityUserId,
             search = normalizedSearch,
             filterUserId = effectiveFilterUserId,
             status = normalizedStatus,
@@ -1683,7 +2047,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             pageSize = normalizedPageSize,
         }) ?? "#";
 
-        var table = new DataTableViewModel
+        return new DataTableViewModel
         {
             Caption = "Organization-wide audit logs",
             Columns =
@@ -1739,32 +2103,6 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             EmptyDescription = "No audit log entries match your current search or filter criteria.",
             Pagination = BuildPagination(paged, AuditPageUrl),
         };
-
-        return View("AuditLogs", new EnterpriseAuditLogsViewModel
-        {
-            Identity = identityResult.Value,
-            Header = header,
-            Search = normalizedSearch,
-            FilterUserId = effectiveFilterUserId,
-            Status = normalizedStatus,
-            ActionFilter = normalizedAction,
-            From = fromText,
-            To = toText,
-            SortBy = effectiveSortBy,
-            SortDir = effectiveSortDir,
-            Page = paged.Page,
-            PageSize = paged.PageSize,
-            TotalCount = paged.TotalCount,
-            ResetUrl = resetUrl,
-            HasSummaryCounts = hasSummaryCounts,
-            SummaryCards = summaryCards,
-            StatusBreakdown = statusBreakdown,
-            AuditLogsTable = table,
-            UserOptions = userOptions,
-            StatusOptions = statusOptions,
-            ActionOptions = actionOptions,
-            PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
-        });
     }
 
     [HttpGet]
@@ -1960,6 +2298,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         string? previewNotice,
         CancellationToken cancellationToken)
     {
+        var isPartial = IsAsyncTablePartialRequest();
         var identityResult = await LoadIdentityAsync(userId, "meters", cancellationToken);
         var header = new PageHeaderViewModel(
             "Meter Management",
@@ -1968,6 +2307,19 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
+            if (isPartial)
+            {
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel(
+                            "Identity could not be loaded",
+                            identityResult.ErrorMessage ?? "The backend returned no identity.",
+                            "Choose identity",
+                            Url.Action("Index", "Home"))),
+                    StatusCodes.Status400BadRequest);
+            }
+
             return View("Meters", new EnterpriseMetersViewModel
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
@@ -1982,7 +2334,6 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
         var effectiveZoneId = zoneId is > 0 ? zoneId : null;
 
-        var zonesTask = apiClient.GetZonesAsync(cancellationToken);
         var metersTask = apiClient.GetMetersPagedAsync(
             new MeterPagedApiQuery
             {
@@ -1995,30 +2346,38 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
                 SortDir = sortDir,
             },
             cancellationToken);
-        var reportTask = apiClient.GetZoneComparisonReportAsync("Month", cancellationToken: cancellationToken);
-        var detailTask = detailMeterId is > 0
-            ? apiClient.GetMeterDetailsAsync(detailMeterId.Value, cancellationToken: cancellationToken)
-            : null;
 
-        if (detailTask is not null)
+        Task<ApiReadResult<IReadOnlyList<ZoneApiResponse>>>? zonesTask = null;
+        Task<ApiReadResult<ZoneComparisonReportApiResponse>>? reportTask = null;
+        Task<ApiReadResult<MeterDetailApiResponse>>? detailTask = null;
+
+        if (!isPartial)
         {
-            await Task.WhenAll(zonesTask, metersTask, reportTask, detailTask);
+            zonesTask = apiClient.GetZonesAsync(cancellationToken);
+            reportTask = apiClient.GetZoneComparisonReportAsync("Month", cancellationToken: cancellationToken);
+            detailTask = detailMeterId is > 0
+                ? apiClient.GetMeterDetailsAsync(detailMeterId.Value, cancellationToken: cancellationToken)
+                : null;
+
+            var tasks = new List<Task> { zonesTask, metersTask, reportTask };
+            if (detailTask is not null) tasks.Add(detailTask);
+            await Task.WhenAll(tasks);
         }
         else
         {
-            await Task.WhenAll(zonesTask, metersTask, reportTask);
+            await metersTask;
         }
 
-        var zonesResult = zonesTask.Result;
+        var zonesResult = zonesTask?.Result;
         var metersResult = metersTask.Result;
-        var reportResult = reportTask.Result;
+        var reportResult = reportTask?.Result;
         var detailResult = detailTask?.Result;
 
         var zoneOptions = new List<SelectOptionViewModel>
         {
             new("", "All zones", !effectiveZoneId.HasValue),
         };
-        if (zonesResult.IsSuccess && zonesResult.Value is not null)
+        if (zonesResult is { IsSuccess: true, Value: not null })
         {
             foreach (var z in zonesResult.Value.OrderBy(z => z.ZoneName))
             {
@@ -2052,7 +2411,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         }
 
         ChartCardViewModel? consumptionChart = null;
-        var report = reportResult.IsSuccess ? reportResult.Value : null;
+        var report = reportResult is { IsSuccess: true } ? reportResult.Value : null;
         var hasConsumptionData = report is not null && report.HasData && report.Zones.Any(z => z.HasData);
         if (hasConsumptionData && report is not null)
         {
@@ -2075,12 +2434,39 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         }
 
         var resetUrl = Url.Action(nameof(Meters), new { userId = safeUserId }) ?? "/Enterprise/Meters";
+        var hasResetState = normalizedSearch is not null
+            || effectiveZoneId.HasValue
+            || normalizedStatus is not null
+            || normalizedPageSize != 10
+            || !string.IsNullOrWhiteSpace(sortBy);
         string? metersError = metersResult.IsSuccess && metersResult.Value is not null
             ? null
             : metersResult.ErrorMessage ?? "Unable to load meters.";
 
         var currentPage = metersResult.Value?.Page ?? normalizedPage;
         var totalCount = metersResult.Value?.TotalCount ?? 0;
+
+        if (isPartial && metersError is not null)
+        {
+            var retryUrl = Url.Action(nameof(Meters), new
+            {
+                userId = safeUserId,
+                search = normalizedSearch,
+                zoneId = effectiveZoneId,
+                status = normalizedStatus,
+                sortBy,
+                sortDir,
+                page = normalizedPage,
+                pageSize = normalizedPageSize,
+            }) ?? resetUrl;
+
+            return AsyncTablePartial(
+                new AsyncTableRegionViewModel(
+                    null,
+                    new ErrorStateViewModel("Meters could not be loaded", metersError, "Retry", retryUrl),
+                    HasActiveFilters: hasResetState,
+                    ResetUrl: resetUrl));
+        }
 
         string MeterSortUrl(string col) => Url.Action(nameof(Meters), new
         {
@@ -2165,6 +2551,16 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             Pagination = metersResult.Value is not null ? BuildPagination(metersResult.Value, MeterPageUrl) : null,
         };
 
+        if (isPartial)
+        {
+            return AsyncTablePartial(
+                new AsyncTableRegionViewModel(
+                    metersTable,
+                    BadgeText: $"{totalCount} meters",
+                    HasActiveFilters: hasResetState,
+                    ResetUrl: resetUrl));
+        }
+
         var closeDetailUrl = Url.Action(nameof(Meters), new
         {
             userId = safeUserId,
@@ -2181,7 +2577,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         {
             Identity = identityResult.Value,
             MetersError = metersError,
-            ChartError = reportResult.IsSuccess ? null : (reportResult.ErrorMessage ?? "Unable to load consumption chart."),
+            ChartError = reportResult is { IsSuccess: true } ? null : (reportResult?.ErrorMessage ?? "Unable to load consumption chart."),
             Header = header,
             Search = normalizedSearch,
             ZoneId = effectiveZoneId,
@@ -2223,6 +2619,7 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         string? previewNotice,
         CancellationToken cancellationToken)
     {
+        var isPartial = IsAsyncTablePartialRequest();
         var identityResult = await LoadIdentityAsync(userId, "zones", cancellationToken);
         var header = new PageHeaderViewModel(
             "Zone Management",
@@ -2233,6 +2630,19 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
+            if (isPartial)
+            {
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel(
+                            "Identity could not be loaded",
+                            identityResult.ErrorMessage ?? "The backend returned no identity.",
+                            "Choose identity",
+                            Url.Action("Index", "Home"))),
+                    StatusCodes.Status400BadRequest);
+            }
+
             return View("Zones", new EnterpriseZonesViewModel
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
@@ -2245,6 +2655,11 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         var normalizedPageSize = NormalizePageSize(pageSize);
         var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
+        var resetUrl = Url.Action(nameof(Zones), new { userId = safeUserId }) ?? "/Enterprise/Zones";
+        var hasResetState = normalizedSearch is not null
+            || normalizedStatus is not null
+            || normalizedPageSize != 10
+            || !string.IsNullOrWhiteSpace(sortBy);
 
         var zonesTask = apiClient.GetZonesPagedAsync(
             new ZonePagedApiQuery
@@ -2258,27 +2673,36 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             },
             cancellationToken);
 
-        var adminsTask = apiClient.GetUsersPagedAsync(
-            new UserPagedApiQuery
-            {
-                Role = "ZoneAdmin",
-                Page = 1,
-                PageSize = 100,
-                SortBy = "fullName",
-                SortDir = "asc",
-            },
-            cancellationToken);
+        Task<ApiReadResult<PagedApiResponse<UserListItemApiResponse>>>? adminsTask = isPartial
+            ? null
+            : apiClient.GetUsersPagedAsync(
+                new UserPagedApiQuery
+                {
+                    Role = "ZoneAdmin",
+                    Page = 1,
+                    PageSize = 100,
+                    SortBy = "fullName",
+                    SortDir = "asc",
+                },
+                cancellationToken);
 
-        await Task.WhenAll(zonesTask, adminsTask);
+        if (adminsTask is not null)
+        {
+            await Task.WhenAll(zonesTask, adminsTask);
+        }
+        else
+        {
+            await zonesTask;
+        }
         var zonesResult = zonesTask.Result;
-        var adminsResult = adminsTask.Result;
+        var adminsResult = adminsTask?.Result;
 
         var selectedAdminId = formInput?.AdminUserId;
         var adminOptions = new List<SelectOptionViewModel>
         {
             new("", "Select a Zone Admin", !selectedAdminId.HasValue),
         };
-        if (adminsResult.IsSuccess && adminsResult.Value is not null)
+        if (adminsResult is { IsSuccess: true, Value: not null })
         {
             foreach (var admin in adminsResult.Value.Items)
             {
@@ -2299,10 +2723,33 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             new("Deactivated", "Deactivated", string.Equals(normalizedStatus, "Deactivated", StringComparison.OrdinalIgnoreCase)),
         };
 
-        var resetUrl = Url.Action(nameof(Zones), new { userId = safeUserId }) ?? "/Enterprise/Zones";
-
         if (!zonesResult.IsSuccess || zonesResult.Value is null)
         {
+            if (isPartial)
+            {
+                var retryUrl = Url.Action(nameof(Zones), new
+                {
+                    userId = safeUserId,
+                    search = normalizedSearch,
+                    status = normalizedStatus,
+                    sortBy,
+                    sortDir,
+                    page = normalizedPage,
+                    pageSize = normalizedPageSize,
+                }) ?? resetUrl;
+
+                return AsyncTablePartial(
+                    new AsyncTableRegionViewModel(
+                        null,
+                        new ErrorStateViewModel(
+                            "Zones could not be loaded",
+                            zonesResult.ErrorMessage ?? "Unable to load zones.",
+                            "Retry",
+                            retryUrl),
+                        HasActiveFilters: hasResetState,
+                        ResetUrl: resetUrl));
+            }
+
             return View("Zones", new EnterpriseZonesViewModel
             {
                 Identity = identityResult.Value,
@@ -2415,6 +2862,16 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             EmptyDescription = "Try clearing the search term or status filter.",
             Pagination = BuildPagination(paged, ZonePageUrl),
         };
+
+        if (isPartial)
+        {
+            return AsyncTablePartial(
+                new AsyncTableRegionViewModel(
+                    table,
+                    BadgeText: $"{paged.TotalCount} zones",
+                    HasActiveFilters: hasResetState,
+                    ResetUrl: resetUrl));
+        }
 
         return View("Zones", new EnterpriseZonesViewModel
         {
