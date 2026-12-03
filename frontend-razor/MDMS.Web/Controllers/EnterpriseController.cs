@@ -541,24 +541,389 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
     }
 
     [HttpGet]
-    public Task<IActionResult> Meters(int userId, CancellationToken cancellationToken)
-        => RenderPlaceholderAsync(
+    public Task<IActionResult> Meters(
+        int userId,
+        string? search = null,
+        int? zoneId = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        int? detailMeterId = null,
+        CancellationToken cancellationToken = default)
+        => BuildMetersViewAsync(
             userId,
-            "meters",
-            "Meter Management",
-            "Enterprise meter inventory with zone filter and consumption-by-zone chart.",
-            "GET /api/meters, GET /api/zones, GET /api/dashboards/enterprise",
-            cancellationToken: cancellationToken);
+            search,
+            zoneId,
+            status,
+            sortBy,
+            sortDir,
+            page,
+            pageSize,
+            detailMeterId,
+            formInput: null,
+            formErrors: null,
+            openEditModal: false,
+            previewNotice: null,
+            cancellationToken);
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ValidateMeterPreview(
+        int userId,
+        [Bind(Prefix = "FormInput")] MeterPreviewFormInput formInput,
+        string? search = null,
+        int? zoneId = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ModelState.IsValid)
+        {
+            var errors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in ModelState)
+            {
+                var message = entry.Value.Errors.FirstOrDefault()?.ErrorMessage;
+                if (!string.IsNullOrWhiteSpace(message))
+                {
+                    var key = entry.Key.StartsWith("FormInput.", StringComparison.OrdinalIgnoreCase)
+                        ? entry.Key["FormInput.".Length..]
+                        : entry.Key;
+                    errors[key] = message;
+                }
+            }
+
+            return await BuildMetersViewAsync(
+                userId,
+                search,
+                zoneId,
+                status,
+                sortBy,
+                sortDir,
+                page,
+                pageSize,
+                detailMeterId: null,
+                formInput,
+                errors,
+                openEditModal: true,
+                previewNotice: null,
+                cancellationToken);
+        }
+
+        var notice = $"Edit Meter validation passed for \"{formInput.MeterNumber.Trim()}\". Phase 1 preview only — no meter was modified.";
+        return await BuildMetersViewAsync(
+            userId,
+            search,
+            zoneId,
+            status,
+            sortBy,
+            sortDir,
+            page,
+            pageSize,
+            detailMeterId: null,
+            formInput: new MeterPreviewFormInput(),
+            formErrors: null,
+            openEditModal: false,
+            previewNotice: notice,
+            cancellationToken);
+    }
 
     [HttpGet]
-    public Task<IActionResult> Users(int userId, CancellationToken cancellationToken)
-        => RenderPlaceholderAsync(
-            userId,
-            "users",
+    public async Task<IActionResult> Users(
+        int userId,
+        string? tab = "admins",
+        string? search = null,
+        string? role = null,
+        int? zoneId = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        int? year = null,
+        int? detailUserId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = await LoadIdentityAsync(userId, "users", cancellationToken);
+        var header = new PageHeaderViewModel(
             "User & Role Management",
-            "Admins and Consumers tabs with yearly active/deactivated status doughnut chart.",
-            "GET /api/users, GET /api/analytics/user-status",
-            cancellationToken: cancellationToken);
+            "Review platform administrators, zone-scoped consumers, and historical user status trends.",
+            "Enterprise Administration");
+
+        if (!identityResult.IsSuccess || identityResult.Value is null)
+        {
+            return View(new EnterpriseUsersViewModel
+            {
+                IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
+                Header = header,
+            });
+        }
+
+        var safeUserId = identityResult.Value.UserId;
+        var activeTab = string.Equals(tab, "consumers", StringComparison.OrdinalIgnoreCase) ? "consumers" : "admins";
+        var effectiveRole = activeTab == "consumers"
+            ? "Consumer"
+            : string.Equals(role, "EnterpriseAdmin", StringComparison.OrdinalIgnoreCase)
+                ? "EnterpriseAdmin"
+                : "ZoneAdmin";
+        var effectiveZoneId = effectiveRole == "EnterpriseAdmin" ? null : zoneId;
+
+        var normalizedPage = NormalizePage(page);
+        var normalizedPageSize = NormalizePageSize(pageSize);
+        var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
+        var selectedYear = year is >= 2000 and <= 2100 ? year.Value : 2026;
+
+        var zonesTask = apiClient.GetZonesAsync(cancellationToken);
+        var usersTask = apiClient.GetUsersPagedAsync(
+            new UserPagedApiQuery
+            {
+                Page = normalizedPage,
+                PageSize = normalizedPageSize,
+                Search = normalizedSearch,
+                Role = effectiveRole,
+                ZoneId = effectiveZoneId,
+                Status = normalizedStatus,
+                SortBy = sortBy,
+                SortDir = sortDir,
+            },
+            cancellationToken);
+        var analyticsTask = apiClient.GetUserStatusAnalyticsAsync(selectedYear, role: null, cancellationToken);
+        var detailTask = detailUserId is > 0
+            ? apiClient.GetUserDetailsAsync(detailUserId.Value, cancellationToken)
+            : null;
+
+        if (detailTask is not null)
+        {
+            await Task.WhenAll(zonesTask, usersTask, analyticsTask, detailTask);
+        }
+        else
+        {
+            await Task.WhenAll(zonesTask, usersTask, analyticsTask);
+        }
+
+        var zonesResult = zonesTask.Result;
+        var usersResult = usersTask.Result;
+        var analyticsResult = analyticsTask.Result;
+        var detailResult = detailTask?.Result;
+
+        var tabs = new TabsViewModel(
+            "User populations",
+            [
+                new("admins", "Admins", Url.Action(nameof(Users), new { userId = safeUserId, tab = "admins", year = selectedYear }) ?? "#", activeTab == "admins"),
+                new("consumers", "Consumers", Url.Action(nameof(Users), new { userId = safeUserId, tab = "consumers", year = selectedYear }) ?? "#", activeTab == "consumers"),
+            ]);
+
+        var adminRoleOptions = new List<SelectOptionViewModel>
+        {
+            new("ZoneAdmin", "Zone Admins", effectiveRole == "ZoneAdmin"),
+            new("EnterpriseAdmin", "Enterprise Admins", effectiveRole == "EnterpriseAdmin"),
+        };
+
+        var zoneOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All zones", !effectiveZoneId.HasValue),
+        };
+        if (zonesResult.IsSuccess && zonesResult.Value is not null)
+        {
+            foreach (var z in zonesResult.Value.OrderBy(z => z.ZoneName))
+            {
+                zoneOptions.Add(new SelectOptionViewModel(
+                    z.ZoneId.ToString(CultureInfo.InvariantCulture),
+                    z.ZoneName,
+                    effectiveZoneId == z.ZoneId));
+            }
+        }
+
+        var statusOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All statuses", string.IsNullOrWhiteSpace(normalizedStatus)),
+            new("Active", "Active", string.Equals(normalizedStatus, "Active", StringComparison.OrdinalIgnoreCase)),
+            new("Pending", "Pending", string.Equals(normalizedStatus, "Pending", StringComparison.OrdinalIgnoreCase)),
+            new("Deactivated", "Deactivated", string.Equals(normalizedStatus, "Deactivated", StringComparison.OrdinalIgnoreCase)),
+        };
+
+        var analytics = analyticsResult.IsSuccess ? analyticsResult.Value : null;
+        var availableYears = analytics?.AvailableYears?.Count > 0
+            ? analytics.AvailableYears.OrderByDescending(y => y).ToArray()
+            : [2026, 2025, 2024];
+        var yearOptions = availableYears.Select(y => new SelectOptionViewModel(
+            y.ToString(CultureInfo.InvariantCulture),
+            y.ToString(CultureInfo.InvariantCulture),
+            y == selectedYear)).ToList();
+        if (!availableYears.Contains(selectedYear))
+        {
+            yearOptions.Insert(0, new SelectOptionViewModel(
+                selectedYear.ToString(CultureInfo.InvariantCulture),
+                selectedYear.ToString(CultureInfo.InvariantCulture),
+                true));
+        }
+
+        ChartCardViewModel? statusDonutChart = null;
+        var hasAnalyticsData = analytics is not null && analytics.HasData && analytics.TotalUsers > 0;
+        if (hasAnalyticsData && analytics is not null)
+        {
+            var chartLabels = new List<string> { "Active", "Deactivated" };
+            var chartValues = new List<decimal> { analytics.ActiveUsers, analytics.DeactivatedUsers };
+            if (analytics.PendingUsers > 0)
+            {
+                chartLabels.Add("Pending");
+                chartValues.Add(analytics.PendingUsers);
+            }
+
+            statusDonutChart = new ChartCardViewModel(
+                CanvasId: "enterprise-user-status-donut",
+                Title: $"User Status Distribution ({analytics.Year})",
+                Subtitle: $"All platform users in {analytics.Year} · {analytics.TotalUsers:N0} total ({analytics.ActiveUsers:N0} active · {analytics.DeactivatedUsers:N0} deactivated)",
+                AccessibleDescription: $"Doughnut chart of active and deactivated users across all roles in {analytics.Year}.",
+                Chart: new ChartConfigViewModel(
+                    Type: "doughnut",
+                    Labels: chartLabels,
+                    Datasets: [new ChartDatasetViewModel("Users", chartValues)],
+                    Unit: "users",
+                    ShowLegend: true));
+        }
+
+        string? usersError = usersResult.IsSuccess && usersResult.Value is not null
+            ? null
+            : usersResult.ErrorMessage ?? "Unable to load users.";
+        var totalCount = usersResult.Value?.TotalCount ?? 0;
+
+        string UserSortUrl(string col) => Url.Action(nameof(Users), new
+        {
+            userId = safeUserId,
+            tab = activeTab,
+            search = normalizedSearch,
+            role = activeTab == "admins" ? effectiveRole : null,
+            zoneId = effectiveZoneId,
+            status = normalizedStatus,
+            sortBy = col,
+            sortDir = NextSortDir(sortBy, sortDir, col),
+            page = 1,
+            pageSize = normalizedPageSize,
+            year = selectedYear,
+        }) ?? "#";
+
+        string UserPageUrl(int targetPage) => Url.Action(nameof(Users), new
+        {
+            userId = safeUserId,
+            tab = activeTab,
+            search = normalizedSearch,
+            role = activeTab == "admins" ? effectiveRole : null,
+            zoneId = effectiveZoneId,
+            status = normalizedStatus,
+            sortBy,
+            sortDir,
+            page = targetPage,
+            pageSize = normalizedPageSize,
+            year = selectedYear,
+        }) ?? "#";
+
+        var usersTable = new DataTableViewModel
+        {
+            Caption = activeTab == "admins" ? "Enterprise and zone administrators" : "Registered consumers",
+            Columns =
+            [
+                new("userId", "ID", Sortable: true, SortUrl: UserSortUrl("userId"), SortDirection: ActiveSortDir(sortBy, sortDir, "userId")),
+                new("fullName", "Name", Sortable: true, SortUrl: UserSortUrl("fullName"), SortDirection: ActiveSortDir(sortBy, sortDir, "fullName")),
+                new("email", "Email", Sortable: true, SortUrl: UserSortUrl("email"), SortDirection: ActiveSortDir(sortBy, sortDir, "email")),
+                new("role", "Role", Sortable: true, SortUrl: UserSortUrl("role"), SortDirection: ActiveSortDir(sortBy, sortDir, "role")),
+                new("zoneName", "Zone", Sortable: true, SortUrl: UserSortUrl("zoneName"), SortDirection: ActiveSortDir(sortBy, sortDir, "zoneName")),
+                new("status", "Status", Sortable: true, SortUrl: UserSortUrl("status"), SortDirection: ActiveSortDir(sortBy, sortDir, "status")),
+            ],
+            Rows = (usersResult.Value?.Items ?? []).Select(u =>
+            {
+                var zoneDisplay = string.IsNullOrWhiteSpace(u.ZoneName)
+                    ? (string.Equals(u.Role, "EnterpriseAdmin", StringComparison.OrdinalIgnoreCase) ? "Enterprise" : "—")
+                    : u.ZoneName;
+                var detailUrl = Url.Action(nameof(Users), new
+                {
+                    userId = safeUserId,
+                    tab = activeTab,
+                    search = normalizedSearch,
+                    role = activeTab == "admins" ? effectiveRole : null,
+                    zoneId = effectiveZoneId,
+                    status = normalizedStatus,
+                    sortBy,
+                    sortDir,
+                    page = usersResult.Value?.Page ?? normalizedPage,
+                    pageSize = normalizedPageSize,
+                    year = selectedYear,
+                    detailUserId = u.UserId,
+                }) ?? "#";
+
+                return new DataTableRowViewModel(
+                    u.UserId.ToString(CultureInfo.InvariantCulture),
+                    new Dictionary<string, DataTableCellViewModel>
+                    {
+                        ["userId"] = new(u.UserId.ToString(CultureInfo.InvariantCulture)),
+                        ["fullName"] = new(u.FullName),
+                        ["email"] = new(u.Email),
+                        ["role"] = new(u.Role),
+                        ["zoneName"] = new(zoneDisplay),
+                        ["status"] = new(u.Status, u.Status),
+                    },
+                    [
+                        new("View Details", detailUrl, Icon: "eye"),
+                    ]);
+            }).ToArray(),
+            EmptyTitle = "No users match the current filters",
+            EmptyDescription = "Try adjusting the search term, role, zone, or status filter.",
+            Pagination = usersResult.Value is not null ? BuildPagination(usersResult.Value, UserPageUrl) : null,
+        };
+
+        var closeDetailUrl = Url.Action(nameof(Users), new
+        {
+            userId = safeUserId,
+            tab = activeTab,
+            search = normalizedSearch,
+            role = activeTab == "admins" ? effectiveRole : null,
+            zoneId = effectiveZoneId,
+            status = normalizedStatus,
+            sortBy,
+            sortDir,
+            page = usersResult.Value?.Page ?? normalizedPage,
+            pageSize = normalizedPageSize,
+            year = selectedYear,
+        }) ?? "#";
+
+        return View(new EnterpriseUsersViewModel
+        {
+            Identity = identityResult.Value,
+            UsersError = usersError,
+            AnalyticsError = analyticsResult.IsSuccess ? null : (analyticsResult.ErrorMessage ?? "Unable to load user status analytics."),
+            Header = header,
+            ActiveTab = activeTab,
+            Tabs = tabs,
+            Search = normalizedSearch,
+            Role = effectiveRole,
+            ZoneId = effectiveZoneId,
+            Status = normalizedStatus,
+            SortBy = sortBy,
+            SortDir = sortDir,
+            Page = usersResult.Value?.Page ?? normalizedPage,
+            PageSize = normalizedPageSize,
+            TotalCount = totalCount,
+            ResetUrl = Url.Action(nameof(Users), new { userId = safeUserId, tab = activeTab, year = selectedYear }) ?? "#",
+            UsersTable = usersTable,
+            AdminRoleOptions = adminRoleOptions,
+            ZoneOptions = zoneOptions,
+            StatusOptions = statusOptions,
+            PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
+            SelectedYear = selectedYear,
+            YearOptions = yearOptions,
+            StatusAnalytics = analytics,
+            StatusDonutChart = statusDonutChart,
+            HasAnalyticsData = hasAnalyticsData,
+            SelectedUserDetail = detailResult is { IsSuccess: true } ? detailResult.Value : null,
+            UserDetailError = detailResult is { IsSuccess: false } ? detailResult.ErrorMessage : null,
+            CloseDetailUrl = closeDetailUrl,
+        });
+    }
 
     [HttpGet]
     public Task<IActionResult> Reports(int userId, CancellationToken cancellationToken)
@@ -599,6 +964,271 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
             "Enterprise retention, security policy, localization, and notification defaults (read-only preview).",
             "GET /api/enterprisesettings",
             cancellationToken: cancellationToken);
+
+    private async Task<IActionResult> BuildMetersViewAsync(
+        int userId,
+        string? search,
+        int? zoneId,
+        string? status,
+        string? sortBy,
+        string? sortDir,
+        int page,
+        int pageSize,
+        int? detailMeterId,
+        MeterPreviewFormInput? formInput,
+        IReadOnlyDictionary<string, string>? formErrors,
+        bool openEditModal,
+        string? previewNotice,
+        CancellationToken cancellationToken)
+    {
+        var identityResult = await LoadIdentityAsync(userId, "meters", cancellationToken);
+        var header = new PageHeaderViewModel(
+            "Meter Management",
+            "Monitor smart meters across all distribution zones and review zone-level electricity consumption.",
+            "Enterprise Administration");
+
+        if (!identityResult.IsSuccess || identityResult.Value is null)
+        {
+            return View("Meters", new EnterpriseMetersViewModel
+            {
+                IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
+                Header = header,
+            });
+        }
+
+        var safeUserId = identityResult.Value.UserId;
+        var normalizedPage = NormalizePage(page);
+        var normalizedPageSize = NormalizePageSize(pageSize);
+        var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
+        var effectiveZoneId = zoneId is > 0 ? zoneId : null;
+
+        var zonesTask = apiClient.GetZonesAsync(cancellationToken);
+        var metersTask = apiClient.GetMetersPagedAsync(
+            new MeterPagedApiQuery
+            {
+                Page = normalizedPage,
+                PageSize = normalizedPageSize,
+                Search = normalizedSearch,
+                ZoneId = effectiveZoneId,
+                Status = normalizedStatus,
+                SortBy = sortBy,
+                SortDir = sortDir,
+            },
+            cancellationToken);
+        var reportTask = apiClient.GetZoneComparisonReportAsync("Month", cancellationToken: cancellationToken);
+        var detailTask = detailMeterId is > 0
+            ? apiClient.GetMeterDetailsAsync(detailMeterId.Value, cancellationToken: cancellationToken)
+            : null;
+
+        if (detailTask is not null)
+        {
+            await Task.WhenAll(zonesTask, metersTask, reportTask, detailTask);
+        }
+        else
+        {
+            await Task.WhenAll(zonesTask, metersTask, reportTask);
+        }
+
+        var zonesResult = zonesTask.Result;
+        var metersResult = metersTask.Result;
+        var reportResult = reportTask.Result;
+        var detailResult = detailTask?.Result;
+
+        var zoneOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All zones", !effectiveZoneId.HasValue),
+        };
+        if (zonesResult.IsSuccess && zonesResult.Value is not null)
+        {
+            foreach (var z in zonesResult.Value.OrderBy(z => z.ZoneName))
+            {
+                zoneOptions.Add(new SelectOptionViewModel(
+                    z.ZoneId.ToString(CultureInfo.InvariantCulture),
+                    z.ZoneName,
+                    effectiveZoneId == z.ZoneId));
+            }
+        }
+
+        var statusOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All statuses", string.IsNullOrWhiteSpace(normalizedStatus)),
+            new("Active", "Active", string.Equals(normalizedStatus, "Active", StringComparison.OrdinalIgnoreCase)),
+            new("Pending", "Pending", string.Equals(normalizedStatus, "Pending", StringComparison.OrdinalIgnoreCase)),
+            new("Deactivated", "Deactivated", string.Equals(normalizedStatus, "Deactivated", StringComparison.OrdinalIgnoreCase)),
+        };
+
+        var tariffValues = new[] { "Domestic", "Commercial", "Industrial", "Agricultural" };
+        var selectedTariff = formInput?.TariffCategory;
+        var tariffOptions = new List<SelectOptionViewModel>
+        {
+            new("", "Select tariff category", string.IsNullOrWhiteSpace(selectedTariff)),
+        };
+        foreach (var tariff in tariffValues)
+        {
+            tariffOptions.Add(new SelectOptionViewModel(
+                tariff,
+                tariff,
+                string.Equals(selectedTariff, tariff, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        ChartCardViewModel? consumptionChart = null;
+        var report = reportResult.IsSuccess ? reportResult.Value : null;
+        var hasConsumptionData = report is not null && report.HasData && report.Zones.Any(z => z.HasData);
+        if (hasConsumptionData && report is not null)
+        {
+            var labels = report.Zones.Select(z => z.ZoneName).ToArray();
+            var values = report.Zones.Select(z => z.HasData ? z.CurrentTotalKwh : 0m).ToArray();
+            consumptionChart = new ChartCardViewModel(
+                CanvasId: "enterprise-meters-zone-consumption-chart",
+                Title: "Consumption by Zone",
+                Subtitle: $"{report.From:dd MMM} – {report.To:dd MMM yyyy} · Organization total: {report.TotalCurrentKwh.ToString("N2", CultureInfo.InvariantCulture)} {report.Unit}",
+                AccessibleDescription: $"Bar chart of total electricity consumption across {report.Zones.Count} zones in {report.Unit}.",
+                Chart: new ChartConfigViewModel(
+                    Type: "bar",
+                    Labels: labels,
+                    Datasets:
+                    [
+                        new ChartDatasetViewModel($"Total consumption ({report.Unit})", values, ColorIndex: 0)
+                    ],
+                    Unit: report.Unit,
+                    ShowLegend: false));
+        }
+
+        var resetUrl = Url.Action(nameof(Meters), new { userId = safeUserId }) ?? "/Enterprise/Meters";
+        string? metersError = metersResult.IsSuccess && metersResult.Value is not null
+            ? null
+            : metersResult.ErrorMessage ?? "Unable to load meters.";
+
+        var currentPage = metersResult.Value?.Page ?? normalizedPage;
+        var totalCount = metersResult.Value?.TotalCount ?? 0;
+
+        string MeterSortUrl(string col) => Url.Action(nameof(Meters), new
+        {
+            userId = safeUserId,
+            search = normalizedSearch,
+            zoneId = effectiveZoneId,
+            status = normalizedStatus,
+            sortBy = col,
+            sortDir = NextSortDir(sortBy, sortDir, col),
+            page = 1,
+            pageSize = normalizedPageSize,
+        }) ?? "#";
+
+        string MeterPageUrl(int targetPage) => Url.Action(nameof(Meters), new
+        {
+            userId = safeUserId,
+            search = normalizedSearch,
+            zoneId = effectiveZoneId,
+            status = normalizedStatus,
+            sortBy,
+            sortDir,
+            page = targetPage,
+            pageSize = normalizedPageSize,
+        }) ?? "#";
+
+        var metersTable = new DataTableViewModel
+        {
+            Caption = "Enterprise meters",
+            Columns =
+            [
+                new("meterNumber", "Meter Number", Sortable: true, SortUrl: MeterSortUrl("meterNumber"), SortDirection: ActiveSortDir(sortBy, sortDir, "meterNumber")),
+                new("ownerName", "Owner", Sortable: true, SortUrl: MeterSortUrl("ownerName"), SortDirection: ActiveSortDir(sortBy, sortDir, "ownerName")),
+                new("zoneName", "Zone", Sortable: true, SortUrl: MeterSortUrl("zoneName"), SortDirection: ActiveSortDir(sortBy, sortDir, "zoneName")),
+                new("status", "Status", Sortable: true, SortUrl: MeterSortUrl("status"), SortDirection: ActiveSortDir(sortBy, sortDir, "status")),
+                new("lastReading", "Last Reading", Sortable: true, SortUrl: MeterSortUrl("lastReading"), SortDirection: ActiveSortDir(sortBy, sortDir, "lastReading")),
+            ],
+            Rows = (metersResult.Value?.Items ?? []).Select(m =>
+            {
+                var isActive = string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase);
+                var toggleLabel = isActive ? "Deactivate" : "Activate";
+                var detailUrl = Url.Action(nameof(Meters), new
+                {
+                    userId = safeUserId,
+                    search = normalizedSearch,
+                    zoneId = effectiveZoneId,
+                    status = normalizedStatus,
+                    sortBy,
+                    sortDir,
+                    page = currentPage,
+                    pageSize = normalizedPageSize,
+                    detailMeterId = m.MeterId,
+                }) ?? "#";
+
+                return new DataTableRowViewModel(
+                    m.MeterId.ToString(CultureInfo.InvariantCulture),
+                    new Dictionary<string, DataTableCellViewModel>
+                    {
+                        ["meterNumber"] = new(m.MeterNumber),
+                        ["ownerName"] = new(m.OwnerName),
+                        ["zoneName"] = new(m.ZoneName),
+                        ["status"] = new(m.Status, m.Status),
+                        ["lastReading"] = new(m.LastReading.HasValue ? $"{m.LastReading.Value.ToString("N2", CultureInfo.InvariantCulture)} kWh" : "—"),
+                    },
+                    [
+                        new("View Details", detailUrl, Icon: "eye"),
+                        new("Edit", "#", DialogTarget: "meter-edit-modal", Icon: "pencil", DataAttributes: new Dictionary<string, string>
+                        {
+                            ["meter-edit-id"] = m.MeterId.ToString(CultureInfo.InvariantCulture),
+                            ["meter-number"] = m.MeterNumber,
+                            ["meter-address"] = m.Address ?? "",
+                            ["meter-tariff"] = m.TariffCategory ?? "",
+                        }),
+                        new(toggleLabel, "#", Variant: isActive ? "destructive" : null, DialogTarget: "meter-status-confirm-dialog", Icon: "power", SeparatorBefore: true, DataAttributes: new Dictionary<string, string>
+                        {
+                            ["meter-toggle-number"] = m.MeterNumber,
+                            ["meter-toggle-action"] = toggleLabel,
+                        }),
+                    ]);
+            }).ToArray(),
+            EmptyTitle = "No meters match the current filters",
+            EmptyDescription = "Try clearing the search term, zone, or status filter.",
+            Pagination = metersResult.Value is not null ? BuildPagination(metersResult.Value, MeterPageUrl) : null,
+        };
+
+        var closeDetailUrl = Url.Action(nameof(Meters), new
+        {
+            userId = safeUserId,
+            search = normalizedSearch,
+            zoneId = effectiveZoneId,
+            status = normalizedStatus,
+            sortBy,
+            sortDir,
+            page = currentPage,
+            pageSize = normalizedPageSize,
+        }) ?? "#";
+
+        return View("Meters", new EnterpriseMetersViewModel
+        {
+            Identity = identityResult.Value,
+            MetersError = metersError,
+            ChartError = reportResult.IsSuccess ? null : (reportResult.ErrorMessage ?? "Unable to load consumption chart."),
+            Header = header,
+            Search = normalizedSearch,
+            ZoneId = effectiveZoneId,
+            Status = normalizedStatus,
+            SortBy = sortBy,
+            SortDir = sortDir,
+            Page = currentPage,
+            PageSize = normalizedPageSize,
+            TotalCount = totalCount,
+            ResetUrl = resetUrl,
+            MetersTable = metersTable,
+            ZoneOptions = zoneOptions,
+            StatusOptions = statusOptions,
+            PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
+            TariffOptions = tariffOptions,
+            ConsumptionChart = consumptionChart,
+            HasConsumptionData = hasConsumptionData,
+            SelectedMeterDetail = detailResult is { IsSuccess: true } ? detailResult.Value : null,
+            MeterDetailError = detailResult is { IsSuccess: false } ? detailResult.ErrorMessage : null,
+            CloseDetailUrl = closeDetailUrl,
+            FormInput = formInput ?? new MeterPreviewFormInput(),
+            FormErrors = formErrors ?? new Dictionary<string, string>(),
+            OpenEditModal = openEditModal,
+            PreviewNotice = previewNotice,
+        });
+    }
 
     private async Task<IActionResult> BuildZonesViewAsync(
         int userId,
