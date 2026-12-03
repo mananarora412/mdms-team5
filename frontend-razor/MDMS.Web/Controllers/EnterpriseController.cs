@@ -942,24 +942,472 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
     }
 
     [HttpGet]
-    public Task<IActionResult> Reports(int userId, CancellationToken cancellationToken)
-        => RenderPlaceholderAsync(
-            userId,
-            "reports",
+    public async Task<IActionResult> Reports(
+        int userId,
+        string? timeRange = "Month",
+        int? zoneId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = await LoadIdentityAsync(userId, "reports", cancellationToken);
+        var header = new PageHeaderViewModel(
             "Reports & Analytics",
-            "Grouped zone consumption comparisons and period filters.",
-            "GET /api/reports/zone-comparison, GET /api/analytics/consumption",
-            cancellationToken: cancellationToken);
+            "Compare electricity consumption between zones across reporting periods.",
+            "Enterprise");
+
+        if (!identityResult.IsSuccess || identityResult.Value is null)
+        {
+            return View(new EnterpriseReportsViewModel
+            {
+                IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
+                Header = header,
+            });
+        }
+
+        var safeUserId = identityResult.Value.UserId;
+        var effectiveZoneId = zoneId is > 0 ? zoneId : null;
+
+        var rawRange = string.IsNullOrWhiteSpace(timeRange) ? "Month" : timeRange.Trim();
+        var allowedRanges = new[] { "Day", "Week", "Month", "Year" };
+        var normalizedRange = allowedRanges.FirstOrDefault(r => string.Equals(r, rawRange, StringComparison.OrdinalIgnoreCase))
+            ?? "Month";
+
+        var zonesTask = apiClient.GetZonesPagedAsync(
+            new ZonePagedApiQuery
+            {
+                Page = 1,
+                PageSize = 100,
+                SortBy = "zoneName",
+                SortDir = "asc",
+            },
+            cancellationToken);
+
+        Task<ApiReadResult<ZoneComparisonReportApiResponse>> reportTask;
+        if (string.Equals(normalizedRange, "Day", StringComparison.OrdinalIgnoreCase))
+        {
+            reportTask = GetDailyZoneComparisonReportAsync(cancellationToken);
+        }
+        else
+        {
+            reportTask = apiClient.GetZoneComparisonReportAsync(
+                normalizedRange,
+                null,
+                null,
+                cancellationToken);
+        }
+
+        await Task.WhenAll(zonesTask, reportTask);
+
+        var zonesResult = zonesTask.Result;
+        var reportResult = reportTask.Result;
+
+        var allZones = zonesResult.IsSuccess && zonesResult.Value is not null
+            ? zonesResult.Value.Items
+            : [];
+
+        var zoneOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All Zones", !effectiveZoneId.HasValue),
+        };
+        foreach (var z in allZones)
+        {
+            zoneOptions.Add(new SelectOptionViewModel(
+                z.ZoneId.ToString(CultureInfo.InvariantCulture),
+                z.ZoneName,
+                effectiveZoneId == z.ZoneId));
+        }
+
+        var selectedZoneObj = effectiveZoneId.HasValue
+            ? allZones.FirstOrDefault(z => z.ZoneId == effectiveZoneId.Value)
+            : null;
+        var selectedZoneLabel = selectedZoneObj?.ZoneName ?? "All Zones";
+
+        var periodLinks = allowedRanges
+            .Select(range => new PeriodLinkViewModel(
+                range,
+                range,
+                Url.Action(nameof(Reports), new { userId = safeUserId, timeRange = range, zoneId = effectiveZoneId }) ?? "#",
+                string.Equals(normalizedRange, range, StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
+
+        string? zonesError = zonesResult.IsSuccess && zonesResult.Value is not null
+            ? null
+            : zonesResult.ErrorMessage ?? "Unable to load zone population data.";
+
+        string? reportError = reportResult.IsSuccess && reportResult.Value is not null
+            ? null
+            : reportResult.ErrorMessage ?? "Unable to load zone comparison report.";
+
+        var report = reportResult.IsSuccess ? reportResult.Value : null;
+        var selectedReportZones = report is not null
+            ? (effectiveZoneId.HasValue
+                ? report.Zones.Where(z => z.ZoneId == effectiveZoneId.Value).ToArray()
+                : report.Zones.ToArray())
+            : [];
+
+        var selectedZoneItems = effectiveZoneId.HasValue
+            ? allZones.Where(z => z.ZoneId == effectiveZoneId.Value).ToArray()
+            : allZones.ToArray();
+
+        var hasComparisonData = report is not null && report.HasData && selectedReportZones.Any(z => z.HasData);
+        var totalCurrentKwh = selectedReportZones.Where(z => z.HasData).Sum(z => z.CurrentTotalKwh);
+        var totalPreviousKwh = selectedReportZones.Where(z => z.HasData).Sum(z => z.PreviousTotalKwh);
+        decimal? aggregateChangePct = totalPreviousKwh > 0m
+            ? ((totalCurrentKwh - totalPreviousKwh) / totalPreviousKwh) * 100m
+            : null;
+
+        var totalMeters = selectedZoneItems.Sum(z => z.MeterCount);
+        var totalConsumers = selectedZoneItems.Sum(z => z.CustomerCount);
+
+        var unit = report?.Unit ?? "kWh";
+        var scopeCaption = effectiveZoneId.HasValue ? selectedZoneLabel : "all zones";
+
+        var kpiCards = new List<StatCardViewModel>
+        {
+            new(
+                "Total Consumption",
+                reportError is not null
+                    ? "—"
+                    : hasComparisonData
+                        ? $"{totalCurrentKwh.ToString("N2", CultureInfo.InvariantCulture)} {unit}"
+                        : $"0.00 {unit}",
+                $"{normalizedRange} period · {scopeCaption}"),
+            new(
+                "Consumption Change",
+                reportError is not null
+                    ? "—"
+                    : aggregateChangePct.HasValue
+                        ? $"{(aggregateChangePct.Value >= 0 ? "+" : "")}{aggregateChangePct.Value.ToString("N2", CultureInfo.InvariantCulture)}%"
+                        : "—",
+                aggregateChangePct.HasValue || reportError is not null
+                    ? "Compared with previous period"
+                    : "No previous-period baseline"),
+            new(
+                "Total Meters",
+                zonesError is not null ? "—" : totalMeters.ToString("N0", CultureInfo.InvariantCulture),
+                $"Deployed in {scopeCaption}"),
+            new(
+                "Total Consumers",
+                zonesError is not null ? "—" : totalConsumers.ToString("N0", CultureInfo.InvariantCulture),
+                $"Registered in {scopeCaption}"),
+        };
+
+        string? currentPeriodDisplay = null;
+        string? comparisonPeriodDisplay = null;
+        var missingDataZones = Array.Empty<string>();
+        ChartCardViewModel? comparisonChart = null;
+        IReadOnlyList<ZoneConsumptionComparisonRowViewModel> comparisonRows = [];
+
+        if (report is not null)
+        {
+            currentPeriodDisplay = report.From == report.To
+                ? $"{report.From:dd MMM yyyy}"
+                : $"{report.From:dd MMM yyyy} – {report.To:dd MMM yyyy}";
+            comparisonPeriodDisplay = report.PreviousFrom == report.PreviousTo
+                ? $"{report.PreviousFrom:dd MMM yyyy}"
+                : $"{report.PreviousFrom:dd MMM yyyy} – {report.PreviousTo:dd MMM yyyy}";
+
+            missingDataZones = selectedReportZones.Where(z => !z.HasData).Select(z => z.ZoneName).ToArray();
+
+            if (hasComparisonData)
+            {
+                var labels = selectedReportZones.Select(z => z.ZoneName).ToArray();
+                var currentValues = selectedReportZones.Select(z => z.HasData ? z.CurrentTotalKwh : 0m).ToArray();
+                var previousValues = selectedReportZones.Select(z => z.HasData ? z.PreviousTotalKwh : 0m).ToArray();
+
+                comparisonChart = new ChartCardViewModel(
+                    CanvasId: "enterprise-zone-comparison-chart",
+                    Title: "Zone-wise Consumption",
+                    Subtitle: $"{normalizedRange} · {currentPeriodDisplay} vs {comparisonPeriodDisplay}",
+                    AccessibleDescription: $"Grouped bar chart comparing current ({currentPeriodDisplay}) and previous ({comparisonPeriodDisplay}) electricity consumption across {selectedReportZones.Length} zone(s) in {unit}.",
+                    Chart: new ChartConfigViewModel(
+                        Type: "bar",
+                        Labels: labels,
+                        Datasets:
+                        [
+                            new ChartDatasetViewModel($"Current period ({currentPeriodDisplay})", currentValues, ColorToken: "--chart-2"),
+                            new ChartDatasetViewModel($"Previous period ({comparisonPeriodDisplay})", previousValues, ColorToken: "--chart-5"),
+                        ],
+                        Unit: unit,
+                        Stacked: false,
+                        ShowLegend: true));
+            }
+
+            comparisonRows = selectedReportZones.Select(z =>
+            {
+                if (!z.HasData)
+                {
+                    return new ZoneConsumptionComparisonRowViewModel(
+                        z.ZoneId,
+                        z.ZoneName,
+                        "No data",
+                        "—",
+                        "—",
+                        null,
+                        false);
+                }
+
+                decimal? rowChangePct = z.PreviousTotalKwh > 0m
+                    ? ((z.CurrentTotalKwh - z.PreviousTotalKwh) / z.PreviousTotalKwh) * 100m
+                    : null;
+
+                var changeText = rowChangePct.HasValue
+                    ? $"{(rowChangePct.Value >= 0 ? "+" : "")}{rowChangePct.Value.ToString("N2", CultureInfo.InvariantCulture)}%"
+                    : "—";
+
+                return new ZoneConsumptionComparisonRowViewModel(
+                    z.ZoneId,
+                    z.ZoneName,
+                    $"{z.CurrentTotalKwh.ToString("N2", CultureInfo.InvariantCulture)} {unit}",
+                    $"{z.PreviousTotalKwh.ToString("N2", CultureInfo.InvariantCulture)} {unit}",
+                    changeText,
+                    rowChangePct.HasValue ? rowChangePct.Value >= 0m : null,
+                    true);
+            }).ToArray();
+        }
+
+        var meterDistribution = selectedZoneItems.Select(z => new ZoneDistributionItemViewModel(
+            z.ZoneId,
+            z.ZoneName,
+            z.MeterCount,
+            totalMeters > 0 ? Math.Round((decimal)z.MeterCount / totalMeters * 100m, 2) : 0m)).ToArray();
+
+        var consumerDistribution = selectedZoneItems.Select(z => new ZoneDistributionItemViewModel(
+            z.ZoneId,
+            z.ZoneName,
+            z.CustomerCount,
+            totalConsumers > 0 ? Math.Round((decimal)z.CustomerCount / totalConsumers * 100m, 2) : 0m)).ToArray();
+
+        return View(new EnterpriseReportsViewModel
+        {
+            Identity = identityResult.Value,
+            Header = header,
+            ReportError = reportError,
+            ZonesError = zonesError,
+            ZoneId = effectiveZoneId,
+            SelectedZoneLabel = selectedZoneLabel,
+            ZoneOptions = zoneOptions,
+            SelectedTimeRange = normalizedRange,
+            PeriodLinks = periodLinks,
+            SelectedPeriodDisplay = currentPeriodDisplay,
+            ComparisonPeriodDisplay = comparisonPeriodDisplay,
+            KpiCards = kpiCards,
+            ComparisonChart = comparisonChart,
+            HasComparisonData = hasComparisonData,
+            MissingDataZones = missingDataZones,
+            ComparisonRows = comparisonRows,
+            MeterDistribution = meterDistribution,
+            ConsumerDistribution = consumerDistribution,
+        });
+    }
+
+    private async Task<ApiReadResult<ZoneComparisonReportApiResponse>> GetDailyZoneComparisonReportAsync(
+        CancellationToken cancellationToken)
+    {
+        var anchorResult = await apiClient.GetZoneComparisonReportAsync("Week", null, null, cancellationToken);
+        if (!anchorResult.IsSuccess || anchorResult.Value is null)
+        {
+            return anchorResult;
+        }
+
+        var anchorDate = anchorResult.Value.To;
+        return await apiClient.GetZoneComparisonReportAsync("Week", anchorDate, anchorDate, cancellationToken);
+    }
 
     [HttpGet]
-    public Task<IActionResult> Alerts(int userId, CancellationToken cancellationToken)
-        => RenderPlaceholderAsync(
-            userId,
-            "alerts",
+    public async Task<IActionResult> Alerts(
+        int userId,
+        string? search = null,
+        int? zoneId = null,
+        string? severity = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = await LoadIdentityAsync(userId, "alerts", cancellationToken);
+        var header = new PageHeaderViewModel(
             "Alerts",
-            "Enterprise-wide alerts table with zone, severity, and status filters.",
-            "GET /api/alerts, GET /api/zones",
-            cancellationToken: cancellationToken);
+            "Monitor alerts and incidents across all distribution zones.",
+            "Enterprise Monitoring");
+
+        if (!identityResult.IsSuccess || identityResult.Value is null)
+        {
+            return View(new EnterpriseAlertsViewModel
+            {
+                IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
+                Header = header,
+            });
+        }
+
+        var safeUserId = identityResult.Value.UserId;
+        var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var effectiveZoneId = zoneId is > 0 ? zoneId : null;
+        var normalizedSeverity = string.IsNullOrWhiteSpace(severity) ? null : severity.Trim();
+        var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
+        var normalizedPage = page < 1 ? 1 : page;
+        var normalizedPageSize = pageSize is 10 or 25 or 50 ? pageSize : 10;
+        var effectiveSortBy = string.IsNullOrWhiteSpace(sortBy) ? "createdAt" : sortBy.Trim();
+        var effectiveSortDir = string.IsNullOrWhiteSpace(sortDir) ? "desc" : sortDir.Trim();
+
+        var zonesTask = apiClient.GetZonesAsync(cancellationToken);
+        var alertsTask = apiClient.GetAlertsPagedAsync(
+            new AlertPagedApiQuery
+            {
+                Page = normalizedPage,
+                PageSize = normalizedPageSize,
+                Search = normalizedSearch,
+                ZoneId = effectiveZoneId,
+                Severity = normalizedSeverity,
+                Status = normalizedStatus,
+                SortBy = effectiveSortBy,
+                SortDir = effectiveSortDir,
+            },
+            cancellationToken);
+
+        await Task.WhenAll(zonesTask, alertsTask);
+
+        var zonesResult = zonesTask.Result;
+        var alertsResult = alertsTask.Result;
+
+        var zoneOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All zones", !effectiveZoneId.HasValue),
+        };
+        if (zonesResult.IsSuccess && zonesResult.Value is not null)
+        {
+            foreach (var z in zonesResult.Value.OrderBy(z => z.ZoneName))
+            {
+                zoneOptions.Add(new SelectOptionViewModel(
+                    z.ZoneId.ToString(CultureInfo.InvariantCulture),
+                    z.ZoneName,
+                    effectiveZoneId == z.ZoneId));
+            }
+        }
+
+        var severityOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All severities", string.IsNullOrWhiteSpace(normalizedSeverity)),
+            new("Critical", "Critical", string.Equals(normalizedSeverity, "Critical", StringComparison.OrdinalIgnoreCase)),
+            new("Warning", "Warning", string.Equals(normalizedSeverity, "Warning", StringComparison.OrdinalIgnoreCase)),
+            new("Info", "Info", string.Equals(normalizedSeverity, "Info", StringComparison.OrdinalIgnoreCase)),
+        };
+
+        var statusOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All statuses", string.IsNullOrWhiteSpace(normalizedStatus)),
+            new("Open", "Open", string.Equals(normalizedStatus, "Open", StringComparison.OrdinalIgnoreCase)),
+            new("Acknowledged", "Acknowledged", string.Equals(normalizedStatus, "Acknowledged", StringComparison.OrdinalIgnoreCase)),
+            new("Resolved", "Resolved", string.Equals(normalizedStatus, "Resolved", StringComparison.OrdinalIgnoreCase)),
+        };
+
+        var resetUrl = Url.Action(nameof(Alerts), new { userId = safeUserId }) ?? "/Enterprise/Alerts";
+        string? alertsError = alertsResult.IsSuccess && alertsResult.Value is not null
+            ? null
+            : alertsResult.ErrorMessage ?? "Unable to load alerts.";
+
+        var currentPage = alertsResult.Value?.Page ?? normalizedPage;
+        var totalCount = alertsResult.Value?.TotalCount ?? 0;
+
+        string AlertSortUrl(string col) => Url.Action(nameof(Alerts), new
+        {
+            userId = safeUserId,
+            search = normalizedSearch,
+            zoneId = effectiveZoneId,
+            severity = normalizedSeverity,
+            status = normalizedStatus,
+            sortBy = col,
+            sortDir = NextSortDir(effectiveSortBy, effectiveSortDir, col),
+            page = 1,
+            pageSize = normalizedPageSize,
+        }) ?? "#";
+
+        string AlertPageUrl(int targetPage) => Url.Action(nameof(Alerts), new
+        {
+            userId = safeUserId,
+            search = normalizedSearch,
+            zoneId = effectiveZoneId,
+            severity = normalizedSeverity,
+            status = normalizedStatus,
+            sortBy = effectiveSortBy,
+            sortDir = effectiveSortDir,
+            page = targetPage,
+            pageSize = normalizedPageSize,
+        }) ?? "#";
+
+        var alertsTable = new DataTableViewModel
+        {
+            Caption = "Enterprise alerts across all distribution zones",
+            Columns =
+            [
+                new("alertId", "ID", Sortable: true, SortUrl: AlertSortUrl("alertId"), SortDirection: ActiveSortDir(effectiveSortBy, effectiveSortDir, "alertId")),
+                new("title", "Alert", Sortable: true, SortUrl: AlertSortUrl("title"), SortDirection: ActiveSortDir(effectiveSortBy, effectiveSortDir, "title")),
+                new("zoneName", "Zone", Sortable: true, SortUrl: AlertSortUrl("zoneName"), SortDirection: ActiveSortDir(effectiveSortBy, effectiveSortDir, "zoneName")),
+                new("meterNumber", "Meter"),
+                new("severity", "Severity", Sortable: true, SortUrl: AlertSortUrl("severity"), SortDirection: ActiveSortDir(effectiveSortBy, effectiveSortDir, "severity")),
+                new("status", "Status", Sortable: true, SortUrl: AlertSortUrl("status"), SortDirection: ActiveSortDir(effectiveSortBy, effectiveSortDir, "status")),
+                new("createdAt", "Created", Sortable: true, SortUrl: AlertSortUrl("createdAt"), SortDirection: ActiveSortDir(effectiveSortBy, effectiveSortDir, "createdAt")),
+            ],
+            Rows = (alertsResult.Value?.Items ?? []).Select(a =>
+            {
+                var createdIst = FormatIstTimestamp(a.CreatedAt);
+                var meterDisplay = string.IsNullOrWhiteSpace(a.MeterNumber) ? "—" : a.MeterNumber;
+                var descriptionDisplay = string.IsNullOrWhiteSpace(a.Description) ? "No additional description provided." : a.Description;
+
+                return new DataTableRowViewModel(
+                    a.AlertId.ToString(CultureInfo.InvariantCulture),
+                    new Dictionary<string, DataTableCellViewModel>
+                    {
+                        ["alertId"] = new($"#{a.AlertId}"),
+                        ["title"] = new(a.Title),
+                        ["zoneName"] = new(a.ZoneName),
+                        ["meterNumber"] = new(meterDisplay),
+                        ["severity"] = new(a.Severity, a.Severity),
+                        ["status"] = new(a.Status, a.Status),
+                        ["createdAt"] = new(createdIst),
+                    },
+                    [
+                        new("View Details", "#", DialogTarget: "alert-details-modal", Icon: "eye", DataAttributes: new Dictionary<string, string>
+                        {
+                            ["alert-id"] = $"#{a.AlertId}",
+                            ["alert-title"] = a.Title,
+                            ["alert-description"] = descriptionDisplay,
+                            ["alert-zone"] = a.ZoneName,
+                            ["alert-meter"] = meterDisplay,
+                            ["alert-severity"] = a.Severity,
+                            ["alert-status"] = a.Status,
+                            ["alert-created"] = createdIst,
+                        }),
+                    ]);
+            }).ToArray(),
+            EmptyTitle = "No alerts match the current filters",
+            EmptyDescription = "Try clearing the search term, zone, severity, or status filter.",
+            Pagination = alertsResult.Value is not null ? BuildPagination(alertsResult.Value, AlertPageUrl) : null,
+        };
+
+        return View(new EnterpriseAlertsViewModel
+        {
+            Identity = identityResult.Value,
+            AlertsError = alertsError,
+            Header = header,
+            Search = normalizedSearch,
+            ZoneId = effectiveZoneId,
+            Severity = normalizedSeverity,
+            Status = normalizedStatus,
+            SortBy = sortBy,
+            SortDir = sortDir,
+            Page = currentPage,
+            PageSize = normalizedPageSize,
+            TotalCount = totalCount,
+            ResetUrl = resetUrl,
+            AlertsTable = alertsTable,
+            ZoneOptions = zoneOptions,
+            SeverityOptions = severityOptions,
+            StatusOptions = statusOptions,
+            PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
+        });
+    }
 
     [HttpGet]
     public Task<IActionResult> AuditLogs(int userId, CancellationToken cancellationToken)

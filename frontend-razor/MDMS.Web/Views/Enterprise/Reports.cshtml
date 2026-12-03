@@ -1,0 +1,267 @@
+@using System.Globalization
+@using System.Text.Json
+@model EnterpriseReportsViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+    var hasChartData = Model.HasComparisonData
+        && Model.ComparisonChart?.Chart is not null
+        && Model.ComparisonChart.Chart.Datasets.Count > 0;
+    var chartJson = hasChartData
+        ? JsonSerializer.Serialize(Model.ComparisonChart!.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        : null;
+    var totalMeters = Model.MeterDistribution.Sum(z => z.Count);
+    var totalConsumers = Model.ConsumerDistribution.Sum(z => z.Count);
+}
+
+<style>
+    .reports-zone-filter { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+    .reports-zone-filter .mdms-select,
+    .reports-zone-filter .form-select { width: 176px; }
+    .reports-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .reports-distribution-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .reports-table th.num-col,
+    .reports-table td.num-col { text-align: right; font-variant-numeric: tabular-nums; }
+    .reports-change-up { color: var(--destructive); font-weight: 550; }
+    .reports-change-down { color: var(--success); font-weight: 550; }
+    .reports-change-muted { color: var(--muted-foreground); }
+    .dist-list { display: grid; gap: 16px; }
+    .dist-row-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: 13px; }
+    .dist-zone-name { font-weight: 550; color: var(--foreground); }
+    .dist-count { color: var(--muted-foreground); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .dist-track { height: 8px; overflow: hidden; border-radius: 999px; background: var(--muted); }
+    .dist-fill { height: 100%; border-radius: 999px; transition: width .25s ease; }
+    .dist-fill-meters { background: var(--chart-1); }
+    .dist-fill-consumers { background: var(--chart-4); }
+    @@media (max-width: 1199px) {
+        .reports-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .reports-distribution-grid { grid-template-columns: 1fr; }
+    }
+    @@media (max-width: 639px) {
+        .reports-kpi-grid { grid-template-columns: 1fr; }
+        .reports-zone-filter { width: 100%; }
+        .reports-zone-filter .mdms-select,
+        .reports-zone-filter .form-select { flex: 1 1 auto; width: auto; }
+    }
+</style>
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <section class="page-heading">
+        @if (!string.IsNullOrWhiteSpace(Model.Header.Eyebrow))
+        {
+            <p class="eyebrow">@Model.Header.Eyebrow</p>
+        }
+        <div class="page-heading-row">
+            <div>
+                <h1>@Model.Header.Title</h1>
+                @if (!string.IsNullOrWhiteSpace(Model.Header.Subtitle))
+                {
+                    <p class="lead">@Model.Header.Subtitle</p>
+                }
+            </div>
+            <form method="get" asp-controller="Enterprise" asp-action="Reports" class="reports-zone-filter">
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                <input type="hidden" name="timeRange" value="@Model.SelectedTimeRange" />
+                <label class="filter-label" for="reports-zone-select">Zone</label>
+                <select class="form-select" id="reports-zone-select" name="zoneId" aria-label="Filter by zone" onchange="this.form.submit()">
+                    @foreach (var option in Model.ZoneOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                    }
+                </select>
+            </form>
+        </div>
+    </section>
+
+    <div class="d-grid gap-4">
+        <section class="stat-grid reports-kpi-grid" aria-label="Enterprise reports summary">
+            @foreach (var card in Model.KpiCards)
+            {
+                <partial name="Components/_StatCard" model="card" />
+            }
+        </section>
+
+        <section class="panel chart-card" aria-labelledby="reports-chart-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="reports-chart-heading">Zone-wise Consumption</h2>
+                    <p class="stat-hint">
+                        @if (!string.IsNullOrWhiteSpace(Model.SelectedPeriodDisplay) && !string.IsNullOrWhiteSpace(Model.ComparisonPeriodDisplay))
+                        {
+                            <span>Current vs previous period (@Model.SelectedTimeRange) · @Model.SelectedPeriodDisplay vs @Model.ComparisonPeriodDisplay</span>
+                        }
+                        else
+                        {
+                            <span>Current vs previous period consumption (@Model.SelectedTimeRange)</span>
+                        }
+                    </p>
+                </div>
+                <nav class="time-range" aria-label="Reporting period">
+                    @foreach (var link in Model.PeriodLinks)
+                    {
+                        <a class="range-button text-decoration-none @(link.IsSelected ? "is-selected" : "")"
+                           href="@link.Url"
+                           aria-current="@(link.IsSelected ? "page" : null)">@link.Label</a>
+                    }
+                </nav>
+            </div>
+
+            @if (Model.ReportError is not null)
+            {
+                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumption chart unavailable", Model.ReportError, "Retry", Url.Action("Reports", "Enterprise", new { userId = Model.Identity.UserId, timeRange = Model.SelectedTimeRange, zoneId = Model.ZoneId })))' />
+            }
+            else if (hasChartData && Model.ComparisonChart is not null)
+            {
+                <div class="chart-placeholder">
+                    <canvas id="@Model.ComparisonChart.CanvasId"
+                            role="img"
+                            aria-label="@(Model.ComparisonChart.AccessibleDescription ?? Model.ComparisonChart.Title)"
+                            data-mdms-chart="@chartJson"></canvas>
+                </div>
+                @if (Model.MissingDataZones.Count > 0)
+                {
+                    <p class="stat-hint mb-0 mt-2">
+                        No interval readings recorded in this period for: @string.Join(", ", Model.MissingDataZones).
+                    </p>
+                }
+            }
+            else
+            {
+                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No consumption data available", "No zone consumption readings were recorded for the selected period and zone."))' />
+            }
+        </section>
+
+        <section class="panel" aria-labelledby="reports-comparison-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="reports-comparison-heading">Consumption Comparison</h2>
+                    <p class="stat-hint">Detailed consumption comparison across selected distribution zones.</p>
+                </div>
+            </div>
+
+            @if (Model.ReportError is not null)
+            {
+                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Comparison data unavailable", Model.ReportError))' />
+            }
+            else if (Model.ComparisonRows.Count == 0)
+            {
+                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No consumption data", "Zone consumption comparison data will appear here."))' />
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table reports-table">
+                        <caption class="visually-hidden">Zone consumption comparison table</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Zone</th>
+                                <th scope="col" class="num-col">Current Consumption</th>
+                                <th scope="col" class="num-col">Previous Consumption</th>
+                                <th scope="col" class="num-col">Change</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.ComparisonRows)
+                            {
+                                var changeClass = !row.HasData || !row.IsPositiveChange.HasValue
+                                    ? "reports-change-muted"
+                                    : row.IsPositiveChange.Value
+                                        ? "reports-change-up"
+                                        : "reports-change-down";
+                                <tr>
+                                    <td><strong>@row.ZoneName</strong></td>
+                                    <td class="num-col">@row.CurrentConsumptionDisplay</td>
+                                    <td class="num-col reports-change-muted">@row.PreviousConsumptionDisplay</td>
+                                    <td class="num-col @changeClass">@row.ChangeDisplay</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <div class="reports-distribution-grid">
+            <section class="panel" aria-labelledby="meter-distribution-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="meter-distribution-heading">Meter Distribution</h2>
+                        <p class="stat-hint">Current deployed meters across selected zones.</p>
+                    </div>
+                </div>
+
+                @if (Model.ZonesError is not null)
+                {
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Meter distribution unavailable", Model.ZonesError))' />
+                }
+                else if (Model.MeterDistribution.Count == 0)
+                {
+                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No zones available", "Meter distribution will appear when zones are available."))' />
+                }
+                else
+                {
+                    <div class="dist-list">
+                        @foreach (var item in Model.MeterDistribution)
+                        {
+                            var widthPct = totalMeters > 0 ? item.SharePercent.ToString("0.##", CultureInfo.InvariantCulture) : "0";
+                            <div>
+                                <div class="dist-row-header">
+                                    <span class="dist-zone-name">@item.ZoneName</span>
+                                    <span class="dist-count">@item.Count.ToString("N0", CultureInfo.InvariantCulture) meters</span>
+                                </div>
+                                <div class="dist-track" role="progressbar" aria-label="@item.ZoneName meter share" aria-valuenow="@widthPct" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="dist-fill dist-fill-meters" style="width: @(widthPct)%"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="panel" aria-labelledby="consumer-distribution-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="consumer-distribution-heading">Consumer Distribution</h2>
+                        <p class="stat-hint">Current registered consumers across selected zones.</p>
+                    </div>
+                </div>
+
+                @if (Model.ZonesError is not null)
+                {
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumer distribution unavailable", Model.ZonesError))' />
+                }
+                else if (Model.ConsumerDistribution.Count == 0)
+                {
+                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No zones available", "Consumer distribution will appear when zones are available."))' />
+                }
+                else
+                {
+                    <div class="dist-list">
+                        @foreach (var item in Model.ConsumerDistribution)
+                        {
+                            var widthPct = totalConsumers > 0 ? item.SharePercent.ToString("0.##", CultureInfo.InvariantCulture) : "0";
+                            <div>
+                                <div class="dist-row-header">
+                                    <span class="dist-zone-name">@item.ZoneName</span>
+                                    <span class="dist-count">@item.Count.ToString("N0", CultureInfo.InvariantCulture) consumers</span>
+                                </div>
+                                <div class="dist-track" role="progressbar" aria-label="@item.ZoneName consumer share" aria-valuenow="@widthPct" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="dist-fill dist-fill-consumers" style="width: @(widthPct)%"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+}
