@@ -767,23 +767,39 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
         var hasAnalyticsData = analytics is not null && analytics.HasData && analytics.TotalUsers > 0;
         if (hasAnalyticsData && analytics is not null)
         {
-            var chartLabels = new List<string> { "Active", "Deactivated" };
-            var chartValues = new List<decimal> { analytics.ActiveUsers, analytics.DeactivatedUsers };
+            var statusSegments = new List<(string Label, decimal Count, string ColorToken)>
+            {
+                ("Active", analytics.ActiveUsers, "--chart-2"),
+                ("Deactivated", analytics.DeactivatedUsers, "--chart-1"),
+            };
             if (analytics.PendingUsers > 0)
             {
-                chartLabels.Add("Pending");
-                chartValues.Add(analytics.PendingUsers);
+                statusSegments.Add(("Pending", analytics.PendingUsers, "--chart-3"));
+            }
+
+            var chartLabels = statusSegments.Select(s => s.Label).ToArray();
+            var chartValues = statusSegments.Select(s => s.Count).ToArray();
+            var pointColorTokens = statusSegments.Select(s => s.ColorToken).ToArray();
+
+            var breakdownParts = new List<string>
+            {
+                $"{analytics.ActiveUsers:N0} active",
+                $"{analytics.DeactivatedUsers:N0} deactivated",
+            };
+            if (analytics.PendingUsers > 0)
+            {
+                breakdownParts.Add($"{analytics.PendingUsers:N0} pending");
             }
 
             statusDonutChart = new ChartCardViewModel(
                 CanvasId: "enterprise-user-status-donut",
                 Title: $"User Status Distribution ({analytics.Year})",
-                Subtitle: $"All platform users in {analytics.Year} · {analytics.TotalUsers:N0} total ({analytics.ActiveUsers:N0} active · {analytics.DeactivatedUsers:N0} deactivated)",
+                Subtitle: $"All platform users in {analytics.Year} · {analytics.TotalUsers:N0} total ({string.Join(" · ", breakdownParts)})",
                 AccessibleDescription: $"Doughnut chart of active and deactivated users across all roles in {analytics.Year}.",
                 Chart: new ChartConfigViewModel(
                     Type: "doughnut",
                     Labels: chartLabels,
-                    Datasets: [new ChartDatasetViewModel("Users", chartValues)],
+                    Datasets: [new ChartDatasetViewModel("Users", chartValues, PointColorTokens: pointColorTokens)],
                     Unit: "users",
                     ShowLegend: true));
         }

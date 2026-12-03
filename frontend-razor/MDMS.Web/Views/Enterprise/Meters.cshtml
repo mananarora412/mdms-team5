@@ -226,7 +226,10 @@ else
                 if (trigger.dataset.dialogTarget === "meter-edit-modal" && editModal) {
                     if (idInput) idInput.value = trigger.dataset.meterEditId || "";
                     if (numberInput) numberInput.value = trigger.dataset.meterNumber || "";
-                    if (tariffSelect) tariffSelect.value = trigger.dataset.meterTariff || "";
+                    if (tariffSelect) {
+                        tariffSelect.value = trigger.dataset.meterTariff || "";
+                        tariffSelect.dispatchEvent(new CustomEvent("mdms:selectsync"));
+                    }
                     if (addressInput) addressInput.value = trigger.dataset.meterAddress || "";
                 }
 

@@ -1,8 +1,12 @@
 @using System.Globalization
+@using System.Text.Json
 @model EnterpriseUsersViewModel
 @{
     ViewData["Title"] = Model.Header.Title;
     var showDetailModal = Model.SelectedUserDetail is not null || Model.UserDetailError is not null;
+    var donutJson = Model.HasAnalyticsData && Model.StatusDonutChart?.Chart is not null
+        ? JsonSerializer.Serialize(Model.StatusDonutChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        : null;
 }
 
 @if (Model.IdentityError is not null || Model.Identity is null)
@@ -19,11 +23,11 @@ else
     <partial name="Components/_PageHeader" model="@Model.Header" />
 
     <div class="d-grid gap-4">
-        <section class="panel" aria-labelledby="user-status-analytics-heading">
+        <section class="panel chart-card" aria-labelledby="user-status-analytics-heading">
             <div class="panel-heading">
                 <div>
-                    <h2 id="user-status-analytics-heading">User Status Overview (@Model.SelectedYear)</h2>
-                    <p class="stat-hint">Historical active and deactivated user counts across all roles for the selected year.</p>
+                    <h2 id="user-status-analytics-heading">@(Model.StatusDonutChart?.Title ?? $"User Status Distribution ({Model.SelectedYear})")</h2>
+                    <p class="stat-hint">@(Model.StatusDonutChart?.Subtitle ?? $"Historical active and deactivated user counts across all roles for {Model.SelectedYear}.")</p>
                 </div>
                 <form method="get" asp-controller="Enterprise" asp-action="Users" class="d-flex align-items-center gap-2">
                     <input type="hidden" name="userId" value="@Model.Identity.UserId" />
@@ -68,9 +72,11 @@ else
             {
                 <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("User status analytics unavailable", Model.AnalyticsError, "Retry", Url.Action("Users", "Enterprise", new { userId = Model.Identity.UserId, tab = Model.ActiveTab, year = Model.SelectedYear })))' />
             }
-            else if (Model.HasAnalyticsData && Model.StatusDonutChart is not null)
+            else if (donutJson is not null && Model.StatusDonutChart is not null)
             {
-                <partial name="Components/_ChartCard" model="@Model.StatusDonutChart" />
+                <div class="chart-placeholder">
+                    <canvas id="@Model.StatusDonutChart.CanvasId" role="img" aria-label="@(Model.StatusDonutChart.AccessibleDescription ?? Model.StatusDonutChart.Title)" data-mdms-chart="@donutJson"></canvas>
+                </div>
             }
             else
             {

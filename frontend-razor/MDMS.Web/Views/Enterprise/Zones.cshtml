@@ -164,7 +164,10 @@ else
                         if (titleEl) titleEl.textContent = "Edit Zone";
                         if (idInput) idInput.value = editId;
                         if (nameInput) nameInput.value = trigger.dataset.zoneName || "";
-                        if (adminSelect) adminSelect.value = trigger.dataset.zoneAdminId || "";
+                        if (adminSelect) {
+                            adminSelect.value = trigger.dataset.zoneAdminId || "";
+                            adminSelect.dispatchEvent(new CustomEvent("mdms:selectsync"));
+                        }
                         if (locationInput) locationInput.value = trigger.dataset.zoneLocation || "";
                         if (pincodeInput) pincodeInput.value = trigger.dataset.zonePincode || "";
                         if (descriptionInput) descriptionInput.value = trigger.dataset.zoneDescription || "";
@@ -172,7 +175,10 @@ else
                         if (titleEl) titleEl.textContent = "Add Zone";
                         if (idInput) idInput.value = "";
                         if (nameInput) nameInput.value = "";
-                        if (adminSelect) adminSelect.value = "";
+                        if (adminSelect) {
+                            adminSelect.value = "";
+                            adminSelect.dispatchEvent(new CustomEvent("mdms:selectsync"));
+                        }
                         if (locationInput) locationInput.value = "";
                         if (pincodeInput) pincodeInput.value = "";
                         if (descriptionInput) descriptionInput.value = "";

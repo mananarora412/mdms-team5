@@ -38,8 +38,13 @@
 
         const datasets = (config.datasets || []).map((ds, idx) => {
             if (isCircular) {
-                const bgColors = (ds.data || []).map((_, pointIdx) =>
-                    palette.series[pointIdx % palette.series.length]);
+                const bgColors = (ds.data || []).map((_, pointIdx) => {
+                    const token = Array.isArray(ds.pointColorTokens) ? ds.pointColorTokens[pointIdx] : null;
+                    if (token) {
+                        return readToken(token, palette.series[pointIdx % palette.series.length]);
+                    }
+                    return palette.series[pointIdx % palette.series.length];
+                });
                 return {
                     label: ds.label || "",
                     data: ds.data || [],

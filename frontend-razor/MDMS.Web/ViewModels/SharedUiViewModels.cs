@@ -129,7 +129,8 @@ public sealed record ChartDatasetViewModel(
     IReadOnlyList<decimal> Data,
     int? ColorIndex = null,
     string? ColorToken = null,
-    bool Fill = false);
+    bool Fill = false,
+    IReadOnlyList<string>? PointColorTokens = null);
 
 public sealed record ChartConfigViewModel(
     string Type,
