@@ -1,12 +1,15 @@
 using System.ComponentModel.DataAnnotations;
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Controllers;
 
 [Route("api/analytics")]
 [ApiController]
+[Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public class AnalyticsController(IAnalyticsReadService analyticsService) : ControllerBase
 {
     private static readonly HashSet<string> AllowedScopes = new(StringComparer.OrdinalIgnoreCase)
@@ -108,6 +111,7 @@ public class AnalyticsController(IAnalyticsReadService analyticsService) : Contr
         return result is null ? NotFound(new { message = "Requested scope resource not found" }) : Ok(result);
     }
 
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet("user-status")]
     [ProducesResponseType(typeof(UserStatusAnalyticsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

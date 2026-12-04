@@ -291,3 +291,43 @@ New or updated Phase 2 endpoints (starting in **M03**) must be documented using 
   - `EnterpriseAdmin`: `/enterprise`
   - `ZoneAdmin`: `/zone`
   - `Consumer`: `/end-user`
+
+---
+
+## 5. Phase 2 Authorization & Resource Scoping Contracts (M04 — Implemented & Verified)
+
+All **57 existing business `GET` endpoints** and `/api/auth/me` require `Authorization: Bearer <accessToken>`. A global default-deny `FallbackPolicy` is active; only `POST /api/auth/login` and `POST /api/auth/logout` (plus Development `/openapi/v1.json`) allow anonymous access.
+
+### Current-User Resolution & Session Eligibility
+- On every authenticated request, `JwtBearerEvents.OnTokenValidated` extracts `sub` (positive integer `UserId`) and validates current state in PostgreSQL **once per request** via `CurrentUserService` (`ICurrentUserService`):
+  - **Deleted / missing user** (`account_not_found`) or **non-Active status** (`account_inactive`) → `401 Unauthorized` (`ProblemDetails`), even if the JWT is unexpired.
+  - **Invalid role assignment** (not exactly 1 valid MDMS role) or **`ZoneAdmin` without an assigned `ZoneId`** → `403 Forbidden` (`ProblemDetails`).
+  - **Authoritative role & zone:** The `ClaimsPrincipal` `"role"` claim is synchronized from PostgreSQL on every request, and `ZoneId` is read exclusively from `Users.ZoneId`. Role or zone changes take effect immediately without waiting for token expiry.
+
+### Resource Scoping & Error Semantics
+- **Scope-before-query / scope-before-aggregation:** Read services inject `ICurrentUserService` and apply role/zone/owner predicates in EF Core **before** filtering, searching, sorting, `CountAsync()`, pagination, or dashboard/report/analytics aggregation.
+- **Status code conventions:**
+  - `400 Bad Request` (`ValidationProblemDetails`): Invalid `page`, `pageSize` (1..100), `sortBy`, `sortDir`, `from > to`, or non-positive route/query IDs.
+  - `401 Unauthorized` (`ProblemDetails`): Missing, malformed, expired, or invalid Bearer token, or deactivated/deleted user.
+  - `403 Forbidden` (`ProblemDetails`, `errorCode: "forbidden"`): Role not permitted for the endpoint, OR explicit scope parameter mismatch (e.g., `ZoneAdmin` requesting a foreign `zoneId`, `Consumer` requesting a foreign `userId`, or `Consumer` requesting `scope=enterprise`/`scope=zone`).
+  - `404 Not Found`: Missing resource, OR resource ID (`meterId`, `billId`, `alertId`, `notificationId`, `readingId`, `billDayId`, `zoneSettingId`, `userId` for `ZoneAdmin`) that exists outside the caller's authorized zone/owner scope (concealing foreign resource existence).
+
+### Endpoint Authorization Summary
+| Controller / Area | `EnterpriseAdmin` | `ZoneAdmin` | `Consumer` |
+|---|---|---|---|
+| `ZonesController` | All endpoints (`GET /api/zones`, `/paged`, `/{id}`, `/{id}/details`) | `/api/zones` (own zone only), `/{ownZoneId}`, `/{ownZoneId}/details`; `/paged` → `403` | `403` |
+| `UsersController` | All endpoints | `/paged` (own zone `Consumer`s only), `/zone/{ownZoneId}`, `/{id}` & `/{id}/details` (self or own-zone `Consumer`), `/{selfId}/notification-preferences` | `/{selfId}`, `/{selfId}/details`, `/{selfId}/notification-preferences`; others → `403` |
+| `MetersController` | All endpoints | `/paged`, `/{id}`, `/{id}/details`, `/zone/{ownZoneId}`, `/user/{zoneConsumerId}` (own zone) | `/paged`, `/{id}`, `/{id}/details`, `/user/{selfId}` (own meters) |
+| `MeterReadingsController` | All endpoints | `/paged`, `/{id}`, `/meter/{ownZoneMeterId}` (own zone) | `/paged`, `/{id}`, `/meter/{ownMeterId}` (own meters) |
+| `BillsController` & `BillDaysController` | All endpoints | `/paged`, `/{id}`, `/{id}/details`, `/user/{zoneConsumerId}`, `/billdays/*` (own zone) | `/paged`, `/{id}`, `/{id}/details`, `/user/{selfId}`, `/billdays/*` (own bills) |
+| `AlertsController` | All endpoints | `/paged`, `/{id}`, `/zone/{ownZoneId}` (own zone) | `403` |
+| `NotificationsController` | All endpoints | `/paged` (own), `/{id}` (own), `/user/{selfId}` | `/paged` (own), `/{id}` (own), `/user/{selfId}` |
+| `AuditLogsController` | All endpoints | `403` | `403` |
+| `ZoneSettingsController` | All endpoints | `/paged`, `/{id}`, `/zone/{ownZoneId}`, `/zone/{ownZoneId}/details` (own zone) | `403` |
+| `EnterpriseSettingsController` | All endpoints | `403` | `403` |
+| `DashboardsController` | `/enterprise`, `/zone`; `/end-user` → `403` | `/zone?zoneId={ownZoneId}`; `/enterprise` & `/end-user` → `403` | `/end-user?userId={selfId}`; `/enterprise` & `/zone` → `403` |
+| `AnalyticsController` | `/consumption` (all scopes), `/user-status` | `/consumption` (`zone` for own zone; `user`/`meter` in own zone); `/user-status` → `403` | `/consumption` (`user` for self; `meter` for own meters); `enterprise`/`zone`/`user-status` → `403` |
+| `ReportsController` | `/zone-usage`, `/zone-comparison` | `/zone-usage?zoneId={ownZoneId}`; `/zone-comparison` → `403` | `403` |
+
+> [!IMPORTANT]
+> **Frontend Cutover Note (M05/M06):** Unauthenticated frontend requests to business endpoints now receive `401 Unauthorized`. React (`M05`) and Razor (`M06`) must attach the Bearer token from `POST /api/auth/login` before calling any business API.

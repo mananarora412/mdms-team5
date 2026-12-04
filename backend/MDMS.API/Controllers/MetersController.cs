@@ -1,14 +1,18 @@
 using System.ComponentModel.DataAnnotations;
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public class MetersController(IMeterReadService meterService) : ControllerBase
 {
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
     public async Task<IActionResult> GetMeters(CancellationToken cancellationToken)
         => Ok(await meterService.GetAllAsync(cancellationToken));
@@ -46,6 +50,7 @@ public class MetersController(IMeterReadService meterService) : ControllerBase
         return meter is null ? NotFound(new { message = "Meter not found" }) : Ok(meter);
     }
 
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [HttpGet("zone/{zoneId:int}")]
     public async Task<IActionResult> GetMetersByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await meterService.GetByZoneAsync(zoneId, cancellationToken));

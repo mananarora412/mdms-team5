@@ -1,0 +1,84 @@
+using MDMS.Application.DTOs;
+using MDMS.Application.Interfaces;
+using MDMS.Domain.Constants;
+using MDMS.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace MDMS.Infrastructure.Identity;
+
+public enum CurrentUserValidationOutcome
+{
+    Valid,
+    AccountNotFound,
+    AccountInactive,
+    InvalidRoleAssignment,
+    ZoneAssignmentMissing
+}
+
+public sealed record CurrentUserResolutionResult(
+    CurrentUserValidationOutcome Outcome,
+    CurrentUserContext? Context);
+
+/// <summary>
+/// Scoped per-request current-user resolver and cache backed by PostgreSQL.
+/// </summary>
+public sealed class CurrentUserService(MdmsDbContext dbContext) : ICurrentUserService
+{
+    private CurrentUserContext? _currentUser;
+
+    public CurrentUserContext? CurrentUser => _currentUser;
+
+    public bool IsAuthenticated => _currentUser is not null;
+
+    public CurrentUserContext GetRequiredUser() =>
+        _currentUser ?? throw new UnauthorizedAccessException("An authenticated active user context is required.");
+
+    public async Task<CurrentUserResolutionResult> ResolveAndCacheAsync(
+        int userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_currentUser is not null && _currentUser.UserId == userId)
+        {
+            return new CurrentUserResolutionResult(CurrentUserValidationOutcome.Valid, _currentUser);
+        }
+
+        _currentUser = null;
+
+        var user = await dbContext.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => new { u.Id, u.Status, u.ZoneId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (user is null)
+        {
+            return new CurrentUserResolutionResult(CurrentUserValidationOutcome.AccountNotFound, null);
+        }
+
+        if (!string.Equals(user.Status, "Active", StringComparison.OrdinalIgnoreCase))
+        {
+            return new CurrentUserResolutionResult(CurrentUserValidationOutcome.AccountInactive, null);
+        }
+
+        var roles = await (
+                from ur in dbContext.UserRoles.AsNoTracking()
+                join r in dbContext.Roles.AsNoTracking() on ur.RoleId equals r.Id
+                where ur.UserId == userId && r.Name != null
+                select r.Name!)
+            .ToListAsync(cancellationToken);
+
+        if (roles.Count != 1 || !MdmsRoles.IsValid(roles[0]))
+        {
+            return new CurrentUserResolutionResult(CurrentUserValidationOutcome.InvalidRoleAssignment, null);
+        }
+
+        var role = roles[0];
+        if (string.Equals(role, MdmsRoles.ZoneAdmin, StringComparison.Ordinal) && !user.ZoneId.HasValue)
+        {
+            return new CurrentUserResolutionResult(CurrentUserValidationOutcome.ZoneAssignmentMissing, null);
+        }
+
+        _currentUser = new CurrentUserContext(user.Id, role, user.ZoneId, user.Status);
+        return new CurrentUserResolutionResult(CurrentUserValidationOutcome.Valid, _currentUser);
+    }
+}

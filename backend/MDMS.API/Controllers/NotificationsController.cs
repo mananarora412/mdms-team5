@@ -1,13 +1,17 @@
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public class NotificationsController(INotificationReadService notificationService) : ControllerBase
 {
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
     public async Task<IActionResult> GetNotifications(CancellationToken cancellationToken)
         => Ok(await notificationService.GetAllAsync(cancellationToken));

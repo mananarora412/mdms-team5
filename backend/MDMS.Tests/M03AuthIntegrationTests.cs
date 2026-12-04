@@ -440,11 +440,11 @@ public sealed class M03AuthIntegrationTests(M03AuthWebAppFixture fixture) : ICla
         Assert.NotNull(logoutPayload);
         Assert.False(string.IsNullOrWhiteSpace(logoutPayload!.Message));
 
-        // Existing Phase 1 GET remains unauthenticated in M03
+        // Business endpoints require authentication in M04+
         var zonesResp = await fixture.Client.GetAsync("/api/zones");
-        Assert.Equal(HttpStatusCode.OK, zonesResp.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, zonesResp.StatusCode);
 
-        // OpenAPI advertises Bearer scheme on /api/auth/me, not on /api/auth/login or /api/zones
+        // OpenAPI advertises Bearer scheme on /api/auth/me and /api/zones, not on /api/auth/login
         var openApiResp = await fixture.Client.GetAsync("/openapi/v1.json");
         Assert.Equal(HttpStatusCode.OK, openApiResp.StatusCode);
         var openApiDoc = JsonDocument.Parse(await openApiResp.Content.ReadAsStringAsync()).RootElement;
@@ -459,7 +459,8 @@ public sealed class M03AuthIntegrationTests(M03AuthWebAppFixture fixture) : ICla
         var zonesPath = openApiDoc.GetProperty("paths").EnumerateObject()
             .First(p => string.Equals(p.Name, "/api/zones", StringComparison.OrdinalIgnoreCase)).Value;
         var zonesOperation = zonesPath.GetProperty("get");
-        Assert.False(zonesOperation.TryGetProperty("security", out _));
+        Assert.True(zonesOperation.TryGetProperty("security", out var zonesSecurity));
+        Assert.Contains("Bearer", zonesSecurity.ToString());
     }
 
     [Fact]

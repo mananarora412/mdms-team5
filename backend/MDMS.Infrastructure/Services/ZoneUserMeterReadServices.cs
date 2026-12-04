@@ -24,26 +24,60 @@ internal static class SearchPatternHelper
             : string.Equals(sortDir.Trim(), "desc", StringComparison.OrdinalIgnoreCase);
 }
 
-public sealed class ZoneReadService(MdmsDbContext context) : IZoneReadService
+public sealed class ZoneReadService(
+    MdmsDbContext context,
+    ICurrentUserService currentUserService) : IZoneReadService
 {
-    public async Task<IReadOnlyList<ZoneDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        await context.Zones
-            .AsNoTracking()
+    public async Task<IReadOnlyList<ZoneDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        var user = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        var query = context.Zones.AsNoTracking();
+
+        if (user is { IsZoneAdmin: true })
+        {
+            var zoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(user);
+            query = query.Where(z => z.ZoneId == zoneId);
+        }
+        else if (user is { IsConsumer: true })
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        return await query
             .OrderBy(z => z.ZoneId)
             .Select(z => new ZoneDto(z.ZoneId, z.ZoneName, z.Location, z.Pincode, z.Description, z.Status, z.CreatedAt, z.AdminUserId))
             .ToListAsync(cancellationToken);
+    }
 
-    public async Task<ZoneDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-        await context.Zones
+    public async Task<ZoneDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var user = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (user is { IsZoneAdmin: true })
+        {
+            AuthorizationScopeHelper.RequireAuthorizedZoneId(user, id);
+        }
+        else if (user is { IsConsumer: true })
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        return await context.Zones
             .AsNoTracking()
             .Where(z => z.ZoneId == id)
             .Select(z => new ZoneDto(z.ZoneId, z.ZoneName, z.Location, z.Pincode, z.Description, z.Status, z.CreatedAt, z.AdminUserId))
             .FirstOrDefaultAsync(cancellationToken);
+    }
 
     public async Task<PagedResult<ZoneListItemDto>> GetPagedAsync(
         ZonePagedQuery query,
         CancellationToken cancellationToken = default)
     {
+        var user = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!user.IsEnterpriseAdmin)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
         var baseQuery = context.Zones.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Status))
@@ -107,8 +141,19 @@ public sealed class ZoneReadService(MdmsDbContext context) : IZoneReadService
         return await projected.ToPagedResultAsync(query, cancellationToken);
     }
 
-    public async Task<ZoneDetailDto?> GetDetailsAsync(int id, CancellationToken cancellationToken = default) =>
-        await context.Zones
+    public async Task<ZoneDetailDto?> GetDetailsAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var user = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (user is { IsZoneAdmin: true })
+        {
+            AuthorizationScopeHelper.RequireAuthorizedZoneId(user, id);
+        }
+        else if (user is { IsConsumer: true })
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        return await context.Zones
             .AsNoTracking()
             .Where(z => z.ZoneId == id)
             .Select(z => new ZoneDetailDto(
@@ -128,12 +173,22 @@ public sealed class ZoneReadService(MdmsDbContext context) : IZoneReadService
                 context.Meters.Count(m => m.ZoneId == z.ZoneId && m.Status == "Pending"),
                 context.Users.Count(u => u.ZoneId == z.ZoneId && context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)))))
             .FirstOrDefaultAsync(cancellationToken);
+    }
 }
 
-public sealed class UserReadService(MdmsDbContext context) : IUserReadService
+public sealed class UserReadService(
+    MdmsDbContext context,
+    ICurrentUserService currentUserService) : IUserReadService
 {
-    public async Task<IReadOnlyList<UserDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        await context.Users
+    public async Task<IReadOnlyList<UserDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!currentUser.IsEnterpriseAdmin)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        return await context.Users
             .AsNoTracking()
             .OrderBy(u => u.Id)
             .Select(u => new UserDto(
@@ -149,11 +204,28 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
                 u.ZoneId,
                 u.CreatedAt))
             .ToListAsync(cancellationToken);
+    }
 
-    public async Task<UserDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-        await context.Users
-            .AsNoTracking()
-            .Where(u => u.Id == id)
+    public async Task<UserDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        var query = context.Users.AsNoTracking().Where(u => u.Id == id);
+
+        if (currentUser is { IsConsumer: true })
+        {
+            AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, id);
+        }
+        else if (currentUser is { IsZoneAdmin: true })
+        {
+            var zoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser);
+            query = query.Where(u => u.Id == currentUser.UserId ||
+                (u.ZoneId == zoneId &&
+                 context.UserRoles.Any(ur =>
+                     ur.UserId == u.Id &&
+                     context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer))));
+        }
+
+        return await query
             .Select(u => new UserDto(
                 u.Id,
                 u.FullName,
@@ -167,11 +239,26 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
                 u.ZoneId,
                 u.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);
+    }
 
-    public async Task<IReadOnlyList<UserDto>> GetByZoneAsync(int zoneId, CancellationToken cancellationToken = default) =>
-        await context.Users
-            .AsNoTracking()
-            .Where(u => u.ZoneId == zoneId)
+    public async Task<IReadOnlyList<UserDto>> GetByZoneAsync(int zoneId, CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        var query = context.Users.AsNoTracking().Where(u => u.ZoneId == zoneId);
+
+        if (currentUser is { IsZoneAdmin: true })
+        {
+            AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, zoneId);
+            query = query.Where(u => context.UserRoles.Any(ur =>
+                ur.UserId == u.Id &&
+                context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)));
+        }
+        else if (currentUser is { IsConsumer: true })
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        return await query
             .OrderBy(u => u.Id)
             .Select(u => new UserDto(
                 u.Id,
@@ -186,16 +273,37 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
                 u.ZoneId,
                 u.CreatedAt))
             .ToListAsync(cancellationToken);
+    }
 
     public async Task<ScopedReadResult<PagedResult<UserListItemDto>>> GetPagedAsync(
         UserPagedQuery query,
         CancellationToken cancellationToken = default)
     {
-        if (query.ZoneId.HasValue)
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        var effectiveZoneId = query.ZoneId;
+        var effectiveRole = query.Role;
+
+        if (currentUser is { IsConsumer: true })
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+        else if (currentUser is { IsZoneAdmin: true })
+        {
+            effectiveZoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, query.ZoneId);
+            if (!string.IsNullOrWhiteSpace(query.Role) &&
+                !string.Equals(query.Role.Trim(), MdmsRoles.Consumer, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new MDMS.Application.Exceptions.ForbiddenAccessException(
+                    "Zone administrators can only query consumer accounts.");
+            }
+            effectiveRole = MdmsRoles.Consumer;
+        }
+
+        if (effectiveZoneId.HasValue)
         {
             var zoneExists = await context.Zones
                 .AsNoTracking()
-                .AnyAsync(z => z.ZoneId == query.ZoneId.Value, cancellationToken);
+                .AnyAsync(z => z.ZoneId == effectiveZoneId.Value, cancellationToken);
             if (!zoneExists)
             {
                 return ScopedReadResult<PagedResult<UserListItemDto>>.NotFound("Zone not found");
@@ -204,14 +312,14 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
 
         var baseQuery = context.Users.AsNoTracking();
 
-        if (query.ZoneId.HasValue)
+        if (effectiveZoneId.HasValue)
         {
-            baseQuery = baseQuery.Where(u => u.ZoneId == query.ZoneId.Value);
+            baseQuery = baseQuery.Where(u => u.ZoneId == effectiveZoneId.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(query.Role))
+        if (!string.IsNullOrWhiteSpace(effectiveRole))
         {
-            var role = query.Role.Trim();
+            var role = effectiveRole.Trim();
             baseQuery = baseQuery.Where(u =>
                 context.UserRoles.Any(ur =>
                     ur.UserId == u.Id &&
@@ -292,9 +400,24 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
 
     public async Task<UserDetailDto?> GetDetailsAsync(int id, CancellationToken cancellationToken = default)
     {
-        var user = await context.Users
-            .AsNoTracking()
-            .Where(u => u.Id == id)
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        var query = context.Users.AsNoTracking().Where(u => u.Id == id);
+
+        if (currentUser is { IsConsumer: true })
+        {
+            AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, id);
+        }
+        else if (currentUser is { IsZoneAdmin: true })
+        {
+            var zoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser);
+            query = query.Where(u => u.Id == currentUser.UserId ||
+                (u.ZoneId == zoneId &&
+                 context.UserRoles.Any(ur =>
+                     ur.UserId == u.Id &&
+                     context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer))));
+        }
+
+        var user = await query
             .Select(u => new
             {
                 UserId = u.Id,
@@ -355,6 +478,12 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
         int userId,
         CancellationToken cancellationToken = default)
     {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!currentUser.IsEnterpriseAdmin)
+        {
+            AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, userId);
+        }
+
         var userExists = await context.Users
             .AsNoTracking()
             .AnyAsync(u => u.Id == userId, cancellationToken);
@@ -382,58 +511,120 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
     }
 }
 
-public sealed class MeterReadService(MdmsDbContext context) : IMeterReadService
+public sealed class MeterReadService(
+    MdmsDbContext context,
+    ICurrentUserService currentUserService) : IMeterReadService
 {
-    public async Task<IReadOnlyList<MeterDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        await context.Meters
+    public async Task<IReadOnlyList<MeterDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!currentUser.IsEnterpriseAdmin)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        return await context.Meters
             .AsNoTracking()
             .OrderBy(m => m.MeterId)
             .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading))
             .ToListAsync(cancellationToken);
+    }
 
-    public async Task<MeterDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-        await context.Meters
-            .AsNoTracking()
-            .Where(m => m.MeterId == id)
+    public async Task<MeterDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        var query = context.Meters.AsNoTracking().Where(m => m.MeterId == id);
+
+        if (currentUser is { IsZoneAdmin: true })
+        {
+            var zoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser);
+            query = query.Where(m => m.ZoneId == zoneId);
+        }
+        else if (currentUser is { IsConsumer: true })
+        {
+            query = query.Where(m => m.OwnerUserId == currentUser.UserId);
+        }
+
+        return await query
             .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading))
             .FirstOrDefaultAsync(cancellationToken);
+    }
 
-    public async Task<IReadOnlyList<MeterDto>> GetByZoneAsync(int zoneId, CancellationToken cancellationToken = default) =>
-        await context.Meters
+    public async Task<IReadOnlyList<MeterDto>> GetByZoneAsync(int zoneId, CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (currentUser is { IsConsumer: true })
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+        else if (currentUser is { IsZoneAdmin: true })
+        {
+            AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, zoneId);
+        }
+
+        return await context.Meters
             .AsNoTracking()
             .Where(m => m.ZoneId == zoneId)
             .OrderBy(m => m.MeterId)
             .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading))
             .ToListAsync(cancellationToken);
+    }
 
-    public async Task<IReadOnlyList<MeterDto>> GetByUserAsync(int userId, CancellationToken cancellationToken = default) =>
-        await context.Meters
-            .AsNoTracking()
-            .Where(m => m.OwnerUserId == userId)
+    public async Task<IReadOnlyList<MeterDto>> GetByUserAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        var query = context.Meters.AsNoTracking().Where(m => m.OwnerUserId == userId);
+
+        if (currentUser is { IsConsumer: true })
+        {
+            AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, userId);
+        }
+        else if (currentUser is { IsZoneAdmin: true })
+        {
+            var zoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser);
+            query = query.Where(m => m.ZoneId == zoneId);
+        }
+
+        return await query
             .OrderBy(m => m.MeterId)
             .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading))
             .ToListAsync(cancellationToken);
+    }
 
     public async Task<ScopedReadResult<PagedResult<MeterListItemDto>>> GetPagedAsync(
         MeterPagedQuery query,
         CancellationToken cancellationToken = default)
     {
-        if (query.ZoneId.HasValue)
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        var effectiveZoneId = query.ZoneId;
+        var effectiveUserId = query.UserId;
+
+        if (currentUser is { IsZoneAdmin: true })
+        {
+            effectiveZoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, query.ZoneId);
+        }
+        else if (currentUser is { IsConsumer: true })
+        {
+            AuthorizationScopeHelper.RejectForeignZoneParameter(currentUser, query.ZoneId);
+            effectiveUserId = AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, query.UserId);
+        }
+
+        if (effectiveZoneId.HasValue)
         {
             var zoneExists = await context.Zones
                 .AsNoTracking()
-                .AnyAsync(z => z.ZoneId == query.ZoneId.Value, cancellationToken);
+                .AnyAsync(z => z.ZoneId == effectiveZoneId.Value, cancellationToken);
             if (!zoneExists)
             {
                 return ScopedReadResult<PagedResult<MeterListItemDto>>.NotFound("Zone not found");
             }
         }
 
-        if (query.UserId.HasValue)
+        if (effectiveUserId.HasValue)
         {
             var userZone = await context.Users
                 .AsNoTracking()
-                .Where(u => u.Id == query.UserId.Value)
+                .Where(u => u.Id == effectiveUserId.Value)
                 .Select(u => new { UserId = u.Id, u.ZoneId })
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -442,7 +633,7 @@ public sealed class MeterReadService(MdmsDbContext context) : IMeterReadService
                 return ScopedReadResult<PagedResult<MeterListItemDto>>.NotFound("User not found");
             }
 
-            if (query.ZoneId.HasValue && userZone.ZoneId != query.ZoneId.Value)
+            if (effectiveZoneId.HasValue && userZone.ZoneId != effectiveZoneId.Value)
             {
                 return ScopedReadResult<PagedResult<MeterListItemDto>>.NotFound("User not found in the specified zone");
             }
@@ -454,14 +645,14 @@ public sealed class MeterReadService(MdmsDbContext context) : IMeterReadService
             join z in context.Zones.AsNoTracking() on m.ZoneId equals z.ZoneId
             select new { m, OwnerName = u.FullName, ZoneName = z.ZoneName };
 
-        if (query.ZoneId.HasValue)
+        if (effectiveZoneId.HasValue)
         {
-            baseQuery = baseQuery.Where(x => x.m.ZoneId == query.ZoneId.Value);
+            baseQuery = baseQuery.Where(x => x.m.ZoneId == effectiveZoneId.Value);
         }
 
-        if (query.UserId.HasValue)
+        if (effectiveUserId.HasValue)
         {
-            baseQuery = baseQuery.Where(x => x.m.OwnerUserId == query.UserId.Value);
+            baseQuery = baseQuery.Where(x => x.m.OwnerUserId == effectiveUserId.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(query.Status))
@@ -540,6 +731,17 @@ public sealed class MeterReadService(MdmsDbContext context) : IMeterReadService
         int? userId = null,
         CancellationToken cancellationToken = default)
     {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (currentUser is { IsZoneAdmin: true })
+        {
+            zoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, zoneId);
+        }
+        else if (currentUser is { IsConsumer: true })
+        {
+            AuthorizationScopeHelper.RejectForeignZoneParameter(currentUser, zoneId);
+            userId = AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, userId);
+        }
+
         var query =
             from m in context.Meters.AsNoTracking()
             join u in context.Users.AsNoTracking() on m.OwnerUserId equals u.Id

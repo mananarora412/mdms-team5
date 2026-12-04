@@ -108,6 +108,8 @@ $env:Jwt__SigningKey="<at-least-32-character-secret>"
   2. Copy `accessToken` from the response and call `GET http://localhost:5175/api/auth/me` with header `Authorization: Bearer <accessToken>`.
   3. **Token expiry & logout:** Access tokens expire after `Jwt:AccessTokenLifetimeMinutes` (default `60` minutes). `POST /api/auth/logout` returns `200 OK` and instructs clients to discard the token; stateless JWTs remain valid until expiry unless the account is deactivated/deleted in PostgreSQL.
 
+- **Authorization & Resource Scoping (M04+):** All 57 business `GET` endpoints and `/api/auth/me` require `Authorization: Bearer <accessToken>` under a default-deny `FallbackPolicy` (`POST /api/auth/login` and `POST /api/auth/logout` remain anonymous). Each request resolves current `Status`, Identity role, and `ZoneId` from PostgreSQL once per request (`CurrentUserService`) and enforces zone/owner scoping before filtering, pagination, or aggregation. Unauthenticated frontend requests receive `401 Unauthorized` until React (`M05`) and Razor (`M06`) integrate Bearer authentication.
+
 - Run backend tests:
 
 ```bash

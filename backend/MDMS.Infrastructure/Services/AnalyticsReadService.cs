@@ -10,7 +10,9 @@ namespace MDMS.Infrastructure.Services;
 /// <summary>
 /// Provides database-backed consumption trend analytics and historical user-status summaries.
 /// </summary>
-public sealed class AnalyticsReadService(MdmsDbContext context) : IAnalyticsReadService
+public sealed class AnalyticsReadService(
+    MdmsDbContext context,
+    ICurrentUserService currentUserService) : IAnalyticsReadService
 {
     private const string ConsumptionUnit = "kWh";
 
@@ -109,6 +111,11 @@ public sealed class AnalyticsReadService(MdmsDbContext context) : IAnalyticsRead
         string? role,
         CancellationToken cancellationToken = default)
     {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!currentUser.IsEnterpriseAdmin)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
         var normalizedRole = NormalizeRoleFilter(role);
         var yearStartUtc = ReportingTimeHelper.IstDayStartUtc(new DateOnly(year, 1, 1));
         var yearEndUtc = ReportingTimeHelper.IstDayStartUtc(new DateOnly(year + 1, 1, 1));
@@ -185,14 +192,26 @@ public sealed class AnalyticsReadService(MdmsDbContext context) : IAnalyticsRead
         int? meterId,
         CancellationToken cancellationToken)
     {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
         var query = context.MeterReadings.AsNoTracking();
 
         switch (scope)
         {
             case "user":
+                int? requiredUserZoneId = null;
+                if (currentUser is { IsConsumer: true })
+                {
+                    AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, scopeId);
+                }
+                else if (currentUser is { IsZoneAdmin: true })
+                {
+                    requiredUserZoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser);
+                }
+
                 var consumerExists = await context.Users
                     .AsNoTracking()
                     .AnyAsync(u => u.Id == scopeId!.Value &&
+                        (!requiredUserZoneId.HasValue || u.ZoneId == requiredUserZoneId.Value) &&
                         context.UserRoles.Any(ur =>
                             ur.UserId == u.Id &&
                             context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)),
@@ -218,6 +237,15 @@ public sealed class AnalyticsReadService(MdmsDbContext context) : IAnalyticsRead
                 return query.Where(r => r.Meter.OwnerUserId == scopeId!.Value);
 
             case "zone":
+                if (currentUser is { IsConsumer: true })
+                {
+                    throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+                }
+                else if (currentUser is { IsZoneAdmin: true })
+                {
+                    AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, scopeId);
+                }
+
                 var zoneExists = await context.Zones
                     .AsNoTracking()
                     .AnyAsync(z => z.ZoneId == scopeId!.Value, cancellationToken);
@@ -243,9 +271,21 @@ public sealed class AnalyticsReadService(MdmsDbContext context) : IAnalyticsRead
 
             case "meter":
                 var targetMeterId = meterId ?? scopeId!.Value;
-                var meterExists = await context.Meters
+                var meterQuery = context.Meters
                     .AsNoTracking()
-                    .AnyAsync(m => m.MeterId == targetMeterId, cancellationToken);
+                    .Where(m => m.MeterId == targetMeterId);
+
+                if (currentUser is { IsZoneAdmin: true })
+                {
+                    var authorizedZoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser);
+                    meterQuery = meterQuery.Where(m => m.ZoneId == authorizedZoneId);
+                }
+                else if (currentUser is { IsConsumer: true })
+                {
+                    meterQuery = meterQuery.Where(m => m.OwnerUserId == currentUser.UserId);
+                }
+
+                var meterExists = await meterQuery.AnyAsync(cancellationToken);
                 if (!meterExists)
                 {
                     return null;
@@ -254,6 +294,10 @@ public sealed class AnalyticsReadService(MdmsDbContext context) : IAnalyticsRead
                 return query.Where(r => r.MeterId == targetMeterId);
 
             case "enterprise":
+                if (!currentUser.IsEnterpriseAdmin)
+                {
+                    throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+                }
                 if (meterId.HasValue)
                 {
                     var anyMeterExists = await context.Meters
