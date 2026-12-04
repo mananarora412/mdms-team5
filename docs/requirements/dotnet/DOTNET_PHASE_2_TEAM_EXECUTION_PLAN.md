@@ -110,6 +110,8 @@ A dependency means the named task must deliver the relevant contract or working 
 
 ### M05 | React authentication and shared API foundation
 
+**Status:** Implemented (`feature/react-auth`) — **G2 React Ready** (pending final M08 password-reset/account-setup endpoint wiring).
+
 **Blocked by:** M03 contract; final acceptance M04.
 
 **Unblocks / output:** G2 React; A01 and S04–S08.

@@ -6,6 +6,8 @@ import { BrandMark } from "../shared/layout/BrandMark";
 import { ThemeToggle } from "../shared/theme";
 import { cn } from "../shared/utils/cn";
 import { ROUTES } from "./routePaths";
+import { useAuth } from "../features/auth/context/useAuth";
+import { getRoleHomePath } from "../features/auth/services/authService";
 
 export interface UtilityPageShellProps {
   icon: ReactNode;
@@ -71,6 +73,9 @@ export function UtilityPageShell({
 
 export function NotFoundPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const homePath = user ? getRoleHomePath(user.role) : ROUTES.LOGIN;
+  const homeLabel = user ? "Go to Dashboard" : "Back to Login";
 
   return (
     <UtilityPageShell
@@ -85,9 +90,9 @@ export function NotFoundPage() {
             Go Back
           </Button>
           <Button size="sm" asChild className="gap-1.5">
-            <Link to={ROUTES.LOGIN}>
+            <Link to={homePath}>
               <Home className="size-3.5" />
-              Back to Login
+              {homeLabel}
             </Link>
           </Button>
         </>
@@ -130,6 +135,9 @@ export function MaintenancePage() {
 
 export function AccessDeniedPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const homePath = user ? getRoleHomePath(user.role) : ROUTES.LOGIN;
+  const homeLabel = user ? "Go to Dashboard" : "Back to Login";
 
   return (
     <UtilityPageShell
@@ -146,9 +154,9 @@ export function AccessDeniedPage() {
             Go Back
           </Button>
           <Button size="sm" asChild className="gap-1.5">
-            <Link to={ROUTES.LOGIN}>
+            <Link to={homePath}>
               <Home className="size-3.5" />
-              Back to Login
+              {homeLabel}
             </Link>
           </Button>
         </>

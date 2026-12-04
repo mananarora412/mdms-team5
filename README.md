@@ -94,7 +94,9 @@ dotnet run --launch-profile http
 
 ```bash
 cd backend/MDMS.API
-dotnet user-secrets set "Jwt:SigningKey" "<at-least-32-character-secret>"
+dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)"
+# Or specify your own >= 32-character secret:
+# dotnet user-secrets set "Jwt:SigningKey" "<at-least-32-character-secret>"
 ```
 
 Or via environment variable:
@@ -132,13 +134,17 @@ The MVC frontend (`frontend-razor/MDMS.Web/`) has no direct database connection 
 
 ### 3. React Frontend & JSON Server (`frontend-react/`)
 
-In the Phase 1 baseline, `frontend-react/` uses JSON Server (`db.json`) for read-only data; Phase 2 tasks migrate it to the shared authenticated `.NET` API using `VITE_API_BASE_URL` (see [frontend-react/.env.example](frontend-react/.env.example)).
+In Phase 2 (`M05+`), `frontend-react/` authenticates against the shared `.NET` API (`VITE_API_BASE_URL=http://localhost:5175`, configured in [frontend-react/.env.example](frontend-react/.env.example)) using `apiClient` (`src/services/http.ts`) and `AuthProvider`.
+
+- **Session persistence & security trade-off:** Access tokens (`{ accessToken, expiresAtUtc }`, no passwords or sensitive profile fields) are stored in `sessionStorage` by default, or `localStorage` when "Remember me" is checked, and validated via `GET /api/auth/me` on refresh. Because Web Storage is accessible to same-origin JavaScript, it is exposed to XSS if a script-injection flaw exists; MDMS mitigates this with short-lived JWTs (60 min), strict `GET /api/auth/me` validation, and avoiding `dangerouslySetInnerHTML`.
+- **Remaining Phase 1 / M08 dependencies:** Unmigrated feature services temporarily use `legacyJsonServerClient` (`http://localhost:3000`, never sends JWTs) until `A01` and `S04`–`S08` migrate them to `apiClient`. Forgot-password, reset-password, and account-setup flows await backend **M08** endpoints.
 
 ```bash
 cd frontend-react
 npm install
-npm run server   # Terminal 1: JSON Server on http://localhost:3000
-npm run dev      # Terminal 2: Vite dev server on http://localhost:5173
+npm run dev      # Vite dev server on http://localhost:5173 (connects to backend on http://localhost:5175)
+# Optional for unmigrated Phase 1 feature screens until A01/S04-S08 complete:
+# npm run server # JSON Server on http://localhost:3000
 ```
 
 Other React verification scripts (run inside `frontend-react/`):
@@ -163,6 +169,7 @@ node scripts/validate-data.mjs       # Validate db.json seed data
 ## Common setup issues
 
 - **`ConnectionStrings:DefaultConnection` is not configured**: Run `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "..."` inside `backend/MDMS.API`.
+- **`OptionsValidationException: Jwt configuration is invalid` on API startup**: `Jwt:SigningKey` is intentionally empty in `appsettings.json` and must be set in .NET User Secrets (`dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project backend/MDMS.API/MDMS.API.csproj`) or `$env:Jwt__SigningKey`. Also pass `--launch-profile http` when running `MDMS.API` so it listens on `http://localhost:5175` (matching `VITE_API_BASE_URL`).
 - **`Seed:DefaultPassword` missing or rejected during `--seed`**: `Seed:DefaultPassword` is a separate local app password (not your PostgreSQL password) for seeded demo accounts and must be at least 8 characters with 1 uppercase (`A-Z`), 1 lowercase (`a-z`), and 1 digit (`0-9`).
 - **Build failed with `MSB3021` DLL file lock**: Stop any running `MDMS.API` or `MDMS.Web` terminal (`Ctrl+C`) before running `dotnet ef database update` or `--seed`.
 - **PostgreSQL connection refused on `localhost:5432`**: Ensure your local PostgreSQL service/server is started and `MDMS_DB` exists.

@@ -60,7 +60,20 @@ import {
 | **Modal** | `src/shared/components/Modal.tsx` | Controlled dialog modal for forms, detailed views, and user inputs. | `Dialog` primitive |
 | **ConfirmDialog** | `src/shared/components/ConfirmDialog.tsx` | Alert dialog with confirmation/cancellation buttons and loading prevention. | `AlertDialog` primitive, `Button` |
 | **Tabs** | `src/shared/components/ui/tabs.tsx` | Accessible tabbed navigation and content container. | `@radix-ui/react-tabs` |
-| **Toaster / toast** | `src/shared/components/ui/sonner.tsx` | Notification system styled with semantic tokens for light and dark modes. | `sonner` |
+- `Toaster` / `toast` | `src/shared/components/ui/sonner.tsx` | Notification system styled with semantic tokens for light and dark modes (mounted globally in `App.tsx`). | `sonner` |
+
+### Auth & Layout Contexts (M05)
+
+- **`AuthProvider` / `useAuth`** (`src/features/auth/context/AuthProvider.tsx`, `src/features/auth/context/useAuth.ts`):
+  - Provides `{ user, role, userId, zoneId, isAuthenticated, isInitializing, sessionError, login, logout, refreshSession, clearSessionError }`.
+  - Restores persisted `{ accessToken, expiresAtUtc }` (`sessionStorage` by default, `localStorage` when `rememberMe` is checked) and validates against `GET /api/auth/me` before protected routes render.
+- **`RequireAuth` / `PublicOnlyRoute`** (`src/features/auth/components/RouteGuards.tsx`):
+  - `RequireAuth({ allowedRoles?: MdmsRole[] })` gates protected routes, preserves safe internal `from` return URLs, and redirects wrong-role access to `/access-denied`.
+  - `PublicOnlyRoute` redirects already-authenticated users from `/login`, `/forgot-password`, and `/reset-password/:token` to their safe return path or role dashboard.
+- **`RoleLayout`** (`src/app/RoleLayout.tsx`):
+  - Consumes `useAuth()` for the authenticated user's role, display name, zone title, and logout handler (Phase 1 `getActiveRole()` / demo profile fallback removed).
+- **`ZoneProvider` / `useZone`** (`src/features/zone/context/ZoneProvider.tsx`):
+  - Derives `zoneId` from `useAuth().user?.zoneId` (or optional `initialZoneId`) and loads zone details via `apiClient.get<Zone>('/api/zones/{id}')`.
 
 ---
 

@@ -330,4 +330,65 @@ All **57 existing business `GET` endpoints** and `/api/auth/me` require `Authori
 | `ReportsController` | `/zone-usage`, `/zone-comparison` | `/zone-usage?zoneId={ownZoneId}`; `/zone-comparison` → `403` | `403` |
 
 > [!IMPORTANT]
-> **Frontend Cutover Note (M05/M06):** Unauthenticated frontend requests to business endpoints now receive `401 Unauthorized`. React (`M05`) and Razor (`M06`) must attach the Bearer token from `POST /api/auth/login` before calling any business API.
+> **Frontend Cutover Note (M05/M06):** Unauthenticated frontend requests to business endpoints now receive `401 Unauthorized`. React (`M05`) is wired via `apiClient` (`src/services/http.ts`) and `AuthProvider` (`src/features/auth/context/AuthProvider.tsx`); Razor (`M06`) will wire cookie + `DelegatingHandler` next.
+
+---
+
+## 6. React Client Integration Examples (M05 — Implemented)
+
+### Shared Authenticated Client & Error Handling (`src/services/http.ts`, `src/shared/types/api.ts`)
+```ts
+import { apiClient } from "@/services/http";
+import {
+  isApiError,
+  toDataTablePage,
+  toPagedQueryParams,
+  type PagedQuery,
+  type PagedResult,
+} from "@/shared/types/api";
+
+export interface MeterListItemDto {
+  meterId: number;
+  meterNumber: string;
+  ownerUserId: number;
+  ownerName: string;
+  zoneId: number;
+  zoneName: string;
+  status: string;
+}
+
+export async function fetchMetersPaged(query: PagedQuery & { zoneId?: number; status?: string }) {
+  try {
+    const { data } = await apiClient.get<PagedResult<MeterListItemDto>>("/api/meters/paged", {
+      params: toPagedQueryParams(query),
+    });
+    return toDataTablePage(data); // { rows, currentPage, pageSize, totalRecords, ... }
+  } catch (error: unknown) {
+    if (isApiError(error)) {
+      // Normalized ProblemDetails / ValidationProblemDetails:
+      // error.status, error.errorCode, error.message, error.fieldErrors, error.retryAfterSeconds
+      throw error;
+    }
+    throw error;
+  }
+}
+```
+
+### Authentication & Current User (`useAuth`)
+```tsx
+import { useAuth } from "@/features/auth/context/useAuth";
+
+function ExampleHeaderStatus() {
+  const { user, userId, zoneId, isAuthenticated, logout } = useAuth();
+  if (!isAuthenticated || !user) return null;
+  // user.role is authoritative ("EnterpriseAdmin" | "ZoneAdmin" | "Consumer")
+  // userId and zoneId are numeric IDs from PostgreSQL via /api/auth/me
+  return <button onClick={() => void logout()}>Sign out ({user.fullName})</button>;
+}
+```
+
+### Session Expiry & Logout Behavior
+- `apiClient` attaches `Authorization: Bearer <accessToken>` only to requests targeting `VITE_API_BASE_URL`.
+- Any `401 Unauthorized` on a non-login/non-logout request triggers a single-flight session clear + toast notification (`setUnauthorizedHandler`), preventing concurrent redirect loops.
+- `403 Forbidden` is surfaced as an `ApiError` without logging the user out.
+- `logout()` clears `sessionStorage`/`localStorage` immediately, cancels the expiry timer, and calls `POST /api/auth/logout` best-effort.

@@ -91,9 +91,9 @@ If instructions, requirements, documentation, or implementation materially confl
 
 - **Retained Phase 1 conventions:** Feature-based folder structure (`auth`, `end-user`, `zone`, `enterprise`), centralized routing in `src/app/routes.tsx`, shared `AppLayout` and reusable UI components (`src/shared/components/`), shared Axios client (`src/services/http.ts`) and typed feature services (no raw HTTP calls inside JSX), strict TypeScript typing (avoid `any`), and existing semantic design tokens (`src/styles/globals.css`).
 - **Phase 2 conventions:**
-  - Configure backend base URL via `VITE_API_BASE_URL` in `src/services/http.ts` with a shared authenticated Axios client (bearer token attachment and centralized `401` handling).
-  - Use authenticated session identity (`AuthContext` validated via `me`) instead of demo user IDs and the Phase 1 role switcher; enforce `ProtectedRoute` and role checks in central routes.
-  - Align feature types with backend numeric IDs and DTOs; use server-side `/paged` endpoints and URL query state (`useSearchParams`) where required.
+  - Configure backend base URL via `VITE_API_BASE_URL` in `src/services/http.ts` with the shared authenticated Axios client (`apiClient`: Bearer token attachment for `API_BASE_URL` only, `ProblemDetails`/`ValidationProblemDetails` normalization into `ApiError`, and single-flight `401` session invalidation excluding `/api/auth/login` and `/api/auth/logout`). Unmigrated Phase 1 services temporarily remain on `legacyJsonServerClient` (never attach JWTs; never use as a fallback) until `A01`/`S04`–`S08` migrate them.
+  - Use authenticated session identity (`AuthProvider`/`useAuth` validated via `GET /api/auth/me`) instead of demo user IDs and the Phase 1 role switcher; enforce `RequireAuth` (with `MdmsRole` checks) and `PublicOnlyRoute` in `src/app/routes.tsx`.
+  - Align feature types with backend numeric IDs and DTOs in `src/shared/types/api.ts` (`AuthUserDto`, `PagedQuery`, `PagedResult<T>`, `toDataTablePage`, `ApiError`); use server-side `/paged` endpoints and URL query state (`useSearchParams`) where required.
   - Provide consistent loading, empty, error, field-validation, pending-submit, and toast feedback; do not duplicate server-side business logic in the browser.
 
 ## Razor conventions
