@@ -116,7 +116,7 @@ dotnet run --launch-profile http
 
 The backend API base URL is configured in `frontend-razor/MDMS.Web/appsettings.json` under `ApiSettings:BaseUrl` (default: `http://localhost:5175`).
 
-The MVC frontend (`frontend-razor/MDMS.Web/`) has no direct database connection and communicates with PostgreSQL exclusively through the shared Backend API (`IMdmsApiClient`). In the Phase 1 baseline, Enterprise, Zone, and account/utility views are implemented using development-only identity selection (`?userId=...`); End-user/Profile completion and Phase 2 Identity/JWT authentication are tracked in [docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md](docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md).
+The MVC frontend (`frontend-razor/MDMS.Web/`) has no direct database connection and communicates with PostgreSQL exclusively through the shared Backend API (`IMdmsApiClient`). In the current `main` baseline, Enterprise, Zone, End-user, shared Profile, and account/utility views are implemented using development-only identity selection (`?userId=...`); Phase 1 verification results are recorded in [docs/PHASE_1_VERIFICATION.md](docs/PHASE_1_VERIFICATION.md), and Phase 2 Identity/JWT authentication is tracked in [docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md](docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md).
 
 ### 3. React Frontend & JSON Server (`frontend-react/`)
 
@@ -151,5 +151,7 @@ node scripts/validate-data.mjs       # Validate db.json seed data
 ## Common setup issues
 
 - **`ConnectionStrings:DefaultConnection` is not configured**: Run `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "..."` inside `backend/MDMS.API`.
+- **`Seed:DefaultPassword` missing or rejected during `--seed`**: `Seed:DefaultPassword` is a separate local app password (not your PostgreSQL password) for seeded demo accounts and must be at least 8 characters with 1 uppercase (`A-Z`), 1 lowercase (`a-z`), and 1 digit (`0-9`).
+- **Build failed with `MSB3021` DLL file lock**: Stop any running `MDMS.API` or `MDMS.Web` terminal (`Ctrl+C`) before running `dotnet ef database update` or `--seed`.
 - **PostgreSQL connection refused on `localhost:5432`**: Ensure your local PostgreSQL service/server is started and `MDMS_DB` exists.
 - **`dotnet ef` not found**: Install the global tool with `dotnet tool install --global dotnet-ef`.
