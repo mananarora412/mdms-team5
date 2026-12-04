@@ -17,7 +17,7 @@
             Model.ErrorMessage,
             Model.UserId is > 0 ? "Retry" : "Choose demo identity",
             Model.UserId is > 0
-                ? Url.Action("Bills", "EndUserBills", new { userId = Model.UserId, status = Model.SelectedStatus == "All" ? null : Model.SelectedStatus, page = Model.Page, sortBy = Model.SortBy, sortDir = Model.SortDir })
+                ? Url.Action("Bills", "EndUser", new { userId = Model.UserId, status = Model.SelectedStatus == "All" ? null : Model.SelectedStatus, page = Model.Page, sortBy = Model.SortBy, sortDir = Model.SortDir })
                 : Url.Action("Index", "Home"));
         <partial name="Components/_ErrorState" model="@errorModel" />
     }
@@ -30,7 +30,7 @@
                     <span class="bills-count num">@Model.TotalCount @(Model.TotalCount == 1 ? "bill" : "bills")</span>
                 </div>
 
-                <form method="get" asp-controller="EndUserBills" asp-action="Bills" class="bills-filter-form" id="bills-filter-form">
+                <form method="get" asp-controller="EndUser" asp-action="Bills" class="bills-filter-form" id="bills-filter-form">
                     <input type="hidden" name="userId" value="@Model.UserId" />
                     <input type="hidden" name="sortBy" value="@Model.SortBy" />
                     <input type="hidden" name="sortDir" value="@Model.SortDir" />
@@ -56,7 +56,7 @@
                         ? "This consumer account does not have any monthly bills yet."
                         : $"No bills match the \"{Model.SelectedStatus}\" status filter.",
                     Model.SelectedStatus == "All" ? null : "Show all bills",
-                    Model.SelectedStatus == "All" ? null : Url.Action("Bills", "EndUserBills", new { userId = Model.UserId }));
+                    Model.SelectedStatus == "All" ? null : Url.Action("Bills", "EndUser", new { userId = Model.UserId }));
                 <partial name="Components/_EmptyState" model="@emptyModel" />
             }
             else
