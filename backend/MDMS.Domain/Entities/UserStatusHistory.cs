@@ -14,5 +14,9 @@ public partial class UserStatusHistory
 
     public string? Notes { get; set; }
 
+    public int? ChangedByUserId { get; set; }
+
+    public virtual User? ChangedByUser { get; set; }
+
     public virtual User User { get; set; } = null!;
 }

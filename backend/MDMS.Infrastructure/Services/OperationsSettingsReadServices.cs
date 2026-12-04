@@ -188,7 +188,7 @@ public sealed class NotificationReadService(MdmsDbContext context) : INotificati
         {
             var userExists = await context.Users
                 .AsNoTracking()
-                .AnyAsync(u => u.UserId == query.UserId.Value, cancellationToken);
+                .AnyAsync(u => u.Id == query.UserId.Value, cancellationToken);
             if (!userExists)
             {
                 return ScopedReadResult<PagedResult<NotificationListItemDto>>.NotFound("User not found");
@@ -306,7 +306,7 @@ public sealed class AuditLogReadService(MdmsDbContext context) : IAuditLogReadSe
         {
             var userExists = await context.Users
                 .AsNoTracking()
-                .AnyAsync(u => u.UserId == query.UserId.Value, cancellationToken);
+                .AnyAsync(u => u.Id == query.UserId.Value, cancellationToken);
             if (!userExists)
             {
                 return ScopedReadResult<PagedResult<AuditLogListItemDto>>.NotFound("User not found");
@@ -352,7 +352,7 @@ public sealed class AuditLogReadService(MdmsDbContext context) : IAuditLogReadSe
                 || (a.Resource != null && EF.Functions.ILike(a.Resource, pattern))
                 || (a.Status != null && EF.Functions.ILike(a.Status, pattern))
                 || (a.User != null && EF.Functions.ILike(a.User.FullName, pattern))
-                || (a.User != null && EF.Functions.ILike(a.User.Email, pattern)));
+                || (a.User != null && a.User.Email != null && EF.Functions.ILike(a.User.Email, pattern)));
         }
 
         var desc = SearchPatternHelper.IsDescending(query.SortDir, defaultDesc: true);
@@ -385,7 +385,12 @@ public sealed class AuditLogReadService(MdmsDbContext context) : IAuditLogReadSe
             a.UserId,
             a.User != null ? a.User.FullName : null,
             a.User != null ? a.User.Email : null,
-            a.User != null ? a.User.Role : null,
+            a.User != null
+                ? context.UserRoles
+                    .Where(ur => ur.UserId == a.User.Id)
+                    .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .FirstOrDefault()
+                : null,
             a.Action,
             a.Resource,
             a.Status,

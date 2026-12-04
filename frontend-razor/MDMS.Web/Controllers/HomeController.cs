@@ -51,6 +51,29 @@ public sealed class HomeController(IMdmsApiClient apiClient) : Controller
 
         if (result.IsSuccess && result.Value is { } identity)
         {
+            if (string.Equals(identity.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(page) || string.Equals(page, "dashboard", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RedirectToAction("Dashboard", "EndUserDashboard", new { userId = identity.UserId });
+                }
+
+                if (string.Equals(page, "bills", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RedirectToAction("Bills", "EndUserBills", new { userId = identity.UserId });
+                }
+
+                if (string.Equals(page, "meter-data", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RedirectToAction("MeterData", "EndUserMeterData", new { userId = identity.UserId });
+                }
+
+                if (string.Equals(page, "alerts", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RedirectToAction("Alerts", "EndUserAlerts", new { userId = identity.UserId });
+                }
+            }
+
             if (string.Equals(identity.Role, "ZoneAdmin", StringComparison.OrdinalIgnoreCase))
             {
                 return RedirectToAction("Dashboard", "Zone", new { userId = identity.UserId });

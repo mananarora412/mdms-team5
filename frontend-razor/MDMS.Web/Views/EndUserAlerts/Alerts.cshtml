@@ -1,0 +1,119 @@
+@model EndUserAlertsViewModel
+@{
+    ViewData["Title"] = "Alerts & Notifications";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/end-user.css" asp-append-version="true" />
+}
+
+<div class="alerts-stack">
+    <partial name="Components/_PageHeader" model="Model.Header" />
+
+    @if (Model.ErrorMessage is not null)
+    {
+        var errorModel = new ErrorStateViewModel(
+            "Notifications could not be loaded",
+            Model.ErrorMessage,
+            Model.UserId is > 0 ? "Retry" : "Choose demo identity",
+            Model.UserId is > 0 ? Model.AllFilterUrl : Url.Action("Index", "Home"));
+        <partial name="Components/_ErrorState" model="@errorModel" />
+    }
+    else
+    {
+        <div class="alerts-toolbar">
+            <nav class="alerts-filter-track" aria-label="Notification filter">
+                <a href="@Model.AllFilterUrl"
+                   class="alerts-filter-btn @(Model.SelectedFilter == "All" ? "is-selected" : "")"
+                   aria-current="@(Model.SelectedFilter == "All" ? "page" : null)">
+                    All
+                </a>
+                <a href="@Model.UnreadFilterUrl"
+                   class="alerts-filter-btn @(Model.SelectedFilter == "Unread" ? "is-selected" : "")"
+                   aria-current="@(Model.SelectedFilter == "Unread" ? "page" : null)">
+                    Unread
+                    @if (Model.UnreadCount > 0)
+                    {
+                        <span class="alerts-unread-pill num">@Model.UnreadCount</span>
+                    }
+                </a>
+            </nav>
+
+            <span class="alerts-count num">@Model.TotalCount @(Model.TotalCount == 1 ? "notification" : "notifications")</span>
+        </div>
+
+        @if (Model.Items.Count == 0)
+        {
+            var emptyModel = Model.SelectedFilter == "Unread"
+                ? new EmptyStateViewModel("You're all caught up", "There are no unread notifications for your account.", "View all notifications", Model.AllFilterUrl)
+                : new EmptyStateViewModel("No notifications yet", "Your account notifications will appear here.");
+            <div class="panel">
+                <partial name="Components/_EmptyState" model="@emptyModel" />
+            </div>
+        }
+        else
+        {
+            <div class="panel alerts-list-panel" role="list" aria-label="Notifications">
+                @foreach (var item in Model.Items)
+                {
+                    <article class="alert-row @(item.IsRead ? "is-read" : "is-unread")" role="listitem">
+                        <span class="alert-row-icon @(item.IsRead ? "" : "is-unread")" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                @switch (item.IconKey)
+                                {
+                                    case "credit-card":
+                                        <rect x="2" y="5" width="20" height="14" rx="2" />
+                                        <path d="M2 10h20" />
+                                        break;
+                                    case "check-circle":
+                                        <circle cx="12" cy="12" r="10" />
+                                        <path d="m9 12 2 2 4-4" />
+                                        break;
+                                    case "wrench":
+                                        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z" />
+                                        break;
+                                    case "zap":
+                                        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z" />
+                                        break;
+                                    default:
+                                        <path d="M20.5 13a8.5 8.5 0 1 0-17 0v5.25A1.75 1.75 0 0 0 5.25 20h13.5a1.75 1.75 0 0 0 1.75-1.75Z" />
+                                        <path d="m12 13 4-4" />
+                                        break;
+                                }
+                            </svg>
+                        </span>
+
+                        <div class="alert-row-body">
+                            <div class="alert-row-head">
+                                <h2 class="alert-row-title">@item.Title</h2>
+                                @if (!item.IsRead)
+                                {
+                                    <span class="alert-new-badge">New</span>
+                                }
+                                <span class="alert-type-chip">@item.TypeLabel</span>
+                            </div>
+                            <p class="alert-row-message">@item.Message</p>
+                            <time class="alert-row-time num" datetime="@item.CreatedAtIso">@item.CreatedAtLabel</time>
+                        </div>
+
+                        @if (!item.IsRead)
+                        {
+                            <span class="alert-unread-dot" role="img" aria-label="Unread notification"></span>
+                        }
+                    </article>
+                }
+            </div>
+
+            @if (Model.Pagination is not null)
+            {
+                <div class="alerts-pagination-wrap">
+                    <partial name="Components/_Pagination" model="Model.Pagination" />
+                </div>
+            }
+        }
+
+        <p class="bills-footnote">
+            Notifications are displayed from the Phase 1 demo dataset. Read status is not changed in this read-only phase.
+        </p>
+    }
+</div>

@@ -1,37 +1,271 @@
 @model SharedProfileViewModel
 @{
-    ViewData["Title"] = "Profile";
+    ViewData["Title"] = "Profile & Settings";
+    var fullNameError = ViewData.ModelState["ProfileForm.FullName"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var emailError = ViewData.ModelState["ProfileForm.Email"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var phoneError = ViewData.ModelState["ProfileForm.Phone"]?.Errors.FirstOrDefault()?.ErrorMessage;
+
+    var currentPasswordError = ViewData.ModelState["SecurityForm.CurrentPassword"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var newPasswordError = ViewData.ModelState["SecurityForm.NewPassword"]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var confirmPasswordError = ViewData.ModelState["SecurityForm.ConfirmPassword"]?.Errors.FirstOrDefault()?.ErrorMessage;
 }
 
-<section class="page-heading">
-    <p class="eyebrow">Shared page · Development preview</p>
-    <h1>Profile</h1>
-    <p class="lead">This route is shared by all role previews. Profile editing is not part of this foundation batch.</p>
-</section>
-
-@if (Model.ErrorMessage is not null || Model.Identity is null)
-{
-    <div class="notice @(Model.ErrorMessage is not null ? "notice-error" : "")" role="status">
-        <strong>Profile preview</strong>
-        <p>@(Model.ErrorMessage ?? "Choose a demo identity to view its profile details.")</p>
-        <a asp-controller="Home" asp-action="Index" class="text-link">Choose identity</a>
-    </div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/end-user.css" asp-append-version="true" />
 }
-else
-{
-    <section class="panel" aria-label="Read-only demo profile">
-        <dl class="identity-card">
-            <dt>Name</dt>
-            <dd>@Model.Identity.FullName</dd>
-            <dt>Email</dt>
-            <dd>@Model.Identity.Email</dd>
-            <dt>Phone</dt>
-            <dd>@(Model.Identity.Phone ?? "Not provided")</dd>
-            <dt>Role</dt>
-            <dd>@Model.Identity.Role</dd>
-            <dt>Zone ID</dt>
-            <dd>@(Model.Identity.ZoneId?.ToString() ?? "All zones")</dd>
-        </dl>
-        <a class="text-link" asp-controller="Home" asp-action="RolePreview" asp-route-userId="@Model.Identity.UserId">Back to role preview</a>
-    </section>
+
+<svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0Z" /><circle cx="12" cy="12" r="3" /></symbol>
+    <symbol id="icon-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" /><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /><path d="m2 2 20 20" /></symbol>
+</svg>
+
+<div class="profile-stack">
+    <partial name="Components/_PageHeader" model="Model.Header" />
+
+    @if (Model.ErrorMessage is not null || Model.Identity is null)
+    {
+        var errorModel = new ErrorStateViewModel(
+            "Profile preview",
+            Model.ErrorMessage ?? "Choose a demo identity to view its shared profile details.",
+            "Choose demo identity",
+            Url.Action("Index", "Home"));
+        <partial name="Components/_ErrorState" model="@errorModel" />
+    }
+    else
+    {
+        @if (Model.Tabs is not null)
+        {
+            <partial name="Components/_Tabs" model="Model.Tabs" />
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.ValidationSuccessMessage))
+        {
+            <div class="notice profile-success-notice" role="status" data-validation-toast="@Model.ValidationSuccessMessage">
+                <strong>Validation passed (Phase 1 preview)</strong>
+                <p>@Model.ValidationSuccessMessage</p>
+            </div>
+        }
+
+        @if (Model.ActiveTab == "profile")
+        {
+            <form asp-controller="Profile"
+                  asp-action="ValidateProfile"
+                  method="post"
+                  id="profile-details-form"
+                  class="panel profile-panel"
+                  novalidate>
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+
+                <div class="profile-panel-head">
+                    <div>
+                        <h2>Personal information</h2>
+                        <p class="stat-hint">@Model.RoleAccountDescription</p>
+                    </div>
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(Model.Identity.Status))" />
+                </div>
+
+                <div class="profile-form-grid">
+                    <div class="form-field">
+                        <label asp-for="ProfileForm.FullName">Full name <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input asp-for="ProfileForm.FullName"
+                               id="profile-name"
+                               class="form-control @(fullNameError is not null ? "is-input-error" : "")"
+                               required
+                               aria-required="true"
+                               aria-invalid="@(fullNameError is not null ? "true" : "false")"
+                               aria-describedby="@(fullNameError is not null ? "profile-name-error" : null)" />
+                        <small id="profile-name-error" role="alert" class="field-error @(fullNameError is null ? "d-none" : "")">@fullNameError</small>
+                    </div>
+
+                    <div class="form-field">
+                        <label asp-for="ProfileForm.Email">Email address <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input asp-for="ProfileForm.Email"
+                               id="profile-email"
+                               type="email"
+                               class="form-control @(emailError is not null ? "is-input-error" : "")"
+                               required
+                               aria-required="true"
+                               aria-invalid="@(emailError is not null ? "true" : "false")"
+                               aria-describedby="@(emailError is not null ? "profile-email-error" : null)" />
+                        <small id="profile-email-error" role="alert" class="field-error @(emailError is null ? "d-none" : "")">@emailError</small>
+                    </div>
+
+                    <div class="form-field">
+                        <label asp-for="ProfileForm.Phone">Phone number <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input asp-for="ProfileForm.Phone"
+                               id="profile-phone"
+                               type="tel"
+                               class="form-control @(phoneError is not null ? "is-input-error" : "")"
+                               required
+                               aria-required="true"
+                               aria-invalid="@(phoneError is not null ? "true" : "false")"
+                               aria-describedby="@(phoneError is not null ? "profile-phone-error" : null)" />
+                        <small id="profile-phone-error" role="alert" class="field-error @(phoneError is null ? "d-none" : "")">@phoneError</small>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="profile-account-id">@Model.RoleIdLabel</label>
+                        <input id="profile-account-id" class="form-control" value="@Model.Identity.UserId" disabled />
+                        <small class="field-help">@Model.Identity.Role · @Model.ZoneDisplay</small>
+                    </div>
+                </div>
+
+                <div class="profile-form-footer">
+                    <span class="supporting-copy">Preview validation only · database records are not modified</span>
+                    <button type="submit" class="button button-primary">Validate profile</button>
+                </div>
+            </form>
+        }
+        else if (Model.ActiveTab == "security")
+        {
+            <form asp-controller="Profile"
+                  asp-action="ValidateSecurity"
+                  method="post"
+                  id="profile-security-form"
+                  class="panel profile-panel"
+                  novalidate>
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+
+                <div class="profile-panel-head">
+                    <div>
+                        <h2>Password</h2>
+                        <p class="stat-hint">Choose a new password with at least 8 characters.</p>
+                    </div>
+                </div>
+
+                <div class="profile-security-fields">
+                    <div class="form-field">
+                        <label asp-for="SecurityForm.CurrentPassword">Current password <span class="required-mark" aria-hidden="true">*</span></label>
+                        <div class="profile-password-wrap">
+                            <input asp-for="SecurityForm.CurrentPassword"
+                                   id="current-password"
+                                   type="password"
+                                   autocomplete="current-password"
+                                   class="form-control profile-password-input @(currentPasswordError is not null ? "is-input-error" : "")"
+                                   required
+                                   aria-required="true"
+                                   aria-invalid="@(currentPasswordError is not null ? "true" : "false")"
+                                   aria-describedby="@(currentPasswordError is not null ? "current-password-error" : null)" />
+                            <button type="button" class="profile-password-toggle" data-password-toggle="current-password" aria-label="Show password" aria-pressed="false">
+                                <svg class="profile-eye-icon" data-icon-show aria-hidden="true"><use href="#icon-eye"></use></svg>
+                                <svg class="profile-eye-icon d-none" data-icon-hide aria-hidden="true"><use href="#icon-eye-off"></use></svg>
+                            </button>
+                        </div>
+                        <small id="current-password-error" role="alert" class="field-error @(currentPasswordError is null ? "d-none" : "")">@currentPasswordError</small>
+                    </div>
+
+                    <div class="form-field">
+                        <label asp-for="SecurityForm.NewPassword">New password <span class="required-mark" aria-hidden="true">*</span></label>
+                        <div class="profile-password-wrap">
+                            <input asp-for="SecurityForm.NewPassword"
+                                   id="new-password"
+                                   type="password"
+                                   autocomplete="new-password"
+                                   class="form-control profile-password-input @(newPasswordError is not null ? "is-input-error" : "")"
+                                   required
+                                   minlength="8"
+                                   aria-required="true"
+                                   aria-invalid="@(newPasswordError is not null ? "true" : "false")"
+                                   aria-describedby="@(newPasswordError is not null ? "new-password-error" : null)" />
+                            <button type="button" class="profile-password-toggle" data-password-toggle="new-password" aria-label="Show password" aria-pressed="false">
+                                <svg class="profile-eye-icon" data-icon-show aria-hidden="true"><use href="#icon-eye"></use></svg>
+                                <svg class="profile-eye-icon d-none" data-icon-hide aria-hidden="true"><use href="#icon-eye-off"></use></svg>
+                            </button>
+                        </div>
+                        <small id="new-password-error" role="alert" class="field-error @(newPasswordError is null ? "d-none" : "")">@newPasswordError</small>
+                    </div>
+
+                    <div class="form-field">
+                        <label asp-for="SecurityForm.ConfirmPassword">Confirm new password <span class="required-mark" aria-hidden="true">*</span></label>
+                        <div class="profile-password-wrap">
+                            <input asp-for="SecurityForm.ConfirmPassword"
+                                   id="confirm-password"
+                                   type="password"
+                                   autocomplete="new-password"
+                                   class="form-control profile-password-input @(confirmPasswordError is not null ? "is-input-error" : "")"
+                                   required
+                                   minlength="8"
+                                   aria-required="true"
+                                   aria-invalid="@(confirmPasswordError is not null ? "true" : "false")"
+                                   aria-describedby="@(confirmPasswordError is not null ? "confirm-password-error" : null)" />
+                            <button type="button" class="profile-password-toggle" data-password-toggle="confirm-password" aria-label="Show password" aria-pressed="false">
+                                <svg class="profile-eye-icon" data-icon-show aria-hidden="true"><use href="#icon-eye"></use></svg>
+                                <svg class="profile-eye-icon d-none" data-icon-hide aria-hidden="true"><use href="#icon-eye-off"></use></svg>
+                            </button>
+                        </div>
+                        <small id="confirm-password-error" role="alert" class="field-error @(confirmPasswordError is null ? "d-none" : "")">@confirmPasswordError</small>
+                    </div>
+                </div>
+
+                <div class="profile-form-footer">
+                    <span class="supporting-copy">Preview validation only · password is not changed in Phase 1</span>
+                    <button type="submit" class="button button-primary">Validate password</button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <form asp-controller="Profile"
+                  asp-action="ValidateNotifications"
+                  method="post"
+                  id="profile-notifications-form"
+                  class="panel profile-panel">
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+
+                <div class="profile-panel-head">
+                    <div>
+                        <h2>Notification channels</h2>
+                        <p class="stat-hint">Choose how billing and service updates are delivered.</p>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.NotificationsForm.LastUpdatedLabel))
+                    {
+                        <span class="status-pill num">Updated @Model.NotificationsForm.LastUpdatedLabel</span>
+                    }
+                </div>
+
+                @if (Model.PreferencesErrorMessage is not null)
+                {
+                    <div class="notice notice-error" role="alert">
+                        <strong>Preferences could not be loaded from API</strong>
+                        <p>@Model.PreferencesErrorMessage</p>
+                    </div>
+                }
+
+                <div class="profile-toggles-list">
+                    <div class="profile-toggle-row">
+                        <div class="profile-toggle-copy">
+                            <label for="pref-email">Email notifications</label>
+                            <small class="field-help">Bills, payment reminders and service updates.</small>
+                        </div>
+                        <input asp-for="NotificationsForm.EmailNotifications"
+                               id="pref-email"
+                               type="checkbox"
+                               role="switch"
+                               class="profile-switch" />
+                    </div>
+
+                    <div class="profile-toggle-row">
+                        <div class="profile-toggle-copy">
+                            <label for="pref-sms">SMS notifications</label>
+                            <small class="field-help">Time-sensitive alerts sent to your phone.</small>
+                        </div>
+                        <input asp-for="NotificationsForm.SmsNotifications"
+                               id="pref-sms"
+                               type="checkbox"
+                               role="switch"
+                               class="profile-switch" />
+                    </div>
+                </div>
+
+                <div class="profile-form-footer">
+                    <span class="supporting-copy">Loaded from API · preference updates are preview only</span>
+                    <button type="submit" class="button button-primary">Validate preferences</button>
+                </div>
+            </form>
+        }
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/profile-settings.js" asp-append-version="true"></script>
 }

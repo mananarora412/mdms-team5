@@ -12,6 +12,8 @@ public partial class AuditLog
 
     public string? Status { get; set; }
 
+    public string? Details { get; set; }
+
     public DateTime? Timestamp { get; set; }
 
     public virtual User? User { get; set; }

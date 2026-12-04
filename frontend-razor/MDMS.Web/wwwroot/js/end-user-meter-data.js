@@ -1,0 +1,234 @@
+(() => {
+    const form = document.getElementById("meter-data-filter-form");
+    const rangeInput = document.getElementById("meter-time-range-input");
+    const meterSelect = document.getElementById("meter-filter");
+    const fromInput = document.getElementById("usage-from");
+    const toInput = document.getElementById("usage-to");
+    const dateErrorEl = document.getElementById("meter-date-range-error");
+
+    const validateDates = () => {
+        if (!(fromInput instanceof HTMLInputElement) || !(toInput instanceof HTMLInputElement)) {
+            return true;
+        }
+
+        const from = fromInput.value.trim();
+        const to = toInput.value.trim();
+        let message = "";
+
+        if ((from && !to) || (!from && to)) {
+            message = "Please provide both From and To dates together, or clear both.";
+        } else if (from && to && from > to) {
+            message = "From date cannot be later than To date.";
+        }
+
+        const hasError = Boolean(message);
+        fromInput.classList.toggle("is-input-error", hasError);
+        toInput.classList.toggle("is-input-error", hasError);
+
+        if (dateErrorEl) {
+            dateErrorEl.textContent = message;
+            dateErrorEl.classList.toggle("d-none", !hasError);
+        }
+
+        return !hasError;
+    };
+
+    form?.addEventListener("submit", (event) => {
+        if (!validateDates()) {
+            event.preventDefault();
+            if (fromInput instanceof HTMLInputElement) {
+                fromInput.focus();
+            }
+        }
+    });
+
+    [fromInput, toInput].forEach((input) => {
+        input?.addEventListener("input", () => {
+            if (dateErrorEl && !dateErrorEl.classList.contains("d-none")) {
+                validateDates();
+            }
+        });
+    });
+
+    meterSelect?.addEventListener("change", () => {
+        if (validateDates()) {
+            form?.submit();
+        }
+    });
+
+    document.addEventListener("mdms:timerangechange", (event) => {
+        if (event.detail?.name !== "end-user-meter-data") return;
+        const selected = event.detail.range;
+        if (rangeInput instanceof HTMLInputElement && selected) {
+            rangeInput.value = selected;
+            if (validateDates()) {
+                form?.submit();
+            }
+        }
+    });
+
+    const canvas = document.getElementById("meter-data-comparison-chart");
+    const dataScript = document.getElementById("meter-data-chart-json");
+    if (!(canvas instanceof HTMLCanvasElement) || !dataScript?.textContent || typeof Chart === "undefined") {
+        return;
+    }
+
+    let series = null;
+    try {
+        series = JSON.parse(dataScript.textContent);
+    } catch {
+        return;
+    }
+
+    if (!series || !Array.isArray(series.points) || series.points.length === 0) {
+        return;
+    }
+
+    const resolveCssColor = (cssExpression) => {
+        const probe = document.createElement("span");
+        probe.style.position = "absolute";
+        probe.style.visibility = "hidden";
+        probe.style.color = cssExpression;
+        document.body.appendChild(probe);
+        const resolved = getComputedStyle(probe).color;
+        probe.remove();
+        return resolved || "#b86b3a";
+    };
+
+    const numberFormatter = new Intl.NumberFormat("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+
+    let chartInstance = null;
+
+    const renderComparisonChart = () => {
+        const theme = {
+            chart1: resolveCssColor("var(--chart-1)"),
+            chart4: resolveCssColor("var(--chart-4)"),
+            grid: resolveCssColor("var(--chart-grid)"),
+            ticks: resolveCssColor("var(--subtle-foreground)"),
+            card: resolveCssColor("var(--card)"),
+            popover: resolveCssColor("var(--popover)"),
+            foreground: resolveCssColor("var(--foreground)"),
+            mutedForeground: resolveCssColor("var(--muted-foreground)"),
+            border: resolveCssColor("var(--border)"),
+        };
+
+        const labels = series.points.map((p) => p.label);
+        const currentValues = series.points.map((p) => (p.hasData ? Number(p.currentKwh) : null));
+        const previousValues = series.points.map((p) => Number(p.previousKwh ?? 0));
+        const singlePoint = series.points.length === 1;
+        const unit = series.unit || "kWh";
+
+        const datasets = [
+            {
+                label: "Previous period",
+                data: previousValues,
+                borderColor: theme.chart4,
+                borderWidth: 1.5,
+                borderDash: [5, 4],
+                fill: false,
+                tension: 0.3,
+                pointRadius: singlePoint ? 3 : 0,
+                pointBackgroundColor: theme.chart4,
+                pointHoverRadius: 3,
+                order: 2,
+            },
+            {
+                label: "Current period",
+                data: currentValues,
+                borderColor: theme.chart1,
+                borderWidth: 2,
+                fill: false,
+                tension: 0.3,
+                spanGaps: false,
+                pointRadius: singlePoint ? 4 : 0,
+                pointBackgroundColor: theme.chart1,
+                pointHoverRadius: 4,
+                pointHoverBackgroundColor: theme.card,
+                pointHoverBorderColor: theme.chart1,
+                pointHoverBorderWidth: 2,
+                order: 1,
+            },
+        ];
+
+        const options = {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: "index",
+                intersect: false,
+            },
+            plugins: {
+                legend: {
+                    display: false,
+                },
+                tooltip: {
+                    backgroundColor: theme.popover,
+                    titleColor: theme.foreground,
+                    bodyColor: theme.mutedForeground,
+                    borderColor: theme.border,
+                    borderWidth: 1,
+                    cornerRadius: 10,
+                    padding: 10,
+                    callbacks: {
+                        label: (context) => {
+                            const val = context.parsed.y;
+                            if (val === null || val === undefined) {
+                                return `${context.dataset.label}: No reading`;
+                            }
+                            return `${context.dataset.label}: ${numberFormatter.format(val)} ${unit}`;
+                        },
+                    },
+                },
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    border: { display: false },
+                    ticks: {
+                        color: theme.ticks,
+                        font: { size: 11 },
+                        maxRotation: 0,
+                        autoSkip: true,
+                    },
+                },
+                y: {
+                    beginAtZero: true,
+                    border: { display: false },
+                    grid: { color: theme.grid },
+                    ticks: {
+                        color: theme.ticks,
+                        font: { size: 11 },
+                    },
+                },
+            },
+        };
+
+        if (chartInstance) {
+            chartInstance.data.labels = labels;
+            chartInstance.data.datasets = datasets;
+            chartInstance.options = options;
+            chartInstance.update("none");
+        } else {
+            chartInstance = new Chart(canvas, {
+                type: "line",
+                data: { labels, datasets },
+                options,
+            });
+        }
+    };
+
+    renderComparisonChart();
+
+    const themeObserver = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+            if (mutation.attributeName === "data-mdms-theme") {
+                renderComparisonChart();
+                break;
+            }
+        }
+    });
+    themeObserver.observe(document.documentElement, { attributes: true });
+})();

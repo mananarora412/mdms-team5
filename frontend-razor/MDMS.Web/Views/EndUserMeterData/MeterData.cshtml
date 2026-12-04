@@ -1,0 +1,216 @@
+@using System.Globalization
+@using System.Text.Json
+@model EndUserMeterDataViewModel
+@{
+    ViewData["Title"] = "Meter Data";
+    var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+    var fromVal = Model.FromDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+    var toVal = Model.ToDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+    var hasChartData = Model.DateRangeError is null
+        && Model.ChartErrorMessage is null
+        && Model.ConsumptionChart is not null
+        && Model.ConsumptionChart.HasData
+        && Model.ConsumptionChart.Points.Count > 0;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/end-user.css" asp-append-version="true" />
+}
+
+<div class="meter-data-stack">
+    <partial name="Components/_PageHeader" model="Model.Header" />
+
+    @if (Model.ErrorMessage is not null)
+    {
+        var errorModel = new ErrorStateViewModel(
+            "Meter data could not be loaded",
+            Model.ErrorMessage,
+            Model.UserId is > 0 ? "Retry" : "Choose demo identity",
+            Model.UserId is > 0 ? Model.ResetUrl : Url.Action("Index", "Home"));
+        <partial name="Components/_ErrorState" model="@errorModel" />
+    }
+    else
+    {
+        <section class="panel chart-card" aria-labelledby="meter-comparison-title">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="meter-comparison-title">@Model.ChartCard.Title</h2>
+                    <p class="stat-hint">@Model.ChartCard.Subtitle</p>
+                </div>
+                @if (Model.ChartCard.TimeRange is not null)
+                {
+                    <partial name="Components/_TimeRangeToggle" model="Model.ChartCard.TimeRange" />
+                }
+            </div>
+
+            <form method="get"
+                  asp-controller="EndUserMeterData"
+                  asp-action="MeterData"
+                  id="meter-data-filter-form"
+                  class="meter-filter-bar"
+                  novalidate>
+                <input type="hidden" name="userId" value="@Model.UserId" />
+                <input type="hidden" name="timeRange" id="meter-time-range-input" value="@Model.SelectedTimeRange" />
+
+                @if (Model.MeterOptions.Count > 2)
+                {
+                    <div class="meter-filter-group">
+                        <label for="meter-filter">Meter</label>
+                        <select id="meter-filter" name="meterId" class="form-select meter-select-input" data-meter-auto-submit>
+                            @foreach (var option in Model.MeterOptions)
+                            {
+                                <option value="@option.Value" selected="@(option.Selected ? "selected" : null)">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                }
+                else if (Model.SelectedMeterId.HasValue)
+                {
+                    <input type="hidden" name="meterId" value="@Model.SelectedMeterId" />
+                }
+
+                <div class="meter-filter-group">
+                    <label for="usage-from">From</label>
+                    <input id="usage-from"
+                           name="from"
+                           type="date"
+                           value="@fromVal"
+                           class="form-control meter-date-input @(Model.DateRangeError is not null ? "is-input-error" : "")" />
+                </div>
+
+                <div class="meter-filter-group">
+                    <label for="usage-to">To</label>
+                    <input id="usage-to"
+                           name="to"
+                           type="date"
+                           value="@toVal"
+                           class="form-control meter-date-input @(Model.DateRangeError is not null ? "is-input-error" : "")" />
+                </div>
+
+                <div class="meter-filter-actions">
+                    <button type="submit" class="button button-secondary meter-filter-btn">Apply</button>
+                    @if (Model.HasActiveFilters)
+                    {
+                        <a href="@Model.ResetUrl" class="text-link meter-reset-link">Reset</a>
+                    }
+                </div>
+
+                <div class="chart-legend meter-chart-legend" aria-hidden="true">
+                    <span class="chart-legend-item"><span class="legend-line legend-current"></span> Current period</span>
+                    <span class="chart-legend-item"><span class="legend-line legend-previous"></span> Previous period</span>
+                </div>
+            </form>
+
+            <p id="meter-date-range-error"
+               role="alert"
+               class="field-error meter-date-error @(Model.DateRangeError is null ? "d-none" : "")">@Model.DateRangeError</p>
+
+            <div class="dashboard-chart-stage">
+                @if (Model.DateRangeError is not null)
+                {
+                    <div class="dashboard-chart-state">
+                        <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("Invalid date range", Model.DateRangeError, "Reset filters", Model.ResetUrl))" />
+                    </div>
+                }
+                else if (Model.ChartErrorMessage is not null)
+                {
+                    <div class="dashboard-chart-state">
+                        <partial name="Components/_ErrorState" model="@(new ErrorStateViewModel("Comparison chart unavailable", Model.ChartErrorMessage, "Reset filters", Model.ResetUrl))" />
+                    </div>
+                }
+                else if (!hasChartData)
+                {
+                    <div class="dashboard-chart-state">
+                        <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No consumption data", "No consumption readings are available for this meter or date range.", Model.HasActiveFilters ? "Reset filters" : null, Model.HasActiveFilters ? Model.ResetUrl : null))" />
+                    </div>
+                }
+                else
+                {
+                    <div class="chart-canvas-wrap">
+                        <canvas id="@Model.ChartCard.CanvasId"
+                                role="img"
+                                aria-label="@(Model.ChartCard.AccessibleDescription ?? Model.ChartCard.Title)"></canvas>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="panel meter-readings-panel" aria-labelledby="recent-readings-heading">
+            <div class="panel-heading">
+                <div class="meter-readings-title-wrap">
+                    <svg class="dashboard-inline-icon sync-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20.5 13a8.5 8.5 0 1 0-17 0v5.25A1.75 1.75 0 0 0 5.25 20h13.5a1.75 1.75 0 0 0 1.75-1.75Z" />
+                        <path d="m12 13 4-4" />
+                    </svg>
+                    <h2 id="recent-readings-heading">Recent readings</h2>
+                </div>
+                <span class="status-pill num">
+                    @(Model.SelectedTimeRange == "Day" ? "Hourly" : "Daily") · @Model.TotalReadings records
+                </span>
+            </div>
+
+            @if (Model.DateRangeError is not null)
+            {
+                <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("Fix date range to view readings", Model.DateRangeError))" />
+            }
+            else if (Model.ReadingsErrorMessage is not null)
+            {
+                <partial name="Components/_ErrorState" model="@(new ErrorStateViewModel("Readings could not be loaded", Model.ReadingsErrorMessage, "Retry", Model.ResetUrl))" />
+            }
+            else if (Model.Readings.Count == 0)
+            {
+                <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No meter readings", "No meter readings match the selected meter or date range.", Model.HasActiveFilters ? "Reset filters" : null, Model.HasActiveFilters ? Model.ResetUrl : null))" />
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table meter-readings-table">
+                        <caption class="visually-hidden">Meter readings for @Model.CustomerName</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                @if (Model.ShowMeterColumn)
+                                {
+                                    <th scope="col">Meter</th>
+                                }
+                                <th scope="col" class="is-right">Meter reading</th>
+                                <th scope="col" class="is-right">Difference</th>
+                                <th scope="col">Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Readings)
+                            {
+                                <tr>
+                                    <td class="num">@row.ReadingTimeLabel</td>
+                                    @if (Model.ShowMeterColumn)
+                                    {
+                                        <td class="meter-code-cell">@row.MeterNumber</td>
+                                    }
+                                    <td class="is-right num">@row.ReadingValueLabel</td>
+                                    <td class="is-right num">@row.DifferenceLabel</td>
+                                    <td class="meter-notes-cell">@row.NotesLabel</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (Model.Pagination is not null)
+                {
+                    <partial name="Components/_Pagination" model="Model.Pagination" />
+                }
+            }
+        </section>
+    }
+</div>
+
+@if (hasChartData)
+{
+    <script id="meter-data-chart-json" type="application/json">@Html.Raw(JsonSerializer.Serialize(Model.ConsumptionChart, jsonOptions))</script>
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="~/js/end-user-meter-data.js" asp-append-version="true"></script>
+}

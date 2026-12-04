@@ -145,6 +145,43 @@ public sealed record ZoneDashboardChartPointApiResponse(
     decimal PreviousKwh,
     bool HasData);
 
+public sealed record EndUserDashboardApiResponse(
+    int UserId,
+    string CustomerName,
+    int? ZoneId,
+    string? ZoneName,
+    int MeterCount,
+    int ActiveMeterCount,
+    int? SourceMeterId,
+    string? SourceMeterNumber,
+    DateTime? LastSyncedAt,
+    string? LastReadingSource,
+    DateOnly? LatestReadingDate,
+    decimal CurrentConsumptionKwh,
+    decimal LatestDayConsumptionKwh,
+    bool HasConsumptionData,
+    int? CurrentBillId,
+    DateOnly? CurrentBillingMonth,
+    decimal? CurrentBillAmount,
+    DateOnly? CurrentBillDueDate,
+    string? CurrentBillStatus,
+    decimal OutstandingBalance,
+    int UnpaidBillCount,
+    decimal? LastPaymentAmount,
+    DateOnly? LastPaidOn,
+    string Unit,
+    string Currency,
+    IReadOnlyList<EndUserDashboardMeterApiResponse> Meters);
+
+public sealed record EndUserDashboardMeterApiResponse(
+    int MeterId,
+    string MeterNumber,
+    string Status,
+    string? TariffCategory,
+    decimal? LastReading,
+    DateTime? LastSyncedAt,
+    string? LastReadingSource);
+
 public sealed record ChartSeriesApiResponse(
     string Scope,
     int? ScopeId,

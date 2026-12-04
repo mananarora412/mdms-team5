@@ -34,31 +34,48 @@ MDMS/
 ## Database setup (PostgreSQL)
 
 1. Ensure PostgreSQL is running and create an empty database named `MDMS_DB` (for example via pgAdmin 4, `createdb MDMS_DB`, or `CREATE DATABASE "MDMS_DB";`).
-2. Configure `ConnectionStrings:DefaultConnection` in `backend/MDMS.API` using **.NET User Secrets** (recommended for local development; never commit credentials):
+2. Configure `ConnectionStrings:DefaultConnection` and the local development seed password (`Seed:DefaultPassword`, used by `--seed` to initialize ASP.NET Core Identity accounts without committing credentials) in `backend/MDMS.API` using **.NET User Secrets** (or environment variables):
 
 ```bash
 cd backend/MDMS.API
 dotnet user-secrets init
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=MDMS_DB;Username=postgres;Password=<your-password>"
+dotnet user-secrets set "Seed:DefaultPassword" "<your-local-dev-password>"
 ```
 
-For deployment or managed PostgreSQL (e.g., Neon), use the `ConnectionStrings__DefaultConnection` environment variable with SSL enabled:
+For deployment or managed PostgreSQL (e.g., Neon), use environment variables (`ConnectionStrings__DefaultConnection` and, in non-Production seeding, `Seed__DefaultPassword`):
 
 ```powershell
 $env:ConnectionStrings__DefaultConnection="Host=<host>;Port=5432;Database=<db>;Username=<user>;Password=<password>;SslMode=Require"
+$env:Seed__DefaultPassword="<your-local-dev-password>"
 ```
 
-3. Apply EF Core migrations from the repository root:
+3. Apply EF Core migrations from the repository root (includes unified ASP.NET Core Identity schema `IntegrateUnifiedIdentityAndPhase2Schema`):
 
 ```bash
 dotnet ef database update --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj
 ```
 
-4. Populate development seed data (idempotent; skipped if `mdms.demo.*@example.com` users already exist; disabled in Production):
+4. Populate and verify development seed data (idempotent; does not reset existing user passwords; disabled in Production):
 
 ```bash
 dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed
+dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed
 ```
+
+To reset and recreate a **local development** database from scratch (never run against shared/staging/production databases):
+
+```bash
+dotnet ef database drop --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj --force
+dotnet ef database update --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj
+dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed
+dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed
+```
+
+Seeded development accounts (use the password you configured in `Seed:DefaultPassword`):
+- `EnterpriseAdmin`: `vikram.kulkarni@example.com` (`UserId=53`, `ZoneId=null`)
+- `ZoneAdmin` (Mangalore/Udupi/Surathkal/Mulki): `raghavendra.kamath@example.com` (`1`), `meenakshi.bhat@example.com` (`14`), `prashanth.hegde@example.com` (`27`), `deepika.alva@example.com` (`40`)
+- `Consumer` (default demo): `ananya.shenoy@example.com` (`UserId=2`, `ZoneId=1`)
 
 ## Running the applications
 

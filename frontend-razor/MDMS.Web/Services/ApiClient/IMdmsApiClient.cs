@@ -38,6 +38,10 @@ public interface IMdmsApiClient
         int zoneId,
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<EndUserDashboardApiResponse>> GetEndUserDashboardAsync(
+        int userId,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<ChartSeriesApiResponse>> GetConsumptionAnalyticsAsync(
         string scope,
         int? scopeId = null,

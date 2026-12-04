@@ -1,7 +1,10 @@
 using MDMS.API.Configuration;
 using MDMS.API.Middleware;
+using MDMS.Domain.Entities;
 using MDMS.Infrastructure;
+using MDMS.Infrastructure.Identity;
 using MDMS.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -99,10 +102,13 @@ if (args.Contains("--seed", StringComparer.OrdinalIgnoreCase))
 
     using var scope = app.Services.CreateScope();
     var dbContext = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
-    var inserted = await MdmsDbSeeder.SeedAsync(dbContext);
+    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+    var roleService = scope.ServiceProvider.GetRequiredService<SingleRoleAssignmentService>();
+    var devPassword = app.Configuration["Seed:DefaultPassword"];
+    var inserted = await MdmsDbSeeder.SeedAsync(dbContext, userManager, roleService, devPassword);
     Console.WriteLine(inserted
-        ? "MDMS Phase 1 sample data inserted successfully."
-        : "MDMS demo data already exists. No rows were inserted.");
+        ? "MDMS development seed data inserted/updated successfully."
+        : "MDMS demo data already exists and is up-to-date. No rows were inserted.");
     return;
 }
 

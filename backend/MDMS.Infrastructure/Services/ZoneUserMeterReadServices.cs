@@ -1,5 +1,6 @@
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Domain.Constants;
 using MDMS.Infrastructure.Extensions;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -79,8 +80,8 @@ public sealed class ZoneReadService(MdmsDbContext context) : IZoneReadService
                 ? baseQuery.OrderByDescending(z => context.Meters.Count(m => m.ZoneId == z.ZoneId)).ThenBy(z => z.ZoneId)
                 : baseQuery.OrderBy(z => context.Meters.Count(m => m.ZoneId == z.ZoneId)).ThenBy(z => z.ZoneId),
             "customercount" => desc
-                ? baseQuery.OrderByDescending(z => context.Users.Count(u => u.ZoneId == z.ZoneId && u.Role == "Consumer")).ThenBy(z => z.ZoneId)
-                : baseQuery.OrderBy(z => context.Users.Count(u => u.ZoneId == z.ZoneId && u.Role == "Consumer")).ThenBy(z => z.ZoneId),
+                ? baseQuery.OrderByDescending(z => context.Users.Count(u => u.ZoneId == z.ZoneId && context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)))).ThenBy(z => z.ZoneId)
+                : baseQuery.OrderBy(z => context.Users.Count(u => u.ZoneId == z.ZoneId && context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)))).ThenBy(z => z.ZoneId),
             "createdat" => desc
                 ? baseQuery.OrderByDescending(z => z.CreatedAt).ThenBy(z => z.ZoneId)
                 : baseQuery.OrderBy(z => z.CreatedAt).ThenBy(z => z.ZoneId),
@@ -101,7 +102,7 @@ public sealed class ZoneReadService(MdmsDbContext context) : IZoneReadService
             z.AdminUser != null ? z.AdminUser.FullName : null,
             context.Meters.Count(m => m.ZoneId == z.ZoneId),
             context.Meters.Count(m => m.ZoneId == z.ZoneId && m.Status == "Active"),
-            context.Users.Count(u => u.ZoneId == z.ZoneId && u.Role == "Consumer")));
+            context.Users.Count(u => u.ZoneId == z.ZoneId && context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)))));
 
         return await projected.ToPagedResultAsync(query, cancellationToken);
     }
@@ -125,7 +126,7 @@ public sealed class ZoneReadService(MdmsDbContext context) : IZoneReadService
                 context.Meters.Count(m => m.ZoneId == z.ZoneId && m.Status == "Active"),
                 context.Meters.Count(m => m.ZoneId == z.ZoneId && m.Status == "Deactivated"),
                 context.Meters.Count(m => m.ZoneId == z.ZoneId && m.Status == "Pending"),
-                context.Users.Count(u => u.ZoneId == z.ZoneId && u.Role == "Consumer")))
+                context.Users.Count(u => u.ZoneId == z.ZoneId && context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)))))
             .FirstOrDefaultAsync(cancellationToken);
 }
 
@@ -134,23 +135,56 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
     public async Task<IReadOnlyList<UserDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
         await context.Users
             .AsNoTracking()
-            .OrderBy(u => u.UserId)
-            .Select(u => new UserDto(u.UserId, u.FullName, u.Email, u.Phone, u.Role, u.Status, u.ZoneId, u.CreatedAt))
+            .OrderBy(u => u.Id)
+            .Select(u => new UserDto(
+                u.Id,
+                u.FullName,
+                u.Email ?? string.Empty,
+                u.PhoneNumber,
+                context.UserRoles
+                    .Where(ur => ur.UserId == u.Id)
+                    .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .FirstOrDefault() ?? string.Empty,
+                u.Status,
+                u.ZoneId,
+                u.CreatedAt))
             .ToListAsync(cancellationToken);
 
     public async Task<UserDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
         await context.Users
             .AsNoTracking()
-            .Where(u => u.UserId == id)
-            .Select(u => new UserDto(u.UserId, u.FullName, u.Email, u.Phone, u.Role, u.Status, u.ZoneId, u.CreatedAt))
+            .Where(u => u.Id == id)
+            .Select(u => new UserDto(
+                u.Id,
+                u.FullName,
+                u.Email ?? string.Empty,
+                u.PhoneNumber,
+                context.UserRoles
+                    .Where(ur => ur.UserId == u.Id)
+                    .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .FirstOrDefault() ?? string.Empty,
+                u.Status,
+                u.ZoneId,
+                u.CreatedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<UserDto>> GetByZoneAsync(int zoneId, CancellationToken cancellationToken = default) =>
         await context.Users
             .AsNoTracking()
             .Where(u => u.ZoneId == zoneId)
-            .OrderBy(u => u.UserId)
-            .Select(u => new UserDto(u.UserId, u.FullName, u.Email, u.Phone, u.Role, u.Status, u.ZoneId, u.CreatedAt))
+            .OrderBy(u => u.Id)
+            .Select(u => new UserDto(
+                u.Id,
+                u.FullName,
+                u.Email ?? string.Empty,
+                u.PhoneNumber,
+                context.UserRoles
+                    .Where(ur => ur.UserId == u.Id)
+                    .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .FirstOrDefault() ?? string.Empty,
+                u.Status,
+                u.ZoneId,
+                u.CreatedAt))
             .ToListAsync(cancellationToken);
 
     public async Task<ScopedReadResult<PagedResult<UserListItemDto>>> GetPagedAsync(
@@ -178,7 +212,10 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
         if (!string.IsNullOrWhiteSpace(query.Role))
         {
             var role = query.Role.Trim();
-            baseQuery = baseQuery.Where(u => EF.Functions.ILike(u.Role, role));
+            baseQuery = baseQuery.Where(u =>
+                context.UserRoles.Any(ur =>
+                    ur.UserId == u.Id &&
+                    context.Roles.Any(r => r.Id == ur.RoleId && r.Name != null && EF.Functions.ILike(r.Name, role))));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Status))
@@ -192,8 +229,8 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
             var pattern = SearchPatternHelper.ToContainsPattern(search);
             baseQuery = baseQuery.Where(u =>
                 EF.Functions.ILike(u.FullName, pattern)
-                || EF.Functions.ILike(u.Email, pattern)
-                || (u.Phone != null && EF.Functions.ILike(u.Phone, pattern))
+                || (u.Email != null && EF.Functions.ILike(u.Email, pattern))
+                || (u.PhoneNumber != null && EF.Functions.ILike(u.PhoneNumber, pattern))
                 || (u.Zone != null && EF.Functions.ILike(u.Zone.ZoneName, pattern)));
         }
 
@@ -203,37 +240,46 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
         var ordered = sortBy switch
         {
             "fullname" => desc
-                ? baseQuery.OrderByDescending(u => u.FullName).ThenBy(u => u.UserId)
-                : baseQuery.OrderBy(u => u.FullName).ThenBy(u => u.UserId),
+                ? baseQuery.OrderByDescending(u => u.FullName).ThenBy(u => u.Id)
+                : baseQuery.OrderBy(u => u.FullName).ThenBy(u => u.Id),
             "email" => desc
-                ? baseQuery.OrderByDescending(u => u.Email).ThenBy(u => u.UserId)
-                : baseQuery.OrderBy(u => u.Email).ThenBy(u => u.UserId),
+                ? baseQuery.OrderByDescending(u => u.Email).ThenBy(u => u.Id)
+                : baseQuery.OrderBy(u => u.Email).ThenBy(u => u.Id),
             "role" => desc
-                ? baseQuery.OrderByDescending(u => u.Role).ThenBy(u => u.UserId)
-                : baseQuery.OrderBy(u => u.Role).ThenBy(u => u.UserId),
+                ? baseQuery.OrderByDescending(u => context.UserRoles
+                    .Where(ur => ur.UserId == u.Id)
+                    .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .FirstOrDefault()).ThenBy(u => u.Id)
+                : baseQuery.OrderBy(u => context.UserRoles
+                    .Where(ur => ur.UserId == u.Id)
+                    .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .FirstOrDefault()).ThenBy(u => u.Id),
             "status" => desc
-                ? baseQuery.OrderByDescending(u => u.Status).ThenBy(u => u.UserId)
-                : baseQuery.OrderBy(u => u.Status).ThenBy(u => u.UserId),
+                ? baseQuery.OrderByDescending(u => u.Status).ThenBy(u => u.Id)
+                : baseQuery.OrderBy(u => u.Status).ThenBy(u => u.Id),
             "zonename" => desc
-                ? baseQuery.OrderByDescending(u => u.Zone != null ? u.Zone.ZoneName : null).ThenBy(u => u.UserId)
-                : baseQuery.OrderBy(u => u.Zone != null ? u.Zone.ZoneName : null).ThenBy(u => u.UserId),
+                ? baseQuery.OrderByDescending(u => u.Zone != null ? u.Zone.ZoneName : null).ThenBy(u => u.Id)
+                : baseQuery.OrderBy(u => u.Zone != null ? u.Zone.ZoneName : null).ThenBy(u => u.Id),
             "metercount" => desc
-                ? baseQuery.OrderByDescending(u => u.Meters.Count).ThenBy(u => u.UserId)
-                : baseQuery.OrderBy(u => u.Meters.Count).ThenBy(u => u.UserId),
+                ? baseQuery.OrderByDescending(u => u.Meters.Count).ThenBy(u => u.Id)
+                : baseQuery.OrderBy(u => u.Meters.Count).ThenBy(u => u.Id),
             "createdat" => desc
-                ? baseQuery.OrderByDescending(u => u.CreatedAt).ThenBy(u => u.UserId)
-                : baseQuery.OrderBy(u => u.CreatedAt).ThenBy(u => u.UserId),
+                ? baseQuery.OrderByDescending(u => u.CreatedAt).ThenBy(u => u.Id)
+                : baseQuery.OrderBy(u => u.CreatedAt).ThenBy(u => u.Id),
             _ => desc
-                ? baseQuery.OrderByDescending(u => u.UserId)
-                : baseQuery.OrderBy(u => u.UserId)
+                ? baseQuery.OrderByDescending(u => u.Id)
+                : baseQuery.OrderBy(u => u.Id)
         };
 
         var projected = ordered.Select(u => new UserListItemDto(
-            u.UserId,
+            u.Id,
             u.FullName,
-            u.Email,
-            u.Phone,
-            u.Role,
+            u.Email ?? string.Empty,
+            u.PhoneNumber,
+            context.UserRoles
+                .Where(ur => ur.UserId == u.Id)
+                .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                .FirstOrDefault() ?? string.Empty,
             u.Status,
             u.ZoneId,
             u.Zone != null ? u.Zone.ZoneName : null,
@@ -248,14 +294,17 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
     {
         var user = await context.Users
             .AsNoTracking()
-            .Where(u => u.UserId == id)
+            .Where(u => u.Id == id)
             .Select(u => new
             {
-                u.UserId,
+                UserId = u.Id,
                 u.FullName,
-                u.Email,
-                u.Phone,
-                u.Role,
+                Email = u.Email ?? string.Empty,
+                Phone = u.PhoneNumber,
+                Role = context.UserRoles
+                    .Where(ur => ur.UserId == u.Id)
+                    .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .FirstOrDefault() ?? string.Empty,
                 u.Status,
                 u.ZoneId,
                 ZoneName = u.Zone != null ? u.Zone.ZoneName : null,
@@ -308,7 +357,7 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
     {
         var userExists = await context.Users
             .AsNoTracking()
-            .AnyAsync(u => u.UserId == userId, cancellationToken);
+            .AnyAsync(u => u.Id == userId, cancellationToken);
         if (!userExists)
         {
             return ScopedReadResult<UserNotificationPreferenceDto>.NotFound("User not found");
@@ -321,7 +370,7 @@ public sealed class UserReadService(MdmsDbContext context) : IUserReadService
                 p.PreferenceId,
                 p.UserId,
                 p.User.FullName,
-                p.User.Email,
+                p.User.Email ?? string.Empty,
                 p.EmailNotifications,
                 p.Smsnotifications,
                 p.UpdatedAt))
@@ -384,8 +433,8 @@ public sealed class MeterReadService(MdmsDbContext context) : IMeterReadService
         {
             var userZone = await context.Users
                 .AsNoTracking()
-                .Where(u => u.UserId == query.UserId.Value)
-                .Select(u => new { u.UserId, u.ZoneId })
+                .Where(u => u.Id == query.UserId.Value)
+                .Select(u => new { UserId = u.Id, u.ZoneId })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (userZone is null)
@@ -401,7 +450,7 @@ public sealed class MeterReadService(MdmsDbContext context) : IMeterReadService
 
         var baseQuery =
             from m in context.Meters.AsNoTracking()
-            join u in context.Users.AsNoTracking() on m.OwnerUserId equals u.UserId
+            join u in context.Users.AsNoTracking() on m.OwnerUserId equals u.Id
             join z in context.Zones.AsNoTracking() on m.ZoneId equals z.ZoneId
             select new { m, OwnerName = u.FullName, ZoneName = z.ZoneName };
 
@@ -493,7 +542,7 @@ public sealed class MeterReadService(MdmsDbContext context) : IMeterReadService
     {
         var query =
             from m in context.Meters.AsNoTracking()
-            join u in context.Users.AsNoTracking() on m.OwnerUserId equals u.UserId
+            join u in context.Users.AsNoTracking() on m.OwnerUserId equals u.Id
             join z in context.Zones.AsNoTracking() on m.ZoneId equals z.ZoneId
             where m.MeterId == id
             select new { m, u, z };
@@ -514,8 +563,8 @@ public sealed class MeterReadService(MdmsDbContext context) : IMeterReadService
                 x.m.MeterNumber,
                 x.m.OwnerUserId,
                 x.u.FullName,
-                x.u.Email,
-                x.u.Phone,
+                x.u.Email ?? string.Empty,
+                x.u.PhoneNumber,
                 x.m.ZoneId,
                 x.z.ZoneName,
                 x.m.Address,

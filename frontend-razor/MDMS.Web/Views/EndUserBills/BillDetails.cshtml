@@ -1,0 +1,202 @@
+@model EndUserBillDetailsViewModel
+@{
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.BillingMonthLabel)
+        ? "Bill Details"
+        : $"Bill Details · {Model.BillingMonthLabel}";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/end-user.css" asp-append-version="true" />
+}
+
+<div class="bill-details-stack">
+    @if (Model.ErrorMessage is not null)
+    {
+        var errorModel = new ErrorStateViewModel(
+            "Bill details could not be loaded",
+            Model.ErrorMessage,
+            "Return to bills",
+            Model.BackToBillsUrl);
+        <partial name="Components/_ErrorState" model="@errorModel" />
+    }
+    else if (Model.IsNotFound)
+    {
+        var notFoundModel = new EmptyStateViewModel(
+            "Bill not found",
+            "This bill does not exist or does not belong to the selected consumer account.",
+            "Return to bills",
+            Model.BackToBillsUrl);
+        <partial name="Components/_EmptyState" model="@notFoundModel" />
+    }
+    else
+    {
+        <header class="bill-print-header" aria-hidden="true">
+            <div>
+                <p class="bill-print-brand">MDMS · Meter Data Management System</p>
+                <h1 class="bill-print-title">Electricity Statement — @Model.BillingMonthLabel</h1>
+                <p class="bill-print-meta">
+                    Bill #@Model.BillId · @Model.CustomerName
+                    @if (!string.IsNullOrWhiteSpace(Model.ZoneName))
+                    {
+                        <text> · @Model.ZoneName Zone</text>
+                    }
+                </p>
+            </div>
+            <div class="bill-print-account">
+                <p><strong>Email:</strong> @Model.CustomerEmail</p>
+                @if (Model.MeterNumbers.Count > 0)
+                {
+                    <p><strong>Meters:</strong> @string.Join(", ", Model.MeterNumbers)</p>
+                }
+            </div>
+        </header>
+
+        <section class="page-heading print-hidden">
+            <p class="eyebrow">End-user · Bill #@Model.BillId</p>
+            <div class="page-heading-row">
+                <div>
+                    <h1>Bill details</h1>
+                    <p class="lead">@Model.BillingMonthLabel statement</p>
+                </div>
+                <div class="bill-action-bar">
+                    <button type="button" class="button button-secondary bill-toolbar-btn" data-print-bill>
+                        <svg class="bill-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                            <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+                            <rect x="6" y="14" width="12" height="8" rx="1" />
+                        </svg>
+                        Print
+                    </button>
+                    <button type="button"
+                            class="button button-secondary bill-toolbar-btn"
+                            disabled
+                            aria-disabled="true"
+                            title="PDF downloads are not part of Phase 1">
+                        Download PDF
+                    </button>
+                    <button type="button"
+                            class="button button-primary bill-toolbar-btn"
+                            disabled
+                            aria-disabled="true"
+                            title="Payments are not part of Phase 1">
+                        Pay now
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <a href="@Model.BackToBillsUrl" class="bill-back-link print-hidden">
+            <svg class="bill-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m12 19-7-7 7-7" />
+                <path d="M19 12H5" />
+            </svg>
+            All bills
+        </a>
+
+        <section class="panel bill-summary-panel" aria-label="Statement summary">
+            <div class="bill-summary-grid">
+                <div class="bill-summary-item">
+                    <p class="eyebrow">Billing month</p>
+                    <p class="bill-summary-value">@Model.BillingMonthLabel</p>
+                </div>
+                <div class="bill-summary-item">
+                    <p class="eyebrow">Total amount</p>
+                    <p class="bill-summary-value is-emphasis num">@Model.TotalAmountLabel</p>
+                </div>
+                <div class="bill-summary-item">
+                    <p class="eyebrow">Due date</p>
+                    <p class="bill-summary-value num">@Model.DueDateLabel</p>
+                </div>
+                <div class="bill-summary-item">
+                    <p class="eyebrow">Status</p>
+                    <div class="bill-status-wrap">
+                        <partial name="Components/_StatusBadge" model="Model.Status" />
+                    </div>
+                </div>
+            </div>
+
+            <dl class="bill-meta-strip">
+                <div>
+                    <dt>Customer</dt>
+                    <dd>@Model.CustomerName</dd>
+                </div>
+                <div>
+                    <dt>Zone</dt>
+                    <dd>@(Model.ZoneName ?? "—")</dd>
+                </div>
+                <div>
+                    <dt>Meters</dt>
+                    <dd>@(Model.MeterNumbers.Count > 0 ? string.Join(", ", Model.MeterNumbers) : "—")</dd>
+                </div>
+                <div>
+                    <dt>Total consumption</dt>
+                    <dd class="num">@Model.TotalConsumptionLabel</dd>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.PaidOnLabel))
+                {
+                    <div>
+                        <dt>Paid on</dt>
+                        <dd class="num">@Model.PaidOnLabel</dd>
+                    </div>
+                }
+            </dl>
+        </section>
+
+        <section class="panel bill-breakdown-panel" aria-labelledby="daily-breakdown-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="daily-breakdown-heading">Daily consumption and charges</h2>
+                    <p class="stat-hint">Daily meter reading, energy consumption, and energy cost breakdown.</p>
+                </div>
+                <span class="status-pill num">@Model.BillDays.Count @(Model.BillDays.Count == 1 ? "day" : "days")</span>
+            </div>
+
+            @if (Model.BillDays.Count == 0)
+            {
+                <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No daily breakdown", "No daily readings were found for this bill."))" />
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="data-table bill-days-table">
+                        <caption class="visually-hidden">Daily consumption and cost breakdown for @Model.BillingMonthLabel</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col" class="is-right">Meter reading</th>
+                                <th scope="col" class="is-right">Consumption</th>
+                                <th scope="col" class="is-right">Cost</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var day in Model.BillDays)
+                            {
+                                <tr>
+                                    <td class="num">@day.ReadingDateLabel</td>
+                                    <td class="is-right num">@day.MeterReadingLabel</td>
+                                    <td class="is-right num">@day.ConsumptionLabel</td>
+                                    <td class="is-right num">@day.CostLabel</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="bill-days-subtotal-row">
+                                <th scope="row" colspan="2">Daily energy subtotal</th>
+                                <td class="is-right num">@Model.TotalConsumptionLabel</td>
+                                <td class="is-right num">@Model.DailyCostSubtotalLabel</td>
+                            </tr>
+                            <tr class="bill-days-total-row">
+                                <th scope="row" colspan="3">Total for @Model.BillingMonthLabel (incl. fixed charges &amp; tax)</th>
+                                <td class="is-right num">@Model.TotalAmountLabel</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/end-user-bills.js" asp-append-version="true"></script>
+}

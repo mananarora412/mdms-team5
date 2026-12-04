@@ -1,5 +1,6 @@
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Domain.Constants;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -115,7 +116,10 @@ public sealed class AnalyticsReadService(MdmsDbContext context) : IAnalyticsRead
         var baseHistoryQuery = context.UserStatusHistories.AsNoTracking();
         if (normalizedRole is not null)
         {
-            baseHistoryQuery = baseHistoryQuery.Where(h => h.User.Role == normalizedRole);
+            baseHistoryQuery = baseHistoryQuery.Where(h =>
+                context.UserRoles.Any(ur =>
+                    ur.UserId == h.UserId &&
+                    context.Roles.Any(r => r.Id == ur.RoleId && r.Name == normalizedRole)));
         }
 
         var minEffectiveFrom = await baseHistoryQuery
@@ -188,7 +192,11 @@ public sealed class AnalyticsReadService(MdmsDbContext context) : IAnalyticsRead
             case "user":
                 var consumerExists = await context.Users
                     .AsNoTracking()
-                    .AnyAsync(u => u.UserId == scopeId!.Value && u.Role == "Consumer", cancellationToken);
+                    .AnyAsync(u => u.Id == scopeId!.Value &&
+                        context.UserRoles.Any(ur =>
+                            ur.UserId == u.Id &&
+                            context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)),
+                        cancellationToken);
                 if (!consumerExists)
                 {
                     return null;

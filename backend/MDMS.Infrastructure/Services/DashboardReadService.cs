@@ -1,6 +1,7 @@
 using System.Globalization;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Domain.Constants;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -309,18 +310,21 @@ public sealed class DashboardReadService(MdmsDbContext context) : IDashboardRead
     {
         var user = await context.Users
             .AsNoTracking()
-            .Where(u => u.UserId == userId)
+            .Where(u => u.Id == userId)
             .Select(u => new
             {
-                u.UserId,
+                UserId = u.Id,
                 u.FullName,
-                u.Role,
+                Role = context.UserRoles
+                    .Where(ur => ur.UserId == u.Id)
+                    .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+                    .FirstOrDefault(),
                 u.ZoneId,
                 ZoneName = u.Zone != null ? u.Zone.ZoneName : null
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (user is null || !string.Equals(user.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
+        if (user is null || !string.Equals(user.Role, MdmsRoles.Consumer, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
