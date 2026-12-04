@@ -97,6 +97,19 @@
         return null;
     };
 
+    document.querySelectorAll("[data-dev-seed-email]").forEach((button) => {
+        button.addEventListener("click", () => {
+            const email = button.dataset.devSeedEmail;
+            const emailInput = document.getElementById("login-email");
+            const emailError = document.getElementById("login-email-error");
+            if (!(emailInput instanceof HTMLInputElement) || !email) return;
+
+            emailInput.value = email;
+            setFieldError(emailInput, emailError, null);
+            emailInput.focus();
+        });
+    });
+
     bindFormValidation("login-form", [
         {
             inputId: "login-email",

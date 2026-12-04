@@ -6,6 +6,7 @@ public sealed class LoginViewModel
 {
     [Required(ErrorMessage = "Email address is required.")]
     [RegularExpression(@"^[^\s@]+@[^\s@]+\.[^\s@]+$", ErrorMessage = "Please enter a valid email address.")]
+    [StringLength(150, ErrorMessage = "Email address cannot exceed 150 characters.")]
     [Display(Name = "Email address")]
     public string Email { get; set; } = string.Empty;
 
@@ -18,11 +19,5 @@ public sealed class LoginViewModel
     [Display(Name = "Remember me for 30 days")]
     public bool RememberMe { get; set; }
 
-    public IReadOnlyList<LoginRoleLinkViewModel> RoleLinks { get; set; } = [];
+    public string? ReturnUrl { get; set; }
 }
-
-public sealed record LoginRoleLinkViewModel(
-    string Label,
-    string Description,
-    string Icon,
-    string Url);

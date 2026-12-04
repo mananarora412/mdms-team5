@@ -303,6 +303,29 @@
     margin-top: 12px;
 }
 
+.dev-seed-btn {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--foreground);
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.dev-seed-btn:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
+}
+
+.dev-seed-btn:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
 .role-switcher-card {
     display: flex;
     flex-direction: column;

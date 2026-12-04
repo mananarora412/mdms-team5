@@ -1,8 +1,10 @@
 using MDMS.Web.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.Web.Controllers;
 
+[AllowAnonymous]
 public sealed class UtilityController : Controller
 {
     [HttpGet("/access-denied")]
@@ -50,7 +52,7 @@ public sealed class UtilityController : Controller
             ShowReloadButton: true));
     }
 
-    [HttpGet("/status/{statusCode:int}")]
+    [Route("/status/{statusCode:int}")]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Status(int statusCode)
     {

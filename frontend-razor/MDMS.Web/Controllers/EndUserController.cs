@@ -1,12 +1,17 @@
 using System.Globalization;
 using MDMS.Web.Services.ApiClient;
+using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
 using MDMS.Web.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.Web.Controllers;
 
-public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
+[Authorize(Policy = MdmsPolicies.ConsumerOnly)]
+public sealed class EndUserController(
+    IMdmsApiClient apiClient,
+    ICurrentUserAccessor currentUserAccessor) : Controller
 {
     private const string DefaultDashboardTimeRange = "Week";
     private const int BillsPageSize = 6;
@@ -16,65 +21,24 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
 
     [HttpGet("/user/dashboard")]
     public async Task<IActionResult> Dashboard(
-        int? userId,
         string? timeRange = null,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Dashboard";
         var selectedTimeRange = NormalizeDashboardTimeRange(timeRange);
 
-        if (userId is <= 0)
+        var authUser = currentUserAccessor.GetCurrentUser();
+        var demoUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || demoUser is null)
         {
-            return View(BuildDashboardErrorModel(
-                selectedTimeRange,
-                "Choose a valid consumer identity to preview the End-user dashboard."));
+            return Challenge();
         }
 
-        UserApiResponse? demoUser;
-        Task<ApiReadResult<EndUserDashboardApiResponse>> dashboardTask;
-        Task<ApiReadResult<ChartSeriesApiResponse>> chartTask;
+        var dashboardTask = apiClient.GetEndUserDashboardAsync(demoUser.UserId, cancellationToken);
+        var chartTask = apiClient.GetConsumptionAnalyticsAsync("user", demoUser.UserId, timeRange: selectedTimeRange, cancellationToken: cancellationToken);
+        await Task.WhenAll(dashboardTask, chartTask);
 
-        if (userId is > 0)
-        {
-            var userTask = apiClient.GetUserAsync(userId.Value, cancellationToken);
-            dashboardTask = apiClient.GetEndUserDashboardAsync(userId.Value, cancellationToken);
-            chartTask = apiClient.GetConsumptionAnalyticsAsync("user", userId.Value, timeRange: selectedTimeRange, cancellationToken: cancellationToken);
-            await Task.WhenAll(userTask, dashboardTask, chartTask);
-
-            var userResult = await userTask;
-            demoUser = userResult.Value;
-
-            if (!userResult.IsSuccess && demoUser is null)
-            {
-                var dashboardCheck = await dashboardTask;
-                return View(BuildDashboardErrorModel(
-                    selectedTimeRange,
-                    dashboardCheck.ErrorMessage ?? userResult.ErrorMessage ?? "The requested consumer identity was not found."));
-            }
-        }
-        else
-        {
-            var (fallbackUser, fallbackError) = await ResolveDefaultConsumerAsync(cancellationToken);
-            if (fallbackUser is null)
-            {
-                return View(BuildDashboardErrorModel(selectedTimeRange, fallbackError!));
-            }
-
-            demoUser = fallbackUser;
-            dashboardTask = apiClient.GetEndUserDashboardAsync(demoUser.UserId, cancellationToken);
-            chartTask = apiClient.GetConsumptionAnalyticsAsync("user", demoUser.UserId, timeRange: selectedTimeRange, cancellationToken: cancellationToken);
-            await Task.WhenAll(dashboardTask, chartTask);
-        }
-
-        if (demoUser is null)
-        {
-            return View(BuildDashboardErrorModel(
-                selectedTimeRange,
-                "The requested consumer identity was not found."));
-        }
-
-        var navigation = RoleNavigationCatalog.Create(demoUser, "dashboard");
-        ViewData["DemoUserId"] = demoUser.UserId;
+        var navigation = RoleNavigationCatalog.Create(authUser, "dashboard");
         ViewData["RoleNavigation"] = navigation;
 
         var dashboardResult = await dashboardTask;
@@ -106,13 +70,12 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
 
     [HttpGet("/user/dashboard/consumption")]
     public async Task<IActionResult> ConsumptionSeries(
-        int userId,
         string? timeRange = null,
         CancellationToken cancellationToken = default)
     {
-        if (userId <= 0)
+        if (currentUserAccessor.UserId is not int userId)
         {
-            return BadRequest(new { message = "A valid consumer userId is required." });
+            return Unauthorized();
         }
 
         var normalizedRange = NormalizeDashboardTimeRange(timeRange);
@@ -129,7 +92,6 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
 
     [HttpGet("/user/bills")]
     public async Task<IActionResult> Bills(
-        int? userId,
         string? status = null,
         int page = 1,
         string? sortBy = null,
@@ -143,116 +105,29 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
         var normalizedSortDir = NormalizeSortDir(sortDir);
         var currentPage = Math.Max(1, page);
 
-        if (userId is <= 0)
+        var authUser = currentUserAccessor.GetCurrentUser();
+        var demoUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || demoUser is null)
         {
-            return View(BuildBillsErrorModel(
-                normalizedStatus,
-                normalizedSortBy,
-                normalizedSortDir,
-                currentPage,
-                "Choose a valid consumer identity to view bills."));
+            return Challenge();
         }
 
-        UserApiResponse? demoUser;
-        PagedApiResponse<BillListItemApiResponse>? pagedBills;
-        string? billsError = null;
-
-        if (userId is > 0)
-        {
-            var userTask = apiClient.GetUserAsync(userId.Value, cancellationToken);
-            var billsTask = apiClient.GetBillsPagedAsync(
-                new BillPagedApiQuery
-                {
-                    UserId = userId.Value,
-                    Page = currentPage,
-                    PageSize = BillsPageSize,
-                    Status = normalizedStatus == "All" ? null : normalizedStatus,
-                    SortBy = normalizedSortBy,
-                    SortDir = normalizedSortDir,
-                },
-                cancellationToken);
-
-            await Task.WhenAll(userTask, billsTask);
-            var userResult = await userTask;
-            var billsResult = await billsTask;
-
-            demoUser = userResult.Value;
-            pagedBills = billsResult.Value;
-            if (!billsResult.IsSuccess)
+        var billsResult = await apiClient.GetBillsPagedAsync(
+            new BillPagedApiQuery
             {
-                billsError = billsResult.ErrorMessage;
-            }
+                UserId = demoUser.UserId,
+                Page = currentPage,
+                PageSize = BillsPageSize,
+                Status = normalizedStatus == "All" ? null : normalizedStatus,
+                SortBy = normalizedSortBy,
+                SortDir = normalizedSortDir,
+            },
+            cancellationToken);
 
-            if (!userResult.IsSuccess && demoUser is null)
-            {
-                return View(BuildBillsErrorModel(
-                    normalizedStatus,
-                    normalizedSortBy,
-                    normalizedSortDir,
-                    currentPage,
-                    billsError ?? userResult.ErrorMessage ?? "The requested consumer identity was not found."));
-            }
-        }
-        else
-        {
-            var (fallbackUser, fallbackError) = await ResolveDefaultConsumerAsync(cancellationToken);
-            if (fallbackUser is null)
-            {
-                return View(BuildBillsErrorModel(
-                    normalizedStatus,
-                    normalizedSortBy,
-                    normalizedSortDir,
-                    currentPage,
-                    fallbackError!));
-            }
+        var pagedBills = billsResult.Value;
+        var billsError = billsResult.IsSuccess ? null : billsResult.ErrorMessage;
 
-            demoUser = fallbackUser;
-            var billsResult = await apiClient.GetBillsPagedAsync(
-                new BillPagedApiQuery
-                {
-                    UserId = demoUser.UserId,
-                    Page = currentPage,
-                    PageSize = BillsPageSize,
-                    Status = normalizedStatus == "All" ? null : normalizedStatus,
-                    SortBy = normalizedSortBy,
-                    SortDir = normalizedSortDir,
-                },
-                cancellationToken);
-
-            pagedBills = billsResult.Value;
-            if (!billsResult.IsSuccess)
-            {
-                billsError = billsResult.ErrorMessage;
-            }
-        }
-
-        if (demoUser is null)
-        {
-            return View(BuildBillsErrorModel(
-                normalizedStatus,
-                normalizedSortBy,
-                normalizedSortDir,
-                currentPage,
-                "The requested consumer identity was not found."));
-        }
-
-        if (!string.Equals(demoUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
-        {
-            var nonConsumerNav = RoleNavigationCatalog.Create(demoUser, "bills");
-            ViewData["DemoUserId"] = demoUser.UserId;
-            ViewData["RoleNavigation"] = nonConsumerNav;
-            return View(BuildBillsErrorModel(
-                normalizedStatus,
-                normalizedSortBy,
-                normalizedSortDir,
-                currentPage,
-                "Bills & Payments is available only for Consumer demo identities.",
-                demoUser.UserId,
-                nonConsumerNav));
-        }
-
-        var navigation = RoleNavigationCatalog.Create(demoUser, "bills");
-        ViewData["DemoUserId"] = demoUser.UserId;
+        var navigation = RoleNavigationCatalog.Create(authUser, "bills");
         ViewData["RoleNavigation"] = navigation;
 
         var header = new PageHeaderViewModel(
@@ -324,80 +199,25 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
     [HttpGet("/user/bills/{billId:int}")]
     public async Task<IActionResult> BillDetails(
         int billId,
-        int? userId,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Bill Details";
 
-        if (userId is <= 0)
+        var authUser = currentUserAccessor.GetCurrentUser();
+        var demoUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || demoUser is null)
         {
-            return View(new EndUserBillDetailsViewModel
-            {
-                BillId = billId,
-                ErrorMessage = "Choose a valid consumer identity to view bill details.",
-                BackToBillsUrl = Url.Action("Index", "Home") ?? "/",
-            });
+            return Challenge();
         }
 
-        UserApiResponse? demoUser;
-        ApiReadResult<BillDetailApiResponse> billResult;
+        var billResult = billId > 0
+            ? await apiClient.GetBillDetailsAsync(billId, demoUser.UserId, cancellationToken: cancellationToken)
+            : ApiReadResult<BillDetailApiResponse>.Failure("The requested bill was not found.", StatusCodes.Status404NotFound);
 
-        if (userId is > 0)
-        {
-            var userTask = apiClient.GetUserAsync(userId.Value, cancellationToken);
-            var billTask = billId > 0
-                ? apiClient.GetBillDetailsAsync(billId, userId.Value, cancellationToken: cancellationToken)
-                : Task.FromResult(ApiReadResult<BillDetailApiResponse>.Failure("The requested demo record was not found."));
-
-            await Task.WhenAll(userTask, billTask);
-            var userResult = await userTask;
-            demoUser = userResult.Value;
-            billResult = await billTask;
-
-            if (!userResult.IsSuccess && demoUser is null)
-            {
-                return View(new EndUserBillDetailsViewModel
-                {
-                    BillId = billId,
-                    ErrorMessage = billResult.ErrorMessage ?? userResult.ErrorMessage ?? "The requested consumer identity was not found.",
-                    BackToBillsUrl = Url.Action("Index", "Home") ?? "/",
-                });
-            }
-        }
-        else
-        {
-            var (fallbackUser, fallbackError) = await ResolveDefaultConsumerAsync(cancellationToken);
-            if (fallbackUser is null)
-            {
-                return View(new EndUserBillDetailsViewModel
-                {
-                    BillId = billId,
-                    ErrorMessage = fallbackError!,
-                    BackToBillsUrl = Url.Action("Index", "Home") ?? "/",
-                });
-            }
-
-            demoUser = fallbackUser;
-            billResult = billId > 0
-                ? await apiClient.GetBillDetailsAsync(billId, demoUser.UserId, cancellationToken: cancellationToken)
-                : ApiReadResult<BillDetailApiResponse>.Failure("The requested demo record was not found.");
-        }
-
-        if (demoUser is null)
-        {
-            return View(new EndUserBillDetailsViewModel
-            {
-                BillId = billId,
-                ErrorMessage = "The requested consumer identity was not found.",
-                BackToBillsUrl = Url.Action("Index", "Home") ?? "/",
-            });
-        }
-
-        var navigation = RoleNavigationCatalog.Create(demoUser, "bills");
-        ViewData["DemoUserId"] = demoUser.UserId;
+        var navigation = RoleNavigationCatalog.Create(authUser, "bills");
         ViewData["RoleNavigation"] = navigation;
 
-        var backUrl = Url.Action("Bills", "EndUser", new { userId = demoUser.UserId }) ?? "/user/bills";
+        var backUrl = Url.Action("Bills", "EndUser") ?? "/user/bills";
 
         if (!string.Equals(demoUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
         {
@@ -462,7 +282,6 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
 
     [HttpGet("/user/meter-data")]
     public async Task<IActionResult> MeterData(
-        int? userId,
         int? meterId = null,
         string? timeRange = null,
         DateOnly? from = null,
@@ -475,77 +294,24 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
         var selectedRange = NormalizeMeterDataTimeRange(timeRange);
         var currentPage = Math.Max(1, page);
 
-        if (userId is <= 0)
+        var authUser = currentUserAccessor.GetCurrentUser();
+        var demoUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || demoUser is null)
         {
-            return View(BuildMeterDataErrorModel(
-                selectedRange,
-                from,
-                to,
-                "Choose a valid consumer identity to view meter data."));
+            return Challenge();
         }
 
-        UserApiResponse? demoUser;
-        IReadOnlyList<MeterListItemApiResponse> ownedMeters;
-
-        if (userId is > 0)
-        {
-            var userTask = apiClient.GetUserAsync(userId.Value, cancellationToken);
-            var metersTask = apiClient.GetMetersPagedAsync(
-                new MeterPagedApiQuery
-                {
-                    UserId = userId.Value,
-                    Page = 1,
-                    PageSize = 100,
-                },
-                cancellationToken);
-
-            await Task.WhenAll(userTask, metersTask);
-            var userResult = await userTask;
-            var metersResult = await metersTask;
-
-            demoUser = userResult.Value;
-            ownedMeters = metersResult.Value?.Items ?? [];
-
-            if (!userResult.IsSuccess && demoUser is null)
+        var metersResult = await apiClient.GetMetersPagedAsync(
+            new MeterPagedApiQuery
             {
-                return View(BuildMeterDataErrorModel(
-                    selectedRange,
-                    from,
-                    to,
-                    userResult.ErrorMessage ?? "The requested consumer identity was not found."));
-            }
-        }
-        else
-        {
-            var (fallbackUser, fallbackError) = await ResolveDefaultConsumerAsync(cancellationToken);
-            if (fallbackUser is null)
-            {
-                return View(BuildMeterDataErrorModel(selectedRange, from, to, fallbackError!));
-            }
+                UserId = demoUser.UserId,
+                Page = 1,
+                PageSize = 100,
+            },
+            cancellationToken);
+        var ownedMeters = metersResult.Value?.Items ?? [];
 
-            demoUser = fallbackUser;
-            var metersResult = await apiClient.GetMetersPagedAsync(
-                new MeterPagedApiQuery
-                {
-                    UserId = demoUser.UserId,
-                    Page = 1,
-                    PageSize = 100,
-                },
-                cancellationToken);
-            ownedMeters = metersResult.Value?.Items ?? [];
-        }
-
-        if (demoUser is null)
-        {
-            return View(BuildMeterDataErrorModel(
-                selectedRange,
-                from,
-                to,
-                "The requested consumer identity was not found."));
-        }
-
-        var navigation = RoleNavigationCatalog.Create(demoUser, "meter-data");
-        ViewData["DemoUserId"] = demoUser.UserId;
+        var navigation = RoleNavigationCatalog.Create(authUser, "meter-data");
         ViewData["RoleNavigation"] = navigation;
 
         var header = new PageHeaderViewModel(
@@ -692,7 +458,6 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
 
     [HttpGet("/user/alerts")]
     public async Task<IActionResult> Alerts(
-        int? userId,
         string? filter = null,
         int page = 1,
         CancellationToken cancellationToken = default)
@@ -702,46 +467,14 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
         var selectedFilter = NormalizeAlertsFilter(filter);
         var currentPage = Math.Max(1, page);
 
-        if (userId is <= 0)
+        var authUser = currentUserAccessor.GetCurrentUser();
+        var demoUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || demoUser is null)
         {
-            return View(BuildAlertsErrorModel(
-                selectedFilter,
-                "Choose a valid consumer identity to view alerts and notifications."));
+            return Challenge();
         }
 
-        UserApiResponse? demoUser;
-        if (userId is > 0)
-        {
-            var userResult = await apiClient.GetUserAsync(userId.Value, cancellationToken);
-            demoUser = userResult.Value;
-
-            if (!userResult.IsSuccess && demoUser is null)
-            {
-                return View(BuildAlertsErrorModel(
-                    selectedFilter,
-                    userResult.ErrorMessage ?? "The requested consumer identity was not found."));
-            }
-        }
-        else
-        {
-            var (fallbackUser, fallbackError) = await ResolveDefaultConsumerAsync(cancellationToken);
-            if (fallbackUser is null)
-            {
-                return View(BuildAlertsErrorModel(selectedFilter, fallbackError!));
-            }
-
-            demoUser = fallbackUser;
-        }
-
-        if (demoUser is null)
-        {
-            return View(BuildAlertsErrorModel(
-                selectedFilter,
-                "The requested consumer identity was not found."));
-        }
-
-        var navigation = RoleNavigationCatalog.Create(demoUser, "alerts");
-        ViewData["DemoUserId"] = demoUser.UserId;
+        var navigation = RoleNavigationCatalog.Create(authUser, "alerts");
         ViewData["RoleNavigation"] = navigation;
 
         var header = new PageHeaderViewModel(
@@ -749,7 +482,7 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
             Subtitle: $"Billing reminders, meter activity, and service updates for {demoUser.FullName}.",
             Eyebrow: navigation?.RoleLabel ?? "End-user",
             ActionLabel: "Back to dashboard",
-            ActionUrl: Url.Action("Dashboard", "EndUser", new { userId = demoUser.UserId }));
+            ActionUrl: Url.Action("Dashboard", "EndUser"));
 
         if (!string.Equals(demoUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
         {
@@ -834,26 +567,6 @@ public sealed class EndUserController(IMdmsApiClient apiClient) : Controller
             Pagination = BuildAlertsPagination(demoUser.UserId, selectedFilter, paged),
             Navigation = navigation,
         });
-    }
-
-    private async Task<(UserApiResponse? User, string? ErrorMessage)> ResolveDefaultConsumerAsync(
-        CancellationToken cancellationToken)
-    {
-        var usersResult = await apiClient.GetUsersAsync(cancellationToken);
-        if (!usersResult.IsSuccess)
-        {
-            return (null, usersResult.ErrorMessage ?? "Demo consumer identities could not be loaded.");
-        }
-
-        var consumer = (usersResult.Value ?? [])
-            .Where(u => string.Equals(u.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(u => string.Equals(u.Status, "Active", StringComparison.OrdinalIgnoreCase))
-            .ThenBy(u => u.UserId)
-            .FirstOrDefault();
-
-        return consumer is null
-            ? (null, "No consumer identities are available to preview.")
-            : (consumer, null);
     }
 
     private EndUserDashboardViewModel MapDashboardViewModel(

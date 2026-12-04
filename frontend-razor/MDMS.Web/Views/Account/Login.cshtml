@@ -1,10 +1,12 @@
 @model LoginViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{
     Layout = "_AuthLayout";
     ViewData["Title"] = "Sign in";
 
     var emailError = ViewData.ModelState[nameof(LoginViewModel.Email)]?.Errors.FirstOrDefault()?.ErrorMessage;
     var passwordError = ViewData.ModelState[nameof(LoginViewModel.Password)]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var formError = ViewData.ModelState[string.Empty]?.Errors.FirstOrDefault()?.ErrorMessage;
 }
 
 <section class="auth-stack" aria-labelledby="login-heading">
@@ -28,6 +30,11 @@
 
     <div class="panel auth-panel">
         <form asp-controller="Account" asp-action="Login" method="post" id="login-form" class="auth-form" novalidate>
+            <input type="hidden" asp-for="ReturnUrl" />
+            @if (!string.IsNullOrWhiteSpace(formError))
+            {
+                <div role="alert" class="alert alert-danger py-2 px-3 mb-2 small">@formError</div>
+            }
             <div class="auth-field">
                 <label class="auth-label" asp-for="Email">
                     Email address <span class="required-mark" aria-hidden="true">*</span>
@@ -95,27 +102,21 @@
             <button type="submit" class="button button-primary auth-submit-btn">Sign In</button>
         </form>
 
-        <div class="auth-switcher">
-            <div class="auth-switcher-header">
-                <span class="eyebrow">Quick Access</span>
-                <span class="demo-pill">Phase 1 Demo</span>
-            </div>
+        @if (HostEnvironment.IsDevelopment())
+        {
+            <div class="auth-switcher">
+                <div class="auth-switcher-header">
+                    <span class="eyebrow">Dev Seeded Emails</span>
+                    <span class="demo-pill">Dev only · uses API</span>
+                </div>
 
-            <nav aria-label="Temporary role switcher" class="role-switcher-grid">
-                @foreach (var role in Model.RoleLinks)
-                {
-                    <a href="@role.Url" class="role-switcher-card">
-                        <span class="role-switcher-icon" aria-hidden="true">
-                            <svg><use href="#icon-@role.Icon"></use></svg>
-                        </span>
-                        <span class="role-switcher-copy">
-                            <span class="role-switcher-label">@role.Label</span>
-                            <span class="role-switcher-desc">@role.Description</span>
-                        </span>
-                    </a>
-                }
-            </nav>
-        </div>
+                <div class="role-switcher-grid" role="group" aria-label="Populate seeded development email">
+                    <button type="button" class="dev-seed-btn" data-dev-seed-email="vikram.kulkarni@example.com">Enterprise</button>
+                    <button type="button" class="dev-seed-btn" data-dev-seed-email="raghavendra.kamath@example.com">Zone Admin</button>
+                    <button type="button" class="dev-seed-btn" data-dev-seed-email="ananya.shenoy@example.com">Consumer</button>
+                </div>
+            </div>
+        }
     </div>
 
     <p class="auth-footer-note">
