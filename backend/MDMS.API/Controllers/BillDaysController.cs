@@ -1,13 +1,17 @@
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public class BillDaysController(IBillDayReadService billDayService) : ControllerBase
 {
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
     public async Task<IActionResult> GetBillDays(CancellationToken cancellationToken)
         => Ok(await billDayService.GetAllAsync(cancellationToken));

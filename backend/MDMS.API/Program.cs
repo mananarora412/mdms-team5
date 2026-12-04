@@ -96,18 +96,52 @@ builder.Services
 
         jwtBearerOptions.Events = new JwtBearerEvents
         {
-            OnTokenValidated = context =>
+            OnTokenValidated = async context =>
             {
                 var sub = context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub);
-                var role = context.Principal?.FindFirstValue("role");
+                var tokenRole = context.Principal?.FindFirstValue("role");
                 if (!int.TryParse(sub, NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId) ||
                     userId <= 0 ||
-                    !MdmsRoles.IsValid(role))
+                    !MdmsRoles.IsValid(tokenRole))
                 {
                     context.Fail("Token is missing required identity claims.");
+                    return;
                 }
 
-                return Task.CompletedTask;
+                var currentUserService = context.HttpContext.RequestServices.GetRequiredService<CurrentUserService>();
+                var resolution = await currentUserService.ResolveAndCacheAsync(
+                    userId,
+                    context.HttpContext.RequestAborted);
+
+                switch (resolution.Outcome)
+                {
+                    case CurrentUserValidationOutcome.AccountNotFound:
+                        context.Fail("account_not_found");
+                        return;
+                    case CurrentUserValidationOutcome.AccountInactive:
+                        context.Fail("account_inactive");
+                        return;
+                    case CurrentUserValidationOutcome.InvalidRoleAssignment:
+                    case CurrentUserValidationOutcome.ZoneAssignmentMissing:
+                        if (context.Principal?.Identity is ClaimsIdentity invalidIdentity)
+                        {
+                            foreach (var claim in invalidIdentity.FindAll("role").ToList())
+                            {
+                                invalidIdentity.RemoveClaim(claim);
+                            }
+                        }
+                        return;
+                    case CurrentUserValidationOutcome.Valid when resolution.Context is not null:
+                        if (context.Principal?.Identity is ClaimsIdentity validIdentity)
+                        {
+                            foreach (var claim in validIdentity.FindAll("role").ToList())
+                            {
+                                validIdentity.RemoveClaim(claim);
+                            }
+                            validIdentity.AddClaim(new Claim("role", resolution.Context.Role));
+                        }
+                        return;
+                }
             },
             OnChallenge = async context =>
             {
@@ -119,14 +153,31 @@ builder.Services
                 context.HandleResponse();
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
 
+                var failureReason = context.AuthenticateFailure?.Message;
+                var (errorCode, title, detail) = failureReason switch
+                {
+                    "account_not_found" => (
+                        "account_not_found",
+                        "Session invalid.",
+                        "The authenticated user account no longer exists."),
+                    "account_inactive" => (
+                        "account_inactive",
+                        "Account inactive.",
+                        "Your account is not active."),
+                    _ => (
+                        "unauthorized",
+                        "Authentication required.",
+                        "A valid Bearer token is required to access this resource.")
+                };
+
                 var factory = context.HttpContext.RequestServices.GetRequiredService<ProblemDetailsFactory>();
                 var problem = factory.CreateProblemDetails(
                     context.HttpContext,
                     statusCode: StatusCodes.Status401Unauthorized,
-                    title: "Authentication required.",
-                    detail: "A valid Bearer token is required to access this resource.",
+                    title: title,
+                    detail: detail,
                     instance: context.HttpContext.Request.Path);
-                problem.Extensions["errorCode"] = "unauthorized";
+                problem.Extensions["errorCode"] = errorCode;
 
                 var problemDetailsService = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
                 await problemDetailsService.WriteAsync(new ProblemDetailsContext
@@ -162,6 +213,30 @@ builder.Services
             }
         };
     });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .RequireRole(MdmsRoles.EnterpriseAdmin, MdmsRoles.ZoneAdmin, MdmsRoles.Consumer)
+        .Build();
+
+    options.AddPolicy(MdmsPolicies.EnterpriseAdminOnly, policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireRole(MdmsRoles.EnterpriseAdmin));
+
+    options.AddPolicy(MdmsPolicies.AdminOrZoneAdmin, policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireRole(MdmsRoles.EnterpriseAdmin, MdmsRoles.ZoneAdmin));
+
+    options.AddPolicy(MdmsPolicies.ConsumerOnly, policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireRole(MdmsRoles.Consumer));
+
+    options.AddPolicy(MdmsPolicies.AuthenticatedUser, policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireRole(MdmsRoles.EnterpriseAdmin, MdmsRoles.ZoneAdmin, MdmsRoles.Consumer));
+});
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -243,8 +318,9 @@ builder.Services.AddOpenApi(options =>
         document.Info.Title = "MDMS API";
         document.Info.Version = "v1";
         document.Info.Description =
-            "Shared ASP.NET Core Web API for MDMS. Authentication endpoints (/api/auth/login, /api/auth/me, /api/auth/logout) " +
-            "use JWT Bearer authentication; existing Phase 1 GET endpoints remain unauthenticated until M04.";
+            "Shared ASP.NET Core Web API for MDMS. All business endpoints require JWT Bearer authentication " +
+            "and enforce database-backed role and resource-scope authorization. Anonymous access is limited to " +
+            "POST /api/auth/login and POST /api/auth/logout.";
 
         document.Components ??= new OpenApiComponents();
         document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
@@ -264,10 +340,9 @@ builder.Services.AddOpenApi(options =>
     options.AddOperationTransformer((operation, context, _) =>
     {
         var metadata = context.Description.ActionDescriptor.EndpointMetadata;
-        var hasAuthorize = metadata.OfType<IAuthorizeData>().Any();
         var hasAllowAnonymous = metadata.OfType<IAllowAnonymous>().Any();
 
-        if (hasAuthorize && !hasAllowAnonymous)
+        if (!hasAllowAnonymous)
         {
             operation.Security ??= [];
             operation.Security.Add(new OpenApiSecurityRequirement
@@ -332,7 +407,7 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 else
 {

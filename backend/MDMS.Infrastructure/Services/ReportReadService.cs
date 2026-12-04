@@ -10,7 +10,9 @@ namespace MDMS.Infrastructure.Services;
 /// <summary>
 /// Provides database-backed Zone Admin usage reports and Enterprise Admin zone comparison reports.
 /// </summary>
-public sealed class ReportReadService(MdmsDbContext context) : IReportReadService
+public sealed class ReportReadService(
+    MdmsDbContext context,
+    ICurrentUserService currentUserService) : IReportReadService
 {
     private const string ConsumptionUnit = "kWh";
 
@@ -23,6 +25,15 @@ public sealed class ReportReadService(MdmsDbContext context) : IReportReadServic
         PagedQuery pagedQuery,
         CancellationToken cancellationToken = default)
     {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (currentUser is { IsConsumer: true })
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+        else if (currentUser is { IsZoneAdmin: true })
+        {
+            AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, zoneId);
+        }
         var zone = await context.Zones
             .AsNoTracking()
             .Where(z => z.ZoneId == zoneId)
@@ -233,6 +244,11 @@ public sealed class ReportReadService(MdmsDbContext context) : IReportReadServic
         DateOnly? to,
         CancellationToken cancellationToken = default)
     {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!currentUser.IsEnterpriseAdmin)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
         var normalizedRange = string.IsNullOrWhiteSpace(timeRange)
             ? "Month"
             : timeRange.Trim().ToLowerInvariant() switch

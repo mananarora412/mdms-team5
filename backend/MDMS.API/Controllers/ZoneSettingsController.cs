@@ -1,13 +1,17 @@
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
 public class ZoneSettingsController(IZoneSettingReadService settingService) : ControllerBase
 {
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
     public async Task<IActionResult> GetZoneSettings(CancellationToken cancellationToken)
         => Ok(await settingService.GetAllAsync(cancellationToken));
@@ -26,6 +30,7 @@ public class ZoneSettingsController(IZoneSettingReadService settingService) : Co
             : Ok(result.Value);
     }
 
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet("details")]
     [ProducesResponseType(typeof(IReadOnlyList<ZoneSettingDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetZoneSettingsDetails(CancellationToken cancellationToken)

@@ -10,7 +10,9 @@ namespace MDMS.Infrastructure.Services;
 /// <summary>
 /// Provides database-backed read aggregations for the Enterprise, Zone Admin, and End-user dashboards.
 /// </summary>
-public sealed class DashboardReadService(MdmsDbContext context) : IDashboardReadService
+public sealed class DashboardReadService(
+    MdmsDbContext context,
+    ICurrentUserService currentUserService) : IDashboardReadService
 {
     private const string ConsumptionUnit = "kWh";
     private const string DefaultCurrency = "INR";
@@ -21,6 +23,12 @@ public sealed class DashboardReadService(MdmsDbContext context) : IDashboardRead
 
     public async Task<EnterpriseDashboardDto> GetEnterpriseDashboardAsync(CancellationToken cancellationToken = default)
     {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!currentUser.IsEnterpriseAdmin)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
         var currency = await GetCurrencyAsync(cancellationToken);
 
         var zones = await context.Zones
@@ -165,6 +173,16 @@ public sealed class DashboardReadService(MdmsDbContext context) : IDashboardRead
 
     public async Task<ZoneDashboardDto?> GetZoneDashboardAsync(int zoneId, CancellationToken cancellationToken = default)
     {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (currentUser is { IsConsumer: true })
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+        else if (currentUser is { IsZoneAdmin: true })
+        {
+            AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, zoneId);
+        }
+
         var zone = await context.Zones
             .AsNoTracking()
             .Where(z => z.ZoneId == zoneId)
@@ -308,6 +326,14 @@ public sealed class DashboardReadService(MdmsDbContext context) : IDashboardRead
 
     public async Task<EndUserDashboardDto?> GetEndUserDashboardAsync(int userId, CancellationToken cancellationToken = default)
     {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!currentUser.IsConsumer)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, userId);
+
         var user = await context.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)

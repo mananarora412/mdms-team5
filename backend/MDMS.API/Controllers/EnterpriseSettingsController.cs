@@ -1,11 +1,14 @@
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
 public class EnterpriseSettingsController(IEnterpriseSettingReadService settingService) : ControllerBase
 {
     [HttpGet]

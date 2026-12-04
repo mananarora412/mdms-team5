@@ -1,12 +1,15 @@
 using System.ComponentModel.DataAnnotations;
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Controllers;
 
 [Route("api/reports")]
 [ApiController]
+[Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
 public class ReportsController(IReportReadService reportService) : ControllerBase
 {
     private static readonly HashSet<string> AllowedZoneUsageSortFields = new(StringComparer.OrdinalIgnoreCase)
@@ -83,6 +86,7 @@ public class ReportsController(IReportReadService reportService) : ControllerBas
         return report is null ? NotFound(new { message = "Zone or scoped resource not found" }) : Ok(report);
     }
 
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet("zone-comparison")]
     [ProducesResponseType(typeof(ZoneComparisonReportDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

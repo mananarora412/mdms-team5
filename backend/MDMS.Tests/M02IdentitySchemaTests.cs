@@ -1,4 +1,5 @@
 using MDMS.Application.DTOs;
+using MDMS.Application.Interfaces;
 using MDMS.Domain.Constants;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure;
@@ -203,30 +204,35 @@ public sealed class M02IdentitySchemaTests : IAsyncLifetime
         using var scope = _serviceProvider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
 
-        var userService = new UserReadService(dbContext);
+        var enterpriseAdminContext = new TestCurrentUserService(
+            new CurrentUserContext(1, MdmsRoles.EnterpriseAdmin, null, "Active"));
+
+        var userService = new UserReadService(dbContext, enterpriseAdminContext);
         var pagedZoneAdmins = await userService.GetPagedAsync(new UserPagedQuery { Role = MdmsRoles.ZoneAdmin, Page = 1, PageSize = 10 });
         Assert.Null(pagedZoneAdmins.NotFoundMessage);
         Assert.NotNull(pagedZoneAdmins.Value);
         Assert.Equal(4, pagedZoneAdmins.Value!.TotalCount);
         Assert.All(pagedZoneAdmins.Value.Items, item => Assert.Equal(MdmsRoles.ZoneAdmin, item.Role));
 
-        var zoneService = new ZoneReadService(dbContext);
+        var zoneService = new ZoneReadService(dbContext, enterpriseAdminContext);
         var zoneDetail = await zoneService.GetDetailsAsync(1);
         Assert.NotNull(zoneDetail);
         Assert.Equal(12, zoneDetail!.CustomerCount);
 
-        var dashboardService = new DashboardReadService(dbContext);
         var consumer = await dbContext.Users
             .FirstAsync(u => u.Email == "ananya.shenoy@example.com");
+        var consumerContext = new TestCurrentUserService(
+            new CurrentUserContext(consumer.Id, MdmsRoles.Consumer, consumer.ZoneId, consumer.Status));
+        var dashboardService = new DashboardReadService(dbContext, consumerContext);
         var endUserDashboard = await dashboardService.GetEndUserDashboardAsync(consumer.Id);
         Assert.NotNull(endUserDashboard);
         Assert.Equal(consumer.Id, endUserDashboard!.UserId);
 
-        var analyticsService = new AnalyticsReadService(dbContext);
+        var analyticsService = new AnalyticsReadService(dbContext, enterpriseAdminContext);
         var statusAnalytics = await analyticsService.GetUserStatusAnalyticsAsync(2026, MdmsRoles.Consumer);
         Assert.Equal(48, statusAnalytics.TotalUsers);
 
-        var auditService = new AuditLogReadService(dbContext);
+        var auditService = new AuditLogReadService(dbContext, enterpriseAdminContext);
         var auditPage = await auditService.GetPagedAsync(new AuditLogPagedQuery { Page = 1, PageSize = 5 });
         Assert.Null(auditPage.NotFoundMessage);
         Assert.NotNull(auditPage.Value);
@@ -260,5 +266,12 @@ public sealed class M02IdentitySchemaTests : IAsyncLifetime
         throw new InvalidOperationException(
             "Unable to resolve PostgreSQL connection string for M02 integration tests. " +
             "Set ConnectionStrings__DefaultConnection or MDMS.API User Secrets.");
+    }
+
+    private sealed class TestCurrentUserService(CurrentUserContext context) : ICurrentUserService
+    {
+        public CurrentUserContext? CurrentUser => context;
+        public bool IsAuthenticated => true;
+        public CurrentUserContext GetRequiredUser() => context;
     }
 }

@@ -1,19 +1,24 @@
 using System.ComponentModel.DataAnnotations;
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Controllers;
 
 [Route("api/dashboards")]
 [ApiController]
+[Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public class DashboardsController(IDashboardReadService dashboardService) : ControllerBase
 {
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet("enterprise")]
     [ProducesResponseType(typeof(EnterpriseDashboardDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<EnterpriseDashboardDto>> GetEnterpriseDashboard(CancellationToken cancellationToken)
         => Ok(await dashboardService.GetEnterpriseDashboardAsync(cancellationToken));
 
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [HttpGet("zone")]
     [ProducesResponseType(typeof(ZoneDashboardDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -26,6 +31,7 @@ public class DashboardsController(IDashboardReadService dashboardService) : Cont
         return dashboard is null ? NotFound(new { message = "Zone not found" }) : Ok(dashboard);
     }
 
+    [Authorize(Policy = MdmsPolicies.ConsumerOnly)]
     [HttpGet("end-user")]
     [ProducesResponseType(typeof(EndUserDashboardDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

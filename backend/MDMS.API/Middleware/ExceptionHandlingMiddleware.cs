@@ -1,3 +1,4 @@
+using MDMS.Application.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Middleware;
@@ -12,6 +13,39 @@ public sealed class ExceptionHandlingMiddleware(
         try
         {
             await next(context);
+        }
+        catch (ForbiddenAccessException ex)
+        {
+            logger.LogWarning(
+                "Authorization scope rejected for {Method} {Path} (TraceId: {TraceId}, ErrorCode: {ErrorCode}).",
+                context.Request.Method,
+                context.Request.Path,
+                context.TraceIdentifier,
+                ex.ErrorCode);
+
+            if (context.Response.HasStarted)
+            {
+                throw;
+            }
+
+            context.Response.Clear();
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+
+            var problemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Access denied.",
+                Detail = ex.Message,
+                Instance = context.Request.Path,
+            };
+            problemDetails.Extensions["errorCode"] = ex.ErrorCode;
+            problemDetails.Extensions["traceId"] = context.TraceIdentifier;
+
+            await problemDetailsService.WriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = context,
+                ProblemDetails = problemDetails
+            });
         }
         catch (Exception ex)
         {

@@ -1,18 +1,23 @@
 using System.ComponentModel.DataAnnotations;
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public class UsersController(IUserReadService userService) : ControllerBase
 {
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
     public async Task<IActionResult> GetUsers(CancellationToken cancellationToken)
         => Ok(await userService.GetAllAsync(cancellationToken));
 
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [HttpGet("paged")]
     [ProducesResponseType(typeof(PagedResult<UserListItemDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -55,6 +60,7 @@ public class UsersController(IUserReadService userService) : ControllerBase
             : Ok(result.Value);
     }
 
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [HttpGet("zone/{zoneId:int}")]
     public async Task<IActionResult> GetUsersByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await userService.GetByZoneAsync(zoneId, cancellationToken));
