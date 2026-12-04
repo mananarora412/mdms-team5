@@ -160,7 +160,7 @@ public sealed class ZoneController(
 
     [HttpGet]
     public async Task<IActionResult> Meters(
-        int userId,
+        int userId = 0,
         string? search = null,
         string? status = null,
         string? sortBy = null,
@@ -361,7 +361,7 @@ public sealed class ZoneController(
     [HttpGet]
     public async Task<IActionResult> MeterDetails(
         int id,
-        int userId,
+        int userId = 0,
         string? range = "Week",
         int page = 1,
         int pageSize = 10,
@@ -603,7 +603,7 @@ public sealed class ZoneController(
 
     [HttpGet]
     public async Task<IActionResult> Users(
-        int userId,
+        int userId = 0,
         string? search = null,
         string? sortBy = null,
         string? sortDir = null,
@@ -780,7 +780,7 @@ public sealed class ZoneController(
     [HttpGet]
     public async Task<IActionResult> UserDetails(
         int id,
-        int userId,
+        int userId = 0,
         string? returnUrl = null,
         CancellationToken cancellationToken = default)
     {
@@ -904,7 +904,7 @@ public sealed class ZoneController(
 
     [HttpGet]
     public async Task<IActionResult> Reports(
-        int userId,
+        int userId = 0,
         DateOnly? from = null,
         DateOnly? to = null,
         int? meterId = null,
@@ -1216,7 +1216,7 @@ public sealed class ZoneController(
 
     [HttpGet]
     public async Task<IActionResult> Alerts(
-        int userId,
+        int userId = 0,
         string? severity = null,
         string? status = null,
         string? sortBy = null,
@@ -1421,7 +1421,7 @@ public sealed class ZoneController(
 
     [HttpGet]
     public async Task<IActionResult> Settings(
-        int userId,
+        int userId = 0,
         CancellationToken cancellationToken = default)
     {
         var identityResult = await LoadIdentityAsync(userId, "settings", cancellationToken);

@@ -157,7 +157,7 @@ public sealed class EnterpriseController(
 
     [HttpGet]
     public Task<IActionResult> Zones(
-        int userId,
+        int userId = 0,
         string? search = null,
         string? status = null,
         string? sortBy = null,
@@ -244,7 +244,7 @@ public sealed class EnterpriseController(
     [HttpGet("Enterprise/Zones/{id:int}")]
     public async Task<IActionResult> ZoneDetails(
         int id,
-        int userId,
+        int userId = 0,
         string? tab = "meters",
         string? search = null,
         string? status = null,
@@ -633,7 +633,7 @@ public sealed class EnterpriseController(
 
     [HttpGet]
     public Task<IActionResult> Meters(
-        int userId,
+        int userId = 0,
         string? search = null,
         int? zoneId = null,
         string? status = null,
@@ -725,7 +725,7 @@ public sealed class EnterpriseController(
 
     [HttpGet]
     public async Task<IActionResult> Users(
-        int userId,
+        int userId = 0,
         string? tab = "admins",
         string? search = null,
         string? role = null,
@@ -1097,7 +1097,7 @@ public sealed class EnterpriseController(
 
     [HttpGet]
     public async Task<IActionResult> Reports(
-        int userId,
+        int userId = 0,
         string? timeRange = "Month",
         int? zoneId = null,
         CancellationToken cancellationToken = default)
@@ -1369,7 +1369,7 @@ public sealed class EnterpriseController(
 
     [HttpGet]
     public async Task<IActionResult> Alerts(
-        int userId,
+        int userId = 0,
         string? search = null,
         int? zoneId = null,
         string? severity = null,
@@ -1627,7 +1627,7 @@ public sealed class EnterpriseController(
 
     [HttpGet]
     public async Task<IActionResult> AuditLogs(
-        int userId,
+        int userId = 0,
         string? search = null,
         int? filterUserId = null,
         string? status = null,
@@ -2111,7 +2111,7 @@ public sealed class EnterpriseController(
     }
 
     [HttpGet]
-    public Task<IActionResult> Settings(int userId, CancellationToken cancellationToken)
+    public Task<IActionResult> Settings(int userId = 0, CancellationToken cancellationToken = default)
         => BuildSettingsViewAsync(userId, null, null, null, null, cancellationToken);
 
     [HttpPost]
