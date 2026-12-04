@@ -260,11 +260,23 @@ A dependency means the named task must deliver the relevant contract or working 
 **Unblocks / output:** A03–A07; admin read baseline.
 
 - **Inventory:** inspect existing Enterprise/Zone services, types and pages; map JSON Server collections to actual OpenAPI routes. Replace string id with numeric domain IDs and remove feature demo identities. Use Manan’s shared client and session.
-- **Reads:** migrate Enterprise dashboard, zones/details, meters, users, reports, alerts, audit and settings reads where owned; Zone dashboard, meters/details, customers/details and reports. Coordinate settings/alerts service ownership with Sai Varsha; do not duplicate adapters.
+- **Reads:** migrate Enterprise dashboard, zones/details, meters, users, reports, alerts, audit and settings reads; Zone dashboard, meters/details, customers/details, reports, alerts and settings. Aroma owns these A01 read adapters; S06/S08 reuse them for later settings/alert write workflows rather than creating duplicates.
 - **Tables:** use /paged endpoints, page/pageSize/sortBy/sortDir/search/filters/from/to as actual contracts specify. Remove full-collection joins and browser paging. Keep URL query state with useSearchParams; reset page on filter change; preserve refresh/back navigation and selection semantics.
 - **UI:** reuse DataTable, MeterTable, status badges, cards and loading/empty/error states. Fix existing DataTable lint issue with minimal shared change coordinated with Manan; update COMPONENTS.md if public behavior changes.
 
 **Acceptance:** Admin reads use .NET only, totals and filters match API, all owned pages render under correct roles.
+
+**Open write integrations after the A01 read migration (do not use JSON Server for writes):**
+
+| Feature | Missing backend API | Temporary React behavior | Follow-up owner/task |
+|---|---|---|---|
+| Enterprise settings | No `PATCH`/`PUT /api/enterprisesettings/{id}` contract or controller action | Keep the existing settings form and validation; its action validates only and explicitly says changes are not saved. | M10 (Manan, API); S06 (Sai Varsha, React settings integration). |
+| Zone settings | No `PATCH`/`PUT /api/zonesettings/{id}` contract or controller action | Keep the existing settings form and validation; its action validates only and explicitly says changes are not saved. | M10 (Manan, API); S06 (Sai Varsha, React settings integration). |
+| Enterprise and Zone alerts | No alert acknowledge/resolve write endpoint; only secured alert `GET` routes are currently contracted. | Keep the migrated alert lists read-only; do not show an action as applied or change status locally. | M10 (Manan, API); S08 (Sai Varsha, React alert actions), coordinated with A01. |
+| Enterprise zones | No `POST`/`PATCH` zone create/edit/status API in the current contract. | Keep form validation and status confirmation previews; display that no zone is created or changed while write APIs are pending. | M09 (Manan, API); A03 (Aroma, Enterprise React workflows). |
+| Zone meters | No `POST`/`PATCH` meter create/edit/status API in the current contract. | Keep form validation and status confirmation previews; display that no meter is created or changed while write APIs are pending. | M09 (Manan, API); A04 (Aroma, Zone React workflows). |
+
+These are intentionally deferred from A01. They are not persistence implementations; do not add backend endpoints or simulate successful writes as part of the read-migration task.
 
 
 ### A02 | Razor administrative read verification and tables

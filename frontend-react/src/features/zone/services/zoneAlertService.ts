@@ -1,63 +1,61 @@
-import API from "../../../services/http";
-import type {
-  AlertSortColumn,
-  AlertSortDirection,
-  ZoneAlertsPageResult,
-  ZoneAlertsQuery,
-} from "../types/alert";
-import type { PaginatedResponse, ZoneAlert } from "../types/zone";
+import { apiClient } from "../../../services/http";
+import type { PagedResult } from "../../../shared/types/api";
+import type { AlertSortColumn, ZoneAlertsPageResult, ZoneAlertsQuery } from "../types/alert";
+import type { ZoneAlert } from "../types/zone";
 
-function buildSortParam(
-  sortColumn?: AlertSortColumn | null,
-  sortDirection?: AlertSortDirection | null,
-): string {
-  if (!sortColumn || !sortDirection) {
-    return "-createdAt";
-  }
-  return sortDirection === "desc" ? `-${sortColumn}` : sortColumn;
+interface AlertListItemDto {
+  alertId: number;
+  zoneId: number;
+  zoneName: string;
+  meterId: number | null;
+  meterNumber: string | null;
+  title: string;
+  description: string | null;
+  severity: string;
+  status: string;
+  createdAt: string | null;
 }
 
-/**
- * Fetches zone-scoped alerts with server-side severity/status filtering,
- * sorting, and pagination via JSON Server (`_page`, `_per_page`, `_sort`).
- */
-export async function getZoneAlertsPage(
-  query: ZoneAlertsQuery,
-): Promise<ZoneAlertsPageResult> {
-  const {
-    zoneId,
-    severity = "all",
-    status = "all",
-    sortColumn,
-    sortDirection,
-    page,
-    pageSize,
-  } = query;
-
-  const params: Record<string, string | number> = {
-    zoneId,
-    _sort: buildSortParam(sortColumn, sortDirection),
-    _page: page,
-    _per_page: pageSize,
+function toAlert(dto: AlertListItemDto): ZoneAlert {
+  return {
+    id: String(dto.alertId),
+    alertId: dto.alertId,
+    zoneId: dto.zoneId,
+    meterId: dto.meterId ?? 0,
+    meterNumber: dto.meterNumber ?? undefined,
+    title: dto.title,
+    description: dto.description ?? "",
+    severity: dto.severity,
+    status: dto.status,
+    createdAt: dto.createdAt ?? "",
   };
+}
 
-  if (severity !== "all") {
-    params.severity = severity;
-  }
-  if (status !== "all") {
-    params.status = status;
-  }
+function toSortBy(column?: AlertSortColumn | null): string {
+  return column === "zoneName" ? "zoneName" : column ?? "createdAt";
+}
 
-  const [alertsRes, totalZoneRes] = await Promise.all([
-    API.get<PaginatedResponse<ZoneAlert>>("/alerts", { params }),
-    API.get<PaginatedResponse<ZoneAlert>>("/alerts", {
-      params: { zoneId, _page: 1, _per_page: 1 },
+export async function getZoneAlertsPage(query: ZoneAlertsQuery): Promise<ZoneAlertsPageResult> {
+  const params: Record<string, string | number> = {
+    zoneId: query.zoneId,
+    page: query.page,
+    pageSize: query.pageSize,
+    sortBy: toSortBy(query.sortColumn),
+    sortDir: query.sortDirection ?? "desc",
+  };
+  if (query.severity && query.severity !== "all") params.severity = query.severity;
+  if (query.status && query.status !== "all") params.status = query.status;
+
+  const [page, total] = await Promise.all([
+    apiClient.get<PagedResult<AlertListItemDto>>("/api/alerts/paged", { params }),
+    apiClient.get<PagedResult<AlertListItemDto>>("/api/alerts/paged", {
+      params: { zoneId: query.zoneId, page: 1, pageSize: 1, sortBy: "createdAt", sortDir: "desc" },
     }),
   ]);
 
   return {
-    rows: alertsRes.data.data,
-    totalRecords: alertsRes.data.items,
-    totalZoneAlerts: totalZoneRes.data.items,
+    rows: page.data.items.map(toAlert),
+    totalRecords: page.data.totalCount,
+    totalZoneAlerts: total.data.totalCount,
   };
 }

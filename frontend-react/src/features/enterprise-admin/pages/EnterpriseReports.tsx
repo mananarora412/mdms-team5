@@ -26,7 +26,7 @@ import {
   type TimeRange,
 } from "../../../shared/components";
 import { getEnterpriseReportsData } from "../services/enterpriseReportsService";
-import type { Zone, Meter, User, Consumption } from "../types/EnterpriseReports";
+import type { EnterpriseReportZone, ZoneComparisonReportDto } from "../services/enterpriseReportsService";
 
 
 
@@ -38,10 +38,8 @@ const formatNumber = (value: number) =>
   }).format(value);
 
 export default function EnterpriseReports() {
-  const [zones, setZones] = useState<Zone[]>([]);
-  const [meters, setMeters] = useState<Meter[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [consumption, setConsumption] = useState<Consumption[]>([]);
+  const [zones, setZones] = useState<EnterpriseReportZone[]>([]);
+  const [report, setReport] = useState<ZoneComparisonReportDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedZone, setSelectedZone] = useState("all");
   const [period, setPeriod] = useState<TimeRange>("Month");
@@ -51,13 +49,9 @@ export default function EnterpriseReports() {
       try {
         setLoading(true);
 
-        const { zones, meters, users, consumption } =
-          await getEnterpriseReportsData();
-
-        setZones(zones);
-        setMeters(meters);
-        setUsers(users);
-        setConsumption(consumption);
+        const result = await getEnterpriseReportsData(period);
+        setZones(result.zones);
+        setReport(result.report);
       } catch (error) {
         console.error("Failed to load enterprise reports:", error);
       } finally {
@@ -66,102 +60,32 @@ export default function EnterpriseReports() {
     };
 
     loadData();
-  }, []);
+  }, [period]);
 
-  const filteredMeters = useMemo(
-    () =>
-      selectedZone === "all"
-        ? meters
-        : meters.filter((meter) => String(meter.zoneId) === selectedZone),
-    [meters, selectedZone],
-  );
-
-  const filteredUsers = useMemo(
-    () =>
-      selectedZone === "all"
-        ? users
-        : users.filter((user) => String(user.zoneId) === selectedZone),
-    [users, selectedZone],
-  );
-
-  const scopedConsumption = useMemo(
-    () =>
-      consumption.filter(
-        (item) => item.scope === "zone" && item.timeRange === period,
-      ),
-    [consumption, period],
-  );
-
-  const filteredConsumption = useMemo(
-    () =>
-      selectedZone === "all"
-        ? scopedConsumption
-        : scopedConsumption.filter(
-            (item) =>
-              String(item.zoneId ?? item.scopeId) === selectedZone,
-          ),
-    [scopedConsumption, selectedZone],
-  );
-
-  const totalConsumption = useMemo(
-    () =>
-      filteredConsumption.reduce(
-        (total, item) => total + Number(item.currentKwh || 0),
-        0,
-      ),
-    [filteredConsumption],
-  );
-
-  const previousConsumption = useMemo(
-    () =>
-      filteredConsumption.reduce(
-        (total, item) => total + Number(item.previousKwh || 0),
-        0,
-      ),
-    [filteredConsumption],
-  );
+  const selectedComparison = report?.zones.find((item) => String(item.zoneId) === selectedZone);
+  const totalConsumption = selectedComparison?.currentTotalKwh ?? report?.totalCurrentKwh ?? 0;
+  const previousConsumption = selectedComparison?.previousTotalKwh ?? report?.totalPreviousKwh ?? 0;
 
   const consumptionChange =
     previousConsumption > 0
       ? ((totalConsumption - previousConsumption) / previousConsumption) * 100
       : 0;
 
-  const consumers = filteredUsers.filter(
-    (user) => user.role === "Consumer" || user.role === "EndUser",
-  );
+  const selectedCounts = zones.filter((zone) => selectedZone === "all" || String(zone.zoneId) === selectedZone);
+  const totalMeters = selectedCounts.reduce((total, zone) => total + zone.meterCount, 0);
+  const totalConsumers = selectedCounts.reduce((total, zone) => total + zone.customerCount, 0);
 
   const zoneConsumption = useMemo(() => {
-    return zones
-      .filter(
-        (zone) => selectedZone === "all" || String(zone.zoneId) === selectedZone,
-      )
-      .map((zone) => {
-        const zoneData = scopedConsumption.filter(
-          (item) =>
-            Number(item.zoneId ?? item.scopeId) === Number(zone.zoneId),
-        );
-
-        const current = Number(
-          zoneData
-            .reduce((sum, item) => sum + Number(item.currentKwh || 0), 0)
-            .toFixed(1),
-        );
-
-        const previous = Number(
-          zoneData
-            .reduce((sum, item) => sum + Number(item.previousKwh || 0), 0)
-            .toFixed(1),
-        );
-
-        return {
-          zoneName: zone.zoneName,
-          current,
-          previous,
-          change:
-            previous > 0 ? ((current - previous) / previous) * 100 : 0,
-        };
-      });
-  }, [zones, scopedConsumption, selectedZone]);
+    return (report?.zones ?? [])
+      .filter((zone) => selectedZone === "all" || String(zone.zoneId) === selectedZone)
+      .map((zone) => ({
+        zoneId: zone.zoneId,
+        zoneName: zone.zoneName,
+        current: zone.currentTotalKwh,
+        previous: zone.previousTotalKwh,
+        change: zone.changePercent ?? 0,
+      }));
+  }, [report, selectedZone]);
 
   const zoneTableColumns = [
     {
@@ -260,7 +184,7 @@ export default function EnterpriseReports() {
 
         <StatCard
           label="Total Meters"
-          value={loading ? "..." : filteredMeters.length}
+          value={loading ? "..." : totalMeters}
           icon={Gauge}
           caption="Meters in selected zones"
           tone="default"
@@ -268,7 +192,7 @@ export default function EnterpriseReports() {
 
         <StatCard
           label="Total Consumers"
-          value={loading ? "..." : consumers.length}
+          value={loading ? "..." : totalConsumers}
           icon={Users}
           caption="Consumers in selected zones"
           tone="default"
@@ -279,7 +203,7 @@ export default function EnterpriseReports() {
       <ChartCard
         title="Zone-wise Consumption"
         description={`Current vs previous period consumption (${period})`}
-        controls={<TimeRangeToggle value={period} onChange={setPeriod} />}
+        controls={<TimeRangeToggle options={["Week", "Month", "Year"]} value={period} onChange={setPeriod} />}
       >
         <div className="mb-3 flex items-center gap-4 text-[11.5px] text-muted-foreground">
           <span className="flex items-center gap-1.5">
@@ -401,13 +325,11 @@ export default function EnterpriseReports() {
                   String(zone.zoneId) === selectedZone,
               )
               .map((zone) => {
-                const count = meters.filter(
-                  (meter) => meter.zoneId === zone.zoneId,
-                ).length;
+                const count = zone.meterCount;
 
                 const percentage =
-                  filteredMeters.length > 0
-                    ? (count / filteredMeters.length) * 100
+                  totalMeters > 0
+                    ? (count / totalMeters) * 100
                     : 0;
 
                 return (
@@ -446,15 +368,11 @@ export default function EnterpriseReports() {
                   String(zone.zoneId) === selectedZone,
               )
               .map((zone) => {
-                const count = users.filter(
-                  (user) =>
-                    user.zoneId === zone.zoneId &&
-                    (user.role === "Consumer" || user.role === "EndUser"),
-                ).length;
+                const count = zone.customerCount;
 
                 const percentage =
-                  consumers.length > 0
-                    ? (count / consumers.length) * 100
+                  totalConsumers > 0
+                    ? (count / totalConsumers) * 100
                     : 0;
 
                 return (

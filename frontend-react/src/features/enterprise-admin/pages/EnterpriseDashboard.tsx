@@ -20,7 +20,7 @@ import {
 import { getEnterpriseDashboardData } from "../services/enterpriseDashboardService";
 import { EnterpriseConsumptionTooltip } from "../components/EnterpriseConsumptionTooltip";
 
-import type { Zone, Meter, Alert, ConsumptionSeries } from "../types/EnterpriseDashboard";
+import type { EnterpriseDashboardDto } from "../services/enterpriseDashboardService";
 import {
   Bar,
   BarChart,
@@ -39,10 +39,7 @@ import {
 
 
 export default function EnterpriseDashboard() {
-  const [zones, setZones] = useState<Zone[]>([]);
-  const [meters, setMeters] = useState<Meter[]>([]);
-  const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [consumption, setConsumption] = useState<ConsumptionSeries[]>([]);
+  const [dashboard, setDashboard] = useState<EnterpriseDashboardDto | null>(null);
   const [activeZoneIdx, setActiveZoneIdx] = useState<number | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -53,13 +50,7 @@ export default function EnterpriseDashboard() {
       try {
         setLoading(true);
 
-        const { zones, meters, alerts, consumption } =
-          await getEnterpriseDashboardData();
-
-        setZones(zones);
-        setMeters(meters);
-        setAlerts(alerts);
-        setConsumption(consumption);
+        setDashboard(await getEnterpriseDashboardData());
       } catch (err) {
         console.error("Failed to load Enterprise Dashboard:", err);
         setError("Unable to load dashboard data. Please check the API server.");
@@ -71,71 +62,19 @@ export default function EnterpriseDashboard() {
     fetchDashboardData();
   }, []);
 
-  const activeZones = zones.filter(
-    (zone) => zone.status?.toLowerCase() === "active",
-  ).length;
-
-  const activeMeters = meters.filter(
-    (meter) => meter.status?.toLowerCase() === "active",
-  ).length;
-
-  const criticalAlerts = useMemo(
-    () =>
-      alerts
-        .filter((alert) => alert.severity?.toLowerCase() === "critical")
-        .sort((a, b) =>
-          (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
-        ),
-    [alerts],
+  const zoneChartData = useMemo(
+    () => (dashboard?.zoneConsumptionAverages ?? []).map((zone) => ({
+      zoneId: zone.zoneId,
+      zone: zone.zoneName,
+      meterCount: zone.meterCount,
+      current: zone.averageConsumptionPerMeterKwh,
+      previous: zone.previousAverageConsumptionPerMeterKwh ?? 0,
+      changePct: zone.changePercent ?? 0,
+    })),
+    [dashboard],
   );
-
-  const openCriticalCount = criticalAlerts.filter(
-    (alert) => alert.status?.toLowerCase() === "open",
-  ).length;
-
-  const zoneChartData = useMemo(() => {
-    return zones.map((zone) => {
-      const zoneSeries = consumption.filter(
-        (item) =>
-          Number(item.zoneId ?? item.scopeId) === Number(zone.zoneId),
-      );
-      const zoneMeters = meters.filter(
-        (meter) => Number(meter.zoneId) === Number(zone.zoneId),
-      );
-      const meterCount = Math.max(zoneMeters.length, 1);
-
-      const totalCurrent = zoneSeries.reduce(
-        (sum, item) => sum + Number(item.currentKwh || 0),
-        0,
-      );
-      const totalPrevious = zoneSeries.reduce(
-        (sum, item) => sum + Number(item.previousKwh || 0),
-        0,
-      );
-
-      const avgCurrent = Number((totalCurrent / meterCount).toFixed(1));
-      const avgPrevious = Number((totalPrevious / meterCount).toFixed(1));
-      const changePct =
-        avgPrevious > 0
-          ? ((avgCurrent - avgPrevious) / avgPrevious) * 100
-          : 0;
-
-      return {
-        zoneId: zone.zoneId,
-        zone: zone.zoneName,
-        meterCount: zoneMeters.length,
-        current: avgCurrent,
-        previous: avgPrevious,
-        changePct,
-      };
-    });
-  }, [zones, consumption, meters]);
-
-  const networkAverage = useMemo(() => {
-    if (zoneChartData.length === 0) return 0;
-    const sum = zoneChartData.reduce((acc, item) => acc + item.current, 0);
-    return Number((sum / zoneChartData.length).toFixed(1));
-  }, [zoneChartData]);
+  const criticalAlerts = dashboard?.recentCriticalAlerts ?? [];
+  const networkAverage = dashboard?.networkAveragePerMeterKwh ?? 0;
 
   if (loading) {
     return (
@@ -202,24 +141,24 @@ export default function EnterpriseDashboard() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <StatCard
           label="Total Zones"
-          value={zones.length}
+          value={dashboard?.totalZones ?? 0}
           icon={Building2}
-          caption={`${activeZones} active distribution zones`}
+          caption={`${dashboard?.activeZones ?? 0} active distribution zones`}
         />
 
         <StatCard
           label="Total Meters"
-          value={meters.length}
+          value={dashboard?.totalMeters ?? 0}
           icon={Gauge}
-          caption={`${activeMeters} active across all zones`}
+          caption={`${dashboard?.activeMeters ?? 0} active across all zones`}
         />
 
         <StatCard
           label="Critical Alerts"
-          value={criticalAlerts.length}
+          value={dashboard?.totalCriticalAlerts ?? 0}
           icon={AlertTriangle}
           tone="alert"
-          caption={`${openCriticalCount} currently open`}
+          caption={`${dashboard?.openCriticalAlerts ?? 0} currently open`}
         />
       </div>
 
@@ -396,12 +335,9 @@ export default function EnterpriseDashboard() {
         {criticalAlerts.length > 0 ? (
           <div className="space-y-2.5">
             {criticalAlerts.slice(0, 5).map((alert) => {
-              const zone = zones.find(
-                (z) => Number(z.zoneId) === Number(alert.zoneId),
-              );
               return (
                 <div
-                  key={alert.id}
+                  key={alert.alertId}
                   className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface/50 p-4 transition-soft hover:border-border-strong hover:bg-surface-hover sm:grid-cols-[1fr_auto] sm:items-center"
                 >
                   <div className="min-w-0">
@@ -427,7 +363,7 @@ export default function EnterpriseDashboard() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground sm:justify-end">
-                    <span>{zone?.zoneName ?? `Zone ${alert.zoneId}`}</span>
+                      <span>{alert.zoneName}</span>
                     {alert.meterNumber && (
                       <span className="font-mono text-foreground">
                         {alert.meterNumber}

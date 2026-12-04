@@ -18,7 +18,6 @@ export interface ZoneUsageTrendChartProps {
 
 interface CustomTooltipProps {
   active?: boolean;
-  granularity: ReportGranularity;
   payload?: Array<{
     payload?: ZoneReportBucket;
   }>;
@@ -27,7 +26,6 @@ interface CustomTooltipProps {
 function ReportChartTooltip({
   active,
   payload,
-  granularity,
 }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) {
     return null;
@@ -38,8 +36,8 @@ function ReportChartTooltip({
     return null;
   }
 
-  const periodTitle = formatReportPeriodRange(bucket, granularity);
-  const title = bucket.isPartial ? `${periodTitle} (Partial)` : periodTitle;
+  const periodTitle = formatReportPeriodRange(bucket);
+  const title = periodTitle;
 
   return (
     <ChartTooltipCard
@@ -47,18 +45,18 @@ function ReportChartTooltip({
       rows={[
         {
           label: "Total consumption",
-          value:
-            bucket.totalKwh !== null
-              ? `${bucket.totalKwh.toLocaleString(undefined, {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })} kWh`
-              : "Unavailable",
+          value: `${bucket.totalKwh.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })} kWh`,
           color: "var(--chart-1)",
         },
         {
-          label: "Reporting meters",
-          value: String(bucket.meterCount),
+          label: "Previous period",
+          value: `${bucket.previousKwh.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })} kWh`,
           color: "var(--chart-2)",
         },
       ]}
@@ -124,7 +122,7 @@ export function ZoneUsageTrendChart({
             />
 
             <Tooltip
-              content={<ReportChartTooltip granularity={granularity} />}
+              content={<ReportChartTooltip />}
               cursor={{
                 stroke: "var(--border-strong)",
                 strokeDasharray: "3 3",
@@ -150,6 +148,16 @@ export function ZoneUsageTrendChart({
               }}
               isAnimationActive={false}
             />
+            <Line
+              type="monotone"
+              dataKey="previousKwh"
+              stroke="var(--chart-2)"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+              connectNulls={false}
+              dot={false}
+              isAnimationActive={false}
+            />
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -161,6 +169,10 @@ export function ZoneUsageTrendChart({
             style={{ background: "var(--chart-1)" }}
           />
           Energy consumption ({granularity})
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="h-0.5 w-4 rounded-full border-t border-dashed border-chart-2" />
+          Previous period
         </span>
       </div>
     </div>

@@ -357,8 +357,8 @@ function MeterFormContent({
         </div>
 
         <p className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
-          Phase 1 read-only mode: form inputs are validated locally without
-          persisting changes to the server.
+          Meter write APIs are pending. This form validates inputs but does not
+          save changes yet.
         </p>
 
         <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
@@ -366,7 +366,7 @@ function MeterFormContent({
             Cancel
           </Button>
           <Button type="submit">
-            {mode === "add" ? "Validate & Add Meter" : "Validate Changes"}
+            Validate Only
           </Button>
         </div>
       </form>

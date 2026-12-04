@@ -29,9 +29,8 @@ const PAGE_SIZE = 10;
 const SEVERITY_OPTIONS: { value: AlertSeverityFilter; label: string }[] = [
   { value: "all", label: "All severities" },
   { value: "Critical", label: "Critical" },
-  { value: "High", label: "High" },
-  { value: "Medium", label: "Medium" },
-  { value: "Low", label: "Low" },
+  { value: "Warning", label: "Warning" },
+  { value: "Info", label: "Info" },
 ];
 
 const STATUS_OPTIONS: { value: AlertStatusFilter; label: string }[] = [
@@ -43,9 +42,8 @@ const STATUS_OPTIONS: { value: AlertStatusFilter; label: string }[] = [
 
 const SEVERITY_TONE_MAP: Record<string, BadgeTone> = {
   Critical: "danger",
-  High: "warning",
-  Medium: "info",
-  Low: "neutral",
+  Warning: "warning",
+  Info: "info",
 };
 
 const STATUS_TONE_MAP: Record<string, BadgeTone> = {
@@ -203,7 +201,6 @@ export default function ZoneAlertsPage() {
       {
         key: "meterNumber",
         header: "Meter",
-        sortable: true,
         width: "145px",
         cell: (row) => (
           <span className="num font-mono text-foreground">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Users } from "lucide-react";
 import {
   Button,
@@ -24,6 +24,7 @@ const PAGE_SIZE = 10;
 
 export default function ZoneUsersPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     zoneId,
     zone,
@@ -39,25 +40,38 @@ export default function ZoneUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
-  // Query state
-  const [searchInput, setSearchInput] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [sortColumn, setSortColumn] = useState<ZoneUserSortColumn | null>(
-    "userId",
-  );
-  const [sortDirection, setSortDirection] = useState<UserSortDirection | null>(
-    "asc",
-  );
-  const [currentPage, setCurrentPage] = useState(1);
+  // Query state is reflected in the URL so refresh, Back and Forward preserve the table view.
+  const searchInput = searchParams.get("search") ?? "";
+  const rawSort = searchParams.get("sortBy");
+  const sortColumn: ZoneUserSortColumn | null =
+    rawSort === "userId" || rawSort === "fullName" || rawSort === "email" || rawSort === "meterCount" || rawSort === "status"
+      ? rawSort
+      : null;
+  const rawDirection = searchParams.get("sortDir");
+  const sortDirection: UserSortDirection | null = rawDirection === "asc" || rawDirection === "desc"
+    ? rawDirection
+    : null;
+  const parsedPage = Number(searchParams.get("page"));
+  const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const [debouncedSearch, setDebouncedSearch] = useState(searchInput);
 
   // View Customer modal state
   const [selectedCustomer, setSelectedCustomer] =
     useState<ZoneCustomerRow | null>(null);
 
+  const updateTableParams = useCallback((updates: Record<string, string | null>, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace });
+    }
+  }, [searchParams, setSearchParams]);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(searchInput);
-    }, 250);
+    const timer = window.setTimeout(() => setDebouncedSearch(searchInput), 250);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
@@ -112,31 +126,35 @@ export default function ZoneUsersPage() {
   ]);
 
   const handleSearchChange = useCallback((value: string) => {
-    setSearchInput(value);
-    setCurrentPage(1);
-  }, []);
+    updateTableParams({ search: value || null, page: null }, true);
+  }, [updateTableParams]);
 
   const handleSortChange = useCallback(
     (columnKey: string, direction: "asc" | "desc" | null) => {
-      setSortColumn(direction ? (columnKey as ZoneUserSortColumn) : null);
-      setSortDirection(direction);
-      setCurrentPage(1);
+      updateTableParams({
+        sortBy: direction ? columnKey : null,
+        sortDir: direction,
+        page: null,
+      });
     },
-    [],
+    [updateTableParams],
   );
 
   const handleClearSearch = useCallback(() => {
-    setSearchInput("");
     setDebouncedSearch("");
-    setCurrentPage(1);
-  }, []);
+    updateTableParams({ search: null, page: null });
+  }, [setDebouncedSearch, updateTableParams]);
+
+  const handlePageChange = useCallback((page: number) => {
+    updateTableParams({ page: page > 1 ? String(page) : null });
+  }, [updateTableParams]);
 
   const handleViewMeter = useCallback(
     (meterId: number) => {
       setSelectedCustomer(null);
       navigate(ROUTES.ZONE.METER_DETAILS.replace(":meterId", String(meterId)));
     },
-    [navigate],
+    [navigate, setSelectedCustomer],
   );
 
   const columns = useMemo<Column<ZoneCustomerRow>[]>(
@@ -208,7 +226,7 @@ export default function ZoneUsersPage() {
         onClick: () => setSelectedCustomer(row),
       },
     ],
-    [],
+    [setSelectedCustomer],
   );
 
   const combinedError = zoneError ?? error;
@@ -283,7 +301,7 @@ export default function ZoneUsersPage() {
         currentPage={currentPage}
         pageSize={PAGE_SIZE}
         totalRecords={totalRecords}
-        onPageChange={setCurrentPage}
+        onPageChange={handlePageChange}
         rowActions={getRowActions}
         onRowClick={setSelectedCustomer}
         empty={emptyStateNode}

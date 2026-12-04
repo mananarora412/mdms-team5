@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Building2,
   Eye,
@@ -32,8 +32,8 @@ import {
   type RowActionItem,
 } from "../../../shared/components";
 
-import { getZoneManagementData } from "../services/enterpriseZoneService";
-import type { Zone, User, Meter, ZoneRow, ZoneFormValues, ZoneFormErrors } from "../types/EnterpriseZones";
+import { getZoneManagementData, type EnterpriseZoneAdminDto, type EnterpriseZoneListItemDto, type EnterpriseOverviewCounts } from "../services/enterpriseZoneService";
+import type { ZoneRow, ZoneFormValues, ZoneFormErrors } from "../types/EnterpriseZones";
 
 
 
@@ -51,24 +51,45 @@ const EMPTY_FORM: ZoneFormValues = {
 
 export default function EnterpriseZones() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [zones, setZones] = useState<Zone[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [meters, setMeters] = useState<Meter[]>([]);
+  const [zones, setZones] = useState<EnterpriseZoneListItemDto[]>([]);
+  const [zoneAdmins, setZoneAdmins] = useState<EnterpriseZoneAdminDto[]>([]);
+  const [overview, setOverview] = useState<EnterpriseOverviewCounts | null>(null);
+  const [totalConsumers, setTotalConsumers] = useState(0);
+  const [totalZones, setTotalZones] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const search = searchParams.get("search") ?? "";
+  const statusValue = searchParams.get("status");
+  const statusFilter =
+    statusValue === "Active" || statusValue === "Deactivated" ? statusValue : "All";
+  const parsedPage = Number(searchParams.get("page"));
+  const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const sortByParam = searchParams.get("sortBy");
+  const sortColumn = sortByParam && ["zoneId", "zoneName", "location", "status", "meterCount", "customerCount", "createdAt"].includes(sortByParam) ? sortByParam : null;
+  const sortDirection = searchParams.get("sortDir") === "desc" ? "desc" : searchParams.get("sortDir") === "asc" ? "asc" : null;
 
-  // Modal state (Add / Edit Zone — validation only in Phase 1)
+  const updateTableParams = useCallback((updates: Record<string, string | null>, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace });
+    }
+  }, [searchParams, setSearchParams]);
+
+  // Modal state (Add / Edit Zone — validation only until M09 write APIs are available)
   const [modalOpen, setModalOpen] = useState(false);
   const [editingZone, setEditingZone] = useState<ZoneRow | null>(null);
   const [formValues, setFormValues] = useState<ZoneFormValues>(EMPTY_FORM);
   const [formErrors, setFormErrors] = useState<ZoneFormErrors>({});
 
-  // ConfirmDialog state (Activate / Deactivate — Phase 1 read-only preview)
+  // ConfirmDialog state (Activate / Deactivate — preview until M09 status APIs are available)
   const [toggleTarget, setToggleTarget] = useState<ZoneRow | null>(null);
 
   useEffect(() => {
@@ -77,11 +98,20 @@ export default function EnterpriseZones() {
         setLoading(true);
         setError(null);
 
-        const { zones, users, meters } = await getZoneManagementData();
+        const { zones, zoneAdmins, overview, totalConsumers } = await getZoneManagementData({
+          page: currentPage,
+          pageSize: 8,
+          search,
+          status: statusFilter === "All" ? undefined : statusFilter,
+          sortBy: sortColumn ?? undefined,
+          sortDir: sortDirection ?? undefined,
+        });
 
-        setZones(zones);
-        setUsers(users);
-        setMeters(meters);
+        setZones(zones.items);
+        setTotalZones(zones.totalCount);
+        setZoneAdmins(zoneAdmins);
+        setOverview(overview);
+        setTotalConsumers(totalConsumers);
       } catch (err) {
         console.error("Failed to fetch zone management data:", err);
         setError(
@@ -93,65 +123,25 @@ export default function EnterpriseZones() {
     };
 
     fetchData();
-  }, []);
-
-  const zoneAdmins = useMemo(
-    () => users.filter((u) => u.role === "ZoneAdmin"),
-    [users],
-  );
+  }, [currentPage, search, statusFilter, sortColumn, sortDirection]);
 
   const zoneRows: ZoneRow[] = useMemo(() => {
     return zones.map((zone) => {
-      const zoneUsers = users.filter((user) => user.zoneId === zone.zoneId);
-
-      const admin = zoneUsers.find(
-        (user) =>
-          user.role === "ZoneAdmin" &&
-          (user.userId === zone.adminUserId ||
-            Number(user.id) === zone.adminUserId),
-      );
-
-      const consumers = zoneUsers.filter(
-        (user) => user.role === "Consumer" || user.role === "EndUser",
-      );
-
-      const zoneMeters = meters.filter((meter) => meter.zoneId === zone.zoneId);
-
       return {
-        id: zone.id,
+        id: String(zone.zoneId),
         zoneId: zone.zoneId,
         zoneName: zone.zoneName,
-        location: zone.location,
+        location: zone.location ?? "",
         pincode: zone.pincode ?? "",
         description: zone.description ?? "",
         adminUserId: zone.adminUserId ? String(zone.adminUserId) : "",
-        adminName: admin?.fullName ?? "Not assigned",
-        meterCount: zoneMeters.length,
-        consumerCount: consumers.length,
+        adminName: zone.adminName ?? "Not assigned",
+        meterCount: zone.meterCount,
+        consumerCount: zone.customerCount,
         status: zone.status,
       };
     });
-  }, [zones, users, meters]);
-
-  const filteredZones = useMemo(() => {
-    return zoneRows.filter((zone) => {
-      const matchesSearch =
-        zone.zoneName.toLowerCase().includes(search.toLowerCase()) ||
-        zone.location.toLowerCase().includes(search.toLowerCase()) ||
-        zone.adminName.toLowerCase().includes(search.toLowerCase());
-
-      const matchesStatus =
-        statusFilter === "All" || zone.status === statusFilter;
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [zoneRows, search, statusFilter]);
-
-  const activeZones = zones.filter((zone) => zone.status === "Active").length;
-  const totalMeters = meters.length;
-  const totalConsumers = users.filter(
-    (user) => user.role === "Consumer" || user.role === "EndUser",
-  ).length;
+  }, [zones]);
 
   const openAddModal = () => {
     setEditingZone(null);
@@ -204,10 +194,10 @@ export default function EnterpriseZones() {
     if (Object.keys(errors).length > 0) return;
 
     setModalOpen(false);
-    toast.success(
+    toast.info(
       editingZone
-        ? `Zone "${formValues.zoneName}" validated (read-only in Phase 1).`
-        : `New zone "${formValues.zoneName}" validated (read-only in Phase 1).`,
+        ? `Zone "${formValues.zoneName}" is valid. Nothing was saved because zone write APIs are pending.`
+        : `Zone "${formValues.zoneName}" is valid. Nothing was created because zone write APIs are pending.`,
     );
   };
 
@@ -216,7 +206,7 @@ export default function EnterpriseZones() {
     const nextAction =
       toggleTarget.status === "Active" ? "deactivation" : "activation";
     toast.info(
-      `Zone ${nextAction} for "${toggleTarget.zoneName}" is read-only in Phase 1.`,
+      `Zone ${nextAction} was not applied because zone status APIs are pending.`,
     );
     setToggleTarget(null);
   };
@@ -251,12 +241,10 @@ export default function EnterpriseZones() {
     {
       key: "adminName",
       header: "Zone Admin",
-      sortable: true,
-      sortValue: (row: ZoneRow) => row.adminName,
       cell: (row: ZoneRow) => row.adminName,
     },
     {
-      key: "meters",
+      key: "meterCount",
       header: "Meters",
       align: "right" as const,
       sortable: true,
@@ -266,7 +254,7 @@ export default function EnterpriseZones() {
       ),
     },
     {
-      key: "consumers",
+      key: "customerCount",
       header: "Consumers",
       align: "right" as const,
       sortable: true,
@@ -326,21 +314,21 @@ export default function EnterpriseZones() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Zones"
-          value={zones.length}
+          value={totalZones}
           icon={Building2}
           caption="Distribution zones"
         />
 
         <StatCard
           label="Active Zones"
-          value={activeZones}
+          value={overview?.activeZones ?? 0}
           icon={Building2}
           caption="Currently operational"
         />
 
         <StatCard
           label="Total Meters"
-          value={totalMeters}
+          value={overview?.totalMeters ?? 0}
           icon={Gauge}
           caption="Across all zones"
         />
@@ -356,18 +344,23 @@ export default function EnterpriseZones() {
       {/* Zone Table */}
       <DataTable
         columns={columns}
-        rows={filteredZones}
+        rows={zoneRows}
         getRowKey={(row) => row.id}
         loading={loading}
         pageSize={8}
-        showPagination
+        currentPage={currentPage}
+        totalRecords={totalZones}
+        onPageChange={(page) => updateTableParams({ page: page > 1 ? String(page) : null })}
+        sortColumn={sortColumn}
+        sortDirection={sortDirection}
+        onSortChange={(column, direction) => updateTableParams({ sortBy: direction ? column : null, sortDir: direction, page: null })}
         searchValue={search}
-        onSearchChange={setSearch}
+        onSearchChange={(value) => updateTableParams({ search: value || null, page: null }, true)}
         searchPlaceholder="Search zones, locations, admins..."
         onRowClick={(row) => navigate(`/enterprise/zones/${row.zoneId}`)}
         rowActions={getRowActions}
         filters={
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={statusFilter} onValueChange={(value) => updateTableParams({ status: value === "All" ? null : value, page: null })}>
             <SelectTrigger className="w-[150px]" aria-label="Filter by status">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
@@ -421,7 +414,7 @@ export default function EnterpriseZones() {
               </SelectTrigger>
               <SelectContent>
                 {zoneAdmins.map((admin) => (
-                  <SelectItem key={admin.id} value={String(admin.userId)}>
+                  <SelectItem key={admin.userId} value={String(admin.userId)}>
                     {admin.fullName}
                   </SelectItem>
                 ))}
@@ -493,7 +486,7 @@ export default function EnterpriseZones() {
               Cancel
             </Button>
             <Button type="submit">
-              {editingZone ? "Validate changes" : "Validate & create"}
+              {editingZone ? "Validate only" : "Validate only"}
             </Button>
           </div>
         </form>
@@ -510,7 +503,7 @@ export default function EnterpriseZones() {
             ? `Deactivate ${toggleTarget.zoneName}?`
             : `Activate ${toggleTarget?.zoneName}?`
         }
-        description="This action previews the status confirmation workflow. Changes are not persisted in Phase 1."
+        description="This previews the confirmation workflow. Zone status APIs are pending, so no change will be saved."
         confirmText={
           toggleTarget?.status === "Active" ? "Deactivate" : "Activate"
         }

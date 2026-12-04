@@ -251,7 +251,7 @@ export default function ZoneSettingsPage() {
       }
 
       const message =
-        "Settings validated successfully. Changes are not persisted in Phase 1 (read-only mode).";
+        "Settings are valid. Changes are not saved because backend write integration is pending.";
       setValidationNotice(message);
       toast.info(message);
     },
@@ -547,7 +547,7 @@ export default function ZoneSettingsPage() {
           {/* Form Actions */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
-              Phase 1 operates in read-only mode: Save Changes validates inputs without persisting to JSON Server.
+              Changes are not saved until Zone settings write APIs are available.
             </p>
             <div className="flex items-center gap-2.5">
               <Button
@@ -562,7 +562,7 @@ export default function ZoneSettingsPage() {
               </Button>
               <Button type="submit" size="sm">
                 <Save className="mr-1.5 size-3.5" />
-                Save Changes
+                Validate Changes
               </Button>
             </div>
           </div>

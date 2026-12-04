@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Gauge, Plus } from "lucide-react";
 import {
   Button,
@@ -36,6 +36,7 @@ interface ZoneMetersLocationState {
 export default function ZoneMetersPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     zoneId,
     zone,
@@ -56,17 +57,23 @@ export default function ZoneMetersPage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
-  // Query state
-  const [searchInput, setSearchInput] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<MeterStatusFilter>("all");
-  const [sortColumn, setSortColumn] = useState<MeterSortColumn | null>(
-    "meterNumber",
-  );
-  const [sortDirection, setSortDirection] = useState<SortDirection | null>(
-    "asc",
-  );
-  const [currentPage, setCurrentPage] = useState(1);
+  // Query state is reflected in the URL so refresh, Back and Forward preserve the table view.
+  const searchInput = searchParams.get("search") ?? "";
+  const rawStatus = searchParams.get("status");
+  const statusFilter: MeterStatusFilter =
+    rawStatus === "Active" || rawStatus === "Deactivated" ? rawStatus : "all";
+  const rawSort = searchParams.get("sortBy");
+  const sortColumn: MeterSortColumn | null =
+    rawSort === "meterNumber" || rawSort === "ownerName" || rawSort === "status" || rawSort === "lastReading"
+      ? rawSort
+      : null;
+  const rawDirection = searchParams.get("sortDir");
+  const sortDirection: SortDirection | null = rawDirection === "asc" || rawDirection === "desc"
+    ? rawDirection
+    : null;
+  const parsedPage = Number(searchParams.get("page"));
+  const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const [debouncedSearch, setDebouncedSearch] = useState(searchInput);
 
   const shouldOpenAddOnMount = Boolean(
     (location.state as ZoneMetersLocationState | null)?.openAddMeter ||
@@ -86,11 +93,20 @@ export default function ZoneMetersPage() {
     }
   }, [shouldOpenAddOnMount, location.pathname, navigate]);
 
-  // Debounce search input
+  const updateTableParams = useCallback((updates: Record<string, string | null>, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace });
+    }
+  }, [searchParams, setSearchParams]);
+
+  // Keep the URL as the source of truth; delay only the service query while typing.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(searchInput);
-    }, 250);
+    const timer = window.setTimeout(() => setDebouncedSearch(searchInput), 250);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
@@ -148,7 +164,6 @@ export default function ZoneMetersPage() {
         page: currentPage,
         pageSize: PAGE_SIZE,
       },
-      consumers,
     )
       .then((result) => {
         if (!active) return;
@@ -184,42 +199,44 @@ export default function ZoneMetersPage() {
   ]);
 
   const handleSearchChange = useCallback((value: string) => {
-    setSearchInput(value);
-    setCurrentPage(1);
-  }, []);
+    updateTableParams({ search: value || null, page: null }, true);
+  }, [updateTableParams]);
 
   const handleStatusFilterChange = useCallback((value: string) => {
-    setStatusFilter(value as MeterStatusFilter);
-    setCurrentPage(1);
-  }, []);
+    updateTableParams({ status: value === "all" ? null : value, page: null });
+  }, [updateTableParams]);
 
   const handleSortChange = useCallback(
     (columnKey: string, direction: "asc" | "desc" | null) => {
-      setSortColumn(direction ? (columnKey as MeterSortColumn) : null);
-      setSortDirection(direction);
-      setCurrentPage(1);
+      updateTableParams({
+        sortBy: direction ? columnKey : null,
+        sortDir: direction,
+        page: null,
+      });
     },
-    [],
+    [updateTableParams],
   );
 
   const handleResetFilters = useCallback(() => {
-    setSearchInput("");
     setDebouncedSearch("");
-    setStatusFilter("all");
-    setCurrentPage(1);
-  }, []);
+    updateTableParams({ search: null, status: null, page: null });
+  }, [setDebouncedSearch, updateTableParams]);
+
+  const handlePageChange = useCallback((page: number) => {
+    updateTableParams({ page: page > 1 ? String(page) : null });
+  }, [updateTableParams]);
 
   const handleOpenAdd = useCallback(() => {
     setFormMode("add");
     setEditingMeter(null);
     setFormOpen(true);
-  }, []);
+  }, [setEditingMeter, setFormMode, setFormOpen]);
 
   const handleOpenEdit = useCallback((meter: ZoneMeterRow) => {
     setFormMode("edit");
     setEditingMeter(meter);
     setFormOpen(true);
-  }, []);
+  }, [setEditingMeter, setFormMode, setFormOpen]);
 
   const handleViewDetails = useCallback(
     (meter: ZoneMeterRow) => {
@@ -235,11 +252,11 @@ export default function ZoneMetersPage() {
       setFormOpen(false);
       toast.info(
         mode === "add"
-          ? `Validation passed for ${values.meterNumber}. New meters are not persisted in Phase 1 (read-only mode).`
-          : `Validation passed for ${values.meterNumber}. Edits are not persisted in Phase 1 (read-only mode).`,
+          ? `Validation passed for ${values.meterNumber}. Nothing was saved because meter write APIs are pending.`
+          : `Validation passed for ${values.meterNumber}. Changes were not saved because meter write APIs are pending.`,
       );
     },
-    [],
+    [setFormOpen],
   );
 
   const handleConfirmToggleStatus = useCallback(() => {
@@ -249,9 +266,9 @@ export default function ZoneMetersPage() {
     const meterNumber = toggleTarget.meterNumber;
     setToggleTarget(null);
     toast.info(
-      `${actionLabel} confirmed for ${meterNumber}. Status changes are not persisted in Phase 1 (read-only mode).`,
+      `${actionLabel} confirmed for ${meterNumber}. Nothing changed because meter status APIs are pending.`,
     );
-  }, [toggleTarget]);
+  }, [setToggleTarget, toggleTarget]);
 
   const combinedError = zoneError ?? error;
   const loading = isZoneLoading || !consumersLoaded || settledQueryKey !== queryKey;
@@ -338,7 +355,7 @@ export default function ZoneMetersPage() {
         currentPage={currentPage}
         pageSize={PAGE_SIZE}
         totalRecords={totalRecords}
-        onPageChange={setCurrentPage}
+        onPageChange={handlePageChange}
         onViewDetails={handleViewDetails}
         onEdit={handleOpenEdit}
         onToggleStatus={setToggleTarget}
@@ -368,8 +385,8 @@ export default function ZoneMetersPage() {
         }
         description={
           toggleTarget?.status === "Active"
-            ? `This will mark meter ${toggleTarget.meterNumber} (${toggleTarget.ownerName}) as deactivated. In Phase 1 read-only mode, this confirmation will not persist to the server.`
-            : `This will mark meter ${toggleTarget?.meterNumber ?? ""} (${toggleTarget?.ownerName ?? ""}) as active. In Phase 1 read-only mode, this confirmation will not persist to the server.`
+            ? `This previews deactivation for ${toggleTarget.meterNumber} (${toggleTarget.ownerName}). Meter status APIs are pending, so no change will be saved.`
+            : `This previews activation for ${toggleTarget?.meterNumber ?? ""} (${toggleTarget?.ownerName ?? ""}). Meter status APIs are pending, so no change will be saved.`
         }
         confirmText={
           toggleTarget?.status === "Active" ? "Deactivate" : "Activate"

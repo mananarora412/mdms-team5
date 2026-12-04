@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Bell, ShieldAlert } from "lucide-react";
 import {
   ChartCard,
@@ -23,12 +24,10 @@ const getSeverityTone = (severity?: string): BadgeTone => {
   switch (severity?.toLowerCase()) {
     case "critical":
       return "danger";
-    case "high":
+    case "warning":
       return "warning";
-    case "medium":
+    case "info":
       return "info";
-    case "low":
-      return "neutral";
     default:
       return "neutral";
   }
@@ -63,100 +62,82 @@ const formatDate = (date?: string) => {
 };
 
 export default function EnterpriseAlerts() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
+  const [counts, setCounts] = useState({ total: 0, critical: 0, warning: 0, info: 0, open: 0 });
+  const [totalRecords, setTotalRecords] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [severityFilter, setSeverityFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [zoneFilter, setZoneFilter] = useState("all");
+  const search = searchParams.get("search") ?? "";
+  const severityFilter = searchParams.get("severity") ?? "all";
+  const statusFilter = searchParams.get("status") ?? "all";
+  const zoneFilter = searchParams.get("zoneId") ?? "all";
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const pageSize = 10;
+  const sortBy = searchParams.get("sortBy") ?? "createdAt";
+  const sortDir = searchParams.get("sortDir") === "asc" ? "asc" : "desc";
+  const updateParams = useCallback((updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setSearchParams(next);
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
+    let active = true;
     const loadData = async () => {
       try {
         setLoading(true);
-
-        const { alerts, zones } = await getEnterpriseAlertsData();
-
-        setAlerts(alerts);
-        setZones(zones);
+        setError(null);
+        const result = await getEnterpriseAlertsData({
+          page,
+          pageSize,
+          search: search.trim() || undefined,
+          severity: severityFilter === "all" ? undefined : severityFilter,
+          status: statusFilter === "all" ? undefined : statusFilter,
+          zoneId: zoneFilter === "all" ? undefined : Number(zoneFilter),
+          sortBy,
+          sortDir,
+        });
+        if (!active) return;
+        setAlerts(result.rows);
+        setZones(result.zones);
+        setCounts(result.counts);
+        setTotalRecords(result.alerts.totalCount);
       } catch (error) {
         console.error("Failed to load enterprise alerts:", error);
+        if (active) setError(error instanceof Error ? error.message : "Unable to load enterprise alerts.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     loadData();
-  }, []);
+    return () => { active = false; };
+  }, [page, pageSize, search, severityFilter, statusFilter, zoneFilter, sortBy, sortDir]);
 
-  const criticalCount = alerts.filter(
-    (alert) => alert.severity?.toLowerCase() === "critical",
-  ).length;
-
-  const highCount = alerts.filter(
-    (alert) => alert.severity?.toLowerCase() === "high",
-  ).length;
-
-  const mediumCount = alerts.filter(
-    (alert) => alert.severity?.toLowerCase() === "medium",
-  ).length;
-
-  const lowCount = alerts.filter(
-    (alert) => alert.severity?.toLowerCase() === "low",
-  ).length;
-
-  const openCount = alerts.filter(
-    (alert) => alert.status?.toLowerCase() === "open",
-  ).length;
-
-  const filteredAlerts = useMemo(() => {
-    return alerts.filter((alert) => {
-      const searchText = search.toLowerCase();
-
-      const matchesSearch =
-        !search ||
-        alert.title?.toLowerCase().includes(searchText) ||
-        alert.description?.toLowerCase().includes(searchText) ||
-        alert.meterNumber?.toLowerCase().includes(searchText);
-
-      const matchesSeverity =
-        severityFilter === "all" ||
-        alert.severity?.toLowerCase() === severityFilter;
-
-      const matchesStatus =
-        statusFilter === "all" || alert.status?.toLowerCase() === statusFilter;
-
-      const matchesZone =
-        zoneFilter === "all" || String(alert.zoneId) === zoneFilter;
-
-      return matchesSearch && matchesSeverity && matchesStatus && matchesZone;
-    });
-  }, [alerts, search, severityFilter, statusFilter, zoneFilter]);
+  const setFilter = (key: string, value: string, allValue?: string) => updateParams({ [key]: value === allValue ? null : value, page: null });
 
   const severityData = [
     {
       label: "Critical",
-      count: criticalCount,
+      count: counts.critical,
       color: "bg-destructive",
       text: "text-destructive",
     },
     {
-      label: "High",
-      count: highCount,
+      label: "Warning",
+      count: counts.warning,
       color: "bg-warning",
       text: "text-warning",
     },
     {
-      label: "Medium",
-      count: mediumCount,
-      color: "bg-info",
-      text: "text-info",
-    },
-    {
-      label: "Low",
-      count: lowCount,
+      label: "Info",
+      count: counts.info,
       color: "bg-chart-5",
       text: "text-muted-foreground",
     },
@@ -166,6 +147,7 @@ export default function EnterpriseAlerts() {
     {
       key: "title",
       header: "Alert",
+      sortable: true,
       cell: (row: Alert) => (
         <div>
           <p className="font-medium text-foreground">
@@ -189,16 +171,13 @@ export default function EnterpriseAlerts() {
       key: "zone",
       header: "Zone",
       cell: (row: Alert) => {
-        const zone = zones.find(
-          (item) => Number(item.zoneId) === Number(row.zoneId),
-        );
-
-        return zone?.zoneName || `Zone ${row.zoneId ?? "—"}`;
+        return row.zoneName || `Zone ${row.zoneId ?? "—"}`;
       },
     },
     {
       key: "severity",
       header: "Severity",
+      sortable: true,
       cell: (row: Alert) => (
         <StatusBadge
           tone={getSeverityTone(row.severity)}
@@ -211,6 +190,7 @@ export default function EnterpriseAlerts() {
     {
       key: "status",
       header: "Status",
+      sortable: true,
       cell: (row: Alert) => (
         <StatusBadge tone={getAlertStatusTone(row.status)}>
           <span className="capitalize">{row.status || "Unknown"}</span>
@@ -220,6 +200,7 @@ export default function EnterpriseAlerts() {
     {
       key: "createdAt",
       header: "Created",
+      sortable: true,
       cell: (row: Alert) => (
         <span className="num text-muted-foreground">
           {formatDate(row.createdAt)}
@@ -236,11 +217,17 @@ export default function EnterpriseAlerts() {
         subtitle="Monitor alerts and incidents across all enterprise zones."
       />
 
+      {error && (
+        <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Alerts"
-          value={loading ? "..." : alerts.length}
+      value={loading ? "..." : counts.total}
           icon={Bell}
           caption="All enterprise alerts"
           tone="default"
@@ -248,23 +235,23 @@ export default function EnterpriseAlerts() {
 
         <StatCard
           label="Critical"
-          value={loading ? "..." : criticalCount}
+          value={loading ? "..." : counts.critical}
           icon={ShieldAlert}
           caption="Critical severity"
           tone="alert"
         />
 
         <StatCard
-          label="High"
-          value={loading ? "..." : highCount}
+          label="Warnings"
+          value={loading ? "..." : counts.warning}
           icon={AlertTriangle}
-          caption={`${mediumCount} medium · ${lowCount} low`}
+          caption={`${counts.info} informational`}
           tone="alert"
         />
 
         <StatCard
           label="Open Alerts"
-          value={loading ? "..." : openCount}
+          value={loading ? "..." : counts.open}
           icon={Bell}
           caption="Requiring review"
           tone="default"
@@ -279,7 +266,7 @@ export default function EnterpriseAlerts() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {severityData.map((item) => {
             const percentage =
-              alerts.length > 0 ? (item.count / alerts.length) * 100 : 0;
+              counts.total > 0 ? (item.count / counts.total) * 100 : 0;
 
             return (
               <div
@@ -315,42 +302,47 @@ export default function EnterpriseAlerts() {
       {/* Alert Management */}
       <DataTable
         columns={columns}
-        rows={filteredAlerts}
+        rows={alerts}
         getRowKey={(row) => row.id}
         loading={loading}
+        currentPage={page}
         pageSize={10}
+        totalRecords={totalRecords}
+        onPageChange={(nextPage) => updateParams({ page: String(nextPage) })}
+        sortColumn={sortBy}
+        sortDirection={sortDir}
+        onSortChange={(column, direction) => updateParams({ sortBy: direction ? column : "createdAt", sortDir: direction ?? "desc", page: null })}
         showPagination
         searchValue={search}
-        onSearchChange={setSearch}
+        onSearchChange={(value) => setFilter("search", value)}
         searchPlaceholder="Search alerts, meters..."
         filters={
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={severityFilter} onValueChange={setSeverityFilter}>
+            <Select value={severityFilter} onValueChange={(value) => setFilter("severity", value, "all")}>
               <SelectTrigger className="w-[150px]" aria-label="Filter by severity">
                 <SelectValue placeholder="All Severities" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Severities</SelectItem>
-                <SelectItem value="critical">Critical</SelectItem>
-                <SelectItem value="high">High</SelectItem>
-                <SelectItem value="medium">Medium</SelectItem>
-                <SelectItem value="low">Low</SelectItem>
+                <SelectItem value="Critical">Critical</SelectItem>
+                <SelectItem value="Warning">Warning</SelectItem>
+                <SelectItem value="Info">Info</SelectItem>
               </SelectContent>
             </Select>
 
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={statusFilter} onValueChange={(value) => setFilter("status", value, "all")}>
               <SelectTrigger className="w-[145px]" aria-label="Filter by status">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="open">Open</SelectItem>
-                <SelectItem value="resolved">Resolved</SelectItem>
-                <SelectItem value="acknowledged">Acknowledged</SelectItem>
+                <SelectItem value="Open">Open</SelectItem>
+                <SelectItem value="Resolved">Resolved</SelectItem>
+                <SelectItem value="Acknowledged">Acknowledged</SelectItem>
               </SelectContent>
             </Select>
 
-            <Select value={zoneFilter} onValueChange={setZoneFilter}>
+            <Select value={zoneFilter} onValueChange={(value) => setFilter("zoneId", value, "all")}>
               <SelectTrigger className="w-[155px]" aria-label="Filter by zone">
                 <SelectValue placeholder="All Zones" />
               </SelectTrigger>
