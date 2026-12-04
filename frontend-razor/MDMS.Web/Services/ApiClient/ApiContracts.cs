@@ -22,6 +22,129 @@ public sealed record UserApiResponse(
     int? ZoneId,
     DateTime? CreatedAt);
 
+public sealed record MeterApiResponse(
+    int MeterId,
+    string MeterNumber,
+    int OwnerUserId,
+    int ZoneId,
+    string? Address,
+    string Status,
+    DateOnly? InstalledDate,
+    string? TariffCategory,
+    decimal? LastReading);
+
+public sealed record AlertApiResponse(
+    int AlertId,
+    int ZoneId,
+    int? MeterId,
+    string Title,
+    string? Description,
+    string Severity,
+    string Status,
+    DateTime? CreatedAt);
+
+public sealed record AuditLogApiResponse(
+    long LogId,
+    int? UserId,
+    string Action,
+    string? Resource,
+    string? Status,
+    DateTime? Timestamp);
+
+public sealed record EnterpriseSettingApiResponse(
+    int SettingId,
+    int? DataRetentionPeriod,
+    int? AutoLogoutTimer,
+    int? AuditLogRetention,
+    string? TimeZone,
+    string? DefaultLanguage,
+    string? Currency,
+    bool? EmailNotifications,
+    bool? SmsNotifications);
+
+public sealed record EnterpriseDashboardApiResponse(
+    int TotalZones,
+    int ActiveZones,
+    int DeactivatedZones,
+    int TotalMeters,
+    int ActiveMeters,
+    int DeactivatedMeters,
+    int PendingMeters,
+    int TotalCriticalAlerts,
+    int OpenCriticalAlerts,
+    int AcknowledgedCriticalAlerts,
+    int ResolvedCriticalAlerts,
+    int PendingCriticalAlerts,
+    decimal NetworkAveragePerMeterKwh,
+    bool HasConsumptionData,
+    DateOnly? AsOfDate,
+    string? CurrentPeriodLabel,
+    string? ComparisonPeriodLabel,
+    string Unit,
+    string Currency,
+    IReadOnlyList<ZoneConsumptionAverageApiResponse> ZoneConsumptionAverages,
+    IReadOnlyList<EnterpriseRecentAlertApiResponse> RecentCriticalAlerts);
+
+public sealed record ZoneConsumptionAverageApiResponse(
+    int ZoneId,
+    string ZoneName,
+    string Status,
+    int MeterCount,
+    int ActiveMeterCount,
+    decimal TotalConsumptionKwh,
+    decimal AverageConsumptionPerMeterKwh,
+    decimal? PreviousAverageConsumptionPerMeterKwh,
+    decimal? ChangePercent,
+    bool HasData);
+
+public sealed record EnterpriseRecentAlertApiResponse(
+    int AlertId,
+    int ZoneId,
+    string ZoneName,
+    int? MeterId,
+    string? MeterNumber,
+    string Title,
+    string? Description,
+    string Severity,
+    string Status,
+    DateTime? CreatedAt);
+
+public sealed record ZoneDashboardApiResponse(
+    int ZoneId,
+    string ZoneName,
+    string? Location,
+    string Status,
+    int TotalMeters,
+    int ActiveMeters,
+    int DeactivatedMeters,
+    int PendingMeters,
+    int PendingAlerts,
+    int OpenAlerts,
+    int AcknowledgedAlerts,
+    int ResolvedAlerts,
+    int CriticalPendingAlerts,
+    decimal CurrentTotalKwh,
+    decimal CurrentAvgPerMeterKwh,
+    decimal? PreviousAvgPerMeterKwh,
+    decimal? UsageDeltaPercent,
+    bool HasConsumptionData,
+    bool IsCurrentMonthPartial,
+    DateTime? LatestReadingAt,
+    DateOnly? LatestReadingDate,
+    string? CurrentPeriodLabel,
+    string? ComparisonPeriodLabel,
+    string Unit,
+    string Currency,
+    IReadOnlyList<ZoneDashboardChartPointApiResponse> WeeklyConsumptionSeries,
+    IReadOnlyList<ZoneDashboardChartPointApiResponse> MonthlyConsumptionSeries);
+
+public sealed record ZoneDashboardChartPointApiResponse(
+    string Label,
+    DateOnly Date,
+    decimal CurrentKwh,
+    decimal PreviousKwh,
+    bool HasData);
+
 public sealed record EndUserDashboardApiResponse(
     int UserId,
     string CustomerName,
@@ -87,6 +210,78 @@ public sealed record ChartPointApiResponse(
     decimal PreviousKwh,
     bool HasData);
 
+public sealed record UserStatusAnalyticsApiResponse(
+    int Year,
+    string? RoleFilter,
+    int TotalUsers,
+    int ActiveUsers,
+    int DeactivatedUsers,
+    int PendingUsers,
+    bool HasData,
+    IReadOnlyList<int> AvailableYears,
+    IReadOnlyList<UserStatusCountApiResponse> Breakdown);
+
+public sealed record UserStatusCountApiResponse(
+    string Status,
+    int Count,
+    decimal Percentage);
+
+public sealed record ZoneUsageReportApiResponse(
+    int ZoneId,
+    string ZoneName,
+    DateOnly From,
+    DateOnly To,
+    int? MeterId,
+    int? UserId,
+    string Unit,
+    decimal TotalConsumptionKwh,
+    decimal AverageDailyConsumptionKwh,
+    int MeterCount,
+    int ActiveMeterCount,
+    int ReadingCount,
+    bool HasData,
+    IReadOnlyList<ChartPointApiResponse> TrendSeries,
+    PagedApiResponse<ZoneUsageReportRowApiResponse> MeterSummaries);
+
+public sealed record ZoneUsageReportRowApiResponse(
+    int MeterId,
+    string MeterNumber,
+    int OwnerUserId,
+    string OwnerName,
+    string Status,
+    string? TariffCategory,
+    decimal TotalConsumptionKwh,
+    decimal AverageDailyKwh,
+    int ReadingCount,
+    DateTime? LastReadingAt,
+    decimal? LastReadingValue);
+
+public sealed record ZoneComparisonReportApiResponse(
+    string TimeRange,
+    DateOnly From,
+    DateOnly To,
+    DateOnly PreviousFrom,
+    DateOnly PreviousTo,
+    string Unit,
+    decimal TotalCurrentKwh,
+    decimal TotalPreviousKwh,
+    decimal NetworkAveragePerMeterKwh,
+    bool HasData,
+    IReadOnlyList<ZoneComparisonItemApiResponse> Zones);
+
+public sealed record ZoneComparisonItemApiResponse(
+    int ZoneId,
+    string ZoneName,
+    string Status,
+    int MeterCount,
+    int ActiveMeterCount,
+    decimal CurrentTotalKwh,
+    decimal PreviousTotalKwh,
+    decimal CurrentAvgPerMeterKwh,
+    decimal? PreviousAvgPerMeterKwh,
+    decimal? ChangePercent,
+    bool HasData);
+
 public sealed record PagedApiResponse<T>(
     IReadOnlyList<T> Items,
     int Page,
@@ -95,6 +290,101 @@ public sealed record PagedApiResponse<T>(
     int TotalPages,
     bool HasPrevious,
     bool HasNext);
+
+public sealed record ZoneListItemApiResponse(
+    int ZoneId,
+    string ZoneName,
+    string? Location,
+    string? Pincode,
+    string? Description,
+    string Status,
+    DateTime? CreatedAt,
+    int? AdminUserId,
+    string? AdminName,
+    int MeterCount,
+    int ActiveMeterCount,
+    int CustomerCount);
+
+public sealed record ZoneDetailApiResponse(
+    int ZoneId,
+    string ZoneName,
+    string? Location,
+    string? Pincode,
+    string? Description,
+    string Status,
+    DateTime? CreatedAt,
+    int? AdminUserId,
+    string? AdminName,
+    string? AdminEmail,
+    int MeterCount,
+    int ActiveMeterCount,
+    int DeactivatedMeterCount,
+    int PendingMeterCount,
+    int CustomerCount);
+
+public sealed record UserListItemApiResponse(
+    int UserId,
+    string FullName,
+    string Email,
+    string? Phone,
+    string Role,
+    string Status,
+    int? ZoneId,
+    string? ZoneName,
+    int MeterCount,
+    DateTime? CreatedAt);
+
+public sealed record UserDetailApiResponse(
+    int UserId,
+    string FullName,
+    string Email,
+    string? Phone,
+    string Role,
+    string Status,
+    int? ZoneId,
+    string? ZoneName,
+    DateTime? CreatedAt,
+    int MeterCount,
+    int ActiveMeterCount,
+    IReadOnlyList<MeterListItemApiResponse> Meters);
+
+public sealed record MeterListItemApiResponse(
+    int MeterId,
+    string MeterNumber,
+    int OwnerUserId,
+    string OwnerName,
+    int ZoneId,
+    string ZoneName,
+    string? Address,
+    string Status,
+    DateOnly? InstalledDate,
+    string? TariffCategory,
+    decimal? LastReading);
+
+public sealed record MeterDetailApiResponse(
+    int MeterId,
+    string MeterNumber,
+    int OwnerUserId,
+    string OwnerName,
+    string OwnerEmail,
+    string? OwnerPhone,
+    int ZoneId,
+    string ZoneName,
+    string? Address,
+    string Status,
+    DateOnly? InstalledDate,
+    string? TariffCategory,
+    decimal? LastReading,
+    DateTime? LastSyncedAt,
+    string? LastReadingSource);
+
+public sealed record BillDayApiResponse(
+    int BillDayId,
+    int BillId,
+    DateOnly ReadingDate,
+    decimal MeterReading,
+    decimal Consumption,
+    decimal Cost);
 
 public sealed record BillListItemApiResponse(
     int BillId,
@@ -110,14 +400,6 @@ public sealed record BillListItemApiResponse(
     DateTime? CreatedAt,
     decimal TotalConsumptionKwh,
     int BillDayCount);
-
-public sealed record BillDayApiResponse(
-    int BillDayId,
-    int BillId,
-    DateOnly ReadingDate,
-    decimal MeterReading,
-    decimal Consumption,
-    decimal Cost);
 
 public sealed record BillDetailApiResponse(
     int BillId,
@@ -138,19 +420,6 @@ public sealed record BillDetailApiResponse(
     IReadOnlyList<string> MeterNumbers,
     IReadOnlyList<BillDayApiResponse> BillDays);
 
-public sealed record MeterListItemApiResponse(
-    int MeterId,
-    string MeterNumber,
-    int OwnerUserId,
-    string OwnerName,
-    int ZoneId,
-    string ZoneName,
-    string? Address,
-    string Status,
-    DateOnly? InstalledDate,
-    string? TariffCategory,
-    decimal? LastReading);
-
 public sealed record MeterReadingListItemApiResponse(
     long ReadingId,
     int MeterId,
@@ -165,6 +434,18 @@ public sealed record MeterReadingListItemApiResponse(
     string? Source,
     string? Notes);
 
+public sealed record AlertListItemApiResponse(
+    int AlertId,
+    int ZoneId,
+    string ZoneName,
+    int? MeterId,
+    string? MeterNumber,
+    string Title,
+    string? Description,
+    string Severity,
+    string Status,
+    DateTime? CreatedAt);
+
 public sealed record NotificationListItemApiResponse(
     int NotificationId,
     int UserId,
@@ -174,6 +455,29 @@ public sealed record NotificationListItemApiResponse(
     string? Type,
     bool IsRead,
     DateTime? CreatedAt);
+
+public sealed record AuditLogListItemApiResponse(
+    long LogId,
+    int? UserId,
+    string? UserName,
+    string? UserEmail,
+    string? UserRole,
+    string Action,
+    string? Resource,
+    string? Status,
+    DateTime? Timestamp);
+
+public sealed record ZoneSettingDetailApiResponse(
+    int SettingId,
+    int ZoneId,
+    string ZoneName,
+    string ZoneStatus,
+    decimal? HighConsumptionThreshold,
+    decimal? LowConsumptionThreshold,
+    int? AbnormalReadingFrequency,
+    int? InactiveMeterDuration,
+    bool? EmailNotifications,
+    bool? SmsNotifications);
 
 public sealed record UserNotificationPreferenceApiResponse(
     int PreferenceId,

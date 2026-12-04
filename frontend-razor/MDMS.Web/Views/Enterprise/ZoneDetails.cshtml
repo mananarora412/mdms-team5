@@ -1,0 +1,163 @@
+@using System.Globalization
+@model EnterpriseZoneDetailsViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    @if (Model.IsNotFound || Model.ZoneError is not null || Model.Zone is null)
+    {
+        var zoneError = new ErrorStateViewModel(
+            Model.IsNotFound ? "Zone not found" : "Zone details could not be loaded",
+            Model.ZoneError ?? "The requested zone could not be found.",
+            "Back to Zone Management",
+            Model.BackToZonesUrl);
+        <partial name="Components/_ErrorState" model="@zoneError" />
+    }
+    else
+    {
+        <div class="d-grid gap-4">
+            <section class="stat-grid" aria-label="Zone summary metrics">
+                @foreach (var card in Model.SummaryCards)
+                {
+                    <partial name="Components/_StatCard" model="card" />
+                }
+            </section>
+
+            <section class="panel" aria-labelledby="zone-overview-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="zone-overview-heading">Zone Overview</h2>
+                        <p class="stat-hint">Zone configuration, assigned administrator, and location details.</p>
+                    </div>
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(Model.Zone.Status))" />
+                </div>
+
+                <dl class="identity-card my-0">
+                    <dt>Zone ID</dt><dd>@Model.Zone.ZoneId</dd>
+                    <dt>Location</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.Location) ? "—" : Model.Zone.Location)</dd>
+                    <dt>Pincode</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.Pincode) ? "—" : Model.Zone.Pincode)</dd>
+                    <dt>Assigned Admin</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.AdminName) ? "Unassigned" : Model.Zone.AdminName)</dd>
+                    <dt>Admin Email</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.AdminEmail) ? "—" : Model.Zone.AdminEmail)</dd>
+                    <dt>Description</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.Description) ? "—" : Model.Zone.Description)</dd>
+                    <dt>Created</dt><dd>@(Model.Zone.CreatedAt.HasValue ? Model.Zone.CreatedAt.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
+                </dl>
+            </section>
+
+            @{
+                var zdShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
+                ErrorStateViewModel? zdRegionError = Model.TabError is not null
+                    ? new ErrorStateViewModel(
+                        $"Unable to load {(Model.ActiveTab == "users" ? "users" : "meters")}",
+                        Model.TabError,
+                        "Retry",
+                        Url.Action("ZoneDetails", "Enterprise", new { id = Model.Zone.ZoneId, userId = Model.Identity.UserId, tab = Model.ActiveTab, search = Model.Search, status = Model.Status, role = Model.Role, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl }))
+                    : null;
+                var zdBadgeText = zdRegionError is null ? $"{Model.TotalCount} {(Model.ActiveTab == "users" ? "users" : "meters")}" : null;
+                var zdRegionModel = new AsyncTableRegionViewModel(
+                    zdRegionError is null ? Model.ActiveTable : null,
+                    zdRegionError,
+                    zdBadgeText,
+                    zdShowReset,
+                    Model.ResetUrl);
+            }
+            <section class="panel"
+                     aria-labelledby="zone-scoped-resources-heading"
+                     data-mdms-async-table
+                     data-async-table-id="enterprise-zone-details-@Model.ActiveTab"
+                     data-async-table-url="@Url.Action("ZoneDetails", "Enterprise", new { id = Model.Zone.ZoneId })">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="zone-scoped-resources-heading">Zone Resources</h2>
+                        <p class="stat-hint">Scoped to @Model.Zone.ZoneName (Zone #@Model.Zone.ZoneId).</p>
+                    </div>
+                    <div data-async-table-badge>
+                        @if (zdBadgeText is not null)
+                        {
+                            <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(zdBadgeText))" />
+                        }
+                    </div>
+                </div>
+
+                <partial name="Components/_Tabs" model="@Model.Tabs" />
+
+                <form method="get" asp-controller="Enterprise" asp-action="ZoneDetails" asp-route-id="@Model.Zone.ZoneId" class="filter-toolbar mt-3" role="search" data-async-table-form>
+                    <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                    <input type="hidden" name="tab" value="@Model.ActiveTab" />
+                    @if (!string.IsNullOrWhiteSpace(Model.ReturnUrl))
+                    {
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+                    {
+                        <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                    }
+                    <div class="filter-field filter-field-search">
+                        <label class="filter-label" for="zone-tab-search">Search</label>
+                        <input class="form-control" id="zone-tab-search" name="search" value="@Model.Search" placeholder="@(Model.ActiveTab == "users" ? "Search name, email, or phone" : "Search meter number or owner")" maxlength="100" />
+                    </div>
+                    @if (Model.ActiveTab == "users")
+                    {
+                        <div class="filter-field filter-field-select">
+                            <label class="filter-label" for="zone-tab-role">Role</label>
+                            <select class="form-select" id="zone-tab-role" name="role">
+                                @foreach (var option in Model.RoleOptions)
+                                {
+                                    <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    <div class="filter-field filter-field-select">
+                        <label class="filter-label" for="zone-tab-status">Status</label>
+                        <select class="form-select" id="zone-tab-status" name="status">
+                            @foreach (var option in Model.StatusOptions)
+                            {
+                                <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="filter-field filter-field-rows">
+                        <label class="filter-label" for="zone-tab-pagesize">Rows</label>
+                        <select class="form-select" id="zone-tab-pagesize" name="pageSize" data-async-table-pagesize>
+                            @foreach (var option in Model.PageSizeOptions)
+                            {
+                                <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="filter-actions">
+                        <button class="button button-primary" type="submit">Apply</button>
+                        <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!zdShowReset)">Reset</a>
+                    </div>
+                </form>
+
+                <div class="async-table-region" data-async-table-region aria-busy="false">
+                    <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
+                        <partial name="Components/_Loader" />
+                        <span>Refreshing @(Model.ActiveTab == "users" ? "users" : "meters")…</span>
+                    </div>
+                    <div class="async-table-content" data-async-table-content>
+                        <partial name="Components/_AsyncTableRegion" model="@zdRegionModel" />
+                    </div>
+                </div>
+            </section>
+        </div>
+    }
+}

@@ -36,7 +36,7 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
         {
             var userTask = apiClient.GetUserAsync(userId.Value, cancellationToken);
             dashboardTask = apiClient.GetEndUserDashboardAsync(userId.Value, cancellationToken);
-            chartTask = apiClient.GetUserConsumptionAnalyticsAsync(userId.Value, selectedTimeRange, cancellationToken);
+            chartTask = apiClient.GetConsumptionAnalyticsAsync("user", userId.Value, timeRange: selectedTimeRange, cancellationToken: cancellationToken);
             await Task.WhenAll(userTask, dashboardTask, chartTask);
 
             var userResult = await userTask;
@@ -74,7 +74,7 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
             }
 
             dashboardTask = apiClient.GetEndUserDashboardAsync(demoUser.UserId, cancellationToken);
-            chartTask = apiClient.GetUserConsumptionAnalyticsAsync(demoUser.UserId, selectedTimeRange, cancellationToken);
+            chartTask = apiClient.GetConsumptionAnalyticsAsync("user", demoUser.UserId, timeRange: selectedTimeRange, cancellationToken: cancellationToken);
             await Task.WhenAll(dashboardTask, chartTask);
         }
 
@@ -128,7 +128,7 @@ public sealed class EndUserDashboardController(IMdmsApiClient apiClient) : Contr
         }
 
         var normalizedRange = NormalizeTimeRange(timeRange);
-        var result = await apiClient.GetUserConsumptionAnalyticsAsync(userId, normalizedRange, cancellationToken);
+        var result = await apiClient.GetConsumptionAnalyticsAsync("user", userId, timeRange: normalizedRange, cancellationToken: cancellationToken);
         if (!result.IsSuccess || result.Value is null)
         {
             return StatusCode(

@@ -45,13 +45,16 @@ public sealed class EndUserBillsController(IMdmsApiClient apiClient) : Controlle
         {
             var userTask = apiClient.GetUserAsync(userId.Value, cancellationToken);
             var billsTask = apiClient.GetBillsPagedAsync(
-                userId: userId.Value,
-                page: currentPage,
-                pageSize: DefaultPageSize,
-                status: normalizedStatus == "All" ? null : normalizedStatus,
-                sortBy: normalizedSortBy,
-                sortDir: normalizedSortDir,
-                cancellationToken: cancellationToken);
+                new BillPagedApiQuery
+                {
+                    UserId = userId.Value,
+                    Page = currentPage,
+                    PageSize = DefaultPageSize,
+                    Status = normalizedStatus == "All" ? null : normalizedStatus,
+                    SortBy = normalizedSortBy,
+                    SortDir = normalizedSortDir,
+                },
+                cancellationToken);
 
             await Task.WhenAll(userTask, billsTask);
             var userResult = await userTask;
@@ -104,13 +107,16 @@ public sealed class EndUserBillsController(IMdmsApiClient apiClient) : Controlle
             }
 
             var billsResult = await apiClient.GetBillsPagedAsync(
-                userId: demoUser.UserId,
-                page: currentPage,
-                pageSize: DefaultPageSize,
-                status: normalizedStatus == "All" ? null : normalizedStatus,
-                sortBy: normalizedSortBy,
-                sortDir: normalizedSortDir,
-                cancellationToken: cancellationToken);
+                new BillPagedApiQuery
+                {
+                    UserId = demoUser.UserId,
+                    Page = currentPage,
+                    PageSize = DefaultPageSize,
+                    Status = normalizedStatus == "All" ? null : normalizedStatus,
+                    SortBy = normalizedSortBy,
+                    SortDir = normalizedSortDir,
+                },
+                cancellationToken);
 
             pagedBills = billsResult.Value;
             if (!billsResult.IsSuccess)
@@ -239,7 +245,7 @@ public sealed class EndUserBillsController(IMdmsApiClient apiClient) : Controlle
         {
             var userTask = apiClient.GetUserAsync(userId.Value, cancellationToken);
             var billTask = billId > 0
-                ? apiClient.GetBillDetailsAsync(billId, userId.Value, cancellationToken)
+                ? apiClient.GetBillDetailsAsync(billId, userId.Value, cancellationToken: cancellationToken)
                 : Task.FromResult(ApiReadResult<BillDetailApiResponse>.Failure("The requested demo record was not found."));
 
             await Task.WhenAll(userTask, billTask);
@@ -287,7 +293,7 @@ public sealed class EndUserBillsController(IMdmsApiClient apiClient) : Controlle
             }
 
             billResult = billId > 0
-                ? await apiClient.GetBillDetailsAsync(billId, demoUser.UserId, cancellationToken)
+                ? await apiClient.GetBillDetailsAsync(billId, demoUser.UserId, cancellationToken: cancellationToken)
                 : ApiReadResult<BillDetailApiResponse>.Failure("The requested demo record was not found.");
         }
 

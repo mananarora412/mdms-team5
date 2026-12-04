@@ -43,10 +43,13 @@ public sealed class EndUserMeterDataController(IMdmsApiClient apiClient) : Contr
         {
             var userTask = apiClient.GetUserAsync(userId.Value, cancellationToken);
             var metersTask = apiClient.GetMetersPagedAsync(
-                userId: userId.Value,
-                page: 1,
-                pageSize: 100,
-                cancellationToken: cancellationToken);
+                new MeterPagedApiQuery
+                {
+                    UserId = userId.Value,
+                    Page = 1,
+                    PageSize = 100,
+                },
+                cancellationToken);
 
             await Task.WhenAll(userTask, metersTask);
             var userResult = await userTask;
@@ -92,10 +95,13 @@ public sealed class EndUserMeterDataController(IMdmsApiClient apiClient) : Contr
             }
 
             var metersResult = await apiClient.GetMetersPagedAsync(
-                userId: demoUser.UserId,
-                page: 1,
-                pageSize: 100,
-                cancellationToken: cancellationToken);
+                new MeterPagedApiQuery
+                {
+                    UserId = demoUser.UserId,
+                    Page = 1,
+                    PageSize = 100,
+                },
+                cancellationToken);
             ownedMeters = metersResult.Value?.Items ?? [];
         }
 
@@ -186,24 +192,28 @@ public sealed class EndUserMeterDataController(IMdmsApiClient apiClient) : Contr
             });
         }
 
-        var chartTask = apiClient.GetUserConsumptionAnalyticsAsync(
-            demoUser.UserId,
-            selectedRange,
-            selectedMeterId,
-            from,
-            to,
-            cancellationToken);
-
-        var readingsTask = apiClient.GetMeterReadingsPagedAsync(
-            userId: demoUser.UserId,
+        var chartTask = apiClient.GetConsumptionAnalyticsAsync(
+            scope: "user",
+            scopeId: demoUser.UserId,
             meterId: selectedMeterId,
+            timeRange: selectedRange,
             from: from,
             to: to,
-            page: currentPage,
-            pageSize: DefaultPageSize,
-            sortBy: "readingTime",
-            sortDir: "desc",
             cancellationToken: cancellationToken);
+
+        var readingsTask = apiClient.GetMeterReadingsPagedAsync(
+            new MeterReadingPagedApiQuery
+            {
+                UserId = demoUser.UserId,
+                MeterId = selectedMeterId,
+                From = from,
+                To = to,
+                Page = currentPage,
+                PageSize = DefaultPageSize,
+                SortBy = "readingTime",
+                SortDir = "desc",
+            },
+            cancellationToken);
 
         await Task.WhenAll(chartTask, readingsTask);
         var chartResult = await chartTask;

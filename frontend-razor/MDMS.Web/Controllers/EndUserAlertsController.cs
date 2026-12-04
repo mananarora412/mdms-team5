@@ -100,20 +100,26 @@ public sealed class EndUserAlertsController(IMdmsApiClient apiClient) : Controll
         }
 
         var listTask = apiClient.GetNotificationsPagedAsync(
-            userId: demoUser.UserId,
-            isRead: selectedFilter == "Unread" ? false : null,
-            page: currentPage,
-            pageSize: DefaultPageSize,
-            sortBy: "createdAt",
-            sortDir: "desc",
-            cancellationToken: cancellationToken);
+            new NotificationPagedApiQuery
+            {
+                UserId = demoUser.UserId,
+                IsRead = selectedFilter == "Unread" ? false : null,
+                Page = currentPage,
+                PageSize = DefaultPageSize,
+                SortBy = "createdAt",
+                SortDir = "desc",
+            },
+            cancellationToken);
 
         var unreadCountTask = apiClient.GetNotificationsPagedAsync(
-            userId: demoUser.UserId,
-            isRead: false,
-            page: 1,
-            pageSize: 1,
-            cancellationToken: cancellationToken);
+            new NotificationPagedApiQuery
+            {
+                UserId = demoUser.UserId,
+                IsRead = false,
+                Page = 1,
+                PageSize = 1,
+            },
+            cancellationToken);
 
         await Task.WhenAll(listTask, unreadCountTask);
         var listResult = await listTask;

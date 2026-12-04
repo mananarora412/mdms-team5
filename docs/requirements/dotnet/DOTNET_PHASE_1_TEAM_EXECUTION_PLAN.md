@@ -220,6 +220,7 @@ Implement the account views, controllers and validation using the shared MVC con
 **Branch:** `feature/phase1-verification` (only for committed verification assets or documentation).
 
 - **Verify seed coverage** against the minimum counts in M3, owner/zone relationships, multi-meter customers, bill-day totals and reading history. Report gaps to Manan; do not change migrations or seed schema independently.
+- **Shared async DataTable standard:** Table-scoped search, filtering, reset, sorting, pagination, and page-size changes use the shared Fetch + `Components/_AsyncTableRegion` partial-view pattern (`wwwroot/js/mdms-data-table.js`) with normal GET navigation preserved as a fallback; page-level filters and charts remain full-page navigation.
 - **Exercise read APIs** as they become available: list/detail, valid and missing IDs, empty results, filters and paging. Record expected versus observed results and report defects to the backend owner.
 - **Verify Bill Print** with long daily breakdowns, readable totals and hidden navigation; verify shared profile and account/utility flows for all preview roles.
 - **Perform cross-role UI checks** for responsive layout, theme, navigation, form validation and API failure/retry. Report Enterprise issues to Manan, Zone/shared issues to Aroma. Do not implement Enterprise pages.

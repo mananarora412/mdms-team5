@@ -3,6 +3,12 @@
 @{
     var demoUserId = ViewData["DemoUserId"];
     var roleNavigation = ViewData["RoleNavigation"] as RoleNavigationViewModel;
+    var homeItem = roleNavigation?.Items.FirstOrDefault();
+    var homeController = homeItem?.Controller ?? "Home";
+    var homeAction = homeItem?.Action ?? "RolePreview";
+    var alertsItem = roleNavigation?.Items.FirstOrDefault(item => item.Key == "alerts");
+    var alertsController = alertsItem?.Controller ?? "Home";
+    var alertsAction = alertsItem?.Action ?? "RolePreview";
     var initials = roleNavigation is null
         ? "M"
         : string.Concat(roleNavigation.DemoUserName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0].ToString().ToUpperInvariant()));
@@ -44,13 +50,17 @@
         <symbol id="icon-user" viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z"/></symbol>
         <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></symbol>
         <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+        <symbol id="icon-more-horizontal" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+        <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+        <symbol id="icon-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+        <symbol id="icon-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
     </svg>
 
     @if (roleNavigation is not null)
     {
         <div class="app-frame">
             <aside class="role-sidebar" id="role-sidebar" aria-label="@roleNavigation.RoleLabel navigation">
-                <a class="sidebar-brand" asp-controller="Home" asp-action="RolePreview" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="dashboard" aria-label="MDMS home">
+                <a class="sidebar-brand" asp-controller="@homeController" asp-action="@homeAction" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@(homeItem?.Controller is null ? "dashboard" : null)" aria-label="MDMS home">
                     <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92"/><rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg>
                     <span class="sidebar-brand-copy"><strong>MDMS</strong><small>@roleNavigation.RoleSubtitle</small></span>
                 </a>
@@ -63,9 +73,11 @@
                                 @foreach (var item in group.Items)
                                 {
                                     var active = item.Key == roleNavigation.ActiveKey;
+                                    var itemController = item.Controller ?? "Home";
+                                    var itemAction = item.Action ?? "RolePreview";
                                     <li>
                                         <a class="sidebar-link @(active ? "is-active" : "")" aria-current="@(active ? "page" : null)"
-                                           asp-controller="Home" asp-action="RolePreview" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@item.Key">
+                                           asp-controller="@itemController" asp-action="@itemAction" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@(item.Controller is null ? item.Key : null)">
                                             <svg class="sidebar-icon" aria-hidden="true"><use href="#icon-@item.Icon"></use></svg>
                                             <span class="sidebar-link-label">@item.Label</span>
                                             @if (item.Badge is not null) { <span class="sidebar-badge">@item.Badge</span> }
@@ -82,7 +94,7 @@
                 <header class="site-header">
                     <div class="site-header-inner">
                         <button class="sidebar-toggle" type="button" aria-label="Open navigation" aria-controls="role-sidebar" aria-expanded="false" data-sidebar-toggle><svg class="header-icon"><use href="#icon-menu"></use></svg></button>
-                        <a class="mobile-brand" asp-controller="Home" asp-action="RolePreview" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="dashboard" aria-label="MDMS home">
+                        <a class="mobile-brand" asp-controller="@homeController" asp-action="@homeAction" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@(homeItem?.Controller is null ? "dashboard" : null)" aria-label="MDMS home">
                             <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92"/><rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg><span>MDMS</span>
                         </a>
                         <nav class="header-actions" aria-label="Application controls">
@@ -104,7 +116,7 @@
                                     <div class="notification-heading"><strong>Notifications</strong><span>@roleNavigation.UnreadCount unread</span></div>
                                     @foreach (var notification in roleNavigation.Notifications)
                                     {
-                                        <a class="notification-item" asp-controller="Home" asp-action="RolePreview" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="alerts">
+                                        <a class="notification-item" asp-controller="@alertsController" asp-action="@alertsAction" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@(alertsItem?.Controller is null ? "alerts" : null)">
                                             <span class="notification-dot tone-@notification.Tone"></span><span><strong>@notification.Title</strong><small>@notification.Meta</small></span>
                                         </a>
                                     }
@@ -117,7 +129,7 @@
                                 <div class="header-popover user-popover">
                                     <span class="popover-label">Previewing as @roleNavigation.DemoUserName</span>
                                     <a asp-controller="Profile" asp-action="Index" asp-route-userId="@demoUserId"><svg class="menu-item-icon"><use href="#icon-user"></use></svg>Profile and Settings</a>
-                                    <a asp-controller="Home" asp-action="Index"><svg class="menu-item-icon"><use href="#icon-logout"></use></svg>Logout</a>
+                                    <a asp-controller="Account" asp-action="Login"><svg class="menu-item-icon"><use href="#icon-logout"></use></svg>Logout</a>
                                 </div>
                             </details>
                         </nav>
@@ -138,7 +150,10 @@
         <main class="container main-container" id="main-content">@RenderBody()</main>
     }
     <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/mdms-charts.js" asp-append-version="true"></script>
+    <script src="~/js/mdms-data-table.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

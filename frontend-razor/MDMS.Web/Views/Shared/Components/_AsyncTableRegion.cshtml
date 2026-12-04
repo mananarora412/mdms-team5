@@ -1,0 +1,14 @@
+@model AsyncTableRegionViewModel
+<div data-async-table-partial
+     data-async-badge-text="@(Model.BadgeText ?? string.Empty)"
+     data-async-has-filters="@(Model.HasActiveFilters ? "true" : "false")"
+     data-async-reset-url="@(Model.ResetUrl ?? string.Empty)">
+    @if (Model.Error is not null)
+    {
+        <partial name="Components/_ErrorState" model="@Model.Error" />
+    }
+    else if (Model.Table is not null)
+    {
+        <partial name="Components/_DataTable" model="@Model.Table" />
+    }
+</div>

@@ -1,0 +1,73 @@
+@model EnterpriseDashboardViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    @if (Model.DashboardError is not null)
+    {
+        var dashboardError = new ErrorStateViewModel(
+            "Enterprise dashboard could not be loaded",
+            Model.DashboardError,
+            "Retry",
+            Url.Action("Dashboard", "Enterprise", new { userId = Model.Identity.UserId }));
+        <partial name="Components/_ErrorState" model="@dashboardError" />
+    }
+    else
+    {
+        <div class="d-grid gap-4">
+            <section class="stat-grid" aria-label="Enterprise key performance indicators">
+                @foreach (var card in Model.KpiCards)
+                {
+                    <partial name="Components/_StatCard" model="card" />
+                }
+            </section>
+
+            @if (Model.HasConsumptionData && Model.ConsumptionChart is not null)
+            {
+                <partial name="Components/_ChartCard" model="@Model.ConsumptionChart" />
+            }
+            else
+            {
+                <section class="panel" aria-labelledby="zone-consumption-empty-heading">
+                    <div class="panel-heading">
+                        <div>
+                            <h2 id="zone-consumption-empty-heading">Average Consumption per Zone</h2>
+                            @if (!string.IsNullOrWhiteSpace(Model.ConsumptionSubtitle))
+                            {
+                                <p class="stat-hint">@Model.ConsumptionSubtitle</p>
+                            }
+                        </div>
+                    </div>
+                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No consumption data available", "Zone consumption readings are not available for the current reporting period."))" />
+                </section>
+            }
+
+            <section class="panel" aria-labelledby="recent-critical-alerts-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="recent-critical-alerts-heading">Recent Critical Alerts</h2>
+                        <p class="stat-hint">Latest critical severity alerts across all distribution zones.</p>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.ViewAllAlertsUrl))
+                    {
+                        <a class="text-link" href="@Model.ViewAllAlertsUrl">View All Alerts <span aria-hidden="true">→</span></a>
+                    }
+                </div>
+                <partial name="Components/_DataTable" model="@Model.RecentAlertsTable" />
+            </section>
+        </div>
+    }
+}

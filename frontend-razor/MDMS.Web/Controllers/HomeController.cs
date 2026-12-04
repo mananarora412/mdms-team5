@@ -49,28 +49,39 @@ public sealed class HomeController(IMdmsApiClient apiClient) : Controller
             ? await apiClient.GetUserAsync(userId, cancellationToken)
             : ApiReadResult<UserApiResponse>.Failure("Choose a valid demo identity.");
 
-        if (result.IsSuccess &&
-            result.Value is not null &&
-            string.Equals(result.Value.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
+        if (result.IsSuccess && result.Value is { } identity)
         {
-            if (string.IsNullOrWhiteSpace(page) || string.Equals(page, "dashboard", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(identity.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
             {
-                return RedirectToAction("Dashboard", "EndUserDashboard", new { userId = result.Value.UserId });
+                if (string.IsNullOrWhiteSpace(page) || string.Equals(page, "dashboard", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RedirectToAction("Dashboard", "EndUserDashboard", new { userId = identity.UserId });
+                }
+
+                if (string.Equals(page, "bills", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RedirectToAction("Bills", "EndUserBills", new { userId = identity.UserId });
+                }
+
+                if (string.Equals(page, "meter-data", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RedirectToAction("MeterData", "EndUserMeterData", new { userId = identity.UserId });
+                }
+
+                if (string.Equals(page, "alerts", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RedirectToAction("Alerts", "EndUserAlerts", new { userId = identity.UserId });
+                }
             }
 
-            if (string.Equals(page, "bills", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(identity.Role, "ZoneAdmin", StringComparison.OrdinalIgnoreCase))
             {
-                return RedirectToAction("Bills", "EndUserBills", new { userId = result.Value.UserId });
+                return RedirectToAction("Dashboard", "Zone", new { userId = identity.UserId });
             }
 
-            if (string.Equals(page, "meter-data", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(identity.Role, "EnterpriseAdmin", StringComparison.OrdinalIgnoreCase))
             {
-                return RedirectToAction("MeterData", "EndUserMeterData", new { userId = result.Value.UserId });
-            }
-
-            if (string.Equals(page, "alerts", StringComparison.OrdinalIgnoreCase))
-            {
-                return RedirectToAction("Alerts", "EndUserAlerts", new { userId = result.Value.UserId });
+                return RedirectToAction("Dashboard", "Enterprise", new { userId = identity.UserId });
             }
         }
 

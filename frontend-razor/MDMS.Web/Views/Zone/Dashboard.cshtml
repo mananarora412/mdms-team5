@@ -1,0 +1,145 @@
+@using System.Text.Json
+@model ZoneDashboardViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+    var isMonth = string.Equals(Model.SelectedRange, "Month", StringComparison.OrdinalIgnoreCase);
+    var activeChart = isMonth ? Model.MonthlyChart : Model.WeeklyChart;
+    var hasActiveData = isMonth ? Model.HasMonthlyData : Model.HasWeeklyData;
+    var weeklyChartJson = Model.HasWeeklyData && Model.WeeklyChart?.Chart is not null
+        ? JsonSerializer.Serialize(Model.WeeklyChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        : null;
+    var monthlyChartJson = Model.HasMonthlyData && Model.MonthlyChart?.Chart is not null
+        ? JsonSerializer.Serialize(Model.MonthlyChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        : null;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else
+{
+    <section class="page-heading">
+        @if (!string.IsNullOrWhiteSpace(Model.Header.Eyebrow))
+        {
+            <p class="eyebrow">@Model.Header.Eyebrow</p>
+        }
+        <div class="page-heading-row">
+            <div>
+                <h1>@Model.Header.Title</h1>
+                @if (!string.IsNullOrWhiteSpace(Model.Header.Subtitle))
+                {
+                    <p class="lead">@Model.Header.Subtitle</p>
+                }
+            </div>
+            @if (Model.DashboardError is null)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="button button-secondary" href="@Model.GenerateReportUrl">Generate Report</a>
+                    <a class="button button-primary" href="@Model.AddMeterUrl">Add Meter</a>
+                </div>
+            }
+        </div>
+    </section>
+
+    @if (Model.DashboardError is not null)
+    {
+        var dashboardError = new ErrorStateViewModel(
+            "Zone dashboard could not be loaded",
+            Model.DashboardError,
+            "Retry",
+            Url.Action("Dashboard", "Zone", new { userId = Model.Identity.UserId, range = Model.SelectedRange }));
+        <partial name="Components/_ErrorState" model="@dashboardError" />
+    }
+    else
+    {
+        <div class="d-grid gap-4">
+            <section class="stat-grid" aria-label="Zone key performance indicators">
+                @foreach (var card in Model.KpiCards)
+                {
+                    <partial name="Components/_StatCard" model="card" />
+                }
+            </section>
+
+            @if (hasActiveData && activeChart is not null)
+            {
+                <div id="zone-dashboard-chart-wrap"
+                     data-weekly-subtitle="@Model.WeeklyChart?.Subtitle"
+                     data-monthly-subtitle="@Model.MonthlyChart?.Subtitle"
+                     data-weekly-footer="@Model.WeeklyFooter"
+                     data-monthly-footer="@Model.MonthlyFooter">
+                    <partial name="Components/_ChartCard" model="@activeChart" />
+                    <p class="stat-hint mt-2 mb-0" id="zone-dashboard-chart-footer">@(isMonth ? Model.MonthlyFooter : Model.WeeklyFooter)</p>
+                </div>
+            }
+            else
+            {
+                <section class="panel" aria-labelledby="zone-consumption-empty-heading">
+                    <div class="panel-heading">
+                        <div>
+                            <h2 id="zone-consumption-empty-heading">Zone Consumption</h2>
+                            <p class="stat-hint">Zone-level consumption series for the selected period.</p>
+                        </div>
+                        <partial name="Components/_TimeRangeToggle" model='@(new TimeRangeToggleViewModel("zone-dashboard-range", Model.SelectedRange, new[] { "Week", "Month" }))' />
+                    </div>
+                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No consumption data available", "Zone consumption series records could not be found for the selected period."))' />
+                </section>
+            }
+        </div>
+    }
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const weeklyJson = @Html.Raw(weeklyChartJson is null ? "null" : JsonSerializer.Serialize(weeklyChartJson));
+            const monthlyJson = @Html.Raw(monthlyChartJson is null ? "null" : JsonSerializer.Serialize(monthlyChartJson));
+            const wrap = document.getElementById("zone-dashboard-chart-wrap");
+            const canvas = document.getElementById("zone-dashboard-consumption-chart");
+            const footer = document.getElementById("zone-dashboard-chart-footer");
+            const subtitle = wrap?.querySelector(".panel-heading .stat-hint");
+
+            document.addEventListener("mdms:timerangechange", (event) => {
+                const detail = event.detail;
+                if (!detail || detail.name !== "zone-dashboard-range") return;
+
+                const nextRange = detail.range === "Month" ? "Month" : "Week";
+                const url = new URL(window.location.href);
+                url.searchParams.set("range", nextRange);
+                window.history.replaceState({}, "", url.toString());
+
+                const nextJson = nextRange === "Month" ? monthlyJson : weeklyJson;
+                if (!canvas || !nextJson) {
+                    window.location.assign(url.toString());
+                    return;
+                }
+
+                canvas.dataset.mdmsChart = nextJson;
+                if (subtitle) {
+                    subtitle.textContent = nextRange === "Month"
+                        ? (wrap?.dataset.monthlySubtitle || "")
+                        : (wrap?.dataset.weeklySubtitle || "");
+                }
+                if (footer) {
+                    footer.textContent = nextRange === "Month"
+                        ? (wrap?.dataset.monthlyFooter || "")
+                        : (wrap?.dataset.weeklyFooter || "");
+                }
+                if (window.mdmsCharts && typeof window.mdmsCharts.update === "function") {
+                    try {
+                        window.mdmsCharts.update(canvas, JSON.parse(nextJson));
+                    } catch {
+                        window.location.assign(url.toString());
+                    }
+                } else {
+                    window.location.assign(url.toString());
+                }
+            });
+        })();
+    </script>
+}

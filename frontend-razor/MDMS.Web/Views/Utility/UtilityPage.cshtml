@@ -1,0 +1,45 @@
+@model UtilityPageViewModel
+@{
+    Layout = "_AuthLayout";
+}
+
+<section class="auth-stack" aria-labelledby="utility-title">
+    <partial name="_AuthBrandHeader" model="@((string?)null)" />
+
+    <div class="panel auth-panel auth-utility-panel">
+        <div class="auth-icon-badge auth-icon-badge-lg tone-@Model.IconTone" aria-hidden="true">
+            <svg><use href="#icon-@Model.Icon"></use></svg>
+        </div>
+
+        <span class="eyebrow @(Model.EyebrowTone is not null ? $"auth-eyebrow-{Model.EyebrowTone}" : "")">
+            @Model.Eyebrow
+        </span>
+        <h1 id="utility-title" class="auth-utility-title">@Model.Title</h1>
+        <p class="auth-utility-desc">@Model.Description</p>
+
+        <div class="auth-utility-actions">
+            @if (Model.ShowBackButton)
+            {
+                <button type="button" class="button button-secondary auth-btn-sm" data-history-back="/login">
+                    <svg class="btn-icon" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+                    Go Back
+                </button>
+            }
+            @if (Model.ShowReloadButton)
+            {
+                <button type="button" class="button button-secondary auth-btn-sm" data-page-reload>
+                    <svg class="btn-icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+                    @(Model.Eyebrow == "Error 500" ? "Reload" : "Refresh")
+                </button>
+            }
+            <a href="@Model.PrimaryActionUrl" class="button button-primary auth-btn-sm">
+                <svg class="btn-icon" aria-hidden="true"><use href="#icon-home"></use></svg>
+                @Model.PrimaryActionLabel
+            </a>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/auth-forms.js" asp-append-version="true"></script>
+}

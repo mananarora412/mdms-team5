@@ -5,220 +5,359 @@ namespace MDMS.Web.Services.ApiClient;
 
 public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
 {
-    public async Task<ApiReadResult<IReadOnlyList<ZoneApiResponse>>> GetZonesAsync(
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    public Task<ApiReadResult<IReadOnlyList<ZoneApiResponse>>> GetZonesAsync(
         CancellationToken cancellationToken = default)
-    {
-        var result = await GetAsync<List<ZoneApiResponse>>("api/zones", cancellationToken);
-        return result.IsSuccess && result.Value is not null
-            ? ApiReadResult<IReadOnlyList<ZoneApiResponse>>.Success(result.Value)
-            : ApiReadResult<IReadOnlyList<ZoneApiResponse>>.Failure(
-                result.ErrorMessage ?? "The backend returned no zone data.");
-    }
+        => GetListAsync<ZoneApiResponse>("api/zones", "The backend returned no zone data.", cancellationToken);
 
-    public async Task<ApiReadResult<IReadOnlyList<UserApiResponse>>> GetUsersAsync(
+    public Task<ApiReadResult<ZoneApiResponse>> GetZoneAsync(
+        int zoneId,
         CancellationToken cancellationToken = default)
-    {
-        var result = await GetAsync<List<UserApiResponse>>("api/users", cancellationToken);
-        return result.IsSuccess && result.Value is not null
-            ? ApiReadResult<IReadOnlyList<UserApiResponse>>.Success(result.Value)
-            : ApiReadResult<IReadOnlyList<UserApiResponse>>.Failure(
-                result.ErrorMessage ?? "The backend returned no user data.");
-    }
+        => GetAsync<ZoneApiResponse>($"api/zones/{zoneId}", cancellationToken);
+
+    public Task<ApiReadResult<IReadOnlyList<UserApiResponse>>> GetUsersAsync(
+        CancellationToken cancellationToken = default)
+        => GetListAsync<UserApiResponse>("api/users", "The backend returned no user data.", cancellationToken);
 
     public Task<ApiReadResult<UserApiResponse>> GetUserAsync(
         int userId,
         CancellationToken cancellationToken = default)
         => GetAsync<UserApiResponse>($"api/users/{userId}", cancellationToken);
 
+    public Task<ApiReadResult<IReadOnlyList<UserApiResponse>>> GetUsersByZoneAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default)
+        => GetListAsync<UserApiResponse>($"api/users/zone/{zoneId}", "The backend returned no zone user data.", cancellationToken);
+
+    public Task<ApiReadResult<IReadOnlyList<MeterApiResponse>>> GetMetersAsync(
+        CancellationToken cancellationToken = default)
+        => GetListAsync<MeterApiResponse>("api/meters", "The backend returned no meter data.", cancellationToken);
+
+    public Task<ApiReadResult<MeterApiResponse>> GetMeterAsync(
+        int meterId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<MeterApiResponse>($"api/meters/{meterId}", cancellationToken);
+
+    public Task<ApiReadResult<IReadOnlyList<MeterApiResponse>>> GetMetersByZoneAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default)
+        => GetListAsync<MeterApiResponse>($"api/meters/zone/{zoneId}", "The backend returned no zone meter data.", cancellationToken);
+
+    public Task<ApiReadResult<EnterpriseDashboardApiResponse>> GetEnterpriseDashboardAsync(
+        CancellationToken cancellationToken = default)
+        => GetAsync<EnterpriseDashboardApiResponse>("api/dashboards/enterprise", cancellationToken);
+
+    public Task<ApiReadResult<ZoneDashboardApiResponse>> GetZoneDashboardAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<ZoneDashboardApiResponse>($"api/dashboards/zone?zoneId={zoneId}", cancellationToken);
+
     public Task<ApiReadResult<EndUserDashboardApiResponse>> GetEndUserDashboardAsync(
         int userId,
         CancellationToken cancellationToken = default)
-        => GetAsync<EndUserDashboardApiResponse>(
-            $"api/dashboards/end-user?userId={userId}",
-            cancellationToken);
+        => GetAsync<EndUserDashboardApiResponse>($"api/dashboards/end-user?userId={userId}", cancellationToken);
 
-    public Task<ApiReadResult<ChartSeriesApiResponse>> GetUserConsumptionAnalyticsAsync(
-        int userId,
-        string timeRange,
-        CancellationToken cancellationToken = default)
-        => GetUserConsumptionAnalyticsAsync(userId, timeRange, null, null, null, cancellationToken);
-
-    public Task<ApiReadResult<ChartSeriesApiResponse>> GetUserConsumptionAnalyticsAsync(
-        int userId,
-        string timeRange,
-        int? meterId,
-        DateOnly? from,
-        DateOnly? to,
+    public Task<ApiReadResult<ChartSeriesApiResponse>> GetConsumptionAnalyticsAsync(
+        string scope,
+        int? scopeId = null,
+        int? meterId = null,
+        string? timeRange = null,
+        string? granularity = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
         CancellationToken cancellationToken = default)
     {
-        var normalizedTimeRange = string.IsNullOrWhiteSpace(timeRange)
-            ? "Week"
-            : timeRange.Trim();
-        var queryParts = new List<string>
-        {
-            "scope=user",
-            $"scopeId={userId}",
-            $"timeRange={Uri.EscapeDataString(normalizedTimeRange)}",
-        };
+        var uri = new ApiQueryBuilder()
+            .Add("scope", scope)
+            .Add("scopeId", scopeId)
+            .Add("meterId", meterId)
+            .Add("timeRange", timeRange)
+            .Add("granularity", granularity)
+            .Add("from", from)
+            .Add("to", to)
+            .BuildUri("api/analytics/consumption");
 
-        if (meterId is > 0)
-        {
-            queryParts.Add($"meterId={meterId.Value}");
-        }
-
-        if (from.HasValue && to.HasValue)
-        {
-            queryParts.Add($"from={from.Value:yyyy-MM-dd}");
-            queryParts.Add($"to={to.Value:yyyy-MM-dd}");
-        }
-
-        var relativeUri = $"api/analytics/consumption?{string.Join("&", queryParts)}";
-        return GetAsync<ChartSeriesApiResponse>(relativeUri, cancellationToken);
+        return GetAsync<ChartSeriesApiResponse>(uri, cancellationToken);
     }
 
-    public Task<ApiReadResult<PagedApiResponse<BillListItemApiResponse>>> GetBillsPagedAsync(
-        int? userId = null,
+    public Task<ApiReadResult<UserStatusAnalyticsApiResponse>> GetUserStatusAnalyticsAsync(
+        int? year = null,
+        string? role = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .Add("year", year)
+            .Add("role", role)
+            .BuildUri("api/analytics/user-status");
+
+        return GetAsync<UserStatusAnalyticsApiResponse>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<ZoneComparisonReportApiResponse>> GetZoneComparisonReportAsync(
+        string? timeRange = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .Add("timeRange", timeRange)
+            .Add("from", from)
+            .Add("to", to)
+            .BuildUri("api/reports/zone-comparison");
+
+        return GetAsync<ZoneComparisonReportApiResponse>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<ZoneUsageReportApiResponse>> GetZoneUsageReportAsync(
+        int zoneId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int? meterId = null,
         int page = 1,
         int pageSize = 10,
-        string? status = null,
         string? sortBy = null,
         string? sortDir = null,
         CancellationToken cancellationToken = default)
     {
-        var queryParts = new List<string>
-        {
-            $"page={Math.Max(1, page)}",
-            $"pageSize={Math.Clamp(pageSize, 1, 100)}",
-        };
+        var uri = new ApiQueryBuilder()
+            .Add("zoneId", zoneId)
+            .Add("from", from)
+            .Add("to", to)
+            .Add("meterId", meterId)
+            .Add("page", page)
+            .Add("pageSize", pageSize)
+            .Add("sortBy", sortBy)
+            .Add("sortDir", sortDir)
+            .BuildUri("api/reports/zone-usage");
 
-        if (userId is > 0)
-        {
-            queryParts.Add($"userId={userId.Value}");
-        }
+        return GetAsync<ZoneUsageReportApiResponse>(uri, cancellationToken);
+    }
 
-        if (!string.IsNullOrWhiteSpace(status))
-        {
-            queryParts.Add($"status={Uri.EscapeDataString(status.Trim())}");
-        }
+    public Task<ApiReadResult<IReadOnlyList<AlertApiResponse>>> GetAlertsAsync(
+        CancellationToken cancellationToken = default)
+        => GetListAsync<AlertApiResponse>("api/alerts", "The backend returned no alert data.", cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(sortBy))
-        {
-            queryParts.Add($"sortBy={Uri.EscapeDataString(sortBy.Trim())}");
-        }
+    public Task<ApiReadResult<AlertApiResponse>> GetAlertAsync(
+        int alertId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<AlertApiResponse>($"api/alerts/{alertId}", cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(sortDir))
-        {
-            queryParts.Add($"sortDir={Uri.EscapeDataString(sortDir.Trim())}");
-        }
+    public Task<ApiReadResult<IReadOnlyList<AlertApiResponse>>> GetAlertsByZoneAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default)
+        => GetListAsync<AlertApiResponse>($"api/alerts/zone/{zoneId}", "The backend returned no zone alert data.", cancellationToken);
 
-        var relativeUri = $"api/bills/paged?{string.Join("&", queryParts)}";
-        return GetAsync<PagedApiResponse<BillListItemApiResponse>>(relativeUri, cancellationToken);
+    public Task<ApiReadResult<IReadOnlyList<AuditLogApiResponse>>> GetAuditLogsAsync(
+        CancellationToken cancellationToken = default)
+        => GetListAsync<AuditLogApiResponse>("api/auditlogs", "The backend returned no audit log data.", cancellationToken);
+
+    public Task<ApiReadResult<AuditLogApiResponse>> GetAuditLogAsync(
+        long logId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<AuditLogApiResponse>($"api/auditlogs/{logId}", cancellationToken);
+
+    public Task<ApiReadResult<IReadOnlyList<AuditLogApiResponse>>> GetAuditLogsByUserAsync(
+        int userId,
+        CancellationToken cancellationToken = default)
+        => GetListAsync<AuditLogApiResponse>($"api/auditlogs/user/{userId}", "The backend returned no user audit log data.", cancellationToken);
+
+    public Task<ApiReadResult<IReadOnlyList<EnterpriseSettingApiResponse>>> GetEnterpriseSettingsAsync(
+        CancellationToken cancellationToken = default)
+        => GetListAsync<EnterpriseSettingApiResponse>("api/enterprisesettings", "The backend returned no enterprise settings.", cancellationToken);
+
+    public Task<ApiReadResult<EnterpriseSettingApiResponse>> GetEnterpriseSettingAsync(
+        int settingId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<EnterpriseSettingApiResponse>($"api/enterprisesettings/{settingId}", cancellationToken);
+
+    public Task<ApiReadResult<PagedApiResponse<ZoneListItemApiResponse>>> GetZonesPagedAsync(
+        ZonePagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("status", query?.Status)
+            .BuildUri("api/zones/paged");
+
+        return GetAsync<PagedApiResponse<ZoneListItemApiResponse>>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<ZoneDetailApiResponse>> GetZoneDetailsAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<ZoneDetailApiResponse>($"api/zones/{zoneId}/details", cancellationToken);
+
+    public Task<ApiReadResult<PagedApiResponse<UserListItemApiResponse>>> GetUsersPagedAsync(
+        UserPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("zoneId", query?.ZoneId)
+            .Add("role", query?.Role)
+            .Add("status", query?.Status)
+            .BuildUri("api/users/paged");
+
+        return GetAsync<PagedApiResponse<UserListItemApiResponse>>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<UserDetailApiResponse>> GetUserDetailsAsync(
+        int userId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<UserDetailApiResponse>($"api/users/{userId}/details", cancellationToken);
+
+    public Task<ApiReadResult<PagedApiResponse<MeterListItemApiResponse>>> GetMetersPagedAsync(
+        MeterPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("zoneId", query?.ZoneId)
+            .Add("userId", query?.UserId)
+            .Add("status", query?.Status)
+            .Add("tariffCategory", query?.TariffCategory)
+            .BuildUri("api/meters/paged");
+
+        return GetAsync<PagedApiResponse<MeterListItemApiResponse>>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<MeterDetailApiResponse>> GetMeterDetailsAsync(
+        int meterId,
+        int? zoneId = null,
+        int? userId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .Add("zoneId", zoneId)
+            .Add("userId", userId)
+            .BuildUri($"api/meters/{meterId}/details");
+
+        return GetAsync<MeterDetailApiResponse>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<PagedApiResponse<BillListItemApiResponse>>> GetBillsPagedAsync(
+        BillPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("userId", query?.UserId)
+            .Add("zoneId", query?.ZoneId)
+            .Add("status", query?.Status)
+            .Add("from", query?.From)
+            .Add("to", query?.To)
+            .BuildUri("api/bills/paged");
+
+        return GetAsync<PagedApiResponse<BillListItemApiResponse>>(uri, cancellationToken);
     }
 
     public Task<ApiReadResult<BillDetailApiResponse>> GetBillDetailsAsync(
         int billId,
         int? userId = null,
-        CancellationToken cancellationToken = default)
-    {
-        var relativeUri = userId is > 0
-            ? $"api/bills/{billId}/details?userId={userId.Value}"
-            : $"api/bills/{billId}/details";
-        return GetAsync<BillDetailApiResponse>(relativeUri, cancellationToken);
-    }
-
-    public Task<ApiReadResult<PagedApiResponse<MeterListItemApiResponse>>> GetMetersPagedAsync(
-        int? userId = null,
         int? zoneId = null,
-        int page = 1,
-        int pageSize = 20,
-        string? status = null,
-        string? search = null,
-        string? sortBy = null,
-        string? sortDir = null,
         CancellationToken cancellationToken = default)
     {
-        var queryParts = new List<string>
-        {
-            $"page={Math.Max(1, page)}",
-            $"pageSize={Math.Clamp(pageSize, 1, 100)}",
-        };
+        var uri = new ApiQueryBuilder()
+            .Add("userId", userId)
+            .Add("zoneId", zoneId)
+            .BuildUri($"api/bills/{billId}/details");
 
-        if (userId is > 0) queryParts.Add($"userId={userId.Value}");
-        if (zoneId is > 0) queryParts.Add($"zoneId={zoneId.Value}");
-        if (!string.IsNullOrWhiteSpace(status)) queryParts.Add($"status={Uri.EscapeDataString(status.Trim())}");
-        if (!string.IsNullOrWhiteSpace(search)) queryParts.Add($"search={Uri.EscapeDataString(search.Trim())}");
-        if (!string.IsNullOrWhiteSpace(sortBy)) queryParts.Add($"sortBy={Uri.EscapeDataString(sortBy.Trim())}");
-        if (!string.IsNullOrWhiteSpace(sortDir)) queryParts.Add($"sortDir={Uri.EscapeDataString(sortDir.Trim())}");
-
-        return GetAsync<PagedApiResponse<MeterListItemApiResponse>>(
-            $"api/meters/paged?{string.Join("&", queryParts)}",
-            cancellationToken);
+        return GetAsync<BillDetailApiResponse>(uri, cancellationToken);
     }
 
     public Task<ApiReadResult<PagedApiResponse<MeterReadingListItemApiResponse>>> GetMeterReadingsPagedAsync(
-        int? userId = null,
-        int? meterId = null,
-        int? zoneId = null,
-        DateOnly? from = null,
-        DateOnly? to = null,
-        int page = 1,
-        int pageSize = 10,
-        string? sortBy = null,
-        string? sortDir = null,
+        MeterReadingPagedApiQuery? query = null,
         CancellationToken cancellationToken = default)
     {
-        var queryParts = new List<string>
-        {
-            $"page={Math.Max(1, page)}",
-            $"pageSize={Math.Clamp(pageSize, 1, 100)}",
-        };
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("meterId", query?.MeterId)
+            .Add("userId", query?.UserId)
+            .Add("zoneId", query?.ZoneId)
+            .Add("source", query?.Source)
+            .Add("from", query?.From)
+            .Add("to", query?.To)
+            .BuildUri("api/meterreadings/paged");
 
-        if (userId is > 0) queryParts.Add($"userId={userId.Value}");
-        if (meterId is > 0) queryParts.Add($"meterId={meterId.Value}");
-        if (zoneId is > 0) queryParts.Add($"zoneId={zoneId.Value}");
-        if (from.HasValue) queryParts.Add($"from={from.Value:yyyy-MM-dd}");
-        if (to.HasValue) queryParts.Add($"to={to.Value:yyyy-MM-dd}");
-        if (!string.IsNullOrWhiteSpace(sortBy)) queryParts.Add($"sortBy={Uri.EscapeDataString(sortBy.Trim())}");
-        if (!string.IsNullOrWhiteSpace(sortDir)) queryParts.Add($"sortDir={Uri.EscapeDataString(sortDir.Trim())}");
+        return GetAsync<PagedApiResponse<MeterReadingListItemApiResponse>>(uri, cancellationToken);
+    }
 
-        return GetAsync<PagedApiResponse<MeterReadingListItemApiResponse>>(
-            $"api/meterreadings/paged?{string.Join("&", queryParts)}",
-            cancellationToken);
+    public Task<ApiReadResult<PagedApiResponse<AlertListItemApiResponse>>> GetAlertsPagedAsync(
+        AlertPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("zoneId", query?.ZoneId)
+            .Add("meterId", query?.MeterId)
+            .Add("severity", query?.Severity)
+            .Add("status", query?.Status)
+            .Add("from", query?.From)
+            .Add("to", query?.To)
+            .BuildUri("api/alerts/paged");
+
+        return GetAsync<PagedApiResponse<AlertListItemApiResponse>>(uri, cancellationToken);
     }
 
     public Task<ApiReadResult<PagedApiResponse<NotificationListItemApiResponse>>> GetNotificationsPagedAsync(
-        int? userId = null,
-        bool? isRead = null,
-        string? type = null,
-        int page = 1,
-        int pageSize = 10,
-        string? sortBy = null,
-        string? sortDir = null,
+        NotificationPagedApiQuery? query = null,
         CancellationToken cancellationToken = default)
     {
-        var queryParts = new List<string>
-        {
-            $"page={Math.Max(1, page)}",
-            $"pageSize={Math.Clamp(pageSize, 1, 100)}",
-        };
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("userId", query?.UserId)
+            .Add("type", query?.Type)
+            .Add("isRead", query?.IsRead)
+            .Add("from", query?.From)
+            .Add("to", query?.To)
+            .BuildUri("api/notifications/paged");
 
-        if (userId is > 0) queryParts.Add($"userId={userId.Value}");
-        if (isRead.HasValue) queryParts.Add($"isRead={isRead.Value.ToString().ToLowerInvariant()}");
-        if (!string.IsNullOrWhiteSpace(type)) queryParts.Add($"type={Uri.EscapeDataString(type.Trim())}");
-        if (!string.IsNullOrWhiteSpace(sortBy)) queryParts.Add($"sortBy={Uri.EscapeDataString(sortBy.Trim())}");
-        if (!string.IsNullOrWhiteSpace(sortDir)) queryParts.Add($"sortDir={Uri.EscapeDataString(sortDir.Trim())}");
-
-        return GetAsync<PagedApiResponse<NotificationListItemApiResponse>>(
-            $"api/notifications/paged?{string.Join("&", queryParts)}",
-            cancellationToken);
+        return GetAsync<PagedApiResponse<NotificationListItemApiResponse>>(uri, cancellationToken);
     }
+
+    public Task<ApiReadResult<PagedApiResponse<AuditLogListItemApiResponse>>> GetAuditLogsPagedAsync(
+        AuditLogPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("userId", query?.UserId)
+            .Add("status", query?.Status)
+            .Add("action", query?.Action)
+            .Add("from", query?.From)
+            .Add("to", query?.To)
+            .BuildUri("api/auditlogs/paged");
+
+        return GetAsync<PagedApiResponse<AuditLogListItemApiResponse>>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<IReadOnlyList<ZoneSettingDetailApiResponse>>> GetZoneSettingsDetailsAsync(
+        CancellationToken cancellationToken = default)
+        => GetListAsync<ZoneSettingDetailApiResponse>(
+            "api/zonesettings/details",
+            "The backend returned no zone settings.",
+            cancellationToken);
+
+    public Task<ApiReadResult<ZoneSettingDetailApiResponse>> GetZoneSettingDetailsByZoneAsync(
+        int zoneId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<ZoneSettingDetailApiResponse>($"api/zonesettings/zone/{zoneId}/details", cancellationToken);
 
     public Task<ApiReadResult<UserNotificationPreferenceApiResponse>> GetUserNotificationPreferencesAsync(
         int userId,
         CancellationToken cancellationToken = default)
-        => GetAsync<UserNotificationPreferenceApiResponse>(
-            $"api/users/{userId}/notification-preferences",
-            cancellationToken);
+        => GetAsync<UserNotificationPreferenceApiResponse>($"api/users/{userId}/notification-preferences", cancellationToken);
+
+    private async Task<ApiReadResult<IReadOnlyList<T>>> GetListAsync<T>(
+        string relativeUri,
+        string emptyErrorMessage,
+        CancellationToken cancellationToken)
+    {
+        var result = await GetAsync<List<T>>(relativeUri, cancellationToken);
+        return result.IsSuccess && result.Value is not null
+            ? ApiReadResult<IReadOnlyList<T>>.Success(result.Value)
+            : ApiReadResult<IReadOnlyList<T>>.Failure(result.ErrorMessage ?? emptyErrorMessage);
+    }
 
     private async Task<ApiReadResult<T>> GetAsync<T>(
         string relativeUri,
@@ -229,15 +368,13 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             using var response = await httpClient.GetAsync(relativeUri, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                var statusCode = (int)response.StatusCode;
-                return ApiReadResult<T>.Failure(
-                    statusCode == 404
-                        ? "The requested demo record was not found."
-                        : $"The backend request failed with HTTP {statusCode}.");
+                var errorMessage = await TryExtractErrorMessageAsync(response, cancellationToken);
+                return ApiReadResult<T>.Failure(errorMessage);
             }
 
             var value = await response.Content.ReadFromJsonAsync<T>(
-                cancellationToken: cancellationToken);
+                JsonOptions,
+                cancellationToken);
 
             return value is null
                 ? ApiReadResult<T>.Failure("The backend returned an empty response.")
@@ -258,5 +395,78 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             return ApiReadResult<T>.Failure(
                 "The backend request timed out. Try again in a moment.");
         }
+    }
+
+    private static async Task<string> TryExtractErrorMessageAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        var statusCode = (int)response.StatusCode;
+        var fallback = statusCode switch
+        {
+            400 => "The backend rejected the request parameters (HTTP 400).",
+            404 => "The requested demo record was not found.",
+            _ => $"The backend request failed with HTTP {statusCode}."
+        };
+
+        try
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return fallback;
+            }
+
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return fallback;
+            }
+
+            if (root.TryGetProperty("errors", out var errorsElement) &&
+                errorsElement.ValueKind == JsonValueKind.Object)
+            {
+                var messages = new List<string>();
+                foreach (var property in errorsElement.EnumerateObject())
+                {
+                    if (property.Value.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in property.Value.EnumerateArray())
+                        {
+                            var text = item.GetString();
+                            if (!string.IsNullOrWhiteSpace(text) && !messages.Contains(text))
+                            {
+                                messages.Add(text);
+                            }
+                        }
+                    }
+                }
+
+                if (messages.Count > 0)
+                {
+                    return string.Join(" ", messages);
+                }
+            }
+
+            foreach (var propertyName in new[] { "message", "detail", "title" })
+            {
+                if (root.TryGetProperty(propertyName, out var prop) &&
+                    prop.ValueKind == JsonValueKind.String)
+                {
+                    var text = prop.GetString();
+                    if (!string.IsNullOrWhiteSpace(text))
+                    {
+                        return text;
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return fallback;
+        }
+
+        return fallback;
     }
 }

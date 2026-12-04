@@ -1,0 +1,115 @@
+@model ZoneAlertsViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else if (Model.ZoneScopeError is not null)
+{
+    var scopeError = new ErrorStateViewModel(
+        "Zone context unavailable",
+        Model.ZoneScopeError,
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@scopeError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    var alertsShowReset = Model.HasActiveFilters || Model.PageSize != 10;
+    ErrorStateViewModel? alertsRegionError = Model.AlertsError is not null
+        ? new ErrorStateViewModel(
+            "Alerts could not be loaded",
+            Model.AlertsError,
+            "Retry",
+            Url.Action("Alerts", "Zone", new { userId = Model.Identity.UserId, severity = Model.Severity, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
+        : null;
+    var alertsBadgeText = alertsRegionError is null ? $"{Model.TotalCount} alerts" : null;
+    var alertsRegionModel = new AsyncTableRegionViewModel(
+        alertsRegionError is null ? Model.AlertsTable : null,
+        alertsRegionError,
+        alertsBadgeText,
+        alertsShowReset,
+        Model.ResetUrl);
+
+    <section class="panel"
+             aria-labelledby="zone-alerts-table-heading"
+             data-mdms-async-table
+             data-async-table-id="zone-alerts"
+             data-async-table-url="@Url.Action("Alerts", "Zone")">
+        <div class="panel-heading">
+            <div>
+                <h2 id="zone-alerts-table-heading">Zone Operational Alerts</h2>
+                <p class="stat-hint">Alerts scoped exclusively to your assigned development zone.</p>
+            </div>
+            <div data-async-table-badge>
+                @if (alertsBadgeText is not null)
+                {
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(alertsBadgeText))" />
+                }
+            </div>
+        </div>
+
+        <form method="get" asp-controller="Zone" asp-action="Alerts" class="filter-toolbar" role="search" data-async-table-form>
+            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+            @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+            {
+                <input type="hidden" name="sortBy" value="@Model.SortBy" />
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+            {
+                <input type="hidden" name="sortDir" value="@Model.SortDir" />
+            }
+            <div class="filter-field filter-field-select">
+                <label class="filter-label" for="zone-alerts-severity">Severity</label>
+                <select class="form-select" id="zone-alerts-severity" name="severity">
+                    @foreach (var option in Model.SeverityOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                    }
+                </select>
+            </div>
+            <div class="filter-field filter-field-select">
+                <label class="filter-label" for="zone-alerts-status">Status</label>
+                <select class="form-select" id="zone-alerts-status" name="status">
+                    @foreach (var option in Model.StatusOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                    }
+                </select>
+            </div>
+            <div class="filter-field filter-field-rows">
+                <label class="filter-label" for="zone-alerts-pagesize">Rows</label>
+                <select class="form-select" id="zone-alerts-pagesize" name="pageSize" data-async-table-pagesize>
+                    @foreach (var option in Model.PageSizeOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                    }
+                </select>
+            </div>
+            <div class="filter-actions">
+                <button class="button button-primary" type="submit">Apply</button>
+                <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!alertsShowReset)">Reset</a>
+            </div>
+        </form>
+
+        <div class="async-table-region" data-async-table-region aria-busy="false">
+            <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
+                <partial name="Components/_Loader" />
+                <span>Refreshing alerts…</span>
+            </div>
+            <div class="async-table-content" data-async-table-content>
+                <partial name="Components/_AsyncTableRegion" model="@alertsRegionModel" />
+            </div>
+        </div>
+    </section>
+}

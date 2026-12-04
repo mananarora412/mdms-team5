@@ -1,0 +1,238 @@
+@using System.Globalization
+@using System.Text.Json
+@model ZoneMeterDetailsViewModel
+@{
+    ViewData["Title"] = Model.Header.Title;
+}
+
+@if (Model.IdentityError is not null || Model.Identity is null)
+{
+    var identityError = new ErrorStateViewModel(
+        "Identity could not be loaded",
+        Model.IdentityError ?? "The backend returned no identity.",
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@identityError" />
+}
+else if (Model.ZoneScopeError is not null)
+{
+    var scopeError = new ErrorStateViewModel(
+        "Zone context unavailable",
+        Model.ZoneScopeError,
+        "Choose identity",
+        Url.Action("Index", "Home"));
+    <partial name="Components/_ErrorState" model="@scopeError" />
+}
+else
+{
+    <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    @if (Model.IsNotFound || Model.MeterError is not null || Model.Meter is null)
+    {
+        var meterError = new ErrorStateViewModel(
+            Model.IsNotFound ? "Meter not found" : "Meter details could not be loaded",
+            Model.MeterError ?? "The requested meter could not be found.",
+            "Back to Meter Management",
+            Model.BackToMetersUrl);
+        <partial name="Components/_ErrorState" model="@meterError" />
+    }
+    else
+    {
+        var meter = Model.Meter;
+        <div class="d-grid gap-4">
+            <section class="panel" aria-labelledby="meter-overview-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="meter-overview-heading">Meter Overview</h2>
+                        <p class="stat-hint">Device metadata, owner details, and latest reading in @meter.ZoneName Zone.</p>
+                    </div>
+                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(meter.Status))" />
+                </div>
+
+                <dl class="identity-card my-0">
+                    <dt>Meter ID</dt><dd>@meter.MeterNumber <span class="stat-hint">(#@meter.MeterId)</span></dd>
+                    <dt>Owner</dt><dd>@meter.OwnerName</dd>
+                    <dt>Owner Email</dt><dd>@meter.OwnerEmail</dd>
+                    <dt>Owner Phone</dt><dd>@(string.IsNullOrWhiteSpace(meter.OwnerPhone) ? "—" : meter.OwnerPhone)</dd>
+                    <dt>Address</dt><dd>@(string.IsNullOrWhiteSpace(meter.Address) ? "—" : meter.Address)</dd>
+                    <dt>Installed Date</dt><dd>@(meter.InstalledDate.HasValue ? meter.InstalledDate.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
+                    <dt>Tariff Category</dt><dd>@(string.IsNullOrWhiteSpace(meter.TariffCategory) ? "—" : meter.TariffCategory)</dd>
+                    <dt>Last Reading</dt><dd>@(meter.LastReading.HasValue ? $"{meter.LastReading.Value.ToString("N2", CultureInfo.InvariantCulture)} kWh" : "—")</dd>
+                    <dt>Reading Source</dt><dd>@(string.IsNullOrWhiteSpace(meter.LastReadingSource) ? "—" : meter.LastReadingSource)</dd>
+                </dl>
+            </section>
+
+            @{
+                var chartJson = Model.HasChartData && Model.UsageChart?.Chart is not null
+                    ? JsonSerializer.Serialize(Model.UsageChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                    : null;
+                var canvasId = $"meter-usage-chart-{meter.MeterId}";
+                var chartSubtitle = Model.UsageChart?.Subtitle ?? $"Consumption history for {meter.MeterNumber}.";
+            }
+            <section class="panel chart-card" id="meter-usage-section" aria-labelledby="meter-usage-heading" data-canvas-id="@canvasId" data-meter-number="@meter.MeterNumber">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="meter-usage-heading">Meter Usage</h2>
+                        <p class="stat-hint" id="meter-usage-subtitle">@chartSubtitle</p>
+                    </div>
+                    <partial name="Components/_TimeRangeToggle" model='@(new TimeRangeToggleViewModel("meter-usage-range", Model.SelectedRange, new[] { "Day", "Week", "Month", "Year" }))' />
+                </div>
+                <div id="meter-usage-body">
+                    @if (Model.ChartError is not null)
+                    {
+                        <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Usage chart unavailable", Model.ChartError, "Retry", Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl })))' />
+                    }
+                    else if (chartJson is not null)
+                    {
+                        <div class="chart-placeholder">
+                            <canvas id="@canvasId" role="img" aria-label="Line chart showing @Model.SelectedRange.ToLowerInvariant() consumption for meter @meter.MeterNumber" data-mdms-chart="@chartJson"></canvas>
+                        </div>
+                    }
+                    else
+                    {
+                        <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No usage data available", "No consumption readings were found for the selected time range."))' />
+                    }
+                </div>
+            </section>
+
+            @{
+                ErrorStateViewModel? readingsRegionError = Model.ReadingsError is not null
+                    ? new ErrorStateViewModel(
+                        "Readings could not be loaded",
+                        Model.ReadingsError,
+                        "Retry",
+                        Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl }))
+                    : null;
+                var readingsBadgeText = readingsRegionError is null ? $"{Model.ReadingsTotalCount} readings" : null;
+                var readingsRegionModel = new AsyncTableRegionViewModel(
+                    readingsRegionError is null ? Model.ReadingsTable : null,
+                    readingsRegionError,
+                    readingsBadgeText,
+                    false,
+                    Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, returnUrl = Model.ReturnUrl }) ?? "#");
+            }
+
+            <section class="panel"
+                     aria-labelledby="meter-readings-heading"
+                     data-mdms-async-table
+                     data-async-table-id="zone-meter-readings"
+                     data-async-table-url="@Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, returnUrl = Model.ReturnUrl })">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="meter-readings-heading">Recent Readings</h2>
+                        <p class="stat-hint">Latest recorded meter readings in chronological order.</p>
+                    </div>
+                    <div data-async-table-badge>
+                        @if (readingsBadgeText is not null)
+                        {
+                            <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(readingsBadgeText))" />
+                        }
+                    </div>
+                </div>
+
+                <div class="async-table-region" data-async-table-region aria-busy="false">
+                    <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
+                        <partial name="Components/_Loader" />
+                        <span>Refreshing readings…</span>
+                    </div>
+                    <div class="async-table-content" data-async-table-content>
+                        <partial name="Components/_AsyncTableRegion" model="@readingsRegionModel" />
+                    </div>
+                </div>
+            </section>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const section = document.getElementById("meter-usage-section");
+            const body = document.getElementById("meter-usage-body");
+            const subtitle = document.getElementById("meter-usage-subtitle");
+            let activeController = null;
+
+            function renderNotice(title, message, isError) {
+                if (!body) return;
+                const canvasId = section?.dataset.canvasId;
+                if (canvasId && window.mdmsCharts) {
+                    window.mdmsCharts.destroy(canvasId);
+                }
+                const box = document.createElement("div");
+                box.className = isError ? "notice notice-error" : "notice";
+                const heading = document.createElement("strong");
+                heading.textContent = title;
+                const text = document.createElement("p");
+                text.className = "mb-0";
+                text.textContent = message;
+                box.append(heading, text);
+                body.replaceChildren(box);
+            }
+
+            document.addEventListener("mdms:timerangechange", async (event) => {
+                const detail = event.detail;
+                if (!detail || detail.name !== "meter-usage-range" || !section || !body) return;
+
+                const url = new URL(window.location.href);
+                url.searchParams.set("range", detail.range);
+
+                if (activeController) {
+                    activeController.abort();
+                }
+                activeController = new AbortController();
+
+                try {
+                    const response = await fetch(url.toString(), {
+                        headers: {
+                            "X-MDMS-Chart-Partial": "1",
+                            "Accept": "application/json"
+                        },
+                        signal: activeController.signal
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const payload = await response.json();
+                    window.history.replaceState({}, "", url.toString());
+
+                    if (subtitle && payload.subtitle) {
+                        subtitle.textContent = payload.subtitle;
+                    }
+
+                    if (payload.error) {
+                        renderNotice("Usage chart unavailable", payload.error, true);
+                        return;
+                    }
+
+                    if (!payload.hasData || !payload.chart) {
+                        renderNotice("No usage data available", "No consumption readings were found for the selected time range.", false);
+                        return;
+                    }
+
+                    const canvasId = section.dataset.canvasId || "meter-usage-chart";
+                    const meterNumber = section.dataset.meterNumber || "";
+                    let canvas = document.getElementById(canvasId);
+
+                    if (!canvas) {
+                        const placeholder = document.createElement("div");
+                        placeholder.className = "chart-placeholder";
+                        canvas = document.createElement("canvas");
+                        canvas.id = canvasId;
+                        canvas.setAttribute("role", "img");
+                        canvas.setAttribute("aria-label", `Line chart showing ${detail.range.toLowerCase()} consumption for meter ${meterNumber}`);
+                        placeholder.append(canvas);
+                        body.replaceChildren(placeholder);
+                        window.mdmsCharts?.init(canvas, payload.chart);
+                    } else {
+                        window.mdmsCharts?.update(canvas, payload.chart);
+                    }
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                    renderNotice("Usage chart unavailable", "Unable to refresh chart data right now.", true);
+                }
+            });
+        })();
+    </script>
+}

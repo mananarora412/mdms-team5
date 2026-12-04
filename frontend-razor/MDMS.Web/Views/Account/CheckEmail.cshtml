@@ -1,0 +1,52 @@
+@model CheckEmailViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Check your email";
+}
+
+<section class="auth-stack auth-stack-narrow" aria-labelledby="check-email-heading">
+    <partial name="_AuthBrandHeader" model="@("Password Recovery")" />
+
+    <div class="panel auth-panel auth-center-panel">
+        <div class="auth-icon-badge tone-primary" aria-hidden="true">
+            <svg><use href="#icon-mail"></use></svg>
+        </div>
+
+        <h1 id="check-email-heading" class="auth-panel-title">Check your email</h1>
+        <p class="auth-panel-subtitle">
+            @if (!string.IsNullOrWhiteSpace(Model.Email))
+            {
+                <text>We have prepared password reset instructions for <strong class="auth-highlight-text">@Model.Email</strong>.</text>
+            }
+            else
+            {
+                <text>We have prepared password reset instructions for your registered email address.</text>
+            }
+        </p>
+
+        <p class="auth-preview-note">
+            Phase 1 preview: no email is actually sent.
+        </p>
+
+        <div class="auth-center-actions">
+            <button type="button"
+                    class="button button-secondary auth-submit-btn"
+                    disabled
+                    aria-disabled="true"
+                    title="Email resend is inactive in Phase 1">
+                Resend email (inactive in preview)
+            </button>
+
+            <a href="/reset-password/sample-token" class="auth-preview-link">
+                Proceed to Reset Password screen (Preview link) →
+            </a>
+        </div>
+
+        <div class="auth-divider-footer">
+            <a href="/login" class="auth-back-link">
+                <svg class="btn-icon" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+                Back to login
+            </a>
+        </div>
+    </div>
+</section>

@@ -1,97 +1,132 @@
 # AGENTS.md — MDMS Monorepo
 
-## Project overview and application boundaries
+## Project architecture and active scope
 
-MDMS (Meter Data Management System) is a monorepo for three roles: **End-user**, **Zone Admin**, and **Enterprise**. Use `MDMS` throughout as the application name.
+MDMS (Meter Data Management System) is a full-stack monorepo with two separate frontends consuming one shared ASP.NET Core Web API and PostgreSQL database (accessed through EF Core). Use `MDMS` throughout as the application name.
 
 ```text
 MDMS/
 ├── backend/          # Shared ASP.NET Core Web API (MDMS.Domain, MDMS.Application, MDMS.Infrastructure, MDMS.API)
-├── frontend-react/   # Existing Vite + React + TypeScript frontend (JSON Server for Phase 1)
-├── frontend-razor/   # Scaffolded ASP.NET Core MVC + Razor Views frontend (MDMS.Web)
-├── docs/             # Shared technical documentation, requirements, design system, data model, execution plans
+├── frontend-react/   # Vite + React + TypeScript frontend
+├── frontend-razor/   # ASP.NET Core MVC + Razor Views frontend (MDMS.Web)
+├── docs/             # Shared requirements, design system, data model, execution plans, baseline
 └── references/       # Historical UI/component reference materials (read-only)
 ```
 
-- **`backend/`** (`http://localhost:5175` / `https://localhost:7218`): Shared ASP.NET Core Web API using PostgreSQL, Npgsql, and EF Core. Currently provides read-only GET endpoints over the baseline schema and seed data.
-- **`frontend-razor/`** (`http://localhost:5180` / `https://localhost:7180`): ASP.NET Core MVC + Razor Views (currently at the foundation/scaffolding stage). Must have no direct database dependency; consumes the shared backend exclusively through typed `HttpClient` services configured via `ApiSettings:BaseUrl`.
-  - **UI & Visual Parity (Mandatory):** `frontend-razor/` must replicate the exact same UI, visual design, layout, component structure, copper/mineral palette, Geist typography, spacing, and light/dark theme behavior as `frontend-react/` (implemented with Bootstrap, Razor Partial Views/View Components, CSS tokens, and Chart.js rather than React runtime components). Always inspect `frontend-react/` pages/components and `docs/DESIGN_SYSTEM.md` as the visual source of truth before building Razor views.
-- **`frontend-react/`** (`http://localhost:5173`) + **JSON Server** (`http://localhost:3000`): Continues using JSON Server (`db.json`) for read-only data until its Phase 2 API migration is explicitly undertaken.
-- **Phase 1 scope**: Business workflows remain read-only. Do not implement Phase 2 CRUD persistence, real authentication/authorization, or React Phase 2 API migration during Phase 1 tasks.
+- **`backend/`** (`http://localhost:5175` / `https://localhost:7218`): Shared ASP.NET Core Web API using PostgreSQL, Npgsql, and EF Core. Preserves the `MDMS.Domain` → `MDMS.Application` → `MDMS.Infrastructure` → `MDMS.API` layered separation.
+- **`frontend-razor/`** (`http://localhost:5180` / `https://localhost:7180`): ASP.NET Core MVC + Razor Views (`MDMS.Web`). Must have no direct database access; consumes the shared backend exclusively through typed `HttpClient` services configured via `ApiSettings:BaseUrl`.
+- **`frontend-react/`** (`http://localhost:5173`): Vite + React + TypeScript frontend. Consumes the shared backend via Axios (`VITE_API_BASE_URL`) as Phase 2 migration progresses.
+- **Active phase:** **Phase 2 (Behaviour, Access & Operational Workflows)** is the active development phase. Remaining Razor Phase 1 work (`S01`–`S03`) continues only where assigned in the Phase 2 execution plan.
+
+## Phase 1 to Phase 2 transition
+
+- Phase 1 restrictions (read-only GETs, permanent JSON Server usage, non-persisted forms, prototype-only authentication, temporary role switching, and no backend/database integration) are **superseded** for Phase 2 tasks.
+- JSON Server (`frontend-react/db.json` on `http://localhost:3000`) and demo identities temporarily remain in the preserved `phase1-baseline` tag and explicitly scoped migration branches so teammates completing remaining Phase 1 work (`S01`–`S03`) are not blocked.
+- The presence of JSON Server or demo identities in the Phase 1 baseline does **not** make them valid Phase 2 architectural patterns. The final Phase 2 application must use the shared, authenticated `.NET` API without JSON Server or demo identity fallbacks.
+- Coordinate the security cutover on an integration branch so dependent frontends are not unnecessarily broken.
 
 ## Context routing and reference documents
 
-Read only the documents and sections relevant to your assigned task. Use existing documentation before performing broad codebase exploration, and inspect actual implementation when documentation is insufficient or inconsistent.
+Read only the relevant requirement sections and supporting documents for your assigned task—do not read every document or scan the entire repository.
 
-| Document | Purpose |
+| Focus Area | Primary References |
 |---|---|
-| `docs/API_CONVENTIONS.md` | Shared Phase 1 backend read API conventions (routes, paging, errors, scoping, dates) |
-| `docs/BACKEND.md` | Backend architecture, PostgreSQL/EF Core conventions, owner-zone constraint, seeding, and verification |
-| `docs/DATA_MODEL.md` | Domain entities, relationships, enums, demo identities, and React Phase 1 seed contract |
-| `docs/DESIGN_SYSTEM.md` | Visual direction, styling, responsiveness, and UI conventions |
-| `docs/COMPONENTS.md` | Shared reusable React component contracts and usage guidance |
-| `docs/DOTNET_MVC_SHARED_UI.md` | Shared Razor layout, partial ViewModels, behavior, composition and ownership |
-| `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` | .NET Phase 1 functional requirements and architectural rules |
-| `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` | .NET Phase 1 team ownership, task ordering, and coordination |
-| `docs/requirements/react/PHASE_1_REQUIREMENTS.md` | React Phase 1 functional requirements and conventions |
-| `docs/requirements/react/PHASE_2_REQUIREMENTS.md` | React Phase 2 requirements (do not implement during Phase 1) |
-| `frontend-react/AGENTS.md` | React-specific implementation, UI, and data conventions |
-| `README.md` | Monorepo setup, PostgreSQL initialization, and application run commands |
-| `backend/README.md` | Backend setup, connection configuration, migrations, seeding, and read route inventory |
+| **Backend implementation** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md`, `docs/BACKEND.md`, `docs/API_CONVENTIONS.md`, `docs/DATA_MODEL.md` |
+| **React implementation** | `docs/requirements/react/PHASE_2_REQUIREMENTS.md`, `docs/requirements/react/PHASE_1_REQUIREMENTS.md`, `frontend-react/AGENTS.md` |
+| **Razor implementation** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md`, `docs/DOTNET_MVC_SHARED_UI.md` |
+| **Shared auth & security** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md` (§§03–05), `docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` (M02–M06) |
+| **API integration & contracts** | `docs/API_CONTRACTS.md`, `docs/API_CONVENTIONS.md`, `docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` (§6), `backend/README.md` |
+| **UI & shared components** | `docs/DESIGN_SYSTEM.md`, `docs/COMPONENTS.md`, `docs/DOTNET_MVC_SHARED_UI.md` |
+| **Task ownership & gates** | `docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` |
+| **Local setup & baseline** | `README.md`, `backend/README.md`, `docs/PHASE_2_BASELINE.md` |
+| **Remaining Phase 1 work** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md`, `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md`, `docs/requirements/react/PHASE_1_REQUIREMENTS.md` |
 
-## Instruction hierarchy
+## Instruction hierarchy and conflict handling
 
 1. **Explicit task instructions** define the assigned work and scope.
-2. **Applicable requirements** define expected functionality and constraints.
-3. **Execution plans** define team ownership and coordination.
-4. **Technical documentation** (`docs/`) defines established implementation conventions.
-5. **Application-specific instructions** (`frontend-react/AGENTS.md`) supplement repository-wide rules.
-6. **Existing implementation** provides the factual basis for current technical behavior.
+2. **Phase 2 requirements** (`MDMS_DOTNET_PHASE_2_REQUIREMENTS.md`, `PHASE_2_REQUIREMENTS.md`) govern functional scope; **Phase 1 requirements** remain applicable to retained functionality unless explicitly superseded.
+3. **Phase 2 execution plan** (`DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md`) governs task IDs, ownership, dependencies, and gates.
+4. **Technical documentation** (`docs/`) and application instructions (`frontend-react/AGENTS.md`) define established conventions.
+5. **Existing implementation** provides the factual basis for current behavior.
 
-If instructions, requirements, documentation, or implementation materially conflict, report the inconsistency and ask for clarification rather than silently changing requirements or expanding scope.
+If instructions, requirements, documentation, or implementation materially conflict, report the inconsistency and ask for clarification rather than silently resolving it.
 
-## Task scope and parallel development
+## Backend conventions
 
-- Work strictly within your assigned task, application boundary, branch, and ownership.
-- Inspect the current Git branch and working tree before making changes; preserve existing user and developer work.
-- Avoid unrelated refactoring, formatting changes, dependency upgrades, or speculative abstractions.
-- Reuse established components, utilities, contracts, and patterns; introduce new dependencies only when justified.
-- Coordinate changes to shared database schemas, API contracts, DTOs, reusable components, and cross-application interfaces.
-- Identify dependencies on another teammate's assigned work rather than taking it over silently.
-- Preserve existing functionality and compatibility unless changes are explicitly required.
+- Keep API controllers thin; place use-case orchestration and business validation in `MDMS.Application` and persistence in `MDMS.Infrastructure`.
+- Use request/response DTOs; never expose EF Core entities directly from API endpoints.
+- Use `async`/`await` for all database, HTTP, and email operations.
+- Author all schema changes as EF Core migrations in `MDMS.Infrastructure/Migrations/` (Manan owns migrations).
+- Return consistent validation and error responses (`ProblemDetails` / `ValidationProblemDetails`).
+- Perform filtering, sorting, pagination, and aggregation server-side in PostgreSQL; reuse existing `PagedQuery`/`PagedResult`, dashboard, analytics, and report services and route families rather than duplicating business logic.
+- Preserve existing entity relationships, composite owner-zone integrity, and historical records (use soft deactivation and status histories; no hard deletes of historical data).
+- Use database transactions and concurrency handling where required.
+
+## Authentication and security conventions
+
+> [!NOTE]
+> **Baseline vs. Target Architecture:** In the current `phase1-baseline` snapshot, the 54 existing GET endpoints are **unauthenticated** and ASP.NET Core Identity / JWT are **not yet implemented**. The rules below define the **intended Phase 2 security architecture** (M02–M04, M08).
+
+- Use **ASP.NET Core Identity** for user and password management (linked 1:1 to domain `Users`, preserving numeric `UserId` and FKs; no parallel password store).
+- Use **JWT Bearer authentication** for protected API access; validate signature, issuer, audience, expiry, and required claims on every protected request.
+- Enforce role, zone, and customer authorization on the backend:
+  - **Enterprise Admin:** organization-wide access subject to policy (no Add Customer action).
+  - **Zone Admin:** restricted to their assigned zone.
+  - **End-user:** restricted to their own records.
+- No public registration. Deactivated accounts cannot authenticate or perform protected operations (enforce current account status even for already-issued tokens).
+- Never trust client-supplied role, user, or zone identifiers as proof of authorization. Apply authorization scope before fetching, counting, filtering, aggregating, exporting, or modifying records.
+- Never commit or log passwords, JWTs, reset tokens, signing keys, SMTP credentials, or other secrets.
+- **Account provisioning decision (Project-level):** Both React and Razor use the shared ASP.NET Core Identity backend to generate secure, expiring, single-use account setup links when administrators provision accounts within their authorized scope. Users set their own password via the setup link; no plaintext, temporary, or reusable passwords are sent via email. This project-level decision intentionally follows the more secure .NET requirement (`MDMS_DOTNET_PHASE_2_REQUIREMENTS.md` §05) over `PHASE_2_REQUIREMENTS.md` §3.3 and is implemented in `M08` and frontend auth tasks. Future agents should follow this approach and not flag the discrepancy as an unresolved blocker.
+
+## React conventions
+
+- **Retained Phase 1 conventions:** Feature-based folder structure (`auth`, `end-user`, `zone`, `enterprise`), centralized routing in `src/app/routes.tsx`, shared `AppLayout` and reusable UI components (`src/shared/components/`), shared Axios client (`src/services/http.ts`) and typed feature services (no raw HTTP calls inside JSX), strict TypeScript typing (avoid `any`), and existing semantic design tokens (`src/styles/globals.css`).
+- **Phase 2 conventions:**
+  - Configure backend base URL via `VITE_API_BASE_URL` in `src/services/http.ts` with a shared authenticated Axios client (bearer token attachment and centralized `401` handling).
+  - Use authenticated session identity (`AuthContext` validated via `me`) instead of demo user IDs and the Phase 1 role switcher; enforce `ProtectedRoute` and role checks in central routes.
+  - Align feature types with backend numeric IDs and DTOs; use server-side `/paged` endpoints and URL query state (`useSearchParams`) where required.
+  - Provide consistent loading, empty, error, field-validation, pending-submit, and toast feedback; do not duplicate server-side business logic in the browser.
+
+## Razor conventions
+
+- **MVC & API boundary:** Use MVC controllers, typed ViewModels, and Razor Views. Consume the backend exclusively through the typed `HttpClient` boundary (`IMdmsApiClient` / `MdmsApiClient`) configured via `ApiSettings:BaseUrl`. Never access the database directly or make raw HTTP calls inside Razor Views.
+- **Auth & antiforgery:** Use MVC cookie authentication with secure `HttpOnly`/`SameSite` settings and server-side/protected token handling via a `DelegatingHandler` (keep JWTs out of Razor markup, URLs, and logs). Use antiforgery protection for applicable form submissions.
+- **Shared UI & Async Tables (Mandatory):** Reuse existing layouts, partials, and `docs/DOTNET_MVC_SHARED_UI.md` contracts. All filterable, searchable, sortable, or paginated `DataTable` instances must use the shared asynchronous table mechanism (`wwwroot/js/mdms-data-table.js`, `Components/_AsyncTableRegion`, and `X-MDMS-Table-Partial: 1` controller responses). Keep table operations backend-driven, support full-page GET fallback, preserve `userId`/scope/URL history state, never write page-specific async table scripts, and keep page-level filters as full-page navigation.
+- **UI & Visual Parity (Mandatory):** Replicate the exact visual design, copper/mineral palette, Geist typography, spacing, and light/dark theme behavior of `frontend-react/` using Bootstrap, Razor partials/View Components, CSS tokens, and Chart.js. Preserve existing Razor pages and Phase 1 functionality during Phase 2 integration.
+
+## Shared UI and design conventions
+
+- Reference `docs/DESIGN_SYSTEM.md` and `docs/COMPONENTS.md` (React) or `docs/DOTNET_MVC_SHARED_UI.md` (Razor) before building or modifying UI.
+- Reuse existing shared components and inspect their actual contracts; update `docs/COMPONENTS.md` or `docs/DOTNET_MVC_SHARED_UI.md` in the same task whenever a shared component's public API or behavior changes.
+- Preserve light/dark themes, accessibility, and responsive behavior. Do not redesign existing pages as part of Phase 2 functional implementation unless required.
+
+## Team ownership and agent workflow
+
+`docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` is the authoritative source for task IDs, dependencies, gates, and ownership:
+
+- **Manan:** Backend, database, EF Core migrations, API contracts, shared authentication and API infrastructure for both frontends, technical integration, and final acceptance (`M01`–`M14`).
+- **Aroma:** Administrative read migration, management workflows, server-side tables, CSV/bulk, administrative reports, charts, map, and audit interfaces in both frontends (`A01`–`A08`).
+- **Sai Varsha:** Remaining Razor Phase 1 work (`S01`–`S03`), End-user integration, profile, settings, notifications, and alerts in both frontends (`S04`–`S09`).
+
+Every agent task must:
+1. Identify its assigned task ID and verify prerequisite dependencies/gates.
+2. Inspect only relevant files and contracts; respect shared-file ownership and coordinate overlapping changes.
+3. Preserve teammates' work; avoid speculative implementation and unrelated refactoring.
+4. Run applicable build, lint, type-check, and test commands; verify runtime behavior where applicable.
+5. Report changed files, verification results, and blockers, and stop when assigned acceptance criteria are satisfied.
+
+## Phase 2 scope boundaries
+
+Explicitly **exclude Phase 3 functionality** from Phase 2 tasks:
+- Tariff calculation and automatic bill generation
+- Payment processing / gateways
+- Live meter ingestion and meter simulators
+- Automatic threshold alert generation from incoming readings
+- RabbitMQ, Worker Services, SignalR, transactional outbox/DLX, or other unassigned advanced integrations
 
 ## Git, database, and security safeguards
 
-- Do not commit, push, merge, or switch branches automatically unless explicitly instructed.
-- Do not perform destructive Git operations or destructive database operations (dropping/resetting databases or rewriting shared migration history) without explicit approval.
-- Never commit or expose actual credentials, connection strings containing secrets, tokens, or sensitive local configuration in code, logs, reports, or documentation.
-- Do not commit generated build artifacts (`node_modules/`, `dist/`, `bin/`, `obj/`) or temporary files.
+- Do not commit, push, merge, rebase, reset, or switch branches automatically unless explicitly instructed.
+- Do not perform destructive Git or database operations (dropping/resetting shared databases or rewriting migration history) without explicit approval. Use separate local databases and configured user-secrets/environment variables.
+- Do not commit generated build artifacts (`node_modules/`, `dist/`, `bin/`, `obj/`), `.env` files with real keys, or temporary verification code.
 - Do not modify historical reference materials (`references/`, `backend/MDMS.Infrastructure/Database/`) directly.
-
-## Documentation and shared context maintenance
-
-The `docs/` directory is the shared technical knowledge base for all developers and coding agents. Maintaining accurate documentation is part of implementation and the definition of done, not an optional follow-up.
-
-- Read relevant existing documentation before implementing changes.
-- Update affected documentation in the same task whenever documented behavior, contracts, schemas, or conventions change.
-- Create a new focused document under `docs/` only when a distinct technical responsibility or reusable body of knowledge is not adequately covered by existing documents; update the reference index in `AGENTS.md` whenever documentation is created, renamed, moved, or removed.
-- Prefer updating existing documents over creating redundant files; avoid duplicate, speculative, or contradictory content.
-- Keep detailed setup and run instructions in README files, and clearly distinguish implemented functionality from planned functionality and known limitations.
-- Preserve original assignment requirements and historical reference materials.
-
-## Verification and task completion
-
-Before completing a task:
-
-- Review changed files for correctness and unintended scope expansion.
-- Run relevant builds, lint checks, type checks, and runtime/API/migration/seed verification for affected applications.
-- Check compatibility with dependent contracts and confirm no secrets, generated artifacts, or temporary files were introduced.
-- Update relevant documentation as part of task completion.
-
-Report only directly observed results and distinguish newly introduced issues from pre-existing failures. Completion reports should concisely cover:
-
-- Implemented changes and significant decisions.
-- Verification commands executed and actual results.
-- Relevant schema, contract, or architectural changes.
-- Documentation created or updated.
-- Known limitations, assumptions, blockers, and out-of-scope follow-up work.
