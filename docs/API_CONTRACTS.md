@@ -392,3 +392,34 @@ function ExampleHeaderStatus() {
 - Any `401 Unauthorized` on a non-login/non-logout request triggers a single-flight session clear + toast notification (`setUnauthorizedHandler`), preventing concurrent redirect loops.
 - `403 Forbidden` is surfaced as an `ApiError` without logging the user out.
 - `logout()` clears `sessionStorage`/`localStorage` immediately, cancels the expiry timer, and calls `POST /api/auth/logout` best-effort.
+
+---
+
+## 7. Razor Authentication & Shared API Contracts (M06 — Implemented)
+
+### Cookie Authentication & Token Storage
+- **Scheme:** `CookieAuthenticationDefaults.AuthenticationScheme` (`MDMS.Auth` cookie, `HttpOnly = true`, `SameSite = SameSiteMode.Lax`, `SecurePolicy = Always` outside Development, `SlidingExpiration = false`).
+- **Token storage:** `access_token` and `expires_at` from `POST /api/auth/login` are stored inside the Data-Protected `AuthenticationTicket` via `AuthenticationProperties.StoreTokens`. `ExpiresUtc` is pinned to `LoginResponse.ExpiresAtUtc` (even when `RememberMe = true`, `IsPersistent = true` does not extend expiry beyond backend JWT validity).
+- **Session validation:** `CookieAuthenticationEvents.OnValidatePrincipal` rejects missing/expired tokens and calls `GET /api/auth/me` via `IAuthApiClient` to reject deactivated/ineligible accounts (`401`/`403`) and refresh claims (`Role`, `ZoneId`, `ZoneName`, `FullName`, `Email`) if changed in PostgreSQL.
+- **Limitations:** Cookie size increases slightly with the embedded JWT (~1 KB); multi-instance production deployments require shared ASP.NET Core Data Protection keys; no refresh tokens exist (users re-authenticate after JWT expiry).
+
+### `AccountController` & ViewModel Contracts (for S01 / M08)
+| Route | Method | Auth | ViewModel / Fields | Behavior |
+|---|---|---|---|---|
+| `/login` | `GET` | `[AllowAnonymous]` | `LoginViewModel` (`Email`, `Password`, `RememberMe`, `ReturnUrl`) | Renders sign-in form; redirects authenticated users to role dashboard or validated local `returnUrl`. |
+| `/login` | `POST` | `[AllowAnonymous]`, `[ValidateAntiForgeryToken]` | `LoginViewModel` | Calls `POST /api/auth/login`; maps `400` field errors and `401`/`403`/`423`/`429` `ProblemDetails` to `ModelState`; signs in cookie ticket on success. |
+| `/logout` | `POST` | `[AllowAnonymous]`, `[ValidateAntiForgeryToken]` | — | Best-effort `POST /api/auth/logout`, signs out `MDMS.Auth` cookie, redirects to `/login`. |
+| `/forgot-password` | `GET` / `POST` | `[AllowAnonymous]` | `ForgotPasswordViewModel` (`Email`) | Validates email; actual email dispatch awaits **M08**. |
+| `/check-email` | `GET` | `[AllowAnonymous]` | `CheckEmailViewModel` (`Email`) | Renders confirmation notice. |
+| `/reset-password/{token?}` | `GET` / `POST` | `[AllowAnonymous]` | `ResetPasswordViewModel` (`Token`, `NewPassword`, `ConfirmPassword`) | Validates password confirmation; actual token verification & reset await **M08**. |
+| `/password-updated` | `GET` | `[AllowAnonymous]` | — | Renders password updated confirmation. |
+| `/access-denied` | `GET` | `[AllowAnonymous]` | `UtilityPageViewModel` | Renders `403` Access Denied view without signing the user out. |
+
+### Current-User Access & Controller Authorization
+- **`ICurrentUserAccessor` (`Services/Auth/ICurrentUserAccessor.cs`):** Exposes `IsAuthenticated`, `UserId`, `FullName`, `Email`, `Role`, `ZoneId`, `ZoneName`, `Status`, `GetCurrentUser()`, and `ToUserApiResponse()`.
+- **Policies (`MdmsPolicies`):** Global `FallbackPolicy` requires an authenticated user with a valid MDMS role (`EnterpriseAdmin`, `ZoneAdmin`, `Consumer`). Controllers apply `[Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]` (`EnterpriseController`), `MdmsPolicies.ZoneAdminOnly` (`ZoneController`), `MdmsPolicies.ConsumerOnly` (`EndUserController`), or `MdmsPolicies.AuthenticatedUser` (`ProfileController`).
+
+### Shared Authenticated `HttpClient` & Error Handling
+- **`MdmsBearerTokenHandler`:** Attached to `IMdmsApiClient` (`MdmsApiClient`). Reads `access_token` from the `MDMS.Auth` ticket, verifies `expires_at > UtcNow` and that the request URI matches `ApiSettings:BaseUrl`, attaches `Authorization: Bearer <accessToken>`, and signs out the local cookie on `401 Unauthorized`. `IAuthApiClient` (`AuthApiClient`) uses a separate `HttpClient` without `MdmsBearerTokenHandler` to prevent recursive auth calls.
+- **`ApiReadResult<T>` & `ApiErrorParser`:** All client methods return `ApiReadResult<T>` carrying `Value`, `ErrorMessage`, `StatusCode`, `ErrorCode`, `ValidationErrors`, and helpers (`IsUnauthorized`, `IsForbidden`, `IsNotFound`, `IsLocked`, `IsRateLimited`) parsed from backend `ProblemDetails`/`ValidationProblemDetails` (`400`, `401`, `403`, `404`, `409`, `423`, `429`, `5xx`).
+- **Remaining M08 / Feature Migration Dependencies:** Forgot-password, reset-password, and secure single-use account-setup endpoints await **M08**. Unmigrated feature actions in `EnterpriseController` and `ZoneController` still retain Phase 1 `?userId=` route parameters in secondary links for Aroma (`A01`–`A07`), while `LoadIdentityAsync` and `EndUserController`/`ProfileController` now resolve identity exclusively from `ICurrentUserAccessor`.

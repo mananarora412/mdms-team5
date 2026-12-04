@@ -15,12 +15,13 @@ public sealed record NavigationGroupViewModel(
 public sealed record NotificationItemViewModel(string Title, string Meta, string Tone);
 
 public sealed record RoleNavigationViewModel(
-    int DemoUserId,
-    string DemoUserName,
+    int UserId,
+    string UserName,
     string Role,
     string RoleLabel,
     string RoleSubtitle,
     int? ZoneId,
+    string? ZoneName,
     IReadOnlyList<NavigationGroupViewModel> Groups,
     IReadOnlyList<NavigationItemViewModel> Items,
     string ActiveKey,

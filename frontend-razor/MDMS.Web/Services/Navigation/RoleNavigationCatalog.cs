@@ -1,4 +1,5 @@
 using MDMS.Web.Services.ApiClient;
+using MDMS.Web.Services.Auth;
 using MDMS.Web.ViewModels;
 
 namespace MDMS.Web.Services.Navigation;
@@ -9,10 +10,10 @@ public static class RoleNavigationCatalog
     [
         new("My account",
         [
-            new("dashboard", "Dashboard", "grid"),
-            new("bills", "Bills & Payments", "file"),
-            new("meter-data", "Meter Data", "gauge"),
-            new("alerts", "Alerts", "bell", "2"),
+            new("dashboard", "Dashboard", "grid", Controller: "EndUser", Action: "Dashboard"),
+            new("bills", "Bills & Payments", "file", Controller: "EndUser", Action: "Bills"),
+            new("meter-data", "Meter Data", "gauge", Controller: "EndUser", Action: "MeterData"),
+            new("alerts", "Alerts", "bell", "2", Controller: "EndUser", Action: "Alerts"),
         ]),
     ];
 
@@ -71,23 +72,36 @@ public static class RoleNavigationCatalog
     ];
 
     public static RoleNavigationViewModel? Create(
+        AuthUserApiResponse? identity,
+        string? activeKey = null)
+        => identity is null
+            ? null
+            : CreateCore(identity.UserId, identity.FullName, identity.Role, identity.ZoneId, identity.ZoneName, activeKey);
+
+    public static RoleNavigationViewModel? Create(
         UserApiResponse? identity,
         string? activeKey = null)
+        => identity is null
+            ? null
+            : CreateCore(identity.UserId, identity.FullName, identity.Role, identity.ZoneId, zoneName: null, activeKey);
+
+    private static RoleNavigationViewModel? CreateCore(
+        int userId,
+        string fullName,
+        string role,
+        int? zoneId,
+        string? zoneName,
+        string? activeKey)
     {
-        if (identity is null)
+        (string RoleLabel, string RoleSubtitle, IReadOnlyList<NavigationGroupViewModel> Groups, IReadOnlyList<NotificationItemViewModel> Notifications) roleData = role switch
         {
-            return null;
-        }
-
-        (string RoleLabel, string RoleSubtitle, IReadOnlyList<NavigationGroupViewModel> Groups, IReadOnlyList<NotificationItemViewModel> Notifications) roleData = identity.Role switch
-        {
-            "Consumer" => ("End-user", "Customer Portal", EndUserGroups, EndUserNotifications),
-            "ZoneAdmin" => ("Zone Admin", "Zone Administration", ZoneAdminGroups, ZoneAdminNotifications),
-            "EnterpriseAdmin" => ("Enterprise", "Enterprise Administration", EnterpriseGroups, EnterpriseNotifications),
-            _ => (identity.Role, identity.Role, Array.Empty<NavigationGroupViewModel>(), Array.Empty<NotificationItemViewModel>()),
+            MdmsRoles.Consumer => ("End-user", "Customer Portal", EndUserGroups, EndUserNotifications),
+            MdmsRoles.ZoneAdmin => ("Zone Admin", "Zone Administration", ZoneAdminGroups, ZoneAdminNotifications),
+            MdmsRoles.EnterpriseAdmin => ("Enterprise", "Enterprise Administration", EnterpriseGroups, EnterpriseNotifications),
+            _ => (role, role, Array.Empty<NavigationGroupViewModel>(), Array.Empty<NotificationItemViewModel>()),
         };
-        var items = roleData.Groups.SelectMany(group => group.Items).ToArray();
 
+        var items = roleData.Groups.SelectMany(group => group.Items).ToArray();
         if (items.Length == 0)
         {
             return null;
@@ -98,12 +112,13 @@ public static class RoleNavigationCatalog
             : items[0].Key;
 
         return new RoleNavigationViewModel(
-            identity.UserId,
-            identity.FullName,
-            identity.Role,
+            userId,
+            fullName,
+            role,
             roleData.RoleLabel,
             roleData.RoleSubtitle,
-            identity.ZoneId,
+            zoneId,
+            zoneName,
             roleData.Groups,
             items,
             selectedKey,

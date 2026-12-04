@@ -125,7 +125,7 @@ A dependency means the named task must deliver the relevant contract or working 
 **Acceptance:** Shared client and session are usable by feature owners; auth contract and usage examples published; no demo fallback in final runtime.
 
 
-### M06 | Razor authentication and shared API foundation
+### M06 | Razor authentication and shared API foundation *(Implemented — G2 Razor ready)*
 
 **Blocked by:** M03 contract; final acceptance M04; view markup from S01 only for final UI check.
 

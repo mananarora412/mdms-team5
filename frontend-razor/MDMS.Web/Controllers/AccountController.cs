@@ -1,51 +1,86 @@
 using MDMS.Web.Services.ApiClient;
+using MDMS.Web.Services.Auth;
 using MDMS.Web.ViewModels;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.Web.Controllers;
 
-public sealed class AccountController(IMdmsApiClient apiClient) : Controller
+[AllowAnonymous]
+public sealed class AccountController(
+    IAuthApiClient authApiClient,
+    ICurrentUserAccessor currentUserAccessor) : Controller
 {
     [HttpGet("/login")]
-    public async Task<IActionResult> Login(CancellationToken cancellationToken)
+    public IActionResult Login(string? returnUrl = null)
     {
-        var model = new LoginViewModel
+        if (currentUserAccessor.IsAuthenticated)
         {
-            RoleLinks = await BuildRoleLinksAsync(cancellationToken),
-        };
-        return View(model);
+            return RedirectAfterSignIn(currentUserAccessor.Role, returnUrl);
+        }
+
+        return View(new LoginViewModel
+        {
+            ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null,
+        });
     }
 
     [HttpPost("/login")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(LoginViewModel model, CancellationToken cancellationToken)
+    public async Task<IActionResult> Login(
+        LoginViewModel model,
+        CancellationToken cancellationToken = default)
     {
+        model.Email = model.Email?.Trim() ?? string.Empty;
+
         if (!ModelState.IsValid)
         {
             model.Password = string.Empty;
-            model.RoleLinks = await BuildRoleLinksAsync(cancellationToken);
             return View(model);
         }
 
-        // Phase 1 UI prototype: validation only, no real authentication or session.
-        // Redirect to the default End-user role preview when a seeded consumer exists.
-        var usersResult = await apiClient.GetUsersAsync(cancellationToken);
-        var defaultConsumer = (usersResult.Value ?? [])
-            .Where(user => string.Equals(user.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(user => string.Equals(user.Status, "Active", StringComparison.OrdinalIgnoreCase))
-            .ThenBy(user => user.UserId)
-            .FirstOrDefault();
+        var result = await authApiClient.LoginAsync(
+            new LoginApiRequest(model.Email, model.Password),
+            cancellationToken);
 
-        if (defaultConsumer is not null)
+        if (!result.IsSuccess || result.Value is null)
         {
-            return RedirectToAction("RolePreview", "Home", new
-            {
-                userId = defaultConsumer.UserId,
-                page = "dashboard",
-            });
+            ApplyApiErrorsToModelState(result);
+            model.Password = string.Empty;
+            return View(model);
         }
 
-        return RedirectToAction("Index", "Home");
+        var loginResponse = result.Value;
+        var user = loginResponse.User;
+
+        if (!string.Equals(user.Status, "Active", StringComparison.OrdinalIgnoreCase) ||
+            !MdmsRoles.IsValid(user.Role))
+        {
+            ModelState.AddModelError(string.Empty, "Your account is not eligible to sign in. Contact your administrator.");
+            model.Password = string.Empty;
+            return View(model);
+        }
+
+        var principal = MdmsAuthTicketHelper.BuildPrincipal(user);
+        var properties = MdmsAuthTicketHelper.BuildProperties(loginResponse, model.RememberMe);
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            properties);
+
+        return RedirectAfterSignIn(user.Role, model.ReturnUrl);
+    }
+
+    [HttpPost("/logout")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken = default)
+    {
+        await authApiClient.LogoutAsync(cancellationToken);
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return RedirectToAction(nameof(Login));
     }
 
     [HttpGet("/forgot-password")]
@@ -64,7 +99,7 @@ public sealed class AccountController(IMdmsApiClient apiClient) : Controller
             return View(model);
         }
 
-        // Phase 1 UI prototype: no email is sent; route to informational preview.
+        // Actual password reset email dispatch is deferred to M08.
         TempData["ResetEmail"] = model.Email;
         return RedirectToAction(nameof(CheckEmail));
     }
@@ -80,7 +115,7 @@ public sealed class AccountController(IMdmsApiClient apiClient) : Controller
     public IActionResult ResetPassword(string? token)
         => View(new ResetPasswordViewModel
         {
-            Token = string.IsNullOrWhiteSpace(token) ? "sample-token" : token,
+            Token = string.IsNullOrWhiteSpace(token) ? string.Empty : token,
         });
 
     [HttpPost("/reset-password/{token?}")]
@@ -94,38 +129,58 @@ public sealed class AccountController(IMdmsApiClient apiClient) : Controller
             return View(model);
         }
 
-        // Phase 1 UI prototype: validation only; no token verification or password persistence.
-        return RedirectToAction(nameof(PasswordUpdated));
+        // Actual token verification and password persistence depend on M08.
+        ModelState.AddModelError(
+            string.Empty,
+            "Password reset completion is not enabled yet. Contact your administrator if you need immediate access.");
+        model.NewPassword = string.Empty;
+        model.ConfirmPassword = string.Empty;
+        return View(model);
     }
 
     [HttpGet("/password-updated")]
     public IActionResult PasswordUpdated()
         => View();
 
-    private async Task<IReadOnlyList<LoginRoleLinkViewModel>> BuildRoleLinksAsync(
-        CancellationToken cancellationToken)
+    private void ApplyApiErrorsToModelState<T>(ApiReadResult<T> result)
     {
-        var usersResult = await apiClient.GetUsersAsync(cancellationToken);
-        var users = usersResult.Value ?? [];
-
-        string ResolveRoleUrl(string role)
+        if (result.ValidationErrors is { Count: > 0 })
         {
-            var match = users
-                .Where(user => string.Equals(user.Role, role, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(user => string.Equals(user.Status, "Active", StringComparison.OrdinalIgnoreCase))
-                .ThenBy(user => user.UserId)
-                .FirstOrDefault();
+            foreach (var (field, messages) in result.ValidationErrors)
+            {
+                var targetKey = field.Equals(nameof(LoginViewModel.Email), StringComparison.OrdinalIgnoreCase)
+                    ? nameof(LoginViewModel.Email)
+                    : field.Equals(nameof(LoginViewModel.Password), StringComparison.OrdinalIgnoreCase)
+                        ? nameof(LoginViewModel.Password)
+                        : string.Empty;
 
-            return match is not null
-                ? Url.Action("RolePreview", "Home", new { userId = match.UserId, page = "dashboard" }) ?? "/Home/Index"
-                : Url.Action("Index", "Home") ?? "/Home/Index";
+                foreach (var message in messages)
+                {
+                    ModelState.AddModelError(targetKey, message);
+                }
+            }
+
+            return;
         }
 
-        return
-        [
-            new("End-user", "Bills & usage", "user", ResolveRoleUrl("Consumer")),
-            new("Zone Admin", "Zone & meters", "map-pin", ResolveRoleUrl("ZoneAdmin")),
-            new("Enterprise", "All zones", "building", ResolveRoleUrl("EnterpriseAdmin")),
-        ];
+        ModelState.AddModelError(
+            string.Empty,
+            result.ErrorMessage ?? "Sign in failed. Please check your credentials and try again.");
+    }
+
+    private IActionResult RedirectAfterSignIn(string? role, string? returnUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+        {
+            return LocalRedirect(returnUrl);
+        }
+
+        return role switch
+        {
+            MdmsRoles.EnterpriseAdmin => RedirectToAction("Dashboard", "Enterprise"),
+            MdmsRoles.ZoneAdmin => RedirectToAction("Dashboard", "Zone"),
+            MdmsRoles.Consumer => RedirectToAction("Dashboard", "EndUser"),
+            _ => RedirectToAction(nameof(Login)),
+        };
     }
 }

@@ -1,12 +1,17 @@
 using System.Globalization;
 using MDMS.Web.Services.ApiClient;
+using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
 using MDMS.Web.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.Web.Controllers;
 
-public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
+[Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
+public sealed class ProfileController(
+    IMdmsApiClient apiClient,
+    ICurrentUserAccessor currentUserAccessor) : Controller
 {
     private static readonly CultureInfo IndianCulture = CultureInfo.GetCultureInfo("en-IN");
     private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
@@ -14,23 +19,18 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
     [HttpGet("/profile")]
     [HttpGet("/Profile/Index")]
     public async Task<IActionResult> Index(
-        int? userId,
         string? tab = null,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Profile & Settings";
         var activeTab = NormalizeTab(tab);
 
-        if (userId is null or <= 0)
+        if (currentUserAccessor.UserId is not int userId)
         {
-            return View(new SharedProfileViewModel
-            {
-                ActiveTab = activeTab,
-                ErrorMessage = "Select a demo identity first to preview its shared profile.",
-            });
+            return Challenge();
         }
 
-        var (identity, prefsResult, loadError) = await LoadIdentityAndPreferencesAsync(userId.Value, cancellationToken);
+        var (identity, prefsResult, loadError) = await LoadIdentityAndPreferencesAsync(userId, cancellationToken);
         if (identity is null)
         {
             return View(new SharedProfileViewModel
@@ -55,19 +55,14 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
     [HttpPost("/profile/validate-profile")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ValidateProfile(
-        int userId,
         [Bind(Prefix = "ProfileForm")] ProfileDetailsFormModel profileForm,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Profile & Settings";
 
-        if (userId <= 0)
+        if (currentUserAccessor.UserId is not int userId)
         {
-            return View("Index", new SharedProfileViewModel
-            {
-                ActiveTab = "profile",
-                ErrorMessage = "Select a demo identity first to preview its shared profile.",
-            });
+            return Challenge();
         }
 
         profileForm.FullName = profileForm.FullName?.Trim() ?? string.Empty;
@@ -102,19 +97,14 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
     [HttpPost("/profile/validate-security")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ValidateSecurity(
-        int userId,
         [Bind(Prefix = "SecurityForm")] ProfileSecurityFormModel securityForm,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Profile & Settings";
 
-        if (userId <= 0)
+        if (currentUserAccessor.UserId is not int userId)
         {
-            return View("Index", new SharedProfileViewModel
-            {
-                ActiveTab = "security",
-                ErrorMessage = "Select a demo identity first to preview its shared profile.",
-            });
+            return Challenge();
         }
 
         var isValid = ModelState.IsValid;
@@ -143,19 +133,14 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
     [HttpPost("/profile/validate-notifications")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ValidateNotifications(
-        int userId,
         [Bind(Prefix = "NotificationsForm")] ProfileNotificationsFormModel notificationsForm,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Profile & Settings";
 
-        if (userId <= 0)
+        if (currentUserAccessor.UserId is not int userId)
         {
-            return View("Index", new SharedProfileViewModel
-            {
-                ActiveTab = "notifications",
-                ErrorMessage = "Select a demo identity first to preview its shared profile.",
-            });
+            return Challenge();
         }
 
         var (identity, prefsResult, loadError) = await LoadIdentityAndPreferencesAsync(userId, cancellationToken);
@@ -206,28 +191,33 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
         ProfileNotificationsFormModel? notificationsForm = null,
         string? validationSuccessMessage = null)
     {
-        var navigation = RoleNavigationCatalog.Create(identity, "profile");
-        ViewData["DemoUserId"] = identity.UserId;
+        var authUser = currentUserAccessor.GetCurrentUser();
+        var navigation = RoleNavigationCatalog.Create(authUser, "profile")
+            ?? RoleNavigationCatalog.Create(identity, "profile");
         ViewData["RoleNavigation"] = navigation;
 
         var (roleDescription, idLabel) = identity.Role switch
         {
-            "Consumer" => ("These details are linked to your customer account.", "Customer ID"),
-            "ZoneAdmin" => ("These details are linked to your zone administrator account.", "Admin ID"),
-            "EnterpriseAdmin" => ("These details are linked to your enterprise administrator account.", "Enterprise ID"),
+            MdmsRoles.Consumer => ("These details are linked to your customer account.", "Customer ID"),
+            MdmsRoles.ZoneAdmin => ("These details are linked to your zone administrator account.", "Admin ID"),
+            MdmsRoles.EnterpriseAdmin => ("These details are linked to your enterprise administrator account.", "Enterprise ID"),
             _ => ("These details are linked to your MDMS account.", "Account ID"),
         };
 
-        var backUrl = string.Equals(identity.Role, "Consumer", StringComparison.OrdinalIgnoreCase)
-            ? Url.Action("Dashboard", "EndUser", new { userId = identity.UserId }) ?? $"/user/dashboard?userId={identity.UserId}"
-            : Url.Action("RolePreview", "Home", new { userId = identity.UserId, page = "dashboard" }) ?? "/";
+        var backUrl = identity.Role switch
+        {
+            MdmsRoles.EnterpriseAdmin => Url.Action("Dashboard", "Enterprise") ?? "/Enterprise/Dashboard",
+            MdmsRoles.ZoneAdmin => Url.Action("Dashboard", "Zone") ?? "/Zone/Dashboard",
+            MdmsRoles.Consumer => Url.Action("Dashboard", "EndUser") ?? "/user/dashboard",
+            _ => "/",
+        };
 
         var tabs = new TabsViewModel(
             "Profile settings sections",
             [
-                new("profile", "Profile", BuildProfileUrl(identity.UserId, "profile"), activeTab == "profile"),
-                new("security", "Security", BuildProfileUrl(identity.UserId, "security"), activeTab == "security"),
-                new("notifications", "Notifications", BuildProfileUrl(identity.UserId, "notifications"), activeTab == "notifications"),
+                new("profile", "Profile", BuildProfileUrl("profile"), activeTab == "profile"),
+                new("security", "Security", BuildProfileUrl("security"), activeTab == "security"),
+                new("notifications", "Notifications", BuildProfileUrl("notifications"), activeTab == "notifications"),
             ]);
 
         var header = new PageHeaderViewModel(
@@ -258,7 +248,9 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
             ActiveTab = activeTab,
             RoleAccountDescription = roleDescription,
             RoleIdLabel = idLabel,
-            ZoneDisplay = identity.ZoneId is int zoneId ? $"Zone {zoneId}" : "All zones",
+            ZoneDisplay = !string.IsNullOrWhiteSpace(authUser?.ZoneName)
+                ? authUser.ZoneName
+                : identity.ZoneId is int zoneId ? $"Zone {zoneId}" : "All zones",
             BackToRoleUrl = backUrl,
             Header = header,
             Tabs = tabs,
@@ -269,8 +261,8 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
         };
     }
 
-    private string BuildProfileUrl(int userId, string tab)
-        => Url.Action("Index", "Profile", new { userId, tab }) ?? $"/profile?userId={userId}&tab={tab}";
+    private string BuildProfileUrl(string tab)
+        => Url.Action("Index", "Profile", new { tab }) ?? $"/profile?tab={tab}";
 
     private static string NormalizeTab(string? tab) =>
         tab?.Trim().ToLowerInvariant() switch

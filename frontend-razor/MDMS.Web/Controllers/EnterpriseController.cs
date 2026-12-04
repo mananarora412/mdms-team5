@@ -1,12 +1,17 @@
 using System.Globalization;
 using MDMS.Web.Services.ApiClient;
+using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
 using MDMS.Web.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.Web.Controllers;
 
-public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
+[Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
+public sealed class EnterpriseController(
+    IMdmsApiClient apiClient,
+    ICurrentUserAccessor currentUserAccessor) : Controller
 {
     private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
     private const string AsyncTablePartialHeader = "X-MDMS-Table-Partial";
@@ -23,13 +28,13 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
     }
 
     [HttpGet]
-    public IActionResult Index(int userId)
-        => RedirectToAction(nameof(Dashboard), new { userId });
+    public IActionResult Index()
+        => RedirectToAction(nameof(Dashboard));
 
     [HttpGet]
-    public async Task<IActionResult> Dashboard(int userId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Dashboard(CancellationToken cancellationToken)
     {
-        var identityResult = await LoadIdentityAsync(userId, "dashboard", cancellationToken);
+        var identityResult = await LoadIdentityAsync(userId: null, "dashboard", cancellationToken);
         var header = new PageHeaderViewModel(
             "Enterprise Dashboard",
             "Monitor distribution zones, smart meters, average consumption, and critical alerts.",
@@ -2970,20 +2975,24 @@ public sealed class EnterpriseController(IMdmsApiClient apiClient) : Controller
                 zoneId));
     }
 
-    private async Task<ApiReadResult<UserApiResponse>> LoadIdentityAsync(
-        int userId,
+    private Task<ApiReadResult<UserApiResponse>> LoadIdentityAsync(
+        int? userId,
         string activeKey,
         CancellationToken cancellationToken)
     {
-        var identityResult = userId > 0
-            ? await apiClient.GetUserAsync(userId, cancellationToken)
-            : ApiReadResult<UserApiResponse>.Failure("Choose a valid demo identity.");
+        _ = userId;
+        _ = cancellationToken;
 
-        var navigation = RoleNavigationCatalog.Create(identityResult.Value, activeKey);
-        ViewData["DemoUserId"] = identityResult.Value?.UserId;
+        var authUser = currentUserAccessor.GetCurrentUser();
+        var user = currentUserAccessor.ToUserApiResponse();
+        var identityResult = user is not null
+            ? ApiReadResult<UserApiResponse>.Success(user)
+            : ApiReadResult<UserApiResponse>.Failure("Authenticated user session is unavailable.", StatusCodes.Status401Unauthorized);
+
+        var navigation = RoleNavigationCatalog.Create(authUser, activeKey);
         ViewData["RoleNavigation"] = navigation;
 
-        return identityResult;
+        return Task.FromResult(identityResult);
     }
 
     private static string FormatIstTimestamp(DateTime? utcTimestamp)

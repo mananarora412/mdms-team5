@@ -130,7 +130,11 @@ dotnet run --launch-profile http
 
 The backend API base URL is configured in `frontend-razor/MDMS.Web/appsettings.json` under `ApiSettings:BaseUrl` (default: `http://localhost:5175`).
 
-The MVC frontend (`frontend-razor/MDMS.Web/`) has no direct database connection and communicates with PostgreSQL exclusively through the shared Backend API (`IMdmsApiClient`). In the current `main` baseline, Enterprise, Zone, End-user, shared Profile, and account/utility views are implemented using development-only identity selection (`?userId=...`); Phase 1 verification results are recorded in [docs/PHASE_1_VERIFICATION.md](docs/PHASE_1_VERIFICATION.md), and Phase 2 Identity/JWT authentication is tracked in [docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md](docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md).
+The MVC frontend (`frontend-razor/MDMS.Web/`) has no direct database connection and communicates with PostgreSQL exclusively through the shared Backend API (`IMdmsApiClient` with `MdmsBearerTokenHandler`, and `IAuthApiClient` for `/api/auth/*`).
+
+- **Cookie authentication & session behavior (M06+):** Signing in at `/login` (`AccountController`) posts credentials to `POST /api/auth/login` and stores the returned JWT (`access_token`, `expires_at`) inside the encrypted `HttpOnly` `MDMS.Auth` cookie (`SameSite=Lax`, `SecurePolicy=Always` outside Development, `SlidingExpiration=false`, `ExpiresUtc` pinned to backend `ExpiresAtUtc`). `OnValidatePrincipal` verifies session status via `GET /api/auth/me`, and `POST /logout` (antiforgery-protected) calls `POST /api/auth/logout` best-effort and clears the local cookie.
+- **Auth testing:** Start `MDMS.API` (`http://localhost:5175`) with `Jwt:SigningKey` configured, then start `MDMS.Web` (`http://localhost:5180`). Visit `/login`, sign in with any seeded account above, verify role dashboard redirect (`/Enterprise/Dashboard`, `/Zone/Dashboard`, `/user/dashboard`), verify `/Enterprise/Dashboard` rejects `Consumer`/`ZoneAdmin` with `/access-denied`, and verify unauthenticated requests redirect to `/login`.
+- **Remaining Phase 1 / M08 dependencies:** Forgot-password, reset-password, and account-setup completion await backend **M08** endpoints; full feature CRUD/table migration continues under `A01`–`A07` and `S04`–`S08`. See [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) and [docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md](docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md).
 
 ### 3. React Frontend & JSON Server (`frontend-react/`)
 

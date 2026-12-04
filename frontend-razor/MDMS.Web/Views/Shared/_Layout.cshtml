@@ -1,18 +1,26 @@
 <!DOCTYPE html>
+@using MDMS.Web.Services.Auth
+@using MDMS.Web.Services.Navigation
 @using MDMS.Web.ViewModels
+@inject ICurrentUserAccessor CurrentUserAccessor
 @{
-    var demoUserId = ViewData["DemoUserId"];
-    var roleNavigation = ViewData["RoleNavigation"] as RoleNavigationViewModel;
+    var roleNavigation = ViewData["RoleNavigation"] as RoleNavigationViewModel
+        ?? RoleNavigationCatalog.Create(CurrentUserAccessor.GetCurrentUser());
     var homeItem = roleNavigation?.Items.FirstOrDefault();
     var homeController = homeItem?.Controller ?? "Home";
-    var homeAction = homeItem?.Action ?? "RolePreview";
+    var homeAction = homeItem?.Action ?? "Index";
     var alertsItem = roleNavigation?.Items.FirstOrDefault(item => item.Key == "alerts");
-    var alertsController = alertsItem?.Controller ?? "Home";
-    var alertsAction = alertsItem?.Action ?? "RolePreview";
+    var alertsController = alertsItem?.Controller ?? homeController;
+    var alertsAction = alertsItem?.Action ?? homeAction;
     var initials = roleNavigation is null
         ? "M"
-        : string.Concat(roleNavigation.DemoUserName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0].ToString().ToUpperInvariant()));
+        : string.Concat(roleNavigation.UserName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0].ToString().ToUpperInvariant()));
     if (string.IsNullOrWhiteSpace(initials)) { initials = "M"; }
+    var zoneSubtitle = !string.IsNullOrWhiteSpace(roleNavigation?.ZoneName)
+        ? $" · {roleNavigation.ZoneName}"
+        : roleNavigation?.ZoneId is int zoneId
+            ? $" · Zone {zoneId}"
+            : "";
 }
 <html lang="en" data-mdms-theme="light">
 <head>
@@ -60,7 +68,7 @@
     {
         <div class="app-frame">
             <aside class="role-sidebar" id="role-sidebar" aria-label="@roleNavigation.RoleLabel navigation">
-                <a class="sidebar-brand" asp-controller="@homeController" asp-action="@homeAction" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@(homeItem?.Controller is null ? "dashboard" : null)" aria-label="MDMS home">
+                <a class="sidebar-brand" asp-controller="@homeController" asp-action="@homeAction" aria-label="MDMS home">
                     <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92"/><rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg>
                     <span class="sidebar-brand-copy"><strong>MDMS</strong><small>@roleNavigation.RoleSubtitle</small></span>
                 </a>
@@ -73,11 +81,11 @@
                                 @foreach (var item in group.Items)
                                 {
                                     var active = item.Key == roleNavigation.ActiveKey;
-                                    var itemController = item.Controller ?? "Home";
-                                    var itemAction = item.Action ?? "RolePreview";
+                                    var itemController = item.Controller ?? homeController;
+                                    var itemAction = item.Action ?? homeAction;
                                     <li>
                                         <a class="sidebar-link @(active ? "is-active" : "")" aria-current="@(active ? "page" : null)"
-                                           asp-controller="@itemController" asp-action="@itemAction" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@(item.Controller is null ? item.Key : null)">
+                                           asp-controller="@itemController" asp-action="@itemAction">
                                             <svg class="sidebar-icon" aria-hidden="true"><use href="#icon-@item.Icon"></use></svg>
                                             <span class="sidebar-link-label">@item.Label</span>
                                             @if (item.Badge is not null) { <span class="sidebar-badge">@item.Badge</span> }
@@ -94,7 +102,7 @@
                 <header class="site-header">
                     <div class="site-header-inner">
                         <button class="sidebar-toggle" type="button" aria-label="Open navigation" aria-controls="role-sidebar" aria-expanded="false" data-sidebar-toggle><svg class="header-icon"><use href="#icon-menu"></use></svg></button>
-                        <a class="mobile-brand" asp-controller="@homeController" asp-action="@homeAction" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@(homeItem?.Controller is null ? "dashboard" : null)" aria-label="MDMS home">
+                        <a class="mobile-brand" asp-controller="@homeController" asp-action="@homeAction" aria-label="MDMS home">
                             <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92"/><rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg><span>MDMS</span>
                         </a>
                         <nav class="header-actions" aria-label="Application controls">
@@ -116,7 +124,7 @@
                                     <div class="notification-heading"><strong>Notifications</strong><span>@roleNavigation.UnreadCount unread</span></div>
                                     @foreach (var notification in roleNavigation.Notifications)
                                     {
-                                        <a class="notification-item" asp-controller="@alertsController" asp-action="@alertsAction" asp-route-userId="@roleNavigation.DemoUserId" asp-route-page="@(alertsItem?.Controller is null ? "alerts" : null)">
+                                        <a class="notification-item" asp-controller="@alertsController" asp-action="@alertsAction">
                                             <span class="notification-dot tone-@notification.Tone"></span><span><strong>@notification.Title</strong><small>@notification.Meta</small></span>
                                         </a>
                                     }
@@ -124,12 +132,15 @@
                             </details>
                             <details class="header-menu user-menu">
                                 <summary class="user-menu-trigger" aria-label="User menu">
-                                    <span class="user-avatar">@initials</span><span class="user-copy"><strong>@roleNavigation.DemoUserName</strong><small>@roleNavigation.RoleLabel@(roleNavigation.ZoneId is int zoneId ? $" · Zone {zoneId}" : "")</small></span>
+                                    <span class="user-avatar">@initials</span><span class="user-copy"><strong>@roleNavigation.UserName</strong><small>@roleNavigation.RoleLabel@zoneSubtitle</small></span>
                                 </summary>
                                 <div class="header-popover user-popover">
-                                    <span class="popover-label">Previewing as @roleNavigation.DemoUserName</span>
-                                    <a asp-controller="Profile" asp-action="Index" asp-route-userId="@demoUserId"><svg class="menu-item-icon"><use href="#icon-user"></use></svg>Profile and Settings</a>
-                                    <a asp-controller="Account" asp-action="Login"><svg class="menu-item-icon"><use href="#icon-logout"></use></svg>Logout</a>
+                                    <span class="popover-label">Signed in as @roleNavigation.UserName</span>
+                                    <a asp-controller="Profile" asp-action="Index"><svg class="menu-item-icon"><use href="#icon-user"></use></svg>Profile and Settings</a>
+                                    <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="user-popover-action"><svg class="menu-item-icon"><use href="#icon-logout"></use></svg>Logout</button>
+                                    </form>
                                 </div>
                             </details>
                         </nav>

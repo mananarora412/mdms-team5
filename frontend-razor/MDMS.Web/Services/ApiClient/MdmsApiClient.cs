@@ -356,7 +356,11 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         var result = await GetAsync<List<T>>(relativeUri, cancellationToken);
         return result.IsSuccess && result.Value is not null
             ? ApiReadResult<IReadOnlyList<T>>.Success(result.Value)
-            : ApiReadResult<IReadOnlyList<T>>.Failure(result.ErrorMessage ?? emptyErrorMessage);
+            : ApiReadResult<IReadOnlyList<T>>.Failure(
+                result.ErrorMessage ?? emptyErrorMessage,
+                result.StatusCode,
+                result.ErrorCode,
+                result.ValidationErrors);
     }
 
     private async Task<ApiReadResult<T>> GetAsync<T>(
@@ -368,8 +372,7 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             using var response = await httpClient.GetAsync(relativeUri, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                var errorMessage = await TryExtractErrorMessageAsync(response, cancellationToken);
-                return ApiReadResult<T>.Failure(errorMessage);
+                return await ApiErrorParser.ParseErrorAsync<T>(response, cancellationToken);
             }
 
             var value = await response.Content.ReadFromJsonAsync<T>(
@@ -395,78 +398,5 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             return ApiReadResult<T>.Failure(
                 "The backend request timed out. Try again in a moment.");
         }
-    }
-
-    private static async Task<string> TryExtractErrorMessageAsync(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken)
-    {
-        var statusCode = (int)response.StatusCode;
-        var fallback = statusCode switch
-        {
-            400 => "The backend rejected the request parameters (HTTP 400).",
-            404 => "The requested demo record was not found.",
-            _ => $"The backend request failed with HTTP {statusCode}."
-        };
-
-        try
-        {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            if (string.IsNullOrWhiteSpace(body))
-            {
-                return fallback;
-            }
-
-            using var document = JsonDocument.Parse(body);
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return fallback;
-            }
-
-            if (root.TryGetProperty("errors", out var errorsElement) &&
-                errorsElement.ValueKind == JsonValueKind.Object)
-            {
-                var messages = new List<string>();
-                foreach (var property in errorsElement.EnumerateObject())
-                {
-                    if (property.Value.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var item in property.Value.EnumerateArray())
-                        {
-                            var text = item.GetString();
-                            if (!string.IsNullOrWhiteSpace(text) && !messages.Contains(text))
-                            {
-                                messages.Add(text);
-                            }
-                        }
-                    }
-                }
-
-                if (messages.Count > 0)
-                {
-                    return string.Join(" ", messages);
-                }
-            }
-
-            foreach (var propertyName in new[] { "message", "detail", "title" })
-            {
-                if (root.TryGetProperty(propertyName, out var prop) &&
-                    prop.ValueKind == JsonValueKind.String)
-                {
-                    var text = prop.GetString();
-                    if (!string.IsNullOrWhiteSpace(text))
-                    {
-                        return text;
-                    }
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            return fallback;
-        }
-
-        return fallback;
     }
 }
