@@ -1,9 +1,11 @@
 using MDMS.Domain.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace MDMS.Infrastructure.Persistence;
 
-public partial class MdmsDbContext : DbContext
+public partial class MdmsDbContext : IdentityDbContext<User, IdentityRole<int>, int>
 {
     public MdmsDbContext(DbContextOptions<MdmsDbContext> options)
         : base(options)
@@ -26,8 +28,6 @@ public partial class MdmsDbContext : DbContext
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
-    public virtual DbSet<User> Users { get; set; }
-
     public virtual DbSet<UserNotificationPreference> UserNotificationPreferences { get; set; }
 
     public virtual DbSet<UserStatusHistory> UserStatusHistories { get; set; }
@@ -38,6 +38,15 @@ public partial class MdmsDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<IdentityUserRole<int>>(entity =>
+        {
+            entity.HasIndex(ur => ur.UserId)
+                .IsUnique()
+                .HasDatabaseName("UQ_AspNetUserRoles_UserId");
+        });
+
         modelBuilder.Entity<Alert>(entity =>
         {
             entity.ToTable("Alerts", t =>
@@ -74,6 +83,7 @@ public partial class MdmsDbContext : DbContext
             entity.HasKey(e => e.LogId).HasName("PK__AuditLog__5E54864883500933");
 
             entity.Property(e => e.Action).HasMaxLength(150);
+            entity.Property(e => e.Details).HasMaxLength(500);
             entity.Property(e => e.Resource).HasMaxLength(150);
             entity.Property(e => e.Status)
                 .HasMaxLength(30)
@@ -213,33 +223,43 @@ public partial class MdmsDbContext : DbContext
         {
             entity.ToTable("Users", t =>
             {
-                t.HasCheckConstraint("CK_Users_Role", "\"Role\" IN ('EnterpriseAdmin', 'ZoneAdmin', 'Consumer')");
                 t.HasCheckConstraint("CK_Users_Status", "\"Status\" IN ('Active', 'Deactivated', 'Pending')");
             });
 
-            entity.HasKey(e => e.UserId).HasName("PK__Users__1788CC4CE10D61B5");
+            entity.HasKey(e => e.Id).HasName("PK__Users__1788CC4CE10D61B5");
+            entity.Property(e => e.Id).HasColumnName("UserId");
 
-            entity.HasIndex(e => new { e.UserId, e.ZoneId }, "UQ_Users_UserId_ZoneId").IsUnique();
+            entity.HasIndex(e => new { e.Id, e.ZoneId }, "UQ_Users_UserId_ZoneId").IsUnique();
 
             entity.HasIndex(e => e.Email, "UQ__Users__A9D105342CEC4967").IsUnique();
 
+            entity.HasIndex(e => e.NormalizedEmail, "UQ_Users_NormalizedEmail").IsUnique();
+
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-            entity.Property(e => e.Email).HasMaxLength(150);
+            entity.Property(e => e.Email).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.NormalizedEmail).HasMaxLength(256);
+            entity.Property(e => e.UserName).HasMaxLength(150);
+            entity.Property(e => e.NormalizedUserName).HasMaxLength(256);
             entity.Property(e => e.FullName).HasMaxLength(150);
-            entity.Property(e => e.Phone)
+            entity.Property(e => e.PhoneNumber)
+                .HasColumnName("Phone")
                 .HasMaxLength(15)
-                .IsUnicode(false);
-            entity.Property(e => e.Role)
-                .HasMaxLength(30)
                 .IsUnicode(false);
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .IsUnicode(false)
                 .HasDefaultValue("Active");
+            entity.Property(e => e.DeactivationReason).HasMaxLength(300);
+
             entity.HasOne(d => d.Zone).WithMany(p => p.Users)
                 .HasForeignKey(d => d.ZoneId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Users_Zones");
+
+            entity.HasOne(d => d.DeactivatedByUser).WithMany()
+                .HasForeignKey(d => d.DeactivatedByUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Users_DeactivatedByUser");
         });
 
         modelBuilder.Entity<UserNotificationPreference>(entity =>
@@ -265,6 +285,7 @@ public partial class MdmsDbContext : DbContext
             entity.ToTable("UserStatusHistories", t =>
             {
                 t.HasCheckConstraint("CK_UserStatusHistories_Status", "\"Status\" IN ('Active', 'Deactivated', 'Pending')");
+                t.HasCheckConstraint("CK_UserStatusHistories_EffectiveRange", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" >= \"EffectiveFrom\"");
             });
 
             entity.HasKey(e => e.HistoryId).HasName("PK_UserStatusHistories");
@@ -281,6 +302,11 @@ public partial class MdmsDbContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_UserStatusHistories_Users");
+
+            entity.HasOne(d => d.ChangedByUser).WithMany()
+                .HasForeignKey(d => d.ChangedByUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_UserStatusHistories_ChangedByUser");
         });
 
         modelBuilder.Entity<Zone>(entity =>
@@ -288,12 +314,16 @@ public partial class MdmsDbContext : DbContext
             entity.ToTable("Zones", t =>
             {
                 t.HasCheckConstraint("CK_Zones_Status", "\"Status\" IN ('Active', 'Deactivated')");
+                t.HasCheckConstraint("CK_Zones_Latitude", "\"Latitude\" IS NULL OR (\"Latitude\" >= -90 AND \"Latitude\" <= 90)");
+                t.HasCheckConstraint("CK_Zones_Longitude", "\"Longitude\" IS NULL OR (\"Longitude\" >= -180 AND \"Longitude\" <= 180)");
             });
 
             entity.HasKey(e => e.ZoneId).HasName("PK__Zones__601667B50E9B1EC4");
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.Latitude).HasColumnType("decimal(9, 6)");
+            entity.Property(e => e.Longitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.Location).HasMaxLength(200);
             entity.Property(e => e.Pincode)
                 .HasMaxLength(10)

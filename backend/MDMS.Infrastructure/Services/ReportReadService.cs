@@ -1,5 +1,6 @@
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Domain.Constants;
 using MDMS.Infrastructure.Extensions;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -50,7 +51,11 @@ public sealed class ReportReadService(MdmsDbContext context) : IReportReadServic
         {
             var userValid = await context.Users
                 .AsNoTracking()
-                .AnyAsync(u => u.UserId == userId.Value && u.Role == "Consumer" && u.ZoneId == zoneId, cancellationToken);
+                .AnyAsync(u => u.Id == userId.Value && u.ZoneId == zoneId &&
+                    context.UserRoles.Any(ur =>
+                        ur.UserId == u.Id &&
+                        context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)),
+                    cancellationToken);
             if (!userValid)
             {
                 return null;

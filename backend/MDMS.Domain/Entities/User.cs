@@ -1,22 +1,26 @@
+using Microsoft.AspNetCore.Identity;
+
 namespace MDMS.Domain.Entities;
 
-public partial class User
+public partial class User : IdentityUser<int>
 {
-    public int UserId { get; set; }
-
     public int? ZoneId { get; set; }
 
     public string FullName { get; set; } = null!;
 
-    public string Email { get; set; } = null!;
-
-    public string? Phone { get; set; }
-
-    public string Role { get; set; } = null!;
-
     public string Status { get; set; } = null!;
 
     public DateTime? CreatedAt { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    public DateTime? DeactivatedAt { get; set; }
+
+    public int? DeactivatedByUserId { get; set; }
+
+    public string? DeactivationReason { get; set; }
+
+    public virtual User? DeactivatedByUser { get; set; }
 
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
 

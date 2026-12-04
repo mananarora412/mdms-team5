@@ -1,22 +1,26 @@
+using MDMS.Domain.Constants;
 using MDMS.Domain.Entities;
+using MDMS.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace MDMS.Infrastructure.Persistence;
 
 /// <summary>
-/// Provider-independent development database seeder reproducing and validating the MDMS Phase 1 dataset.
+/// Provider-independent development database seeder reproducing and validating the MDMS dataset with ASP.NET Core Identity.
 /// </summary>
 public static class MdmsDbSeeder
 {
     private static readonly DateOnly SeedReferenceDate = new(2026, 11, 28);
     private static readonly DateOnly ReadingStartDate = new(2025, 11, 1);
+    private static readonly DateOnly HourlyWindowStartDate = SeedReferenceDate.AddDays(-119); // 120 days (~4 months)
 
-    private static readonly (string Name, string Code, string Location, string Pincode, string Description)[] ZoneCatalog =
+    private static readonly (string Name, string Code, string Location, string Pincode, string Description, decimal Latitude, decimal Longitude)[] ZoneCatalog =
     [
-        ("Mangalore", "MNG", "Mangalore Central, Dakshina Kannada", "575001", "Primary urban distribution zone covering Hampankatta, Kadri, and Bejai feeders."),
-        ("Udupi", "UDP", "Udupi Town, Udupi District", "576101", "Regional distribution zone serving Manipal, Malpe, and Udupi municipal feeders."),
-        ("Surathkal", "SRK", "Surathkal, Dakshina Kannada", "575014", "Coastal industrial and residential zone covering NITK, Mukka, and Baikampady."),
-        ("Mulki", "MLK", "Mulki, Dakshina Kannada", "574154", "Semi-urban and agricultural feeder zone covering Mulki, Haleyangadi, and Kinnigoli.")
+        ("Mangalore", "MNG", "Mangalore Central, Dakshina Kannada", "575001", "Primary urban distribution zone covering Hampankatta, Kadri, and Bejai feeders.", 12.914100m, 74.856000m),
+        ("Udupi", "UDP", "Udupi Town, Udupi District", "576101", "Regional distribution zone serving Manipal, Malpe, and Udupi municipal feeders.", 13.340900m, 74.742100m),
+        ("Surathkal", "SRK", "Surathkal, Dakshina Kannada", "575014", "Coastal industrial and residential zone covering NITK, Mukka, and Baikampady.", 13.010800m, 74.794300m),
+        ("Mulki", "MLK", "Mulki, Dakshina Kannada", "574154", "Semi-urban and agricultural feeder zone covering Mulki, Haleyangadi, and Kinnigoli.", 13.091300m, 74.792400m)
     ];
 
     private static readonly (string Name, string Email, string Phone)[] ZoneAdminCatalog =
@@ -69,14 +73,27 @@ public static class MdmsDbSeeder
         "Sapphire Arcade", "Coastal Trade Centre", "Pragati Business Park", "Vijaya Plaza"
     ];
 
-    public static async Task<bool> SeedAsync(MdmsDbContext context, CancellationToken cancellationToken = default)
+    public static async Task<bool> SeedAsync(
+        MdmsDbContext context,
+        UserManager<User> userManager,
+        SingleRoleAssignmentService roleService,
+        string? developmentPassword,
+        CancellationToken cancellationToken = default)
     {
+        await roleService.EnsureRolesExistAsync(cancellationToken);
+
         var alreadySeeded = await context.Users
-            .AnyAsync(u => u.Email.EndsWith("@example.com"), cancellationToken);
+            .AnyAsync(u => u.Email != null && u.Email.EndsWith("@example.com"), cancellationToken);
 
         if (alreadySeeded)
         {
-            return await BackfillMissingDatasetsAsync(context, cancellationToken);
+            return await BackfillMissingDatasetsAsync(context, userManager, roleService, developmentPassword, cancellationToken);
+        }
+
+        if (string.IsNullOrWhiteSpace(developmentPassword))
+        {
+            throw new InvalidOperationException(
+                "Development seed password is not configured. Configure 'Seed:DefaultPassword' via .NET User Secrets or the Seed__DefaultPassword environment variable.");
         }
 
         var nowUtc = DateTime.UtcNow;
@@ -84,13 +101,15 @@ public static class MdmsDbSeeder
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-        // 1. Zones (4 minimum)
+        // 1. Zones (4 minimum) with coordinates
         var zones = ZoneCatalog.Select(z => new Zone
         {
             ZoneName = z.Name,
             Location = z.Location,
             Pincode = z.Pincode,
             Description = z.Description,
+            Latitude = z.Latitude,
+            Longitude = z.Longitude,
             Status = "Active",
             CreatedAt = nowUtc
         }).ToList();
@@ -101,6 +120,33 @@ public static class MdmsDbSeeder
         // 2. One ZoneAdmin and 12 Consumers per zone (48 consumers + 4 zone admins)
         var zoneAdmins = new Dictionary<int, User>();
         var consumers = new List<(User User, int CustomerNo, int ZoneIndex, string ZoneName)>();
+        var userRolesById = new Dictionary<int, string>();
+
+        static async Task CreateSeedUserAsync(
+            UserManager<User> userManager,
+            SingleRoleAssignmentService roleService,
+            User user,
+            string role,
+            string password,
+            Dictionary<int, string> roleMap,
+            CancellationToken ct)
+        {
+            var createResult = await userManager.CreateAsync(user, password);
+            if (!createResult.Succeeded)
+            {
+                var errors = string.Join("; ", createResult.Errors.Select(e => e.Description));
+                throw new InvalidOperationException($"Failed to create seeded user '{user.Email}': {errors}");
+            }
+
+            var roleResult = await roleService.SetSingleRoleAsync(user, role, ct);
+            if (!roleResult.Succeeded)
+            {
+                var errors = string.Join("; ", roleResult.Errors.Select(e => e.Description));
+                throw new InvalidOperationException($"Failed to assign role '{role}' to seeded user '{user.Email}': {errors}");
+            }
+
+            roleMap[user.Id] = role;
+        }
 
         for (var i = 0; i < zones.Count; i++)
         {
@@ -111,13 +157,14 @@ public static class MdmsDbSeeder
             {
                 ZoneId = zone.ZoneId,
                 FullName = adminInfo.Name,
+                UserName = adminInfo.Email,
                 Email = adminInfo.Email,
-                Phone = adminInfo.Phone,
-                Role = "ZoneAdmin",
+                EmailConfirmed = true,
+                PhoneNumber = adminInfo.Phone,
                 Status = "Active",
                 CreatedAt = nowUtc
             };
-            context.Users.Add(admin);
+            await CreateSeedUserAsync(userManager, roleService, admin, MdmsRoles.ZoneAdmin, developmentPassword, userRolesById, cancellationToken);
             zoneAdmins[zone.ZoneId] = admin;
 
             for (var c = 1; c <= 12; c++)
@@ -129,17 +176,21 @@ public static class MdmsDbSeeder
                         ? "Pending"
                         : "Active";
 
+                var consumerEmail = BuildSyntheticEmail(fullName);
                 var consumer = new User
                 {
                     ZoneId = zone.ZoneId,
                     FullName = fullName,
-                    Email = BuildSyntheticEmail(fullName),
-                    Phone = $"+91 9845{(i + 1) * 10000 + c * 17:D6}",
-                    Role = "Consumer",
+                    UserName = consumerEmail,
+                    Email = consumerEmail,
+                    EmailConfirmed = status != "Pending",
+                    PhoneNumber = $"+91 9845{(i + 1) * 10000 + c * 17:D6}",
                     Status = status,
-                    CreatedAt = nowUtc
+                    CreatedAt = nowUtc,
+                    DeactivatedAt = status == "Deactivated" ? new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc) : null,
+                    DeactivationReason = status == "Deactivated" ? "Account deactivated in 2026" : null
                 };
-                context.Users.Add(consumer);
+                await CreateSeedUserAsync(userManager, roleService, consumer, MdmsRoles.Consumer, developmentPassword, userRolesById, cancellationToken);
                 consumers.Add((consumer, c, i, zone.ZoneName));
             }
         }
@@ -149,26 +200,26 @@ public static class MdmsDbSeeder
         {
             ZoneId = null,
             FullName = "Vikramaditya Kulkarni",
+            UserName = "vikram.kulkarni@example.com",
             Email = "vikram.kulkarni@example.com",
-            Phone = "+91 9845001099",
-            Role = "EnterpriseAdmin",
+            EmailConfirmed = true,
+            PhoneNumber = "+91 9845001099",
             Status = "Active",
             CreatedAt = nowUtc
         };
-        context.Users.Add(enterpriseAdmin);
-        await context.SaveChangesAsync(cancellationToken);
+        await CreateSeedUserAsync(userManager, roleService, enterpriseAdmin, MdmsRoles.EnterpriseAdmin, developmentPassword, userRolesById, cancellationToken);
 
         // 4. Link each zone to its admin
         foreach (var zone in zones)
         {
-            zone.AdminUserId = zoneAdmins[zone.ZoneId].UserId;
+            zone.AdminUserId = zoneAdmins[zone.ZoneId].Id;
         }
         await context.SaveChangesAsync(cancellationToken);
 
         // 4b. UserNotificationPreferences & UserStatusHistories for all 53 users
-        var allUsers = await context.Users.OrderBy(u => u.UserId).ToListAsync(cancellationToken);
+        var allUsers = await context.Users.OrderBy(u => u.Id).ToListAsync(cancellationToken);
         context.UserNotificationPreferences.AddRange(BuildNotificationPreferences(allUsers, nowUtc));
-        context.UserStatusHistories.AddRange(BuildStatusHistories(allUsers));
+        context.UserStatusHistories.AddRange(BuildStatusHistories(allUsers, userRolesById));
         await context.SaveChangesAsync(cancellationToken);
 
         // 5. Meters: 1 per customer + extra meter for customer 1, 5, 9 (60 total)
@@ -190,14 +241,14 @@ public static class MdmsDbSeeder
 
                 meters.Add(new Meter
                 {
-                    OwnerUserId = user.UserId,
+                    OwnerUserId = user.Id,
                     ZoneId = zoneId,
-                    MeterNumber = $"KA-{zoneCode}-{user.UserId * 10 + suffix:D4}",
+                    MeterNumber = $"KA-{zoneCode}-{user.Id * 10 + suffix:D4}",
                     Address = address,
                     Status = (customerNo == 12 && suffix == 1) ? "Deactivated" : "Active",
-                    InstalledDate = today.AddDays(-((user.UserId * 3) % 900)),
+                    InstalledDate = today.AddDays(-((user.Id * 3) % 900)),
                     TariffCategory = isCommercial ? "Commercial" : "Domestic",
-                    LastReading = 1000m + (user.UserId * 37)
+                    LastReading = 1000m + (user.Id * 37)
                 });
             }
         }
@@ -213,12 +264,12 @@ public static class MdmsDbSeeder
         foreach (var (user, customerNo, _, _) in consumers)
         {
             var rate = (customerNo % 3 == 0) ? 8.50m : 6.50m;
-            var cumulativeReading = 1000.0m + (user.UserId * 25m);
+            var cumulativeReading = 1000.0m + (user.Id * 25m);
 
             for (var mo = 0; mo < 12; mo++)
             {
                 var billingMonth = baseMonth.AddMonths(mo);
-                var statusBucket = (user.UserId + mo) % 5;
+                var statusBucket = (user.Id + mo) % 5;
                 var status = statusBucket switch
                 {
                     0 or 1 or 2 => "Paid",
@@ -232,7 +283,7 @@ public static class MdmsDbSeeder
 
                 for (var day = 1; day <= daysInMonth; day++)
                 {
-                    var consumption = Math.Round(4.0m + ((user.UserId * 7 + billingMonth.Month * 3 + day) % 120) / 10.0m, 2);
+                    var consumption = Math.Round(4.0m + ((user.Id * 7 + billingMonth.Month * 3 + day) % 120) / 10.0m, 2);
                     cumulativeReading += consumption;
                     var cost = Math.Round(consumption * rate, 2);
                     monthCostTotal += cost;
@@ -248,7 +299,7 @@ public static class MdmsDbSeeder
 
                 var bill = new Bill
                 {
-                    UserId = user.UserId,
+                    UserId = user.Id,
                     BillingMonth = billingMonth,
                     TotalAmount = Math.Round(monthCostTotal, 2),
                     DueDate = billingMonth.AddMonths(1).AddDays(14),
@@ -349,7 +400,7 @@ public static class MdmsDbSeeder
         {
             new()
             {
-                UserId = defaultConsumer.UserId,
+                UserId = defaultConsumer.Id,
                 Title = "October 2026 electricity bill ready",
                 Message = "Your monthly bill for October 2026 has been generated. Review your daily usage breakdown under Bills & Payments.",
                 Type = "Billing",
@@ -358,7 +409,7 @@ public static class MdmsDbSeeder
             },
             new()
             {
-                UserId = defaultConsumer.UserId,
+                UserId = defaultConsumer.Id,
                 Title = "Upcoming payment due reminder",
                 Message = "Your pending electricity invoice is due on 15 Nov 2026. Pay before the due date to avoid late surcharge.",
                 Type = "Payment",
@@ -367,7 +418,7 @@ public static class MdmsDbSeeder
             },
             new()
             {
-                UserId = defaultConsumer.UserId,
+                UserId = defaultConsumer.Id,
                 Title = "Above-average daily consumption",
                 Message = "Your primary meter recorded 18% higher consumption yesterday compared to your 7-day rolling baseline.",
                 Type = "HighConsumption",
@@ -376,7 +427,7 @@ public static class MdmsDbSeeder
             },
             new()
             {
-                UserId = defaultConsumer.UserId,
+                UserId = defaultConsumer.Id,
                 Title = "Scheduled feeder maintenance",
                 Message = "Routine substation inspection is scheduled in Mangalore Central on Sunday between 06:00 and 08:00 IST.",
                 Type = "Maintenance",
@@ -386,7 +437,7 @@ public static class MdmsDbSeeder
         };
 
         var otherConsumers = consumers
-            .Where(c => c.User.UserId != defaultConsumer.UserId)
+            .Where(c => c.User.Id != defaultConsumer.Id)
             .OrderBy(c => c.CustomerNo)
             .ThenBy(c => c.ZoneIndex)
             .Take(20)
@@ -422,7 +473,7 @@ public static class MdmsDbSeeder
 
             notifications.Add(new Notification
             {
-                UserId = otherConsumers[idx].User.UserId,
+                UserId = otherConsumers[idx].User.Id,
                 Title = title,
                 Message = message,
                 Type = type,
@@ -455,7 +506,7 @@ public static class MdmsDbSeeder
 
             return new AuditLog
             {
-                UserId = user.UserId,
+                UserId = user.Id,
                 Action = template.Action,
                 Resource = template.Resource,
                 Status = template.Status,
@@ -507,20 +558,90 @@ public static class MdmsDbSeeder
         return $"{string.Join('.', parts)}@example.com";
     }
 
-    private static async Task<bool> BackfillMissingDatasetsAsync(MdmsDbContext context, CancellationToken cancellationToken)
+    private static async Task<bool> BackfillMissingDatasetsAsync(
+        MdmsDbContext context,
+        UserManager<User> userManager,
+        SingleRoleAssignmentService roleService,
+        string? developmentPassword,
+        CancellationToken cancellationToken)
     {
         var nowUtc = DateTime.UtcNow;
         var changed = false;
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-        var users = await context.Users.OrderBy(u => u.UserId).ToListAsync(cancellationToken);
+        // Backfill missing zone coordinates
+        var zones = await context.Zones.ToListAsync(cancellationToken);
+        foreach (var zone in zones)
+        {
+            var match = ZoneCatalog.FirstOrDefault(z => string.Equals(z.Name, zone.ZoneName, StringComparison.OrdinalIgnoreCase));
+            if (match != default && (!zone.Latitude.HasValue || !zone.Longitude.HasValue))
+            {
+                zone.Latitude ??= match.Latitude;
+                zone.Longitude ??= match.Longitude;
+                changed = true;
+            }
+        }
+
+        var users = await context.Users.OrderBy(u => u.Id).ToListAsync(cancellationToken);
+
+        // Ensure every seeded user has normalized Identity fields and its single authoritative role
+        var userRolesById = await context.UserRoles
+            .Join(context.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { ur.UserId, RoleName = r.Name! })
+            .ToDictionaryAsync(x => x.UserId, x => x.RoleName, cancellationToken);
+
+        var zoneAdminEmails = ZoneAdminCatalog.Select(z => z.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var user in users)
+        {
+            if (!userRolesById.TryGetValue(user.Id, out var assignedRole))
+            {
+                var inferredRole = string.Equals(user.Email, "vikram.kulkarni@example.com", StringComparison.OrdinalIgnoreCase)
+                    ? MdmsRoles.EnterpriseAdmin
+                    : (user.Email is not null && zoneAdminEmails.Contains(user.Email))
+                        ? MdmsRoles.ZoneAdmin
+                        : MdmsRoles.Consumer;
+
+                await roleService.SetSingleRoleAsync(user, inferredRole, cancellationToken);
+                userRolesById[user.Id] = inferredRole;
+                changed = true;
+            }
+
+            if (string.IsNullOrWhiteSpace(user.UserName) && !string.IsNullOrWhiteSpace(user.Email))
+            {
+                user.UserName = user.Email;
+                user.NormalizedUserName = userManager.NormalizeName(user.Email);
+                user.NormalizedEmail = userManager.NormalizeEmail(user.Email);
+                changed = true;
+            }
+
+            if (string.IsNullOrEmpty(user.PasswordHash))
+            {
+                if (string.IsNullOrWhiteSpace(developmentPassword))
+                {
+                    throw new InvalidOperationException(
+                        "Development seed password is not configured for upgrading legacy users without PasswordHash. " +
+                        "Configure 'Seed:DefaultPassword' via .NET User Secrets or the Seed__DefaultPassword environment variable.");
+                }
+
+                var passwordResult = await userManager.AddPasswordAsync(user, developmentPassword);
+                if (!passwordResult.Succeeded)
+                {
+                    var errors = string.Join("; ", passwordResult.Errors.Select(e => e.Description));
+                    throw new InvalidOperationException($"Failed to set initial Identity password for '{user.Email}': {errors}");
+                }
+                if (!user.EmailConfirmed && !string.Equals(user.Status, "Pending", StringComparison.OrdinalIgnoreCase))
+                {
+                    user.EmailConfirmed = true;
+                }
+                changed = true;
+            }
+        }
 
         var existingPrefUserIds = await context.UserNotificationPreferences
             .Select(p => p.UserId)
             .ToHashSetAsync(cancellationToken);
         var missingPrefs = BuildNotificationPreferences(
-            users.Where(u => !existingPrefUserIds.Contains(u.UserId)),
+            users.Where(u => !existingPrefUserIds.Contains(u.Id)),
             nowUtc);
 
         if (missingPrefs.Count > 0)
@@ -534,7 +655,8 @@ public static class MdmsDbSeeder
             .Distinct()
             .ToHashSetAsync(cancellationToken);
         var missingHistories = BuildStatusHistories(
-            users.Where(u => !existingHistoryUserIds.Contains(u.UserId)));
+            users.Where(u => !existingHistoryUserIds.Contains(u.Id)),
+            userRolesById);
 
         if (missingHistories.Count > 0)
         {
@@ -543,7 +665,31 @@ public static class MdmsDbSeeder
         }
 
         var meters = await context.Meters.OrderBy(m => m.MeterId).ToListAsync(cancellationToken);
+        var hourlyMeterIds = GetHourlyMeterIds(meters);
+        var hourlyWindowStartUtc = new DateTime(
+            HourlyWindowStartDate.Year,
+            HourlyWindowStartDate.Month,
+            HourlyWindowStartDate.Day,
+            0, 0, 0, DateTimeKind.Utc);
+
+        // Remove any legacy daily 23:59 rollup readings on hourly meters within the extended hourly window
+        // before inserting 24 hourly readings for those days, preventing double-counting.
+        var obsoleteDailyRollups = await context.MeterReadings
+            .Where(r => hourlyMeterIds.Contains(r.MeterId)
+                && r.ReadingTime >= hourlyWindowStartUtc
+                && r.ReadingTime.Hour == 23
+                && r.ReadingTime.Minute == 59)
+            .ToListAsync(cancellationToken);
+
+        if (obsoleteDailyRollups.Count > 0)
+        {
+            context.MeterReadings.RemoveRange(obsoleteDailyRollups);
+            changed = true;
+        }
+
+        var obsoleteIds = obsoleteDailyRollups.Select(r => r.ReadingId).ToHashSet();
         var existingReadingKeys = (await context.MeterReadings
+            .Where(r => !obsoleteIds.Contains(r.ReadingId))
             .Select(r => new { r.MeterId, r.ReadingTime })
             .ToListAsync(cancellationToken))
             .Select(r => (r.MeterId, r.ReadingTime))
@@ -570,18 +716,21 @@ public static class MdmsDbSeeder
     private static List<UserNotificationPreference> BuildNotificationPreferences(IEnumerable<User> users, DateTime nowUtc) =>
         users.Select(u => new UserNotificationPreference
         {
-            UserId = u.UserId,
+            UserId = u.Id,
             EmailNotifications = true,
-            Smsnotifications = u.UserId % 2 == 1,
+            Smsnotifications = u.Id % 2 == 1,
             UpdatedAt = nowUtc
         }).ToList();
 
-    private static List<UserStatusHistory> BuildStatusHistories(IEnumerable<User> users)
+    private static List<UserStatusHistory> BuildStatusHistories(
+        IEnumerable<User> users,
+        IReadOnlyDictionary<int, string> userRolesById)
     {
         var histories = new List<UserStatusHistory>();
         foreach (var user in users)
         {
-            var joinDate = (user.UserId % 3 == 0)
+            var role = userRolesById.GetValueOrDefault(user.Id, MdmsRoles.Consumer);
+            var joinDate = (user.Id % 3 == 0)
                 ? new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Utc)
                 : new DateTime(2024, 1, 15, 0, 0, 0, DateTimeKind.Utc);
 
@@ -590,7 +739,7 @@ public static class MdmsDbSeeder
                 var deactivatedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
                 histories.Add(new UserStatusHistory
                 {
-                    UserId = user.UserId,
+                    UserId = user.Id,
                     Status = "Active",
                     EffectiveFrom = joinDate,
                     EffectiveTo = deactivatedAt,
@@ -598,7 +747,7 @@ public static class MdmsDbSeeder
                 });
                 histories.Add(new UserStatusHistory
                 {
-                    UserId = user.UserId,
+                    UserId = user.Id,
                     Status = "Deactivated",
                     EffectiveFrom = deactivatedAt,
                     EffectiveTo = null,
@@ -609,20 +758,20 @@ public static class MdmsDbSeeder
             {
                 histories.Add(new UserStatusHistory
                 {
-                    UserId = user.UserId,
+                    UserId = user.Id,
                     Status = "Pending",
                     EffectiveFrom = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc),
                     EffectiveTo = null,
                     Notes = "Pending meter commissioning"
                 });
             }
-            else if (user.Role == "Consumer" && user.UserId % 13 == 0)
+            else if (role == MdmsRoles.Consumer && user.Id % 13 == 0)
             {
                 var suspendedAt = new DateTime(2025, 5, 1, 0, 0, 0, DateTimeKind.Utc);
                 var reactivatedAt = new DateTime(2026, 1, 15, 0, 0, 0, DateTimeKind.Utc);
                 histories.Add(new UserStatusHistory
                 {
-                    UserId = user.UserId,
+                    UserId = user.Id,
                     Status = "Active",
                     EffectiveFrom = joinDate,
                     EffectiveTo = suspendedAt,
@@ -630,7 +779,7 @@ public static class MdmsDbSeeder
                 });
                 histories.Add(new UserStatusHistory
                 {
-                    UserId = user.UserId,
+                    UserId = user.Id,
                     Status = "Deactivated",
                     EffectiveFrom = suspendedAt,
                     EffectiveTo = reactivatedAt,
@@ -638,7 +787,7 @@ public static class MdmsDbSeeder
                 });
                 histories.Add(new UserStatusHistory
                 {
-                    UserId = user.UserId,
+                    UserId = user.Id,
                     Status = "Active",
                     EffectiveFrom = reactivatedAt,
                     EffectiveTo = null,
@@ -649,7 +798,7 @@ public static class MdmsDbSeeder
             {
                 histories.Add(new UserStatusHistory
                 {
-                    UserId = user.UserId,
+                    UserId = user.Id,
                     Status = "Active",
                     EffectiveFrom = joinDate,
                     EffectiveTo = null,
@@ -661,6 +810,13 @@ public static class MdmsDbSeeder
         return histories;
     }
 
+    private static HashSet<int> GetHourlyMeterIds(IEnumerable<Meter> meters) =>
+        meters
+            .GroupBy(m => m.ZoneId)
+            .SelectMany(g => g.OrderBy(m => m.MeterId).Take(3))
+            .Select(m => m.MeterId)
+            .ToHashSet();
+
     private static List<MeterReading> BuildMeterReadings(
         List<Meter> meters,
         HashSet<(int MeterId, DateTime ReadingTime)>? existingKeys,
@@ -669,13 +825,7 @@ public static class MdmsDbSeeder
         var readings = new List<MeterReading>();
         latestByMeter = new Dictionary<int, decimal>(meters.Count);
 
-        var hourlyMeterIds = meters
-            .GroupBy(m => m.ZoneId)
-            .SelectMany(g => g.OrderBy(m => m.MeterId).Take(3))
-            .Select(m => m.MeterId)
-            .ToHashSet();
-
-        var hourlyWindowStart = SeedReferenceDate.AddDays(-6);
+        var hourlyMeterIds = GetHourlyMeterIds(meters);
 
         foreach (var meter in meters.OrderBy(m => m.MeterId))
         {
@@ -686,7 +836,7 @@ public static class MdmsDbSeeder
             {
                 var dailyBase = 4.5m + ((meter.MeterId * 5 + date.Month * 3 + date.Day) % 110) / 10.0m;
 
-                if (isHourlyMeter && date >= hourlyWindowStart)
+                if (isHourlyMeter && date >= HourlyWindowStartDate)
                 {
                     for (var hour = 0; hour < 24; hour++)
                     {

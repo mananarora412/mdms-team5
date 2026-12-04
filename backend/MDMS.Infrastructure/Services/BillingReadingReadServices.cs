@@ -51,8 +51,8 @@ public sealed class BillReadService(MdmsDbContext context) : IBillReadService
         {
             var userZone = await context.Users
                 .AsNoTracking()
-                .Where(u => u.UserId == query.UserId.Value)
-                .Select(u => new { u.UserId, u.ZoneId })
+                .Where(u => u.Id == query.UserId.Value)
+                .Select(u => new { UserId = u.Id, u.ZoneId })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (userZone is null)
@@ -178,8 +178,8 @@ public sealed class BillReadService(MdmsDbContext context) : IBillReadService
                 b.BillId,
                 b.UserId,
                 CustomerName = b.User.FullName,
-                CustomerEmail = b.User.Email,
-                CustomerPhone = b.User.Phone,
+                CustomerEmail = b.User.Email ?? string.Empty,
+                CustomerPhone = b.User.PhoneNumber,
                 b.User.ZoneId,
                 ZoneName = b.User.Zone != null ? b.User.Zone.ZoneName : null,
                 b.BillingMonth,
@@ -382,7 +382,7 @@ public sealed class MeterReadingReadService(MdmsDbContext context) : IMeterReadi
         {
             var userExists = await context.Users
                 .AsNoTracking()
-                .AnyAsync(u => u.UserId == query.UserId.Value, cancellationToken);
+                .AnyAsync(u => u.Id == query.UserId.Value, cancellationToken);
             if (!userExists)
             {
                 return ScopedReadResult<PagedResult<MeterReadingListItemDto>>.NotFound("User not found");
@@ -416,7 +416,7 @@ public sealed class MeterReadingReadService(MdmsDbContext context) : IMeterReadi
         var baseQuery =
             from r in context.MeterReadings.AsNoTracking()
             join m in context.Meters.AsNoTracking() on r.MeterId equals m.MeterId
-            join u in context.Users.AsNoTracking() on m.OwnerUserId equals u.UserId
+            join u in context.Users.AsNoTracking() on m.OwnerUserId equals u.Id
             join z in context.Zones.AsNoTracking() on m.ZoneId equals z.ZoneId
             select new { r, m, OwnerName = u.FullName, ZoneName = z.ZoneName };
 
