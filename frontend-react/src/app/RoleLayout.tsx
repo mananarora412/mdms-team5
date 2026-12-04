@@ -1,52 +1,54 @@
-import { Suspense, useEffect } from "react";
+import { Suspense } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { AppLayout } from "../shared/layout/AppLayout";
-import { ROLE_META, type UserRole } from "../shared/layout/navConfig";
+import { useAuth } from "../features/auth/context/useAuth";
 import { Loader } from "../shared/components/Loader";
-
-const ACTIVE_ROLE_STORAGE_KEY = "mdms-active-role";
-
-function isUserRole(value: string | null): value is UserRole {
-  return value === "end-user" || value === "zone-admin" || value === "enterprise";
-}
-
-export function getActiveRole(): UserRole {
-  if (typeof window === "undefined") return "end-user";
-  try {
-    const stored = window.sessionStorage.getItem(ACTIVE_ROLE_STORAGE_KEY);
-    if (isUserRole(stored)) {
-      return stored;
-    }
-  } catch {
-    // Ignore storage errors in restricted environments.
-  }
-  return "end-user";
-}
+import { AppLayout } from "../shared/layout/AppLayout";
+import type { RoleProfile, UserRole } from "../shared/layout/navConfig";
+import type { AuthUserDto } from "../shared/types/api";
+import { ROUTES } from "./routePaths";
 
 export interface RoleLayoutProps {
   role?: UserRole;
 }
 
+function getInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "U";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function toRoleProfile(user: AuthUserDto): RoleProfile {
+  let title = "Consumer";
+  if (user.role === "EnterpriseAdmin") {
+    title = "Enterprise Admin";
+  } else if (user.role === "ZoneAdmin") {
+    title = user.zoneName ? `Zone Admin · ${user.zoneName}` : "Zone Admin";
+  }
+
+  return {
+    name: user.fullName,
+    title,
+    initials: getInitials(user.fullName),
+  };
+}
+
 export function RoleLayout({ role }: RoleLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const resolvedRole: UserRole = role ?? getActiveRole();
+  const { user, role: authRole, logout } = useAuth();
 
-  useEffect(() => {
-    if (!role) return;
-    try {
-      window.sessionStorage.setItem(ACTIVE_ROLE_STORAGE_KEY, role);
-    } catch {
-      // Ignore storage errors in restricted environments.
-    }
-  }, [role]);
+  const resolvedRole: UserRole = authRole ?? role ?? "end-user";
+  const profile: RoleProfile | undefined = user ? toRoleProfile(user) : undefined;
 
   const handleNavigate = (path: string) => {
     navigate(path);
   };
 
   const handleLogout = () => {
-    navigate("/login");
+    void logout().finally(() => {
+      navigate(ROUTES.LOGIN, { replace: true });
+    });
   };
 
   return (
@@ -55,7 +57,7 @@ export function RoleLayout({ role }: RoleLayoutProps) {
       currentPath={location.pathname}
       onNavigate={handleNavigate}
       onLogout={handleLogout}
-      user={ROLE_META[resolvedRole].defaultProfile}
+      user={profile}
     >
       <Suspense
         fallback={
@@ -64,7 +66,7 @@ export function RoleLayout({ role }: RoleLayoutProps) {
           </div>
         }
       >
-        <Outlet context={{ role: resolvedRole }} />
+        <Outlet context={{ role: resolvedRole, user }} />
       </Suspense>
     </AppLayout>
   );

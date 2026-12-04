@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useOutletContext } from "react-router-dom";
 import { toast } from "sonner";
-import { getActiveRole } from "../../../app/RoleLayout";
+import { useAuth } from "../../auth/context/useAuth";
 import { Button, Input, Label, PageHeader, PasswordInput, Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "../../../shared/components";
 import { ROLE_META, type UserRole } from "../../../shared/layout/navConfig";
 import { getUserProfile } from "../services/endUserService";
@@ -24,7 +24,8 @@ const ROLE_PROFILE_COPY: Record<UserRole, { accountDescription: string; idLabel:
 
 export default function ProfilePage() {
   const outletContext = useOutletContext<{ role?: UserRole } | null>();
-  const role: UserRole = outletContext?.role ?? getActiveRole();
+  const { role: authRole } = useAuth();
+  const role: UserRole = outletContext?.role ?? authRole ?? "end-user";
   const roleCopy = ROLE_PROFILE_COPY[role];
 
   const [profileUser, setProfileUser] = useState<Customer | null>(null);

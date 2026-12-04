@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import { CheckCircle2, KeyRound } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { KeyRound } from "lucide-react";
 import { BrandMark } from "../../../shared/layout/BrandMark";
 import { Button } from "../../../shared/components/ui/button";
 import { PasswordInput } from "../../../shared/components/ui/password-input";
@@ -8,12 +8,13 @@ import { Label } from "../../../shared/components/ui/label";
 import { ROUTES } from "../../../app/routePaths";
 
 export default function ResetPasswordPage() {
+  const { token } = useParams<{ token: string }>();
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<{ password?: string; confirmPassword?: string }>({});
   const [submitted, setSubmitted] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
 
   const validate = () => {
     const newErrors: { password?: string; confirmPassword?: string } = {};
@@ -39,7 +40,12 @@ export default function ResetPasswordPage() {
     setSubmitted(true);
 
     if (validate()) {
-      setIsSuccess(true);
+      // M08 will wire POST /api/auth/reset-password and /api/auth/setup-password with { token, newPassword }.
+      setPendingNotice(
+        token
+          ? "Password reset and account setup token verification are scheduled for backend M08. Contact your administrator if you need immediate access."
+          : "Missing password reset token.",
+      );
     }
   };
 
@@ -55,89 +61,89 @@ export default function ResetPasswordPage() {
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-card sm:p-7">
-          {!isSuccess ? (
-            <div>
-              <div className="text-center mb-5">
-                <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-sm">
-                  <KeyRound className="size-6" />
-                </div>
-                <h1 className="text-xl font-bold tracking-tight text-foreground">Set new password</h1>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Create a secure password for your account.
-                </p>
+          <div>
+            <div className="mb-5 text-center">
+              <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-sm">
+                <KeyRound className="size-6" />
               </div>
-
-              <form onSubmit={handleSubmit} noValidate className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="reset-new-password">New Password</Label>
-                  <PasswordInput
-                    id="reset-new-password"
-                    placeholder="At least 8 characters"
-                    value={password}
-                    error={Boolean(errors.password)}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (submitted) {
-                        setErrors((prev) => ({ ...prev, password: undefined }));
-                      }
-                    }}
-                  />
-                  {errors.password && (
-                    <p className="text-[12px] font-medium text-destructive">{errors.password}</p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="reset-confirm-password">Confirm Password</Label>
-                  <PasswordInput
-                    id="reset-confirm-password"
-                    placeholder="Re-enter your password"
-                    value={confirmPassword}
-                    error={Boolean(errors.confirmPassword)}
-                    onChange={(e) => {
-                      setConfirmPassword(e.target.value);
-                      if (submitted) {
-                        setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
-                      }
-                    }}
-                  />
-                  {errors.confirmPassword && (
-                    <p className="text-[12px] font-medium text-destructive">{errors.confirmPassword}</p>
-                  )}
-                </div>
-
-                <div className="rounded-lg bg-surface p-3 text-[11.5px] text-muted-foreground space-y-1">
-                  <p className="font-medium text-foreground">Password requirements:</p>
-                  <ul className="list-disc pl-4 space-y-0.5">
-                    <li>Minimum 8 characters</li>
-                    <li>Must match confirm password</li>
-                  </ul>
-                </div>
-
-                <Button type="submit" className="w-full">
-                  Update password
-                </Button>
-              </form>
-            </div>
-          ) : (
-            <div className="text-center animate-rise space-y-4">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-xl border border-success/20 bg-success/10 text-success shadow-sm">
-                <CheckCircle2 className="size-6" />
-              </div>
-              <h1 className="text-xl font-bold tracking-tight text-foreground">Password updated</h1>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Your password has been successfully reset. You can now use your new password to sign in to MDMS.
+              <h1 className="text-xl font-bold tracking-tight text-foreground">Set new password</h1>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Create a secure password for your account.
               </p>
-
-              <div className="pt-2">
-                <Button asChild className="w-full">
-                  <Link to={ROUTES.LOGIN}>
-                    Back to Login
-                  </Link>
-                </Button>
-              </div>
             </div>
-          )}
+
+            {pendingNotice && (
+              <div
+                role="status"
+                className="mb-4 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-foreground"
+              >
+                {pendingNotice}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="reset-new-password">New Password</Label>
+                <PasswordInput
+                  id="reset-new-password"
+                  placeholder="At least 8 characters"
+                  value={password}
+                  error={Boolean(errors.password)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setPendingNotice(null);
+                    if (submitted) {
+                      setErrors((prev) => ({ ...prev, password: undefined }));
+                    }
+                  }}
+                />
+                {errors.password && (
+                  <p className="text-[12px] font-medium text-destructive">{errors.password}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="reset-confirm-password">Confirm Password</Label>
+                <PasswordInput
+                  id="reset-confirm-password"
+                  placeholder="Re-enter your password"
+                  value={confirmPassword}
+                  error={Boolean(errors.confirmPassword)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    setPendingNotice(null);
+                    if (submitted) {
+                      setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                    }
+                  }}
+                />
+                {errors.confirmPassword && (
+                  <p className="text-[12px] font-medium text-destructive">{errors.confirmPassword}</p>
+                )}
+              </div>
+
+              <div className="space-y-1 rounded-lg bg-surface p-3 text-[11.5px] text-muted-foreground">
+                <p className="font-medium text-foreground">Password requirements:</p>
+                <ul className="list-disc space-y-0.5 pl-4">
+                  <li>Minimum 8 characters</li>
+                  <li>Must match confirm password</li>
+                </ul>
+              </div>
+
+              <Button type="submit" className="w-full">
+                Update password
+              </Button>
+            </form>
+
+            <div className="mt-4 text-center">
+              <Link
+                to={ROUTES.LOGIN}
+                className="text-xs text-muted-foreground transition-soft hover:text-foreground"
+              >
+                Back to login
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </div>

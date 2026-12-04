@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { RoleLayout } from "./RoleLayout";
 import { ZoneLayout } from "../features/zone/ZoneLayout";
+import { PublicOnlyRoute, RequireAuth } from "../features/auth/components/RouteGuards";
 import { RouteErrorElement } from "./RouteErrorElement";
 import {
   NotFoundPage,
@@ -99,48 +100,58 @@ const router = createBrowserRouter([
         element: <Navigate to={ROUTES.LOGIN} replace />,
       },
 
-      // Authentication Screens (Stand-alone layout)
+      // Authentication Screens (Stand-alone layout, redirect away if already signed in)
       {
-        path: ROUTES.LOGIN,
-        element: <LoginPage />,
-      },
-      {
-        path: ROUTES.FORGOT_PASSWORD,
-        element: <ForgotPasswordPage />,
-      },
-      {
-        path: ROUTES.RESET_PASSWORD,
-        element: <ResetPasswordPage />,
+        element: <PublicOnlyRoute />,
+        children: [
+          {
+            path: ROUTES.LOGIN,
+            element: <LoginPage />,
+          },
+          {
+            path: ROUTES.FORGOT_PASSWORD,
+            element: <ForgotPasswordPage />,
+          },
+          {
+            path: ROUTES.RESET_PASSWORD,
+            element: <ResetPasswordPage />,
+          },
+        ],
       },
 
       // End-user Role Shell & Nested Routes
       {
         path: "/user",
-        element: <RoleLayout role="end-user" />,
+        element: <RequireAuth allowedRoles={["Consumer"]} />,
         children: [
           {
-            index: true,
-            element: <Navigate to={ROUTES.USER.DASHBOARD} replace />,
-          },
-          {
-            path: "dashboard",
-            element: <Dashboard />,
-          },
-          {
-            path: "bills",
-            element: <BillsPage />,
-          },
-          {
-            path: "bills/:billId",
-            element: <BillDetailsPage />,
-          },
-          {
-            path: "meter-data",
-            element: <MeterDataPage />,
-          },
-          {
-            path: "alerts",
-            element: <AlertsPage />,
+            element: <RoleLayout role="end-user" />,
+            children: [
+              {
+                index: true,
+                element: <Navigate to={ROUTES.USER.DASHBOARD} replace />,
+              },
+              {
+                path: "dashboard",
+                element: <Dashboard />,
+              },
+              {
+                path: "bills",
+                element: <BillsPage />,
+              },
+              {
+                path: "bills/:billId",
+                element: <BillDetailsPage />,
+              },
+              {
+                path: "meter-data",
+                element: <MeterDataPage />,
+              },
+              {
+                path: "alerts",
+                element: <AlertsPage />,
+              },
+            ],
           },
         ],
       },
@@ -148,39 +159,44 @@ const router = createBrowserRouter([
       // Zone Admin Role Shell & Nested Routes
       {
         path: "/zone",
-        element: <ZoneLayout />,
+        element: <RequireAuth allowedRoles={["ZoneAdmin"]} />,
         children: [
           {
-            index: true,
-            element: <Navigate to={ROUTES.ZONE.DASHBOARD} replace />,
-          },
-          {
-            path: "dashboard",
-            element: <ZoneDashboardPage />,
-          },
-          {
-            path: "meters",
-            element: <ZoneMetersPage />,
-          },
-          {
-            path: "meters/:meterId",
-            element: <ZoneMeterDetailsPage />,
-          },
-          {
-            path: "users",
-            element: <ZoneUsersPage />,
-          },
-          {
-            path: "reports",
-            element: <ZoneReportsPage />,
-          },
-          {
-            path: "alerts",
-            element: <ZoneAlertsPage />,
-          },
-          {
-            path: "settings",
-            element: <ZoneSettingsPage />,
+            element: <ZoneLayout />,
+            children: [
+              {
+                index: true,
+                element: <Navigate to={ROUTES.ZONE.DASHBOARD} replace />,
+              },
+              {
+                path: "dashboard",
+                element: <ZoneDashboardPage />,
+              },
+              {
+                path: "meters",
+                element: <ZoneMetersPage />,
+              },
+              {
+                path: "meters/:meterId",
+                element: <ZoneMeterDetailsPage />,
+              },
+              {
+                path: "users",
+                element: <ZoneUsersPage />,
+              },
+              {
+                path: "reports",
+                element: <ZoneReportsPage />,
+              },
+              {
+                path: "alerts",
+                element: <ZoneAlertsPage />,
+              },
+              {
+                path: "settings",
+                element: <ZoneSettingsPage />,
+              },
+            ],
           },
         ],
       },
@@ -188,59 +204,69 @@ const router = createBrowserRouter([
       // Enterprise Role Shell & Nested Routes
       {
         path: "/enterprise",
-        element: <RoleLayout role="enterprise" />,
+        element: <RequireAuth allowedRoles={["EnterpriseAdmin"]} />,
         children: [
           {
-            index: true,
-            element: <Navigate to={ROUTES.ENTERPRISE.DASHBOARD} replace />,
-          },
-          {
-            path: "dashboard",
-            element: <EnterpriseDashboard />,
-          },
-          {
-            path: "zones",
-            element: <EnterpriseZones />,
-          },
-          {
-            path: "zones/:zoneId",
-            element: <EnterpriseZoneDetails />,
-          },
-          {
-            path: "meters",
-            element: <EnterpriseMeters />,
-          },
-          {
-            path: "users",
-            element: <EnterpriseUsers />,
-          },
-          {
-            path: "reports",
-            element: <EnterpriseReports />,
-          },
-          {
-            path: "alerts",
-            element: <EnterpriseAlerts />,
-          },
-          {
-            path: "audit-logs",
-            element: <EnterpriseAuditLogs />,
-          },
-          {
-            path: "settings",
-            element: <EnterpriseSettings />,
+            element: <RoleLayout role="enterprise" />,
+            children: [
+              {
+                index: true,
+                element: <Navigate to={ROUTES.ENTERPRISE.DASHBOARD} replace />,
+              },
+              {
+                path: "dashboard",
+                element: <EnterpriseDashboard />,
+              },
+              {
+                path: "zones",
+                element: <EnterpriseZones />,
+              },
+              {
+                path: "zones/:zoneId",
+                element: <EnterpriseZoneDetails />,
+              },
+              {
+                path: "meters",
+                element: <EnterpriseMeters />,
+              },
+              {
+                path: "users",
+                element: <EnterpriseUsers />,
+              },
+              {
+                path: "reports",
+                element: <EnterpriseReports />,
+              },
+              {
+                path: "alerts",
+                element: <EnterpriseAlerts />,
+              },
+              {
+                path: "audit-logs",
+                element: <EnterpriseAuditLogs />,
+              },
+              {
+                path: "settings",
+                element: <EnterpriseSettings />,
+              },
+            ],
           },
         ],
       },
 
-      // Shared authenticated pages wrapped in RoleLayout (preserves active role, defaults to end-user)
+      // Shared authenticated pages wrapped in RoleLayout
       {
         path: ROUTES.PROFILE,
-        element: <RoleLayout />,
+        element: <RequireAuth />,
         children: [
           {
-            index: true,
-            element: <ProfilePage />,
+            element: <RoleLayout />,
+            children: [
+              {
+                index: true,
+                element: <ProfilePage />,
+              },
+            ],
           },
         ],
       },

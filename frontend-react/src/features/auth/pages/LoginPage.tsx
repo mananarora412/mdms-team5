@@ -1,51 +1,42 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Building2, MapPin, User, type LucideIcon } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ROUTES } from "../../../app/routePaths";
+import { Button } from "../../../shared/components/ui/button";
+import { Checkbox } from "../../../shared/components/ui/checkbox";
+import { Input } from "../../../shared/components/ui/input";
+import { Label } from "../../../shared/components/ui/label";
+import { PasswordInput } from "../../../shared/components/ui/password-input";
 import { BrandMark } from "../../../shared/layout/BrandMark";
 import { ThemeToggle } from "../../../shared/theme";
-import { Button } from "../../../shared/components/ui/button";
-import { Input } from "../../../shared/components/ui/input";
-import { PasswordInput } from "../../../shared/components/ui/password-input";
-import { Label } from "../../../shared/components/ui/label";
-import { Checkbox } from "../../../shared/components/ui/checkbox";
-import { ROUTES } from "../../../app/routePaths";
+import { isApiError } from "../../../shared/types/api";
+import { useAuth } from "../context/useAuth";
+import {
+  formatAuthErrorMessage,
+  getRoleHomePath,
+  isSafeInternalPath,
+} from "../services/authService";
 
-interface RoleSwitcherItem {
-  label: string;
-  description: string;
-  to: string;
-  icon: LucideIcon;
-}
-
-const ROLE_SWITCHER_ITEMS: readonly RoleSwitcherItem[] = [
-  {
-    label: "End-user",
-    description: "Bills & usage",
-    to: ROUTES.USER.DASHBOARD,
-    icon: User,
-  },
-  {
-    label: "Zone Admin",
-    description: "Zone & meters",
-    to: ROUTES.ZONE.DASHBOARD,
-    icon: MapPin,
-  },
-  {
-    label: "Enterprise",
-    description: "All zones",
-    to: ROUTES.ENTERPRISE.DASHBOARD,
-    icon: Building2,
-  },
-];
+const DEV_SEEDED_ACCOUNTS = import.meta.env.DEV
+  ? ([
+      { label: "Enterprise", email: "vikram.kulkarni@example.com" },
+      { label: "Zone Admin", email: "raghavendra.kamath@example.com" },
+      { label: "Consumer", email: "ananya.shenoy@example.com" },
+    ] as const)
+  : [];
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const validate = () => {
     const newErrors: { email?: string; password?: string } = {};
@@ -59,22 +50,46 @@ export default function LoginPage() {
 
     if (!password) {
       newErrors.password = "Password is required.";
-    } else if (password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters.";
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (isSubmitting) return;
 
-    if (validate()) {
-      // In Phase 1, auth is mock / validation only
-      // Default to end-user portal
-      navigate(ROUTES.USER.DASHBOARD);
+    setSubmitted(true);
+    setFormError(null);
+
+    if (!validate()) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const authenticatedUser = await login({ email, password, rememberMe });
+      const state = location.state as { from?: string } | null;
+      const targetPath = isSafeInternalPath(state?.from)
+        ? state.from
+        : getRoleHomePath(authenticatedUser.role);
+      navigate(targetPath, { replace: true });
+    } catch (error: unknown) {
+      if (isApiError(error)) {
+        const emailFieldError = error.fieldErrors.email?.[0] ?? error.fieldErrors.Email?.[0];
+        const passwordFieldError =
+          error.fieldErrors.password?.[0] ?? error.fieldErrors.Password?.[0];
+        if (emailFieldError || passwordFieldError) {
+          setErrors({
+            email: emailFieldError,
+            password: passwordFieldError,
+          });
+        }
+      }
+      setFormError(formatAuthErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -100,6 +115,16 @@ export default function LoginPage() {
         </div>
 
         <div className="panel p-6 sm:p-7">
+          {formError && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-[12.5px] font-medium text-destructive"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="login-email">Email address</Label>
@@ -109,10 +134,12 @@ export default function LoginPage() {
                 autoComplete="email"
                 placeholder="name@example.com"
                 value={email}
+                disabled={isSubmitting}
                 error={Boolean(errors.email)}
                 aria-describedby={errors.email ? "login-email-error" : undefined}
                 onChange={(e) => {
                   setEmail(e.target.value);
+                  setFormError(null);
                   if (submitted) {
                     setErrors((prev) => ({ ...prev, email: undefined }));
                   }
@@ -130,7 +157,7 @@ export default function LoginPage() {
                 <Label htmlFor="login-password">Password</Label>
                 <Link
                   to={ROUTES.FORGOT_PASSWORD}
-                  className="text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm transition-soft"
+                  className="rounded-sm text-xs font-medium text-primary transition-soft hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Forgot password?
                 </Link>
@@ -140,10 +167,12 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 placeholder="••••••••"
                 value={password}
+                disabled={isSubmitting}
                 error={Boolean(errors.password)}
                 aria-describedby={errors.password ? "login-password-error" : undefined}
                 onChange={(e) => {
                   setPassword(e.target.value);
+                  setFormError(null);
                   if (submitted) {
                     setErrors((prev) => ({ ...prev, password: undefined }));
                   }
@@ -160,52 +189,56 @@ export default function LoginPage() {
               <Checkbox
                 id="remember-me"
                 checked={rememberMe}
+                disabled={isSubmitting}
                 onCheckedChange={(checked) => setRememberMe(checked === true)}
               />
               <label
                 htmlFor="remember-me"
-                className="cursor-pointer select-none text-[13px] font-medium text-muted-foreground hover:text-foreground transition-soft"
+                className="cursor-pointer select-none text-[13px] font-medium text-muted-foreground transition-soft hover:text-foreground"
               >
-                Remember me for 30 days
+                Remember me on this device
               </label>
             </div>
 
-            <Button type="submit" size="lg" className="w-full">
-              Sign In
+            <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
+                  Signing In...
+                </>
+              ) : (
+                "Sign In"
+              )}
             </Button>
           </form>
 
-          {/* Temporary Role Switcher as mandated by Phase 1 Requirements §3.1 & §3.4 */}
-          <div className="mt-6 border-t border-border pt-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="eyebrow">Quick Access</span>
-              <span className="rounded-full bg-neutral-soft px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                Phase 1 Demo
-              </span>
+          {import.meta.env.DEV && DEV_SEEDED_ACCOUNTS.length > 0 && (
+            <div className="mt-5 border-t border-border pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="eyebrow">Dev Seeded Emails</span>
+                <span className="rounded-full bg-neutral-soft px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                  Dev only · uses API
+                </span>
+              </div>
+              <div className="mt-2.5 grid grid-cols-3 gap-2">
+                {DEV_SEEDED_ACCOUNTS.map((account) => (
+                  <button
+                    key={account.email}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      setEmail(account.email);
+                      setErrors((prev) => ({ ...prev, email: undefined }));
+                      setFormError(null);
+                    }}
+                    className="cursor-pointer rounded-lg border border-border bg-surface px-2 py-1.5 text-center text-[11.5px] font-medium text-foreground transition-soft hover:border-border-strong hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  >
+                    {account.label}
+                  </button>
+                ))}
+              </div>
             </div>
-
-            <nav aria-label="Temporary role switcher" className="mt-3 grid grid-cols-3 gap-2.5">
-              {ROLE_SWITCHER_ITEMS.map(({ label, description, to, icon: Icon }) => (
-                <Link
-                  key={to}
-                  to={to}
-                  className="group flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface p-2 text-center transition-soft hover:border-border-strong hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-card transition-soft group-hover:border-primary/30 group-hover:bg-primary-soft group-hover:text-primary">
-                    <Icon className="size-4" strokeWidth={1.8} aria-hidden="true" />
-                  </span>
-                  <span className="space-y-0.5">
-                    <span className="block text-[12px] font-medium leading-tight text-foreground">
-                      {label}
-                    </span>
-                    <span className="block text-[10.5px] leading-tight text-muted-foreground">
-                      {description}
-                    </span>
-                  </span>
-                </Link>
-              ))}
-            </nav>
-          </div>
+          )}
         </div>
 
         <p className="text-center text-xs text-muted-foreground">
