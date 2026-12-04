@@ -1,10 +1,25 @@
+using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using System.Threading.RateLimiting;
 using MDMS.API.Configuration;
+using MDMS.API.Controllers;
 using MDMS.API.Middleware;
+using MDMS.Application.Configuration;
+using MDMS.Domain.Constants;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure;
 using MDMS.Infrastructure.Identity;
 using MDMS.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -34,8 +49,8 @@ builder.Services
     .AddOptions<JwtOptions>()
     .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
     .Validate(
-        options => JwtOptions.TryValidateBaseline(options, out _),
-        "Jwt configuration is invalid. Ensure AccessTokenLifetimeMinutes > 0 and SigningKey is at least 32 characters if set.")
+        options => JwtOptions.TryValidateRequired(options, out _),
+        "Jwt configuration is invalid. Ensure Jwt:Issuer, Jwt:Audience, Jwt:SigningKey (at least 32 characters), and Jwt:AccessTokenLifetimeMinutes (> 0) are configured.")
     .ValidateOnStart();
 
 builder.Services
@@ -45,6 +60,163 @@ builder.Services
         options => SmtpOptions.TryValidateBaseline(options, out _),
         "Smtp configuration is invalid. Ensure Smtp:Port is between 1 and 65535.")
     .ValidateOnStart();
+
+builder.Services
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer();
+
+builder.Services
+    .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((jwtBearerOptions, jwtOptionsAccessor) =>
+    {
+        var jwtOptions = jwtOptionsAccessor.Value;
+        jwtBearerOptions.MapInboundClaims = false;
+        jwtBearerOptions.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+        jwtBearerOptions.SaveToken = false;
+        jwtBearerOptions.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey)),
+            ValidateIssuer = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtOptions.Audience,
+            ValidateLifetime = true,
+            RequireExpirationTime = true,
+            RequireSignedTokens = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            NameClaimType = JwtRegisteredClaimNames.Sub,
+            RoleClaimType = "role"
+        };
+
+        jwtBearerOptions.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = context =>
+            {
+                var sub = context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub);
+                var role = context.Principal?.FindFirstValue("role");
+                if (!int.TryParse(sub, NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId) ||
+                    userId <= 0 ||
+                    !MdmsRoles.IsValid(role))
+                {
+                    context.Fail("Token is missing required identity claims.");
+                }
+
+                return Task.CompletedTask;
+            },
+            OnChallenge = async context =>
+            {
+                if (context.Response.HasStarted)
+                {
+                    return;
+                }
+
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+
+                var factory = context.HttpContext.RequestServices.GetRequiredService<ProblemDetailsFactory>();
+                var problem = factory.CreateProblemDetails(
+                    context.HttpContext,
+                    statusCode: StatusCodes.Status401Unauthorized,
+                    title: "Authentication required.",
+                    detail: "A valid Bearer token is required to access this resource.",
+                    instance: context.HttpContext.Request.Path);
+                problem.Extensions["errorCode"] = "unauthorized";
+
+                var problemDetailsService = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+                await problemDetailsService.WriteAsync(new ProblemDetailsContext
+                {
+                    HttpContext = context.HttpContext,
+                    ProblemDetails = problem
+                });
+            },
+            OnForbidden = async context =>
+            {
+                if (context.Response.HasStarted)
+                {
+                    return;
+                }
+
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+
+                var factory = context.HttpContext.RequestServices.GetRequiredService<ProblemDetailsFactory>();
+                var problem = factory.CreateProblemDetails(
+                    context.HttpContext,
+                    statusCode: StatusCodes.Status403Forbidden,
+                    title: "Access denied.",
+                    detail: "You do not have permission to access this resource.",
+                    instance: context.HttpContext.Request.Path);
+                problem.Extensions["errorCode"] = "forbidden";
+
+                var problemDetailsService = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+                await problemDetailsService.WriteAsync(new ProblemDetailsContext
+                {
+                    HttpContext = context.HttpContext,
+                    ProblemDetails = problem
+                });
+            }
+        };
+    });
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.HttpContext.Response.HasStarted)
+        {
+            return;
+        }
+
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        }
+
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        var factory = context.HttpContext.RequestServices.GetRequiredService<ProblemDetailsFactory>();
+        var problem = factory.CreateProblemDetails(
+            context.HttpContext,
+            statusCode: StatusCodes.Status429TooManyRequests,
+            title: "Too many login attempts.",
+            detail: "Too many login attempts were received. Please wait and try again.",
+            instance: context.HttpContext.Request.Path);
+        problem.Extensions["errorCode"] = "rate_limit_exceeded";
+
+        var problemDetailsService = context.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
+        await problemDetailsService.WriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = context.HttpContext,
+            ProblemDetails = problem
+        });
+    };
+});
+
+builder.Services
+    .AddOptions<RateLimiterOptions>()
+    .Configure<IConfiguration>((options, configuration) =>
+    {
+        var loginPermitLimit = configuration.GetValue<int?>("AuthRateLimiting:LoginPermitLimit") ?? 10;
+        var loginWindowSeconds = configuration.GetValue<int?>("AuthRateLimiting:LoginWindowSeconds") ?? 60;
+
+        options.AddPolicy(AuthController.LoginRateLimitPolicy, httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = Math.Max(1, loginPermitLimit),
+                    Window = TimeSpan.FromSeconds(Math.Max(1, loginWindowSeconds)),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+    });
 
 var corsOrigins = builder.Configuration
     .GetSection(CorsOptions.SectionName)
@@ -71,8 +243,8 @@ builder.Services.AddOpenApi(options =>
         document.Info.Title = "MDMS API";
         document.Info.Version = "v1";
         document.Info.Description =
-            "Shared ASP.NET Core Web API for MDMS. Phase 1 GET endpoints are currently unauthenticated; " +
-            "JWT Bearer authentication and role/zone/customer authorization will be enforced in Phase 2 (M03–M04).";
+            "Shared ASP.NET Core Web API for MDMS. Authentication endpoints (/api/auth/login, /api/auth/me, /api/auth/logout) " +
+            "use JWT Bearer authentication; existing Phase 1 GET endpoints remain unauthenticated until M04.";
 
         document.Components ??= new OpenApiComponents();
         document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
@@ -83,8 +255,26 @@ builder.Services.AddOpenApi(options =>
             BearerFormat = "JWT",
             In = ParameterLocation.Header,
             Name = "Authorization",
-            Description = "JWT Bearer token for Phase 2 authenticated endpoints (planned for M03–M04)."
+            Description = "JWT Bearer access token returned by POST /api/auth/login."
         };
+
+        return Task.CompletedTask;
+    });
+
+    options.AddOperationTransformer((operation, context, _) =>
+    {
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+        var hasAuthorize = metadata.OfType<IAuthorizeData>().Any();
+        var hasAllowAnonymous = metadata.OfType<IAllowAnonymous>().Any();
+
+        if (hasAuthorize && !hasAllowAnonymous)
+        {
+            operation.Security ??= [];
+            operation.Security.Add(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = []
+            });
+        }
 
         return Task.CompletedTask;
     });
@@ -151,6 +341,8 @@ else
 }
 
 app.UseCors(FrontendCorsPolicy);
+app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

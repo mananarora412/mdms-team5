@@ -1,4 +1,5 @@
 using MDMS.API.Configuration;
+using MDMS.Application.Configuration;
 
 namespace MDMS.Tests;
 

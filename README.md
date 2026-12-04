@@ -88,15 +88,25 @@ dotnet run --launch-profile http
 ```
 
 - HTTP: `http://localhost:5175` (HTTPS `https://localhost:7218` / HSTS enforced outside Development)
-- OpenAPI (Development): `http://localhost:5175/openapi/v1.json` (documents the planned Phase 2 `Bearer` JWT scheme)
+- OpenAPI (Development): `http://localhost:5175/openapi/v1.json` (documents the `Bearer` JWT scheme on protected endpoints such as `GET /api/auth/me`)
 - CORS: Configured via `Cors:AllowedOrigins` (Development defaults to `http://localhost:5173` and `http://127.0.0.1:5173`).
-- Future Phase 2 User Secrets (`Jwt:SigningKey` mandatory in **M03**, `Smtp:*` mandatory in **M08**; optional during Phase 1):
+- **Required JWT Configuration (M03+):** `Jwt:Issuer`, `Jwt:Audience`, `Jwt:AccessTokenLifetimeMinutes` (default `60` in `appsettings.json`), and `Jwt:SigningKey` (at least 32 characters; **mandatory** on API startup). Configure `Jwt:SigningKey` via User Secrets or environment variables (never commit signing keys; `Smtp:*` is for M08):
 
 ```bash
+cd backend/MDMS.API
 dotnet user-secrets set "Jwt:SigningKey" "<at-least-32-character-secret>"
-dotnet user-secrets set "Smtp:Host" "<smtp-host>"
-dotnet user-secrets set "Smtp:SenderEmail" "<sender-email>"
 ```
+
+Or via environment variable:
+
+```powershell
+$env:Jwt__SigningKey="<at-least-32-character-secret>"
+```
+
+- **Testing Authentication (`login`, `/me`, `logout`):**
+  1. Sign in via `POST http://localhost:5175/api/auth/login` with JSON `{ "email": "vikram.kulkarni@example.com", "password": "<Seed:DefaultPassword>" }` (or `raghavendra.kamath@example.com` / `ananya.shenoy@example.com`).
+  2. Copy `accessToken` from the response and call `GET http://localhost:5175/api/auth/me` with header `Authorization: Bearer <accessToken>`.
+  3. **Token expiry & logout:** Access tokens expire after `Jwt:AccessTokenLifetimeMinutes` (default `60` minutes). `POST /api/auth/logout` returns `200 OK` and instructs clients to discard the token; stateless JWTs remain valid until expiry unless the account is deactivated/deleted in PostgreSQL.
 
 - Run backend tests:
 

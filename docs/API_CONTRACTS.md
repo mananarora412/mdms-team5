@@ -1,11 +1,11 @@
 # MDMS API Contracts & Handoff Reference
 
-**Version:** `v1` (M01-B Baseline)  
+**Version:** `v1` (M03 Auth Foundation + Phase 1 Reads)  
 **Base URL (Local Development):** `http://localhost:5175` (HTTPS: `https://localhost:7218`)  
 **OpenAPI Document (Development):** `GET /openapi/v1.json`
 
 > [!IMPORTANT]
-> **Current Security Status (Post-M02):** ASP.NET Core Identity (`User : IdentityUser<int>` mapped to `Users` with `UserId` PK and authoritative `AspNetRoles`) is integrated at the persistence and service layers. All 57 existing `GET` endpoints documented below remain **unauthenticated** until **M03–M04**, when login/JWT issuance and role/zone/customer resource scoping will be enforced.
+> **Current Security Status (Post-M03):** ASP.NET Core Identity (`User : IdentityUser<int>` mapped to `Users` with `UserId` PK and authoritative `AspNetRoles`), JWT Bearer authentication, `POST /api/auth/login`, `GET /api/auth/me`, and `POST /api/auth/logout` are **Implemented & Verified**. All 57 existing Phase 1 `GET` endpoints documented in §2 remain **unauthenticated** until **M04** (global/endpoint authorization and role/zone/customer resource scoping).
 
 ---
 
@@ -36,10 +36,12 @@ Derived directly from `backend/MDMS.Application/DTOs/` and `backend/MDMS.API/`:
 - **Error Handling & Status Codes:**
   - `200 OK`: Successful read returning DTO, array, or `PagedResult<T>`.
   - `400 Bad Request`: `ValidationProblemDetails` (`application/problem+json`) for invalid query parameters, out-of-range paging, invalid `sortBy`/`sortDir`, or `from > to`.
-  - `401 Unauthorized` *(planned M03–M04)*: `ProblemDetails` when JWT is missing, expired, malformed, or invalid.
-  - `403 Forbidden` *(planned M03–M04)*: `ProblemDetails` when authenticated user lacks role or zone/customer permission.
+  - `401 Unauthorized` *(enforced on `/api/auth/me` and invalid login in M03; M04 extends to business endpoints)*: `ProblemDetails` when JWT is missing, expired, malformed, invalid, or credentials fail.
+  - `403 Forbidden` *(enforced on ineligible accounts in M03; M04 extends to role/scope denials)*: `ProblemDetails` when account is inactive, password setup is incomplete, role assignment is invalid, or authenticated user lacks permission.
   - `404 Not Found`: Returned for missing resource IDs (existing Phase 1 endpoints return `{ "message": "..." }`; new Phase 2 endpoints use `ProblemDetails`).
   - `409 Conflict` *(planned M07–M09)*: `ProblemDetails` for uniqueness or concurrency conflicts.
+  - `423 Locked` *(enforced on `/api/auth/login` in M03)*: `ProblemDetails` (`errorCode: "account_locked"`) when Identity lockout is active (5 failed attempts, 15-minute lockout window).
+  - `429 Too Many Requests` *(enforced on `/api/auth/login` in M03)*: `ProblemDetails` (`errorCode: "rate_limit_exceeded"`) with `Retry-After` header when IP rate limit is exceeded.
   - `500 Internal Server Error`: `ProblemDetails` (`application/problem+json`) with `status: 500`, generic safe `title`/`detail`, `instance`, and `traceId` (never leaks stack traces or SQL details).
 
 ### Representative Examples
@@ -196,3 +198,96 @@ New or updated Phase 2 endpoints (starting in **M03**) must be documented using 
 - **Status Codes & Errors:** `400`, `401`, `403`, `404`, `409` with `ProblemDetails` examples
 - **Verification:** Positive & negative test coverage summary
 ```
+
+
+---
+
+## 4. Phase 2 Authentication Contracts (M03 — Implemented & Verified)
+
+> [!NOTE]
+> **Scope Boundary:** M03 implements `POST /api/auth/login`, `GET /api/auth/me`, and `POST /api/auth/logout`, plus JWT Bearer authentication middleware and strict `Jwt` startup validation. Resource-level authorization on business endpoints (**M04**), React client wiring (**M05**), Razor cookie/handler wiring (**M06**), and account setup/password reset email endpoints (**M08**) are tracked separately.
+
+### M03 | Login (`POST /api/auth/login`)
+- **Status:** Implemented & Verified (`feature/backend-auth`)
+- **Route:** `POST /api/auth/login`
+- **Auth & Scope:** `[AllowAnonymous]`, rate-limited (`auth-login` fixed-window policy, default `10` requests per `60` seconds per client IP).
+- **Request DTO:** `LoginRequest` (`MDMS.Application/DTOs/AuthDtos.cs`)
+  - `email`: `string` (required, valid email address, max 150 chars; normalized via Identity `FindByEmailAsync`).
+  - `password`: `string` (required, non-empty).
+- **Response DTO:** `LoginResponse` (`200 OK`, `application/json`)
+  - `accessToken`: `string` (signed HS256 JWT).
+  - `tokenType`: `"Bearer"`.
+  - `expiresAtUtc`: `DateTime` (ISO-8601 UTC timestamp).
+  - `expiresInSeconds`: `int` (default `3600` for 60-minute lifetime).
+  - `user`: `AuthUserDto` (`userId`: `int`, `fullName`: `string`, `email`: `string`, `role`: `"EnterpriseAdmin" | "ZoneAdmin" | "Consumer"`, `zoneId`: `int?`, `zoneName`: `string?`, `status`: `string`).
+
+**Example Request:**
+```json
+{
+  "email": "raghavendra.kamath@example.com",
+  "password": "<local-dev-password>"
+}
+```
+
+**Example `200 OK` Response (dummy token):**
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummyPayload.dummySignature",
+  "tokenType": "Bearer",
+  "expiresAtUtc": "2026-12-04T12:00:00Z",
+  "expiresInSeconds": 3600,
+  "user": {
+    "userId": 1,
+    "fullName": "Raghavendra Kamath",
+    "email": "raghavendra.kamath@example.com",
+    "role": "ZoneAdmin",
+    "zoneId": 1,
+    "zoneName": "Mangalore",
+    "status": "Active"
+  }
+}
+```
+
+**Error Responses (`ProblemDetails` / `ValidationProblemDetails`):**
+| HTTP Status | `errorCode` | Trigger |
+|---|---|---|
+| `400 Bad Request` | *(ValidationProblemDetails)* | Missing/invalid `email` or empty `password`. |
+| `401 Unauthorized` | `invalid_credentials` | Unknown email or incorrect password (generic `"Invalid email or password."` to prevent account enumeration). |
+| `403 Forbidden` | `account_inactive` | Valid credentials for an account whose `Status` is not `"Active"` (e.g., `Deactivated`). |
+| `403 Forbidden` | `password_setup_required` | Account exists without a configured password (`Pending` setup). |
+| `403 Forbidden` | `invalid_role_assignment` | User does not have exactly one valid MDMS Identity role. |
+| `423 Locked` | `account_locked` | Identity lockout triggered (5 failed attempts; 15-minute lockout window). |
+| `429 Too Many Requests` | `rate_limit_exceeded` | Per-IP login rate limit exceeded (includes `Retry-After` header). |
+
+> [!NOTE]
+> **Security Trade-off (Enumeration vs. Distinct Errors):** `PHASE_2_REQUIREMENTS.md` §3.1 mentions distinct errors for unknown email, wrong password, and deactivated accounts. To prevent unauthenticated account enumeration, M03 returns the same generic `401` (`invalid_credentials`: `"Invalid email or password."`) for both unknown emails and wrong passwords, and evaluates `account_inactive` (`403`) only after credential verification succeeds.
+
+### M03 | Current Authenticated Session (`GET /api/auth/me`)
+- **Status:** Implemented & Verified (`feature/backend-auth`)
+- **Route:** `GET /api/auth/me`
+- **Auth & Scope:** `[Authorize]` (requires `Authorization: Bearer <accessToken>`). Resolves `userId` strictly from the validated `sub` JWT claim, then queries PostgreSQL for current user status, authoritative Identity role, and `ZoneName` (never trusts stale `role` claims or client-supplied IDs).
+- **Response DTO:** `AuthUserDto` (`200 OK`) — identical shape to `LoginResponse.user`.
+- **Error Responses:**
+  - `401 Unauthorized` (`unauthorized` / `invalid_token` / `account_not_found` / `account_inactive`): Missing, malformed, tampered, expired, wrong-issuer/audience, or claim-incomplete JWT, or user deleted/deactivated after token issuance.
+  - `403 Forbidden` (`invalid_role_assignment`): Authenticated user lacks a valid single MDMS role in the database.
+
+### M03 | Logout (`POST /api/auth/logout`)
+- **Status:** Implemented & Verified (`feature/backend-auth`)
+- **Route:** `POST /api/auth/logout`
+- **Auth & Scope:** `[AllowAnonymous]` (safe to call even if the client's access token has already expired).
+- **Response DTO:** `LogoutResponse` (`200 OK`):
+  ```json
+  {
+    "message": "Logged out. Discard the access token on the client; stateless JWT access tokens remain valid until expiry."
+  }
+  ```
+- **Semantics & Limitations:** MDMS uses stateless, short-lived JWT access tokens (default 60 minutes) without refresh tokens or server-side token blacklists. Frontends must discard the access token (React clears `AuthContext` and storage; Razor signs out of its MVC cookie). Already-issued tokens remain cryptographically valid until `expiresAtUtc`, though `/api/auth/me` (and M04 protected endpoints) reject deactivated/deleted accounts immediately.
+
+### JWT Configuration & Claims Summary
+- **Required Configuration (`Jwt` section):** `Jwt:Issuer`, `Jwt:Audience`, `Jwt:SigningKey` (>= 32 chars, stored in User Secrets / environment variables, never committed), `Jwt:AccessTokenLifetimeMinutes` (> 0, default `60`). Startup fails with `OptionsValidationException` if invalid.
+- **Claims Included:** `sub` (numeric `UserId`), `role` (`EnterpriseAdmin` | `ZoneAdmin` | `Consumer`), `jti` (unique token GUID), `iat`, `nbf`, `exp`, `iss`, `aud`. No passwords, emails, or Identity security stamps are embedded.
+- **Clock Skew:** `30` seconds.
+- **Role Landing Routes (Frontend Reference):**
+  - `EnterpriseAdmin`: `/enterprise`
+  - `ZoneAdmin`: `/zone`
+  - `Consumer`: `/end-user`
