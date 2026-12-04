@@ -219,7 +219,7 @@ public sealed class ProfileController(IMdmsApiClient apiClient) : Controller
         };
 
         var backUrl = string.Equals(identity.Role, "Consumer", StringComparison.OrdinalIgnoreCase)
-            ? Url.Action("Dashboard", "EndUserDashboard", new { userId = identity.UserId }) ?? $"/user/dashboard?userId={identity.UserId}"
+            ? Url.Action("Dashboard", "EndUser", new { userId = identity.UserId }) ?? $"/user/dashboard?userId={identity.UserId}"
             : Url.Action("RolePreview", "Home", new { userId = identity.UserId, page = "dashboard" }) ?? "/";
 
         var tabs = new TabsViewModel(

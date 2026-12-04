@@ -55,22 +55,22 @@ public sealed class HomeController(IMdmsApiClient apiClient) : Controller
             {
                 if (string.IsNullOrWhiteSpace(page) || string.Equals(page, "dashboard", StringComparison.OrdinalIgnoreCase))
                 {
-                    return RedirectToAction("Dashboard", "EndUserDashboard", new { userId = identity.UserId });
+                    return RedirectToAction("Dashboard", "EndUser", new { userId = identity.UserId });
                 }
 
                 if (string.Equals(page, "bills", StringComparison.OrdinalIgnoreCase))
                 {
-                    return RedirectToAction("Bills", "EndUserBills", new { userId = identity.UserId });
+                    return RedirectToAction("Bills", "EndUser", new { userId = identity.UserId });
                 }
 
                 if (string.Equals(page, "meter-data", StringComparison.OrdinalIgnoreCase))
                 {
-                    return RedirectToAction("MeterData", "EndUserMeterData", new { userId = identity.UserId });
+                    return RedirectToAction("MeterData", "EndUser", new { userId = identity.UserId });
                 }
 
                 if (string.Equals(page, "alerts", StringComparison.OrdinalIgnoreCase))
                 {
-                    return RedirectToAction("Alerts", "EndUserAlerts", new { userId = identity.UserId });
+                    return RedirectToAction("Alerts", "EndUser", new { userId = identity.UserId });
                 }
             }
 
