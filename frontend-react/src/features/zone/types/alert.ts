@@ -1,13 +1,13 @@
 import type { ZoneAlert } from "./zone";
 
-export type AlertSeverityFilter = "all" | "Critical" | "High" | "Medium" | "Low";
+export type AlertSeverityFilter = "all" | "Critical" | "Warning" | "Info";
 
 export type AlertStatusFilter = "all" | "Open" | "Acknowledged" | "Resolved";
 
 export type AlertSortColumn =
   | "alertId"
   | "title"
-  | "meterNumber"
+  | "zoneName"
   | "severity"
   | "status"
   | "createdAt";

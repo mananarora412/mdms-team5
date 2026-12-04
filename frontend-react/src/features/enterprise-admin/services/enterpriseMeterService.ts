@@ -1,23 +1,94 @@
-import type {
-  ConsumptionSeries,
-  Meter,
-  User,
-  Zone,
-} from "../types/EnterpriseMeters";
-import {
-  getConsumptionSeries,
-  getMeters,
-  getUsers,
-  getZones,
-} from "./enterpriseAdminService";
+import { apiClient } from "../../../services/http";
+import type { PagedResult } from "../../../shared/types/api";
+import type { Meter, Zone, ConsumptionSeries } from "../types/EnterpriseMeters";
 
-export async function getEnterpriseMetersData() {
-  const [meters, zones, users, consumption] = await Promise.all([
-    getMeters<Meter>(),
-    getZones<Zone>(),
-    getUsers<User>(),
-    getConsumptionSeries<ConsumptionSeries>(),
+interface MeterListItemDto {
+  meterId: number;
+  meterNumber: string;
+  ownerUserId: number;
+  ownerName: string;
+  zoneId: number;
+  zoneName: string;
+  address: string | null;
+  status: string;
+  installedDate: string | null;
+  tariffCategory: string | null;
+  lastReading: number | null;
+}
+
+interface ZoneListItemDto {
+  zoneId: number;
+  zoneName: string;
+  location: string | null;
+  status: string;
+}
+
+interface EnterpriseDashboardDto {
+  totalMeters: number;
+  activeMeters: number;
+  deactivatedMeters: number;
+  zoneConsumptionAverages: Array<{
+    zoneId: number;
+    zoneName: string;
+    totalConsumptionKwh: number;
+  }>;
+}
+
+export interface EnterpriseMeterQuery {
+  page: number;
+  pageSize: number;
+  search?: string;
+  status?: string;
+  zoneId?: number;
+  sortBy?: string;
+  sortDir?: "asc" | "desc";
+}
+
+export async function getEnterpriseMetersData(query: EnterpriseMeterQuery) {
+  const [meters, zones, dashboard] = await Promise.all([
+    apiClient.get<PagedResult<MeterListItemDto>>("/api/meters/paged", { params: query }),
+    apiClient.get<PagedResult<ZoneListItemDto>>("/api/zones/paged", {
+      params: { page: 1, pageSize: 100, sortBy: "zoneName", sortDir: "asc" },
+    }),
+    apiClient.get<EnterpriseDashboardDto>("/api/dashboards/enterprise"),
   ]);
 
-  return { meters, zones, users, consumption };
+  const mappedMeters: Meter[] = meters.data.items.map((meter) => ({
+    id: String(meter.meterId),
+    meterId: meter.meterId,
+    ownerUserId: meter.ownerUserId,
+    ownerName: meter.ownerName,
+    zoneId: meter.zoneId,
+    zoneName: meter.zoneName,
+    meterNumber: meter.meterNumber,
+    address: meter.address ?? "",
+    status: meter.status,
+    installedDate: meter.installedDate ?? undefined,
+    tariffCategory: meter.tariffCategory ?? undefined,
+    lastReading: meter.lastReading ?? undefined,
+  }));
+  const mappedZones: Zone[] = zones.data.items.map((zone) => ({
+    id: String(zone.zoneId),
+    zoneId: zone.zoneId,
+    zoneName: zone.zoneName,
+    location: zone.location ?? "",
+  }));
+  const consumption: ConsumptionSeries[] = dashboard.data.zoneConsumptionAverages.map((zone) => ({
+    id: String(zone.zoneId),
+    zoneId: zone.zoneId,
+    scope: "zone",
+    scopeId: zone.zoneId,
+    currentKwh: zone.totalConsumptionKwh,
+    timeRange: "Month",
+  }));
+
+  return {
+    meters: mappedMeters,
+    zones: mappedZones,
+    consumption,
+    page: meters.data.page,
+    pageSize: meters.data.pageSize,
+    totalCount: meters.data.totalCount,
+    overview: dashboard.data,
+  };
 }

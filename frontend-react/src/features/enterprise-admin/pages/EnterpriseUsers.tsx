@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Eye,
   MapPin,
@@ -35,25 +36,45 @@ import {
   type RowActionItem,
 } from "../../../shared/components";
 
-import { getEnterpriseUsersData } from "../services/enterpriseUserService";
-import type { User, Zone, UserRow } from "../types/EnterpriseUsers";
+import { getEnterpriseUsersData, type EnterpriseUserRole } from "../services/enterpriseUserService";
+import type { Zone, UserRow } from "../types/EnterpriseUsers";
 
 
 
 
 export default function EnterpriseUsers() {
-  const [users, setUsers] = useState<User[]>([]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [userRows, setUserRows] = useState<UserRow[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
-
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [activeTab, setActiveTab] = useState("admins");
-  const [search, setSearch] = useState("");
-  const [zoneFilter, setZoneFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [selectedYear, setSelectedYear] = useState("All");
+  const [totalCount, setTotalCount] = useState(0);
+  const [roleCounts, setRoleCounts] = useState({ EnterpriseAdmin: 0, ZoneAdmin: 0, Consumer: 0 });
+  const [analytics, setAnalytics] = useState<{
+    totalUsers: number; activeUsers: number; deactivatedUsers: number; pendingUsers: number;
+    availableYears: number[]; breakdown: Array<{ status: string; count: number; percentage: number }>;
+  } | null>(null);
   const [viewingUser, setViewingUser] = useState<UserRow | null>(null);
+
+  const roleValues: EnterpriseUserRole[] = ["EnterpriseAdmin", "ZoneAdmin", "Consumer"];
+  const roleParam = searchParams.get("role");
+  const activeTab = roleValues.includes(roleParam as EnterpriseUserRole) ? roleParam as EnterpriseUserRole : "ZoneAdmin";
+  const search = searchParams.get("search") ?? "";
+  const zoneFilter = searchParams.get("zoneId") ?? "all";
+  const statusFilter = searchParams.get("status") ?? "all";
+  const selectedYear = searchParams.get("year") ?? String(new Date().getFullYear());
+  const parsedPage = Number(searchParams.get("page"));
+  const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const sortColumn = searchParams.get("sortBy") ?? "fullName";
+  const sortDirection = searchParams.get("sortDir") === "desc" ? "desc" : "asc";
+  const updateParams = useCallback((updates: Record<string, string | null>, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace });
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -61,10 +82,22 @@ export default function EnterpriseUsers() {
         setLoading(true);
         setError(null);
 
-        const { users, zones } = await getEnterpriseUsersData();
-
-        setUsers(users);
-        setZones(zones);
+        const result = await getEnterpriseUsersData({
+          role: activeTab,
+          page: currentPage,
+          pageSize: 10,
+          search,
+          zoneId: zoneFilter === "all" ? undefined : Number(zoneFilter),
+          status: statusFilter === "all" ? undefined : statusFilter,
+          year: Number(selectedYear),
+          sortBy: sortColumn,
+          sortDir: sortDirection,
+        });
+        setUserRows(result.rows);
+        setZones(result.zones);
+        setTotalCount(result.page.totalCount);
+        setRoleCounts(result.roleCounts);
+        setAnalytics(result.analytics);
       } catch (err) {
         console.error("Failed to fetch enterprise user data:", err);
         setError(
@@ -76,107 +109,19 @@ export default function EnterpriseUsers() {
     };
 
     fetchData();
-  }, []);
+  }, [activeTab, currentPage, search, zoneFilter, statusFilter, selectedYear, sortColumn, sortDirection]);
 
-  const userRows: UserRow[] = useMemo(() => {
-    return users.map((user) => {
-      const zone = zones.find((z) => z.zoneId === user.zoneId);
-      const parsedYear = user.createdAt
-        ? String(new Date(user.createdAt).getFullYear())
-        : "—";
-
-      return {
-        id: user.id,
-        userId: user.userId,
-        fullName: user.fullName,
-        email: user.email ?? "—",
-        phone: user.phone ?? "—",
-        role: user.role,
-        zoneName: zone?.zoneName ?? "Enterprise",
-        status: user.status,
-        createdAt: user.createdAt
-          ? new Date(user.createdAt).toLocaleDateString("en-IN")
-          : "—",
-        joinedYear: parsedYear,
-      };
-    });
-  }, [users, zones]);
-
-  const availableYears = useMemo(() => {
-    const years = Array.from(
-      new Set(
-        userRows
-          .map((u) => u.joinedYear)
-          .filter((y) => y !== "—" && y !== "NaN"),
-      ),
-    ).sort((a, b) => b.localeCompare(a));
-    return years;
-  }, [userRows]);
-
-  const donutData = useMemo(() => {
-    const scoped =
-      selectedYear === "All"
-        ? userRows
-        : userRows.filter((u) => u.joinedYear === selectedYear);
-
-    const active = scoped.filter((u) => u.status === "Active").length;
-    const deactivated = scoped.filter((u) => u.status !== "Active").length;
-
-    return [
-      { name: "Active", value: active, color: "var(--chart-2)" },
-      { name: "Deactivated", value: deactivated, color: "var(--chart-5)" },
-    ];
-  }, [userRows, selectedYear]);
-
-  const adminRows = useMemo(
-    () =>
-      userRows.filter(
-        (u) => u.role === "EnterpriseAdmin" || u.role === "ZoneAdmin",
-      ),
-    [userRows],
-  );
-
-  const consumerRows = useMemo(
-    () =>
-      userRows.filter(
-        (u) => u.role === "Consumer" || u.role === "EndUser",
-      ),
-    [userRows],
-  );
-
-  const filterRows = useCallback(
-    (rows: UserRow[]) => {
-      const searchText = search.toLowerCase();
-      return rows.filter((user) => {
-        const matchesSearch =
-          !searchText ||
-          user.fullName.toLowerCase().includes(searchText) ||
-          user.email.toLowerCase().includes(searchText) ||
-          user.phone.toLowerCase().includes(searchText);
-
-        const matchesZone =
-          zoneFilter === "All" || user.zoneName === zoneFilter;
-
-        const matchesStatus =
-          statusFilter === "All" || user.status === statusFilter;
-
-        return matchesSearch && matchesZone && matchesStatus;
-      });
-    },
-    [search, zoneFilter, statusFilter],
-  );
-
-  const filteredAdmins = useMemo(
-    () => filterRows(adminRows),
-    [adminRows, filterRows],
-  );
-
-  const filteredConsumers = useMemo(
-    () => filterRows(consumerRows),
-    [consumerRows, filterRows],
-  );
-
-  const activeUsers = users.filter((user) => user.status === "Active").length;
+  const availableYears = analytics?.availableYears ?? [];
+  const donutData = (analytics?.breakdown ?? [])
+    .filter((entry) => entry.status === "Active" || entry.status === "Deactivated")
+    .map((entry) => ({
+      name: entry.status,
+      value: entry.count,
+      color: entry.status === "Active" ? "var(--chart-2)" : "var(--chart-5)",
+    }));
+  const activeUsers = analytics?.activeUsers ?? 0;
+  const adminCount = roleCounts.EnterpriseAdmin + roleCounts.ZoneAdmin;
+  const consumerCount = roleCounts.Consumer;
 
   const columns = [
     {
@@ -240,29 +185,29 @@ export default function EnterpriseUsers() {
 
   const sharedFilters = (
     <div className="flex flex-wrap items-center gap-2">
-      <Select value={zoneFilter} onValueChange={setZoneFilter}>
+      <Select value={zoneFilter} onValueChange={(value) => updateParams({ zoneId: value === "all" ? null : value, page: null })}>
         <SelectTrigger className="w-[155px]" aria-label="Filter by zone">
           <SelectValue placeholder="All Zones" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="All">All Zones</SelectItem>
+          <SelectItem value="all">All Zones</SelectItem>
           {zones.map((zone) => (
-            <SelectItem key={zone.id} value={zone.zoneName}>
+            <SelectItem key={zone.id} value={String(zone.zoneId)}>
               {zone.zoneName}
             </SelectItem>
           ))}
-          <SelectItem value="Enterprise">Enterprise</SelectItem>
         </SelectContent>
       </Select>
 
-      <Select value={statusFilter} onValueChange={setStatusFilter}>
+      <Select value={statusFilter} onValueChange={(value) => updateParams({ status: value === "all" ? null : value, page: null })}>
         <SelectTrigger className="w-[145px]" aria-label="Filter by status">
           <SelectValue placeholder="All Statuses" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="All">All Statuses</SelectItem>
+          <SelectItem value="all">All Statuses</SelectItem>
           <SelectItem value="Active">Active</SelectItem>
           <SelectItem value="Deactivated">Deactivated</SelectItem>
+          <SelectItem value="Pending">Pending</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -286,21 +231,21 @@ export default function EnterpriseUsers() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Users"
-          value={users.length}
+          value={roleCounts.EnterpriseAdmin + roleCounts.ZoneAdmin + roleCounts.Consumer}
           icon={Users}
           caption="All registered accounts"
         />
 
         <StatCard
           label="Administrators"
-          value={adminRows.length}
+          value={adminCount}
           icon={ShieldCheck}
           caption="Enterprise & zone admins"
         />
 
         <StatCard
           label="Consumers"
-          value={consumerRows.length}
+          value={consumerCount}
           icon={UserRound}
           caption="Consumer accounts"
         />
@@ -318,14 +263,13 @@ export default function EnterpriseUsers() {
         title="User Status Distribution"
         description="Active and deactivated accounts across the selected year"
         actions={
-          <Select value={selectedYear} onValueChange={setSelectedYear}>
+          <Select value={selectedYear} onValueChange={(value) => updateParams({ year: value === "All" ? null : value, page: null })}>
             <SelectTrigger className="w-[130px]" aria-label="Select year">
               <SelectValue placeholder="All years" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="All">All years</SelectItem>
               {availableYears.map((year) => (
-                <SelectItem key={year} value={year}>
+                <SelectItem key={year} value={String(year)}>
                   {year}
                 </SelectItem>
               ))}
@@ -397,66 +341,54 @@ export default function EnterpriseUsers() {
         </div>
       </ChartCard>
 
-      {/* Tabs for Admins and Consumers (§3.8) */}
+      {/* Separate role tabs map directly to the backend's role filter. */}
       <Tabs
         value={activeTab}
-        onValueChange={setActiveTab}
+        onValueChange={(value) => updateParams({ role: value, page: null })}
         className="space-y-4"
       >
         <TabsList>
-          <TabsTrigger value="admins">
-            Admins ({adminRows.length})
+          <TabsTrigger value="EnterpriseAdmin">
+            Enterprise Admins ({roleCounts.EnterpriseAdmin})
           </TabsTrigger>
-          <TabsTrigger value="consumers">
-            Consumers ({consumerRows.length})
+          <TabsTrigger value="ZoneAdmin">
+            Zone Admins ({roleCounts.ZoneAdmin})
+          </TabsTrigger>
+          <TabsTrigger value="Consumer">
+            Consumers ({roleCounts.Consumer})
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="admins">
+        {roleValues.map((role) => (
+        <TabsContent key={role} value={role}>
           <DataTable
             columns={columns}
-            rows={filteredAdmins}
+            rows={userRows}
             getRowKey={(row) => row.id}
             loading={loading}
+            currentPage={currentPage}
             pageSize={10}
+            totalRecords={totalCount}
+            onPageChange={(nextPage) => updateParams({ page: nextPage > 1 ? String(nextPage) : null })}
+            sortColumn={sortColumn}
+            sortDirection={sortDirection}
+            onSortChange={(column, direction) => updateParams({ sortBy: direction ? column : null, sortDir: direction, page: null })}
             showPagination
             searchValue={search}
-            onSearchChange={setSearch}
-            searchPlaceholder="Search admin name, email, or phone..."
+            onSearchChange={(value) => updateParams({ search: value || null, page: null }, true)}
+            searchPlaceholder={`Search ${role === "Consumer" ? "consumer" : "administrator"} name, email, or phone...`}
             filters={sharedFilters}
             rowActions={getRowActions}
             empty={
               <EmptyState
-                icon={ShieldCheck}
-                title="No administrators found"
-                description="No administrator accounts match your current filters."
+                icon={role === "Consumer" ? UserRound : ShieldCheck}
+                title="No users found"
+                description="No accounts match the current search and filters."
               />
             }
           />
         </TabsContent>
-
-        <TabsContent value="consumers">
-          <DataTable
-            columns={columns}
-            rows={filteredConsumers}
-            getRowKey={(row) => row.id}
-            loading={loading}
-            pageSize={10}
-            showPagination
-            searchValue={search}
-            onSearchChange={setSearch}
-            searchPlaceholder="Search consumer name, email, or phone..."
-            filters={sharedFilters}
-            rowActions={getRowActions}
-            empty={
-              <EmptyState
-                icon={UserRound}
-                title="No consumers found"
-                description="No consumer accounts match your current filters."
-              />
-            }
-          />
-        </TabsContent>
+        ))}
       </Tabs>
 
       {/* Read-only User Details Modal */}

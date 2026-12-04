@@ -1,6 +1,6 @@
 import type { ZoneMeter } from "./zone";
 
-export type ReportGranularity = "daily" | "weekly" | "monthly";
+export type ReportGranularity = "daily";
 
 export interface ZoneReportBounds {
   minDate: string;
@@ -15,6 +15,11 @@ export interface ZoneReportFilters {
   startDate: string;
   endDate: string;
   meterId: number | "all";
+  page: number;
+  pageSize: number;
+  search: string;
+  sortColumn: string | null;
+  sortDirection: "asc" | "desc" | null;
 }
 
 export interface ZoneReportBucket {
@@ -22,17 +27,41 @@ export interface ZoneReportBucket {
   label: string;
   periodStart: string;
   periodEnd: string;
-  totalKwh: number | null;
-  avgPerReadingKwh: number | null;
+  totalKwh: number;
+  previousKwh: number;
+  hasData: boolean;
+}
+
+export interface ZoneReportMeterSummary {
+  meterId: number;
+  meterNumber: string;
+  ownerUserId: number;
+  ownerName: string;
+  status: string;
+  tariffCategory: string | null;
+  totalConsumptionKwh: number;
+  averageDailyKwh: number;
   readingCount: number;
-  meterCount: number;
-  isPartial: boolean;
+  lastReadingAt: string | null;
+  lastReadingValue: number | null;
 }
 
 export interface ZoneReportData {
-  granularity: ReportGranularity;
+  zoneId: number;
+  zoneName: string;
+  from: string;
+  to: string;
+  unit: string;
+  totalConsumptionKwh: number;
+  averageDailyConsumptionKwh: number;
+  meterCount: number;
+  activeMeterCount: number;
+  readingCount: number;
+  hasData: boolean;
   buckets: ZoneReportBucket[];
-  totalConsumptionKwh: number | null;
-  totalReadings: number;
-  missingConsumptionCount: number;
+  meterSummaries: ZoneReportMeterSummary[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
 }

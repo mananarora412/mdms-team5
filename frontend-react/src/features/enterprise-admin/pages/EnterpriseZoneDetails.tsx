@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Building2,
@@ -24,7 +24,12 @@ import {
   TabsTrigger,
 } from "../../../shared/components";
 
-import { getEnterpriseZoneDetailsData } from "../services/enterpriseZoneService";
+import {
+  ENTERPRISE_ZONE_ALERTS_PAGE_SIZE,
+  ENTERPRISE_ZONE_METERS_PAGE_SIZE,
+  ENTERPRISE_ZONE_USERS_PAGE_SIZE,
+  getEnterpriseZoneDetailsData,
+} from "../services/enterpriseZoneService";
 import type { Zone, User, Meter, Alert, ConsumptionSeries, MeterRow, AlertRow } from "../types/EnterpriseZoneDetails";
 
 
@@ -37,11 +42,14 @@ import type { Zone, User, Meter, Alert, ConsumptionSeries, MeterRow, AlertRow } 
 export default function EnterpriseZoneDetails() {
   const navigate = useNavigate();
   const { zoneId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [zones, setZones] = useState<Zone[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [meters, setMeters] = useState<Meter[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [zoneAdmin, setZoneAdmin] = useState<User | undefined>();
+  const [tableTotals, setTableTotals] = useState({ users: 0, meters: 0, alerts: 0 });
   const [consumptionSeries, setConsumptionSeries] = useState<
     ConsumptionSeries[]
   >([]);
@@ -49,20 +57,60 @@ export default function EnterpriseZoneDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const readPage = (key: string) => Math.max(1, Number(searchParams.get(key)) || 1);
+  const usersPage = readPage("usersPage");
+  const metersPage = readPage("metersPage");
+  const alertsPage = readPage("alertsPage");
+  const usersSortBy = searchParams.get("usersSortBy") === "fullName" ? "fullName" : "fullName";
+  const usersSortDir = searchParams.get("usersSortDir") === "desc" ? "desc" : "asc";
+  const meterSortOptions = ["meterNumber", "ownerName", "lastReading"];
+  const metersSortBy = meterSortOptions.includes(searchParams.get("metersSortBy") ?? "") ? searchParams.get("metersSortBy")! : "meterNumber";
+  const metersSortDir = searchParams.get("metersSortDir") === "desc" ? "desc" : "asc";
+  const alertSortOptions = ["title", "severity", "status", "createdAt"];
+  const alertsSortBy = alertSortOptions.includes(searchParams.get("alertsSortBy") ?? "") ? searchParams.get("alertsSortBy")! : "createdAt";
+  const alertsSortDir = searchParams.get("alertsSortDir") === "asc" ? "asc" : "desc";
+  const updateQuery = (updates: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setSearchParams(next);
+  };
+
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
         setError(null);
 
-        const { zones, users, meters, alerts, consumptionSeries } =
-          await getEnterpriseZoneDetailsData();
+        const numericZoneId = Number(zoneId);
+        if (!Number.isInteger(numericZoneId) || numericZoneId <= 0) {
+          throw new Error("The zone ID in this address is invalid.");
+        }
+        const result = await getEnterpriseZoneDetailsData(numericZoneId, {
+          usersPage,
+          metersPage,
+          alertsPage,
+          usersSortBy,
+          usersSortDir,
+          metersSortBy,
+          metersSortDir,
+          alertsSortBy,
+          alertsSortDir,
+        });
 
-        setZones(zones);
-        setUsers(users);
-        setMeters(meters);
-        setAlerts(alerts);
-        setConsumptionSeries(consumptionSeries);
+        setZones(result.zones);
+        setUsers(result.users.items);
+        setMeters(result.meters.items);
+        setAlerts(result.alerts.items);
+        setZoneAdmin(result.zoneAdmin);
+        setTableTotals({
+          users: result.users.totalCount,
+          meters: result.meters.totalCount,
+          alerts: result.alerts.totalCount,
+        });
+        setConsumptionSeries(result.consumptionSeries);
       } catch (err) {
         console.error("Failed to fetch zone details:", err);
         setError("Unable to load zone details. Please check the API server.");
@@ -72,50 +120,16 @@ export default function EnterpriseZoneDetails() {
     };
 
     fetchData();
-  }, []);
+  }, [zoneId, usersPage, metersPage, alertsPage, usersSortBy, usersSortDir, metersSortBy, metersSortDir, alertsSortBy, alertsSortDir]);
 
   const selectedZone = useMemo(() => {
     return zones.find((zone) => zone.zoneId === Number(zoneId));
   }, [zones, zoneId]);
 
-  const zoneUsers = useMemo(() => {
-    if (!selectedZone) return [];
-
-    return users.filter((user) => user.zoneId === selectedZone.zoneId);
-  }, [users, selectedZone]);
-
-  const zoneMeters = useMemo(() => {
-    if (!selectedZone) return [];
-
-    return meters.filter((meter) => meter.zoneId === selectedZone.zoneId);
-  }, [meters, selectedZone]);
-
-  const zoneAlerts = useMemo(() => {
-    if (!selectedZone) return [];
-
-    return alerts.filter((alert) => alert.zoneId === selectedZone.zoneId);
-  }, [alerts, selectedZone]);
-
-  const zoneAdmin = useMemo(() => {
-    if (!selectedZone) return undefined;
-
-    return zoneUsers.find(
-      (user) =>
-        user.role === "ZoneAdmin" &&
-        (user.userId === selectedZone.adminUserId ||
-          Number(user.id) === selectedZone.adminUserId),
-    );
-  }, [zoneUsers, selectedZone]);
-
-  const consumers = useMemo(() => {
-    return zoneUsers.filter(
-      (user) => user.role === "Consumer" || user.role === "EndUser",
-    );
-  }, [zoneUsers]);
-
-  const activeMeters = zoneMeters.filter(
-    (meter) => meter.status === "Active",
-  ).length;
+  const zoneUsers = users;
+  const zoneMeters = meters;
+  const zoneAlerts = alerts;
+  const activeMeters = selectedZone?.activeMeterCount ?? 0;
 
   const zoneConsumption = useMemo(() => {
     if (!selectedZone) return [];
@@ -145,25 +159,20 @@ export default function EnterpriseZoneDetails() {
 
   const meterRows: MeterRow[] = useMemo(() => {
     return zoneMeters.map((meter) => {
-      const owner = users.find(
-        (user) =>
-          user.userId === meter.ownerUserId ||
-          Number(user.id) === meter.ownerUserId,
-      );
-
       return {
         meterNumber: meter.meterNumber,
-        ownerName: owner?.fullName ?? "Unknown Consumer",
+        ownerName: meter.ownerName ?? "Unknown Consumer",
         address: meter.address,
         tariffCategory: meter.tariffCategory ?? "—",
         lastReading: meter.lastReading ?? 0,
         status: meter.status,
       };
     });
-  }, [zoneMeters, users]);
+  }, [zoneMeters]);
 
   const alertRows: AlertRow[] = useMemo(() => {
     return zoneAlerts.map((alert) => ({
+      id: alert.id,
       title: alert.title,
       meterNumber: alert.meterNumber ?? "—",
       description: alert.description ?? "—",
@@ -220,6 +229,7 @@ export default function EnterpriseZoneDetails() {
     {
       key: "title",
       header: "Alert",
+      sortable: true,
       cell: (row: AlertRow) => (
         <div>
           <div className="font-medium">{row.title}</div>
@@ -237,16 +247,19 @@ export default function EnterpriseZoneDetails() {
     {
       key: "severity",
       header: "Severity",
+      sortable: true,
       cell: (row: AlertRow) => <StatusBadge status={row.severity} />,
     },
     {
       key: "status",
       header: "Status",
+      sortable: true,
       cell: (row: AlertRow) => <StatusBadge status={row.status} />,
     },
     {
       key: "createdAt",
       header: "Date",
+      sortable: true,
       cell: (row: AlertRow) => row.createdAt,
     },
   ];
@@ -486,7 +499,7 @@ export default function EnterpriseZoneDetails() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Meters"
-          value={zoneMeters.length}
+          value={selectedZone.meterCount ?? tableTotals.meters}
           icon={Gauge}
           caption="Registered in this zone"
         />
@@ -500,14 +513,14 @@ export default function EnterpriseZoneDetails() {
 
         <StatCard
           label="Consumers"
-          value={consumers.length}
+          value={selectedZone.customerCount ?? 0}
           icon={Users}
           caption="Registered consumer accounts"
         />
 
         <StatCard
           label="Zone Alerts"
-          value={zoneAlerts.length}
+          value={tableTotals.alerts}
           icon={AlertTriangle}
           caption="Alerts associated with this zone"
         />
@@ -561,26 +574,32 @@ export default function EnterpriseZoneDetails() {
       <Tabs defaultValue="meters" className="space-y-4">
         <TabsList>
           <TabsTrigger value="meters">
-            Meters ({zoneMeters.length})
+            Meters ({tableTotals.meters})
           </TabsTrigger>
           <TabsTrigger value="users">
-            Users ({zoneUsers.length})
+            Users ({tableTotals.users})
           </TabsTrigger>
           <TabsTrigger value="alerts">
-            Alerts ({zoneAlerts.length})
+            Alerts ({tableTotals.alerts})
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="meters">
           <ChartCard
             title="Zone Meters"
-            description={`${zoneMeters.length} meters registered in ${selectedZone.zoneName}`}
+            description={`${tableTotals.meters} meters registered in ${selectedZone.zoneName}`}
           >
             <DataTable
               columns={meterColumns}
               rows={meterRows}
               getRowKey={(row) => row.meterNumber}
-              pageSize={8}
+              currentPage={metersPage}
+              pageSize={ENTERPRISE_ZONE_METERS_PAGE_SIZE}
+              totalRecords={tableTotals.meters}
+              onPageChange={(page) => updateQuery({ metersPage: page > 1 ? String(page) : null })}
+              sortColumn={metersSortBy}
+              sortDirection={metersSortDir}
+              onSortChange={(column, direction) => updateQuery({ metersSortBy: direction ? column : null, metersSortDir: direction, metersPage: null })}
               showPagination
               empty={
                 <EmptyState
@@ -596,13 +615,19 @@ export default function EnterpriseZoneDetails() {
         <TabsContent value="users">
           <ChartCard
             title="Zone Users"
-            description={`${zoneUsers.length} users assigned to ${selectedZone.zoneName}`}
+            description={`${tableTotals.users} users assigned to ${selectedZone.zoneName}`}
           >
             <DataTable
               columns={userColumns}
               rows={zoneUsers}
               getRowKey={(row) => row.id}
-              pageSize={8}
+              currentPage={usersPage}
+              pageSize={ENTERPRISE_ZONE_USERS_PAGE_SIZE}
+              totalRecords={tableTotals.users}
+              onPageChange={(page) => updateQuery({ usersPage: page > 1 ? String(page) : null })}
+              sortColumn={usersSortBy}
+              sortDirection={usersSortDir}
+              onSortChange={(column, direction) => updateQuery({ usersSortBy: direction ? column : null, usersSortDir: direction, usersPage: null })}
               showPagination
               empty={
                 <EmptyState
@@ -623,10 +648,14 @@ export default function EnterpriseZoneDetails() {
             <DataTable
               columns={alertColumns}
               rows={alertRows}
-              getRowKey={(row) =>
-                `${row.title}-${row.meterNumber}-${row.createdAt}`
-              }
-              pageSize={5}
+              getRowKey={(row) => row.id}
+              currentPage={alertsPage}
+              pageSize={ENTERPRISE_ZONE_ALERTS_PAGE_SIZE}
+              totalRecords={tableTotals.alerts}
+              onPageChange={(page) => updateQuery({ alertsPage: page > 1 ? String(page) : null })}
+              sortColumn={alertsSortBy}
+              sortDirection={alertsSortDir}
+              onSortChange={(column, direction) => updateQuery({ alertsSortBy: direction ? column : null, alertsSortDir: direction, alertsPage: null })}
               showPagination
               empty={
                 <EmptyState

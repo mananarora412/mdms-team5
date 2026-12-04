@@ -7,6 +7,9 @@ export interface Zone {
   description?: string;
   status: string;
   adminUserId?: number;
+  meterCount?: number;
+  activeMeterCount?: number;
+  customerCount?: number;
 }
 
 export interface User {
@@ -26,6 +29,7 @@ export interface Meter {
   ownerUserId: number;
   zoneId: number;
   meterNumber: string;
+  ownerName?: string;
   address: string;
   status: string;
   installedDate?: string;
@@ -66,6 +70,7 @@ export interface MeterRow {
 }
 
 export interface AlertRow {
+  id: string;
   title: string;
   meterNumber: string;
   description: string;

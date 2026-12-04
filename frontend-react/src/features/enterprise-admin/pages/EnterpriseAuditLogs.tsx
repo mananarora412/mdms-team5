@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Activity, CheckCircle2, ShieldAlert, XCircle } from "lucide-react";
 import {
   ChartCard,
@@ -16,11 +17,11 @@ import {
   type BadgeTone,
 } from "../../../shared/components";
 import { getEnterpriseAuditLogsData } from "../services/enterpriseAuditLogService";
-import type { AuditLog, Zone } from "../types/EnterpriseAuditLogs";
+import type { AuditLog } from "../types/EnterpriseAuditLogs";
 
 
 
-const getStatusTone = (status?: string): BadgeTone => {
+const getStatusTone = (status?: string | null): BadgeTone => {
   switch (status?.toLowerCase()) {
     case "success":
       return "success";
@@ -35,7 +36,7 @@ const getStatusTone = (status?: string): BadgeTone => {
   }
 };
 
-const formatDate = (timestamp?: string) => {
+const formatDate = (timestamp?: string | null) => {
   if (!timestamp) return "—";
 
   const date = new Date(timestamp);
@@ -51,25 +52,55 @@ const formatDate = (timestamp?: string) => {
 };
 
 export default function EnterpriseAuditLogs() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
-  const [zones, setZones] = useState<Zone[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [counts, setCounts] = useState({ total: 0, success: 0, failed: 0, denied: 0, warning: 0 });
   const [loading, setLoading] = useState(true);
-
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [zoneFilter, setZoneFilter] = useState("all");
-  const [dateFilter, setDateFilter] = useState("");
+  const search = searchParams.get("search") ?? "";
+  const statusFilter = searchParams.get("status") ?? "all";
+  const dateFilter = searchParams.get("date") ?? "";
+  const pageValue = Number(searchParams.get("page"));
+  const currentPage = Number.isInteger(pageValue) && pageValue > 0 ? pageValue : 1;
+  const sortColumn = searchParams.get("sortBy") ?? "timestamp";
+  const sortDirection = searchParams.get("sortDir") === "asc" ? "asc" : "desc";
+  const updateParams = useCallback((updates: Record<string, string | null>, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace });
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     const loadData = async () => {
       try {
         setLoading(true);
 
-        const { auditLogs, zones } = await getEnterpriseAuditLogsData();
-
-        setAuditLogs(auditLogs);
-        setZones(zones);
+        const result = await getEnterpriseAuditLogsData({
+          page: currentPage,
+          pageSize: 10,
+          search,
+          status: statusFilter === "all" ? undefined : statusFilter,
+          from: dateFilter || undefined,
+          to: dateFilter || undefined,
+          sortBy: sortColumn,
+          sortDir: sortDirection,
+        });
+        setAuditLogs(result.logs.items.map((log) => ({
+          id: String(log.logId),
+          logId: log.logId,
+          userId: log.userId,
+          userName: log.userName,
+          userRole: log.userRole,
+          action: log.action,
+          resource: log.resource,
+          status: log.status,
+          timestamp: log.timestamp,
+        })));
+        setTotalCount(result.logs.totalCount);
+        setCounts(result.counts);
       } catch (error) {
         console.error("Failed to load audit logs:", error);
       } finally {
@@ -78,58 +109,12 @@ export default function EnterpriseAuditLogs() {
     };
 
     loadData();
-  }, []);
+  }, [currentPage, search, statusFilter, dateFilter, sortColumn, sortDirection]);
 
-  const successCount = auditLogs.filter(
-    (log) => log.status.toLowerCase() === "success",
-  ).length;
-
-  const failedCount = auditLogs.filter(
-    (log) => log.status.toLowerCase() === "failed",
-  ).length;
-
-  const deniedCount = auditLogs.filter(
-    (log) => log.status.toLowerCase() === "denied",
-  ).length;
-
-  const warningCount = auditLogs.filter(
-    (log) => log.status.toLowerCase() === "warning",
-  ).length;
-
-  const filteredLogs = useMemo(() => {
-    return auditLogs.filter((log) => {
-      const searchText = search.toLowerCase();
-
-      const matchesSearch =
-        !search ||
-        log.userName?.toLowerCase().includes(searchText) ||
-        log.action?.toLowerCase().includes(searchText) ||
-        log.resource?.toLowerCase().includes(searchText) ||
-        String(log.userId).includes(searchText);
-
-      const matchesRole =
-        roleFilter === "all" ||
-        log.userRole.toLowerCase() === roleFilter.toLowerCase();
-
-      const matchesStatus =
-        statusFilter === "all" ||
-        log.status.toLowerCase() === statusFilter.toLowerCase();
-
-      const matchesZone =
-        zoneFilter === "all" || String(log.zoneId) === zoneFilter;
-
-      const matchesDate =
-        !dateFilter || log.timestamp.slice(0, 10) === dateFilter;
-
-      return (
-        matchesSearch &&
-        matchesRole &&
-        matchesStatus &&
-        matchesZone &&
-        matchesDate
-      );
-    });
-  }, [auditLogs, search, roleFilter, statusFilter, zoneFilter, dateFilter]);
+  const successCount = counts.success;
+  const failedCount = counts.failed;
+  const deniedCount = counts.denied;
+  const warningCount = counts.warning;
 
   const statusData = [
     {
@@ -175,7 +160,7 @@ export default function EnterpriseAuditLogs() {
       header: "User",
       cell: (row: AuditLog) => (
         <div>
-          <p className="font-medium text-foreground">{row.userName}</p>
+          <p className="font-medium text-foreground">{row.userName ?? "Unknown user"}</p>
           <p className="num mt-0.5 text-xs text-muted-foreground">
             User ID: {row.userId}
           </p>
@@ -187,24 +172,9 @@ export default function EnterpriseAuditLogs() {
       header: "Role",
       cell: (row: AuditLog) => (
         <StatusBadge tone="neutral" dot={false} size="sm">
-          {row.userRole}
+          {row.userRole ?? "Unknown role"}
         </StatusBadge>
       ),
-    },
-    {
-      key: "zone",
-      header: "Zone",
-      cell: (row: AuditLog) => {
-        if (row.zoneId === null) {
-          return "Enterprise-wide";
-        }
-
-        const zone = zones.find(
-          (item) => Number(item.zoneId) === Number(row.zoneId),
-        );
-
-        return zone?.zoneName || `Zone ${row.zoneId}`;
-      },
     },
     {
       key: "action",
@@ -225,7 +195,7 @@ export default function EnterpriseAuditLogs() {
       header: "Status",
       cell: (row: AuditLog) => (
         <StatusBadge tone={getStatusTone(row.status)}>
-          <span className="capitalize">{row.status}</span>
+          <span className="capitalize">{row.status ?? "Unknown"}</span>
         </StatusBadge>
       ),
     },
@@ -252,7 +222,7 @@ export default function EnterpriseAuditLogs() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Activities"
-          value={loading ? "..." : auditLogs.length}
+          value={loading ? "..." : counts.total}
           icon={Activity}
           caption="Recorded audit events"
           tone="default"
@@ -291,7 +261,7 @@ export default function EnterpriseAuditLogs() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {statusData.map((item) => {
             const percentage =
-              auditLogs.length > 0 ? (item.count / auditLogs.length) * 100 : 0;
+              counts.total > 0 ? (item.count / counts.total) * 100 : 0;
 
             return (
               <div
@@ -327,29 +297,23 @@ export default function EnterpriseAuditLogs() {
       {/* Audit Log Management */}
       <DataTable
         columns={columns}
-        rows={filteredLogs}
+        rows={auditLogs}
         getRowKey={(row: AuditLog) => row.id}
         loading={loading}
+        currentPage={currentPage}
         pageSize={10}
+        totalRecords={totalCount}
+        onPageChange={(nextPage) => updateParams({ page: nextPage > 1 ? String(nextPage) : null })}
+        sortColumn={sortColumn}
+        sortDirection={sortDirection}
+        onSortChange={(column, direction) => updateParams({ sortBy: direction ? column : null, sortDir: direction, page: null })}
         showPagination
         searchValue={search}
-        onSearchChange={setSearch}
+        onSearchChange={(value) => updateParams({ search: value || null, page: null }, true)}
         searchPlaceholder="Search user, action, resource..."
         filters={
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-[155px]" aria-label="Filter by role">
-                <SelectValue placeholder="All Roles" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Roles</SelectItem>
-                <SelectItem value="EnterpriseAdmin">Enterprise Admin</SelectItem>
-                <SelectItem value="ZoneAdmin">Zone Admin</SelectItem>
-                <SelectItem value="Consumer">Consumer</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={statusFilter} onValueChange={(value) => updateParams({ status: value === "all" ? null : value, page: null })}>
               <SelectTrigger className="w-[145px]" aria-label="Filter by status">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
@@ -362,25 +326,10 @@ export default function EnterpriseAuditLogs() {
               </SelectContent>
             </Select>
 
-            <Select value={zoneFilter} onValueChange={setZoneFilter}>
-              <SelectTrigger className="w-[160px]" aria-label="Filter by zone">
-                <SelectValue placeholder="All Zones" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Zones</SelectItem>
-                <SelectItem value="null">Enterprise-wide</SelectItem>
-                {zones.map((zone) => (
-                  <SelectItem key={zone.zoneId} value={String(zone.zoneId)}>
-                    {zone.zoneName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
             <Input
               type="date"
               value={dateFilter}
-              onChange={(event) => setDateFilter(event.target.value)}
+              onChange={(event) => updateParams({ date: event.target.value || null, page: null })}
               aria-label="Filter by date"
               className="w-[155px]"
             />

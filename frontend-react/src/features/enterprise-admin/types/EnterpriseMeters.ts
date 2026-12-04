@@ -2,7 +2,9 @@ export interface Meter {
   id: string;
   meterId: number;
   ownerUserId: number;
+  ownerName?: string;
   zoneId: number;
+  zoneName?: string;
   meterNumber: string;
   address: string;
   status: string;

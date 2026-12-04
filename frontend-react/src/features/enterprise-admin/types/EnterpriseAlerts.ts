@@ -1,6 +1,8 @@
 export type Alert = {
   id: string;
+  alertId?: number;
   zoneId?: number;
+  zoneName?: string;
   meterId?: number;
   meterNumber?: string;
   userId?: number;

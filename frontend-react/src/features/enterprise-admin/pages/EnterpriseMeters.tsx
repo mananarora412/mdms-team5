@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Gauge, Zap } from "lucide-react";
 import {
   Bar,
@@ -26,7 +27,7 @@ import {
 } from "../../../shared/components";
 
 import { getEnterpriseMetersData } from "../services/enterpriseMeterService";
-import type { Meter, Zone, User, ConsumptionSeries } from "../types/EnterpriseMeters";
+import type { Meter, Zone, ConsumptionSeries } from "../types/EnterpriseMeters";
 
 
 
@@ -35,18 +36,32 @@ import type { Meter, Zone, User, ConsumptionSeries } from "../types/EnterpriseMe
 const PAGE_SIZE = 10;
 
 export default function EnterpriseMeters() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [meters, setMeters] = useState<Meter[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
   const [consumption, setConsumption] = useState<ConsumptionSeries[]>([]);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [overview, setOverview] = useState({ totalMeters: 0, activeMeters: 0, deactivatedMeters: 0 });
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [zoneFilter, setZoneFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [currentPage, setCurrentPage] = useState(1);
+  const search = searchParams.get("search") ?? "";
+  const zoneFilter = searchParams.get("zoneId") ?? "all";
+  const statusFilter = searchParams.get("status") ?? "all";
+  const parsedPage = Number(searchParams.get("page"));
+  const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
+  const updateTableParams = useCallback((updates: Record<string, string | null>, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace });
+    }
+  }, [searchParams, setSearchParams]);
 
   const [selectedMeter, setSelectedMeter] = useState<MeterTableRow | null>(
     null,
@@ -59,13 +74,19 @@ export default function EnterpriseMeters() {
         setLoading(true);
         setError(null);
 
-        const { meters, zones, users, consumption } =
-          await getEnterpriseMetersData();
+        const result = await getEnterpriseMetersData({
+          page: currentPage,
+          pageSize: PAGE_SIZE,
+          search,
+          status: statusFilter === "all" ? undefined : statusFilter,
+          zoneId: zoneFilter === "all" ? undefined : Number(zoneFilter),
+        });
 
-        setMeters(meters);
-        setZones(zones);
-        setUsers(users);
-        setConsumption(consumption);
+        setMeters(result.meters);
+        setZones(result.zones);
+        setConsumption(result.consumption);
+        setTotalRecords(result.totalCount);
+        setOverview(result.overview);
       } catch (err) {
         console.error("Failed to fetch enterprise meter data:", err);
         setError(
@@ -77,7 +98,7 @@ export default function EnterpriseMeters() {
     };
 
     fetchData();
-  }, []);
+  }, [currentPage, search, statusFilter, zoneFilter]);
 
   const zoneOptions: MeterFilterOption[] = useMemo(
     () => [
@@ -92,20 +113,13 @@ export default function EnterpriseMeters() {
 
   const meterRows: MeterTableRow[] = useMemo(() => {
     return meters.map((meter) => {
-      const zone = zones.find((z) => z.zoneId === meter.zoneId);
-      const consumer = users.find(
-        (user) =>
-          user.userId === meter.ownerUserId ||
-          Number(user.id) === meter.ownerUserId,
-      );
-
       return {
         meterId: meter.meterId,
         meterNumber: meter.meterNumber,
         ownerUserId: meter.ownerUserId,
-        ownerName: consumer?.fullName ?? "Unknown Consumer",
+        ownerName: meter.ownerName ?? "Unknown Consumer",
         zoneId: meter.zoneId,
-        zoneName: zone?.zoneName ?? `Zone ${meter.zoneId}`,
+        zoneName: meter.zoneName ?? `Zone ${meter.zoneId}`,
         status: meter.status,
         lastReading: meter.lastReading ?? 0,
         tariffCategory: meter.tariffCategory,
@@ -114,34 +128,7 @@ export default function EnterpriseMeters() {
         lastSynced: meter.lastSynced,
       };
     });
-  }, [meters, zones, users]);
-
-  const filteredMeters = useMemo(() => {
-    const searchText = search.toLowerCase();
-
-    return meterRows.filter((meter) => {
-      const matchesSearch =
-        !searchText ||
-        meter.meterNumber.toLowerCase().includes(searchText) ||
-        meter.ownerName.toLowerCase().includes(searchText) ||
-        (meter.zoneName ?? "").toLowerCase().includes(searchText) ||
-        (meter.address ?? "").toLowerCase().includes(searchText);
-
-      const matchesZone =
-        zoneFilter === "all" || String(meter.zoneId) === zoneFilter;
-
-      const matchesStatus =
-        statusFilter === "all" ||
-        meter.status.toLowerCase() === statusFilter.toLowerCase();
-
-      return matchesSearch && matchesZone && matchesStatus;
-    });
-  }, [meterRows, search, zoneFilter, statusFilter]);
-
-  const paginatedMeters = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return filteredMeters.slice(start, start + PAGE_SIZE);
-  }, [filteredMeters, currentPage]);
+  }, [meters]);
 
   const zoneConsumptionChartData = useMemo(() => {
     return zones.map((zone) => {
@@ -164,12 +151,8 @@ export default function EnterpriseMeters() {
     });
   }, [zones, consumption]);
 
-  const activeMeters = meters.filter(
-    (meter) => meter.status === "Active",
-  ).length;
-  const deactivatedMeters = meters.filter(
-    (meter) => meter.status !== "Active",
-  ).length;
+  const activeMeters = overview.activeMeters;
+  const deactivatedMeters = overview.deactivatedMeters;
 
   return (
     <div className="space-y-6">
@@ -189,7 +172,7 @@ export default function EnterpriseMeters() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
           label="Total Meters"
-          value={meters.length}
+          value={overview.totalMeters}
           icon={Gauge}
           caption="Across all distribution zones"
         />
@@ -275,34 +258,31 @@ export default function EnterpriseMeters() {
 
       {/* Shared MeterTable with Zone column & filter (§3.8) */}
       <MeterTable
-        rows={paginatedMeters}
+        rows={meterRows}
         loading={loading}
         showZoneColumn
         zoneFilter={zoneFilter}
         onZoneFilterChange={(val) => {
-          setZoneFilter(val);
-          setCurrentPage(1);
+          updateTableParams({ zoneId: val === "all" ? null : val, page: null });
         }}
         zoneOptions={zoneOptions}
         searchValue={search}
         onSearchChange={(val) => {
-          setSearch(val);
-          setCurrentPage(1);
+          updateTableParams({ search: val || null, page: null }, true);
         }}
         searchPlaceholder="Search meter ID, owner, or zone..."
         statusFilter={statusFilter}
         onStatusFilterChange={(val) => {
-          setStatusFilter(val);
-          setCurrentPage(1);
+          updateTableParams({ status: val === "all" ? null : val, page: null });
         }}
         currentPage={currentPage}
         pageSize={PAGE_SIZE}
-        totalRecords={filteredMeters.length}
-        onPageChange={setCurrentPage}
+        totalRecords={totalRecords}
+        onPageChange={(page) => updateTableParams({ page: page > 1 ? String(page) : null })}
         onViewDetails={(meter) => setSelectedMeter(meter)}
-        onEdit={(meter) =>
+        onEdit={() =>
           toast.info(
-            `Editing meter ${meter.meterNumber} is handled at the Zone level in Phase 1.`,
+            `Meter editing is unavailable until the meter write APIs are ready.`,
           )
         }
         onToggleStatus={(meter) => setToggleTarget(meter)}
@@ -376,7 +356,7 @@ export default function EnterpriseMeters() {
             ? `Deactivate ${toggleTarget.meterNumber}?`
             : `Activate ${toggleTarget?.meterNumber}?`
         }
-        description="This action previews the status confirmation workflow. Changes are not persisted in Phase 1."
+        description="This previews the confirmation workflow. Meter status APIs are pending, so no change will be saved."
         confirmText={
           toggleTarget?.status === "Active" ? "Deactivate" : "Activate"
         }
@@ -384,7 +364,7 @@ export default function EnterpriseMeters() {
         onConfirm={() => {
           if (toggleTarget) {
             toast.info(
-              `Status change for ${toggleTarget.meterNumber} is read-only in Phase 1.`,
+              `Status change for ${toggleTarget.meterNumber} was not applied because meter status APIs are pending.`,
             );
           }
           setToggleTarget(null);

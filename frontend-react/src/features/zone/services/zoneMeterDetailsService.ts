@@ -1,4 +1,5 @@
-import API from "../../../services/http";
+import { apiClient } from "../../../services/http";
+import { isApiError } from "../../../shared/types/api";
 import {
   MeterAccessError,
   type MeterConsumptionPoint,
@@ -7,189 +8,194 @@ import {
   type MeterRecentReadingsPage,
   type MeterUsageRange,
 } from "../types/meterDetails";
-import type { PaginatedResponse, ZoneMeter, ZoneUser } from "../types/zone";
+import type { ZoneMeter, ZoneUser } from "../types/zone";
 
-interface ConsumptionSeriesRecord {
-  seriesId: number;
-  scope: string;
-  scopeId: number;
-  timeRange: MeterUsageRange;
-  bucketIndex: number;
-  label: string;
-  periodStart: string;
-  periodEnd: string;
-  currentKwh: number;
-  previousKwh: number;
-  isPartial: boolean;
+interface MeterDetailDto {
+  meterId: number;
+  meterNumber: string;
+  ownerUserId: number;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone: string | null;
+  zoneId: number;
+  zoneName: string;
+  address: string | null;
+  status: string;
+  installedDate: string | null;
+  tariffCategory: string | null;
+  lastReading: number | null;
+  lastSyncedAt: string | null;
+  lastReadingSource: string | null;
 }
 
-interface HourlyMeterReadingRecord {
-  id: string;
+interface UserDto {
+  userId: number;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  role: "ZoneAdmin" | "Consumer" | "EnterpriseAdmin";
+  status: string;
+  zoneId: number | null;
+  createdAt: string | null;
+}
+
+interface ChartSeriesDto {
+  points: Array<{
+    label: string;
+    periodStart: string;
+    periodEnd: string;
+    currentKwh: number;
+    previousKwh: number;
+    hasData: boolean;
+  }>;
+}
+
+interface ApiPagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+}
+
+interface MeterReadingListItemDto {
   readingId: number;
   meterId: number;
+  meterNumber: string;
+  ownerUserId: number;
+  ownerName: string;
+  zoneId: number;
+  zoneName: string;
   readingTime: string;
   readingValue: number;
-  consumption: number;
-  notes?: string;
+  consumption: number | null;
+  source: string | null;
+  notes: string | null;
 }
 
-interface DailyMeterReadingRecord {
-  id: string;
-  dailyReadingId: number;
-  meterId: number;
-  readingDate: string;
-  meterReading: number;
-  consumption: number;
-  notes?: string;
-  isPartial?: boolean;
+function toZoneMeter(dto: MeterDetailDto): ZoneMeter {
+  return {
+    meterId: dto.meterId,
+    meterNumber: dto.meterNumber,
+    ownerUserId: dto.ownerUserId,
+    zoneId: dto.zoneId,
+    address: dto.address ?? "",
+    status: dto.status,
+    installedDate: dto.installedDate ?? "",
+    tariffCategory: dto.tariffCategory ?? "",
+    lastReading: dto.lastReading ?? 0,
+    lastSynced: dto.lastSyncedAt ?? undefined,
+    dataSource: dto.lastReadingSource ?? undefined,
+  };
 }
 
-/**
- * Fetches meter metadata and its owner, enforcing current-zone scoping.
- */
+function toZoneUser(dto: UserDto): ZoneUser {
+  return {
+    userId: dto.userId,
+    zoneId: dto.zoneId,
+    fullName: dto.fullName,
+    email: dto.email,
+    phone: dto.phone ?? "",
+    role: dto.role,
+    status: dto.status,
+    createdAt: dto.createdAt ?? "",
+  };
+}
+
+/** Loads a meter detail and verifies it belongs to the currently selected zone. */
 export async function getZoneMeterDetails(
   meterId: number,
   zoneId: number,
 ): Promise<MeterDetailsMetadata> {
   if (!Number.isInteger(meterId) || meterId <= 0) {
-    throw new MeterAccessError(
-      "INVALID_ID",
-      "The requested meter identifier is invalid.",
-    );
+    throw new MeterAccessError("INVALID_ID", "The requested meter identifier is invalid.");
   }
 
-  const meterRes = await API.get<ZoneMeter[]>("/meters", {
-    params: { meterId },
-  });
-  const meter = meterRes.data[0];
-
-  if (!meter) {
-    throw new MeterAccessError(
-      "NOT_FOUND",
-      `Meter #${meterId} could not be found.`,
-    );
+  let meterDto: MeterDetailDto;
+  try {
+    const response = await apiClient.get<MeterDetailDto>(`/api/meters/${meterId}/details`, {
+      params: { zoneId },
+    });
+    meterDto = response.data;
+  } catch (error) {
+    if (isApiError(error) && error.status === 404) {
+      throw new MeterAccessError("NOT_FOUND", `Meter #${meterId} could not be found.`);
+    }
+    throw error;
   }
 
-  if (meter.zoneId !== zoneId) {
+  if (meterDto.zoneId !== zoneId) {
     throw new MeterAccessError(
       "OUT_OF_ZONE",
-      `Meter ${meter.meterNumber} does not belong to the currently selected zone.`,
+      `Meter ${meterDto.meterNumber} does not belong to the currently selected zone.`,
     );
   }
 
-  const ownerRes = await API.get<ZoneUser[]>("/users", {
-    params: { userId: meter.ownerUserId },
-  });
-
+  const ownerResponse = await apiClient.get<UserDto>(`/api/users/${meterDto.ownerUserId}`);
   return {
-    meter,
-    owner: ownerRes.data[0] ?? null,
+    meter: toZoneMeter(meterDto),
+    owner: toZoneUser(ownerResponse.data),
   };
 }
 
-/**
- * Fetches meter-level consumption series for the selected time range.
- */
+/** Loads the API-aggregated consumption series for the selected meter and range. */
 export async function getMeterConsumptionSeries(
   meterId: number,
   timeRange: MeterUsageRange,
 ): Promise<MeterConsumptionPoint[]> {
-  const response = await API.get<ConsumptionSeriesRecord[]>(
-    "/consumptionSeries",
-    {
-      params: {
-        scope: "meter",
-        scopeId: meterId,
-        timeRange,
-        _sort: "bucketIndex",
-      },
+  const response = await apiClient.get<ChartSeriesDto>("/api/analytics/consumption", {
+    params: {
+      scope: "meter",
+      scopeId: meterId,
+      meterId,
+      timeRange,
     },
-  );
+  });
 
-  return response.data.map((row) => ({
-    bucketIndex: row.bucketIndex,
-    label: row.label,
-    periodStart: row.periodStart,
-    periodEnd: row.periodEnd,
-    currentKwh: row.currentKwh,
-    previousKwh: row.previousKwh,
-    isPartial: Boolean(row.isPartial),
+  return response.data.points.map((point, index) => ({
+    bucketIndex: index + 1,
+    label: point.label,
+    periodStart: point.periodStart,
+    periodEnd: point.periodEnd,
+    currentKwh: point.currentKwh,
+    previousKwh: point.previousKwh,
+    isPartial: false,
   }));
 }
 
-/**
- * Fetches paginated recent readings for a meter, most recent first.
- * Uses hourly `meterReadings` when available and falls back to historical
- * `meterDailyReadings` when hourly telemetry is unavailable.
- */
+/** Loads recent readings from the server-paged readings endpoint. */
 export async function getMeterRecentReadingsPage(
   meterId: number,
   page: number,
   pageSize: number,
 ): Promise<MeterRecentReadingsPage> {
-  const hourlyRes = await API.get<PaginatedResponse<HourlyMeterReadingRecord>>(
-    "/meterReadings",
+  const response = await apiClient.get<ApiPagedResult<MeterReadingListItemDto>>(
+    "/api/meterreadings/paged",
     {
       params: {
         meterId,
-        _sort: "-readingTime",
-        _page: page,
-        _per_page: pageSize,
+        page,
+        pageSize,
+        sortBy: "readingTime",
+        sortDir: "desc",
       },
     },
   );
 
-  if (hourlyRes.data.items > 0) {
-    const rows: MeterRecentReadingRow[] = hourlyRes.data.data.map((r) => ({
-      id: `hourly-${r.readingId ?? r.id}`,
-      timestamp: r.readingTime,
-      readingValue:
-        typeof r.readingValue === "number" ? r.readingValue : null,
-      consumption: typeof r.consumption === "number" ? r.consumption : null,
-      notes: r.notes ?? "Hourly telemetry",
-      isPartial: false,
-    }));
-
-    return {
-      granularity: "hourly",
-      rows,
-      totalRecords: hourlyRes.data.items,
-    };
-  }
-
-  const dailyRes = await API.get<PaginatedResponse<DailyMeterReadingRecord>>(
-    "/meterDailyReadings",
-    {
-      params: {
-        meterId,
-        _sort: "-readingDate",
-        _page: page,
-        _per_page: pageSize,
-      },
-    },
-  );
-
-  if (dailyRes.data.items > 0) {
-    const rows: MeterRecentReadingRow[] = dailyRes.data.data.map((r) => ({
-      id: `daily-${r.dailyReadingId ?? r.id}`,
-      timestamp: r.readingDate,
-      readingValue:
-        typeof r.meterReading === "number" ? r.meterReading : null,
-      consumption: typeof r.consumption === "number" ? r.consumption : null,
-      notes: r.notes ?? "Daily summary",
-      isPartial: Boolean(r.isPartial),
-    }));
-
-    return {
-      granularity: "daily",
-      rows,
-      totalRecords: dailyRes.data.items,
-    };
-  }
+  const rows: MeterRecentReadingRow[] = response.data.items.map((reading) => ({
+    id: String(reading.readingId),
+    timestamp: reading.readingTime,
+    readingValue: reading.readingValue,
+    consumption: reading.consumption,
+    notes: reading.notes ?? reading.source ?? "Meter reading",
+    isPartial: false,
+  }));
 
   return {
-    granularity: "none",
-    rows: [],
-    totalRecords: 0,
+    granularity: rows.length > 0 ? "hourly" : "none",
+    rows,
+    totalRecords: response.data.totalCount,
   };
 }

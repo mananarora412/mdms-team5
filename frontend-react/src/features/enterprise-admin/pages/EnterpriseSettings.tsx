@@ -18,7 +18,6 @@ import {
 } from "../../../shared/components";
 import {
   getEnterpriseSettings,
-  updateEnterpriseSettings,
 } from "../services/enterpriseSettingsService";
 import type { EnterpriseSettingsData, SettingsErrors } from "../types/EnterpriseSettings";
 
@@ -44,7 +43,6 @@ export default function EnterpriseSettings() {
     useState<EnterpriseSettingsData>(defaultSettings);
 
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<SettingsErrors>({});
 
   useEffect(() => {
@@ -123,34 +121,14 @@ export default function EnterpriseSettings() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSave = async (event: FormEvent) => {
+  const handleSave = (event: FormEvent) => {
     event.preventDefault();
     if (!validate()) {
       toast.error("Please fix the highlighted validation errors.");
       return;
     }
 
-    try {
-      setSaving(true);
-
-      const updatedSettings = {
-        ...settings,
-        updatedAt: new Date().toISOString().slice(0, 19),
-      };
-
-      await updateEnterpriseSettings(
-        settings.id,
-        updatedSettings,
-      );
-
-      setSettings(updatedSettings);
-      toast.success("Enterprise settings validated and updated.");
-    } catch (error) {
-      console.error("Failed to save enterprise settings:", error);
-      toast.error("Failed to save settings. Please try again.");
-    } finally {
-      setSaving(false);
-    }
+    toast.info("Settings are valid. Changes are not saved because backend write integration is pending.");
   };
 
   if (loading) {
@@ -433,11 +411,13 @@ export default function EnterpriseSettings() {
         </div>
       </ChartCard>
 
-      {/* Save button */}
-      <div className="flex justify-end">
-        <Button type="submit" disabled={saving}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Changes are not saved until Enterprise settings write APIs are available.
+        </p>
+        <Button type="submit">
           <Save className="mr-1.5 size-3.5" />
-          {saving ? "Saving..." : "Save Settings"}
+          Validate Settings
         </Button>
       </div>
     </form>
