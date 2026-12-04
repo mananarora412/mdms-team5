@@ -49,7 +49,10 @@ public static class DependencyInjection
             options.TokenLifespan = TimeSpan.FromHours(24);
         });
 
+        services.AddSingleton(TimeProvider.System);
         services.AddScoped<SingleRoleAssignmentService>();
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<IAuthService, AuthService>();
 
         services.AddScoped<IAlertReadService, AlertReadService>();
         services.AddScoped<IAnalyticsReadService, AnalyticsReadService>();

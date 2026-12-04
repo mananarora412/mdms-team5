@@ -1,4 +1,4 @@
-namespace MDMS.API.Configuration;
+namespace MDMS.Application.Configuration;
 
 /// <summary>
 /// Configuration options for Phase 2 JWT Bearer authentication (mandatory starting in M03).
@@ -37,7 +37,7 @@ public sealed class JwtOptions
     }
 
     /// <summary>
-    /// Strict validation intended for M03+ when JWT issuance and validation become mandatory.
+    /// Strict validation enforced in M03+ when JWT issuance and validation are active.
     /// </summary>
     public static bool TryValidateRequired(JwtOptions options, out string errorMessage)
     {
