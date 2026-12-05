@@ -13,6 +13,7 @@ public class BillDaysController(IBillDayReadService billDayService) : Controller
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<BillDayDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBillDays(CancellationToken cancellationToken)
         => Ok(await billDayService.GetAllAsync(cancellationToken));
 
@@ -29,6 +30,8 @@ public class BillDaysController(IBillDayReadService billDayService) : Controller
     }
 
     [HttpGet("{id}")]
+    [ProducesResponseType(typeof(BillDayDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetBillDay(int id, CancellationToken cancellationToken)
     {
         var billDay = await billDayService.GetByIdAsync(id, cancellationToken);
@@ -36,6 +39,7 @@ public class BillDaysController(IBillDayReadService billDayService) : Controller
     }
 
     [HttpGet("bill/{billId}")]
+    [ProducesResponseType(typeof(IReadOnlyList<BillDayDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBillDaysByBill(int billId, CancellationToken cancellationToken)
         => Ok(await billDayService.GetByBillAsync(billId, cancellationToken));
 }

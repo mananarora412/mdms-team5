@@ -14,6 +14,7 @@ public class EnterpriseSettingsController(
     ISettingsWriteService settingsWriteService) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<EnterpriseSettingDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetEnterpriseSettings(CancellationToken cancellationToken)
         => Ok(await settingService.GetAllAsync(cancellationToken));
 
@@ -26,6 +27,8 @@ public class EnterpriseSettingsController(
         => Ok(await settingService.GetPagedAsync(query, cancellationToken));
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(EnterpriseSettingDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetEnterpriseSetting(int id, CancellationToken cancellationToken)
     {
         var setting = await settingService.GetByIdAsync(id, cancellationToken);

@@ -16,6 +16,7 @@ public class BillsController(
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<BillDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBills(CancellationToken cancellationToken)
         => Ok(await billService.GetAllAsync(cancellationToken));
 
@@ -32,6 +33,8 @@ public class BillsController(
     }
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(BillDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetBill(int id, CancellationToken cancellationToken)
     {
         var bill = await billService.GetByIdAsync(id, cancellationToken);
@@ -69,6 +72,7 @@ public class BillsController(
     }
 
     [HttpGet("user/{userId:int}")]
+    [ProducesResponseType(typeof(IReadOnlyList<BillDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBillsByUser(int userId, CancellationToken cancellationToken)
         => Ok(await billService.GetByUserAsync(userId, cancellationToken));
 }

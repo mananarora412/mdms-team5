@@ -17,6 +17,7 @@ public class UsersController(
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<UserDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUsers(CancellationToken cancellationToken)
         => Ok(await userService.GetAllAsync(cancellationToken));
 
@@ -34,6 +35,8 @@ public class UsersController(
     }
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetUser(int id, CancellationToken cancellationToken)
     {
         var user = await userService.GetByIdAsync(id, cancellationToken);
@@ -76,6 +79,7 @@ public class UsersController(
 
     [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [HttpGet("zone/{zoneId:int}")]
+    [ProducesResponseType(typeof(IReadOnlyList<UserDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetUsersByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await userService.GetByZoneAsync(zoneId, cancellationToken));
 

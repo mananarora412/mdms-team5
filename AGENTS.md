@@ -143,3 +143,17 @@ Explicitly **exclude Phase 3 functionality** from Phase 2 tasks:
 - Do not perform destructive Git or database operations (dropping/resetting shared databases or rewriting migration history) without explicit approval. Use separate local databases and configured user-secrets/environment variables.
 - Do not commit generated build artifacts (`node_modules/`, `dist/`, `bin/`, `obj/`), `.env` files with real keys, or temporary verification code.
 - Do not modify historical reference materials (`references/`, `backend/MDMS.Infrastructure/Database/`) directly.
+
+## OpenAPI / Swagger Documentation Standards
+
+- Every new or modified API endpoint must have accurate OpenAPI documentation as part of the same implementation task.
+- Update Swagger documentation whenever endpoint contracts, validation, authorization, filters, request schemas, or response schemas change.
+- Follow the centralized OpenAPI architecture in `backend/MDMS.API/OpenApi/` (`AddMdmsOpenApi()` / `UseMdmsOpenApi()`, `MdmsOpenApiDocumentTransformer`, `MdmsOpenApiOperationTransformer`, `MdmsOpenApiSchemaTransformer`, and `MdmsEndpointDocumentationCatalog`).
+- Keep Swagger-specific configuration and detailed documentation separate from controllers and business logic; controllers should only carry standard ASP.NET Core routing, authorization, binding, and `[ProducesResponseType]` metadata attributes.
+- Reuse shared documentation conventions and transformers rather than duplicating per-endpoint OpenAPI boilerplate.
+- Document JWT authentication, allowed roles, and resource scope restrictions (`EnterpriseAdmin`, `ZoneAdmin`, `Consumer`) accurately based on actual authorization metadata.
+- Document `multipart/form-data` file uploads and binary downloads (`application/pdf`, `text/csv`, `Content-Disposition`) with proper binary OpenAPI schemas.
+- Keep Swagger/OpenAPI documentation and `docs/API_CONTRACTS.md` synchronized.
+- Use realistic, non-sensitive examples; never expose credentials, raw security tokens, or private data in documentation.
+- Verify that new or modified endpoints appear correctly in `/openapi/v1.json` and Swagger UI (`/swagger`) and pass the OpenAPI regression tests.
+- Maintain these standards throughout the lifetime of the backend.

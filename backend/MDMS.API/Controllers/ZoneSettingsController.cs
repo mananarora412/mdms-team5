@@ -15,6 +15,7 @@ public class ZoneSettingsController(
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<ZoneSettingDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetZoneSettings(CancellationToken cancellationToken)
         => Ok(await settingService.GetAllAsync(cancellationToken));
 
@@ -39,6 +40,8 @@ public class ZoneSettingsController(
         => Ok(await settingService.GetAllDetailsAsync(cancellationToken));
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(ZoneSettingDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetZoneSetting(int id, CancellationToken cancellationToken)
     {
         var setting = await settingService.GetByIdAsync(id, cancellationToken);
@@ -46,6 +49,8 @@ public class ZoneSettingsController(
     }
 
     [HttpGet("zone/{zoneId:int}")]
+    [ProducesResponseType(typeof(ZoneSettingDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetSettingsByZone(int zoneId, CancellationToken cancellationToken)
     {
         var setting = await settingService.GetByZoneAsync(zoneId, cancellationToken);

@@ -13,6 +13,7 @@ public class MeterReadingsController(IMeterReadingReadService readingService) : 
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<MeterReadingDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMeterReadings(CancellationToken cancellationToken)
         => Ok(await readingService.GetAllAsync(cancellationToken));
 
@@ -31,6 +32,8 @@ public class MeterReadingsController(IMeterReadingReadService readingService) : 
     }
 
     [HttpGet("{id:long}")]
+    [ProducesResponseType(typeof(MeterReadingDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetMeterReading(long id, CancellationToken cancellationToken)
     {
         var reading = await readingService.GetByIdAsync(id, cancellationToken);
@@ -38,6 +41,7 @@ public class MeterReadingsController(IMeterReadingReadService readingService) : 
     }
 
     [HttpGet("meter/{meterId:int}")]
+    [ProducesResponseType(typeof(IReadOnlyList<MeterReadingDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetReadingsByMeter(int meterId, CancellationToken cancellationToken)
         => Ok(await readingService.GetByMeterAsync(meterId, cancellationToken));
 }
