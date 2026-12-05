@@ -12,4 +12,16 @@ public interface IAuthApiClient
 
     Task<ApiReadResult<LogoutApiResponse>> LogoutAsync(
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ForgotPasswordApiResponse>> ForgotPasswordAsync(
+        ForgotPasswordApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PasswordActionApiResponse>> ResetPasswordAsync(
+        ResetPasswordApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PasswordActionApiResponse>> SetupPasswordAsync(
+        ResetPasswordApiRequest request,
+        CancellationToken cancellationToken = default);
 }

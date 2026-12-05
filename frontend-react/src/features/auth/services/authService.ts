@@ -4,10 +4,14 @@ import type { UserRole } from "../../../shared/layout/navConfig";
 import {
   isApiError,
   type AuthUserDto,
+  type ForgotPasswordRequest,
+  type ForgotPasswordResponse,
   type LoginRequest,
   type LoginResponse,
   type LogoutResponse,
   type MdmsRole,
+  type PasswordActionResponse,
+  type ResetPasswordRequest,
 } from "../../../shared/types/api";
 
 export async function login(request: LoginRequest): Promise<LoginResponse> {
@@ -25,6 +29,36 @@ export async function getMe(): Promise<AuthUserDto> {
 
 export async function logout(): Promise<LogoutResponse> {
   const { data } = await apiClient.post<LogoutResponse>("/api/auth/logout");
+  return data;
+}
+
+export async function forgotPassword(
+  request: ForgotPasswordRequest,
+): Promise<ForgotPasswordResponse> {
+  const { data } = await apiClient.post<ForgotPasswordResponse>("/api/auth/forgot-password", {
+    email: request.email.trim(),
+    clientApp: request.clientApp ?? "react",
+  });
+  return data;
+}
+
+export async function resetPassword(
+  request: ResetPasswordRequest,
+): Promise<PasswordActionResponse> {
+  const { data } = await apiClient.post<PasswordActionResponse>("/api/auth/reset-password", {
+    token: request.token,
+    newPassword: request.newPassword,
+  });
+  return data;
+}
+
+export async function setupPassword(
+  request: ResetPasswordRequest,
+): Promise<PasswordActionResponse> {
+  const { data } = await apiClient.post<PasswordActionResponse>("/api/auth/setup-password", {
+    token: request.token,
+    newPassword: request.newPassword,
+  });
   return data;
 }
 

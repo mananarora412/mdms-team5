@@ -1,20 +1,24 @@
 import React, { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { KeyRound } from "lucide-react";
 import { BrandMark } from "../../../shared/layout/BrandMark";
 import { Button } from "../../../shared/components/ui/button";
 import { PasswordInput } from "../../../shared/components/ui/password-input";
 import { Label } from "../../../shared/components/ui/label";
 import { ROUTES } from "../../../app/routePaths";
+import { formatAuthErrorMessage, resetPassword, setupPassword } from "../services/authService";
 
 export default function ResetPasswordPage() {
   const { token } = useParams<{ token: string }>();
+  const [searchParams] = useSearchParams();
+  const isSetupMode = searchParams.get("mode")?.toLowerCase() === "setup";
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<{ password?: string; confirmPassword?: string }>({});
   const [submitted, setSubmitted] = useState(false);
-  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const validate = () => {
     const newErrors: { password?: string; confirmPassword?: string } = {};
@@ -35,17 +39,32 @@ export default function ResetPasswordPage() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
+    setStatusMessage(null);
 
-    if (validate()) {
-      // M08 will wire POST /api/auth/reset-password and /api/auth/setup-password with { token, newPassword }.
-      setPendingNotice(
-        token
-          ? "Password reset and account setup token verification are scheduled for backend M08. Contact your administrator if you need immediate access."
-          : "Missing password reset token.",
-      );
+    if (!token) {
+      setStatusMessage({ type: "error", text: "Missing or invalid password token." });
+      return;
+    }
+
+    if (!validate()) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const response = isSetupMode
+        ? await setupPassword({ token, newPassword: password })
+        : await resetPassword({ token, newPassword: password });
+      setStatusMessage({ type: "success", text: response.message });
+      setPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      setStatusMessage({ type: "error", text: formatAuthErrorMessage(err) });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -66,18 +85,24 @@ export default function ResetPasswordPage() {
               <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-sm">
                 <KeyRound className="size-6" />
               </div>
-              <h1 className="text-xl font-bold tracking-tight text-foreground">Set new password</h1>
+              <h1 className="text-xl font-bold tracking-tight text-foreground">
+                {isSetupMode ? "Complete account setup" : "Set new password"}
+              </h1>
               <p className="mt-1 text-xs text-muted-foreground">
                 Create a secure password for your account.
               </p>
             </div>
 
-            {pendingNotice && (
+            {statusMessage && (
               <div
                 role="status"
-                className="mb-4 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-foreground"
+                className={
+                  statusMessage.type === "success"
+                    ? "mb-4 rounded-xl border border-success/30 bg-success-soft px-3.5 py-2.5 text-xs text-foreground"
+                    : "mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+                }
               >
-                {pendingNotice}
+                {statusMessage.text}
               </div>
             )}
 
@@ -91,7 +116,7 @@ export default function ResetPasswordPage() {
                   error={Boolean(errors.password)}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    setPendingNotice(null);
+                    setStatusMessage(null);
                     if (submitted) {
                       setErrors((prev) => ({ ...prev, password: undefined }));
                     }
@@ -111,7 +136,7 @@ export default function ResetPasswordPage() {
                   error={Boolean(errors.confirmPassword)}
                   onChange={(e) => {
                     setConfirmPassword(e.target.value);
-                    setPendingNotice(null);
+                    setStatusMessage(null);
                     if (submitted) {
                       setErrors((prev) => ({ ...prev, confirmPassword: undefined }));
                     }
@@ -130,8 +155,8 @@ export default function ResetPasswordPage() {
                 </ul>
               </div>
 
-              <Button type="submit" className="w-full">
-                Update password
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? "Saving..." : isSetupMode ? "Activate account" : "Update password"}
               </Button>
             </form>
 

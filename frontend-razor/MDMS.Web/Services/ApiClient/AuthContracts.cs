@@ -22,3 +22,17 @@ public sealed record LoginApiResponse(
 
 public sealed record LogoutApiResponse(
     string Message);
+
+public sealed record ForgotPasswordApiRequest(
+    string Email,
+    string? ClientApp = "razor");
+
+public sealed record ForgotPasswordApiResponse(
+    string Message);
+
+public sealed record ResetPasswordApiRequest(
+    string Token,
+    string NewPassword);
+
+public sealed record PasswordActionApiResponse(
+    string Message);

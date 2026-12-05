@@ -254,6 +254,9 @@ public sealed record AuditLogPagedQuery : PagedQuery
     [StringLength(100, ErrorMessage = "Action cannot exceed 100 characters.")]
     public string? Action { get; init; }
 
+    [StringLength(150, ErrorMessage = "Resource cannot exceed 150 characters.")]
+    public string? Resource { get; init; }
+
     public DateOnly? From { get; init; }
 
     public DateOnly? To { get; init; }

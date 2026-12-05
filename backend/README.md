@@ -36,6 +36,49 @@ $env:ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=MDM
 
 For production/shared environments, use a dedicated least-privilege application database user rather than the `postgres` superuser.
 
+### SMTP Email & Frontend URL Configuration (M08)
+
+`SmtpEmailService` is provider-independent and uses standard `SmtpClient` configuration under `Smtp`:
+
+| Key | Description | Example (Gmail SMTP) |
+|---|---|---|
+| `Smtp:Host` | SMTP server hostname (leave empty in Development to use simulated fallback) | `smtp.gmail.com` |
+| `Smtp:Port` | SMTP port (`587` for STARTTLS) | `587` |
+| `Smtp:UseSsl` | Enable TLS/SSL (`true` for STARTTLS on port 587) | `true` |
+| `Smtp:SenderEmail` | From email address | `your-account@gmail.com` |
+| `Smtp:SenderName` | Display name for outgoing emails | `MDMS` |
+| `Smtp:Username` | SMTP authentication username | `your-account@gmail.com` |
+| `Smtp:Password` | SMTP password or Gmail 16-character App Password | *(User Secrets / env var only)* |
+
+Frontend link targets are configured under `FrontendUrls` in `appsettings.json`:
+
+| Key | Default | Description |
+|---|---|---|
+| `FrontendUrls:ReactBaseUrl` | `http://localhost:5173` | Base origin for React setup/reset links |
+| `FrontendUrls:RazorBaseUrl` | `https://localhost:7180` | Base origin for Razor setup/reset links |
+| `FrontendUrls:DefaultClient` | `React` | Fallback client (`React` or `Razor`) when `clientApp` is omitted |
+
+#### Gmail SMTP Setup & User Secrets
+
+1. Enable 2-Step Verification on the Google account and generate a 16-character **App Password** under Google Account → Security → App passwords.
+2. Store credentials in .NET User Secrets (never commit credentials to `appsettings.json`):
+
+```powershell
+cd backend/MDMS.API
+dotnet user-secrets set "Smtp:Host" "smtp.gmail.com"
+dotnet user-secrets set "Smtp:Port" "587"
+dotnet user-secrets set "Smtp:UseSsl" "true"
+dotnet user-secrets set "Smtp:SenderEmail" "your-account@gmail.com"
+dotnet user-secrets set "Smtp:SenderName" "MDMS"
+dotnet user-secrets set "Smtp:Username" "your-account@gmail.com"
+dotnet user-secrets set "Smtp:Password" "<16-char-app-password>"
+```
+
+#### Development Fallback & Verifying Real Email Delivery
+
+- **Development fallback:** If `Smtp:Host` or `Smtp:SenderEmail` is empty while `ASPNETCORE_ENVIRONMENT=Development`, `SmtpEmailService` returns `EmailDeliveryStatus: "SimulatedInDevelopment"` and logs only safe metadata (never raw security tokens or passwords).
+- **Real delivery verification:** Configure `Smtp:*` via User Secrets above, run `MDMS.API`, provision a user via `POST /api/users` (or call `POST /api/auth/forgot-password`), verify the HTTP response reports `emailDeliveryStatus: "Sent"`, check the recipient inbox for the single-use `/reset-password/{token}?mode=setup` link, complete password setup once, and confirm replaying the same link returns `400 invalid_or_expired_token`.
+
 ## Migrations & Seeding
 
 Apply EF Core migrations to `MDMS_DB`:

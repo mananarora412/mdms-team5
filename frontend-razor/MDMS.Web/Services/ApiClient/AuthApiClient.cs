@@ -105,4 +105,64 @@ public sealed class AuthApiClient(HttpClient httpClient) : IAuthApiClient
             return ApiReadResult<LogoutApiResponse>.Failure("Backend logout did not complete.");
         }
     }
+
+    public Task<ApiReadResult<ForgotPasswordApiResponse>> ForgotPasswordAsync(
+        ForgotPasswordApiRequest request,
+        CancellationToken cancellationToken = default)
+        => PostAuthAsync<ForgotPasswordApiRequest, ForgotPasswordApiResponse>(
+            "api/auth/forgot-password",
+            request,
+            "Unable to process password reset request.",
+            cancellationToken);
+
+    public Task<ApiReadResult<PasswordActionApiResponse>> ResetPasswordAsync(
+        ResetPasswordApiRequest request,
+        CancellationToken cancellationToken = default)
+        => PostAuthAsync<ResetPasswordApiRequest, PasswordActionApiResponse>(
+            "api/auth/reset-password",
+            request,
+            "Unable to reset password. The link may be invalid or expired.",
+            cancellationToken);
+
+    public Task<ApiReadResult<PasswordActionApiResponse>> SetupPasswordAsync(
+        ResetPasswordApiRequest request,
+        CancellationToken cancellationToken = default)
+        => PostAuthAsync<ResetPasswordApiRequest, PasswordActionApiResponse>(
+            "api/auth/setup-password",
+            request,
+            "Unable to complete account setup. The link may be invalid or expired.",
+            cancellationToken);
+
+    private async Task<ApiReadResult<TResponse>> PostAuthAsync<TRequest, TResponse>(
+        string route,
+        TRequest request,
+        string fallbackError,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(route, request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return await ApiErrorParser.ParseErrorAsync<TResponse>(response, cancellationToken);
+            }
+
+            var value = await response.Content.ReadFromJsonAsync<TResponse>(JsonOptions, cancellationToken);
+            return value is null
+                ? ApiReadResult<TResponse>.Failure(fallbackError)
+                : ApiReadResult<TResponse>.Success(value);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiReadResult<TResponse>.Failure("Unable to reach the MDMS authentication service.");
+        }
+        catch (JsonException)
+        {
+            return ApiReadResult<TResponse>.Failure("The authentication service returned data in an unexpected format.");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ApiReadResult<TResponse>.Failure("The authentication request timed out.");
+        }
+    }
 }
