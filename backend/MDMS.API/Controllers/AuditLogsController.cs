@@ -9,7 +9,9 @@ namespace MDMS.API.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
-public class AuditLogsController(IAuditLogReadService auditLogService) : ControllerBase
+public class AuditLogsController(
+    IAuditLogReadService auditLogService,
+    IDocumentExportService exportService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAuditLogs(CancellationToken cancellationToken)
@@ -27,6 +29,28 @@ public class AuditLogsController(IAuditLogReadService auditLogService) : Control
         return result.Value is null
             ? NotFound(new { message = result.NotFoundMessage })
             : Ok(result.Value);
+    }
+
+    [HttpGet("export")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ExportAuditLogs(
+        [FromQuery] AuditLogPagedQuery query,
+        [FromQuery] string? format,
+        CancellationToken cancellationToken)
+    {
+        var effectiveFormat = string.IsNullOrWhiteSpace(format) ? "csv" : format.Trim().ToLowerInvariant();
+        if (effectiveFormat is not ("csv" or "pdf"))
+        {
+            ModelState.AddModelError(nameof(format), "format must be one of: csv, pdf.");
+            return ValidationProblem(ModelState);
+        }
+
+        var result = await exportService.ExportAuditLogsAsync(query, effectiveFormat, cancellationToken);
+        return result.Value is null
+            ? NotFound(new { message = result.NotFoundMessage })
+            : File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
     [HttpGet("{id:long}")]

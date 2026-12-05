@@ -17,6 +17,7 @@ backend/
 - Controllers in `MDMS.API` must not reference `MdmsDbContext` or EF Core directly; they depend only on `MDMS.Application.Interfaces`.
 - `MDMS.Infrastructure/Migrations/` is the authoritative mechanism for establishing and evolving the PostgreSQL schema.
 - `MDMS.Infrastructure/Database/` preserves the original SQL Server scripts (`MDMS_DB.sql`, `seed_data.sql`, `README.md`) strictly for historical reference.
+- **PDF Generation Dependency (M13):** `MDMS.Infrastructure` uses `QuestPDF` (`2026.9.2`) configured with `LicenseType.Community` (free for open-source, non-commercial, and commercial organizations with under \$1M USD annual gross revenue; commercial organizations above that threshold require a QuestPDF commercial license).
 
 ## Configuration
 

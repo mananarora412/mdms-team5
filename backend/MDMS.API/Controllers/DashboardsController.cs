@@ -18,6 +18,12 @@ public class DashboardsController(IDashboardReadService dashboardService) : Cont
     public async Task<ActionResult<EnterpriseDashboardDto>> GetEnterpriseDashboard(CancellationToken cancellationToken)
         => Ok(await dashboardService.GetEnterpriseDashboardAsync(cancellationToken));
 
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
+    [HttpGet("enterprise/map")]
+    [ProducesResponseType(typeof(EnterpriseMapSummaryDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<EnterpriseMapSummaryDto>> GetEnterpriseMapSummary(CancellationToken cancellationToken)
+        => Ok(await dashboardService.GetEnterpriseMapSummaryAsync(cancellationToken));
+
     [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [HttpGet("zone")]
     [ProducesResponseType(typeof(ZoneDashboardDto), StatusCodes.Status200OK)]

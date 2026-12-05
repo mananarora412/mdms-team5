@@ -403,6 +403,34 @@ public sealed class AuditLogReadService(
         AuditLogPagedQuery query,
         CancellationToken cancellationToken = default)
     {
+        var filtered = await BuildFilteredAuditQueryAsync(query, cancellationToken);
+        if (filtered.Value is null)
+        {
+            return ScopedReadResult<PagedResult<AuditLogListItemDto>>.NotFound(filtered.NotFoundMessage!);
+        }
+
+        return ScopedReadResult<PagedResult<AuditLogListItemDto>>.Ok(
+            await filtered.Value.ToPagedResultAsync(query, cancellationToken));
+    }
+
+    public async Task<ScopedReadResult<IReadOnlyList<AuditLogListItemDto>>> GetAllFilteredAsync(
+        AuditLogPagedQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var filtered = await BuildFilteredAuditQueryAsync(query, cancellationToken);
+        if (filtered.Value is null)
+        {
+            return ScopedReadResult<IReadOnlyList<AuditLogListItemDto>>.NotFound(filtered.NotFoundMessage!);
+        }
+
+        return ScopedReadResult<IReadOnlyList<AuditLogListItemDto>>.Ok(
+            await filtered.Value.ToListAsync(cancellationToken));
+    }
+
+    private async Task<ScopedReadResult<IQueryable<AuditLogListItemDto>>> BuildFilteredAuditQueryAsync(
+        AuditLogPagedQuery query,
+        CancellationToken cancellationToken)
+    {
         EnsureEnterpriseAdmin();
         if (query.UserId.HasValue)
         {
@@ -411,7 +439,7 @@ public sealed class AuditLogReadService(
                 .AnyAsync(u => u.Id == query.UserId.Value, cancellationToken);
             if (!userExists)
             {
-                return ScopedReadResult<PagedResult<AuditLogListItemDto>>.NotFound("User not found");
+                return ScopedReadResult<IQueryable<AuditLogListItemDto>>.NotFound("User not found");
             }
         }
 
@@ -504,8 +532,7 @@ public sealed class AuditLogReadService(
             a.Status,
             a.Timestamp));
 
-        return ScopedReadResult<PagedResult<AuditLogListItemDto>>.Ok(
-            await projected.ToPagedResultAsync(query, cancellationToken));
+        return ScopedReadResult<IQueryable<AuditLogListItemDto>>.Ok(projected);
     }
 }
 

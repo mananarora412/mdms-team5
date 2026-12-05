@@ -62,4 +62,71 @@ internal static class ReportingTimeHelper
 
     public static string FormatMonthYear(DateOnly date) =>
         date.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+
+    public readonly record struct ConsumptionSample(int MeterId, DateTime ReadingTime, decimal Consumption, string? Notes);
+
+    public static bool IsDailyRollup(DateTime readingTimeUtc, string? notes)
+    {
+        var utc = readingTimeUtc.Kind == DateTimeKind.Utc
+            ? readingTimeUtc
+            : DateTime.SpecifyKind(readingTimeUtc, DateTimeKind.Utc);
+        var hasRollupNote = !string.IsNullOrWhiteSpace(notes)
+            && notes.Contains("daily rollup", StringComparison.OrdinalIgnoreCase);
+        return hasRollupNote || (utc.Hour == 23 && utc.Minute == 59);
+    }
+
+    /// <summary>
+    /// Prevents double counting when a meter has both hourly/sub-daily readings and a daily rollup
+    /// reading for the same UTC or IST calendar day.
+    /// </summary>
+    public static List<ConsumptionSample> DeduplicateHourlyAndDailyRollups(IEnumerable<ConsumptionSample> samples)
+    {
+        var list = samples as List<ConsumptionSample> ?? samples.ToList();
+        if (list.Count <= 1)
+        {
+            return list;
+        }
+
+        var utcDaysWithHourly = new HashSet<(int MeterId, DateOnly UtcDate)>();
+        var istDaysWithHourly = new HashSet<(int MeterId, DateOnly IstDate)>();
+
+        foreach (var s in list)
+        {
+            if (IsDailyRollup(s.ReadingTime, s.Notes))
+            {
+                continue;
+            }
+
+            var utc = s.ReadingTime.Kind == DateTimeKind.Utc
+                ? s.ReadingTime
+                : DateTime.SpecifyKind(s.ReadingTime, DateTimeKind.Utc);
+            utcDaysWithHourly.Add((s.MeterId, DateOnly.FromDateTime(utc)));
+            istDaysWithHourly.Add((s.MeterId, ToIstDate(utc)));
+        }
+
+        if (utcDaysWithHourly.Count == 0)
+        {
+            return list;
+        }
+
+        var result = new List<ConsumptionSample>(list.Count);
+        foreach (var s in list)
+        {
+            if (IsDailyRollup(s.ReadingTime, s.Notes))
+            {
+                var utc = s.ReadingTime.Kind == DateTimeKind.Utc
+                    ? s.ReadingTime
+                    : DateTime.SpecifyKind(s.ReadingTime, DateTimeKind.Utc);
+                if (utcDaysWithHourly.Contains((s.MeterId, DateOnly.FromDateTime(utc)))
+                    || istDaysWithHourly.Contains((s.MeterId, ToIstDate(utc))))
+                {
+                    continue;
+                }
+            }
+
+            result.Add(s);
+        }
+
+        return result;
+    }
 }

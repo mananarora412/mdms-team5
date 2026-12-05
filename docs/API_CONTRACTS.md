@@ -535,3 +535,61 @@ function ExampleHeaderStatus() {
 - `POST /api/meters/bulk-deactivate` (`AdminOrZoneAdmin`).
 - Request: `BulkDeactivateMetersRequest` (`meterIds`: `int[]` `1..500`, `reason?`).
 - **Partial-success behavior:** Evaluates each explicitly selected `meterId` independently (`Deactivated`, `Skipped` if already `Deactivated`, `Forbidden` if `ZoneAdmin` targets another zone, `NotFound` if missing, `Rejected` if `<= 0`), persists only valid own-scope deactivations in a transaction with per-meter and summary audit entries, and returns `200 OK` `BulkMeterDeactivationResponse` (`requestedCount`, `succeededCount`, `skippedCount`, `failedCount`, `outcomes[]`). Individual `PATCH /api/meters/{id}/status` remains unchanged.
+
+---
+
+## 11. Phase 2 G6 Analytics, Map Summary, Reports & Document Export Contracts (M12–M13 — Implemented & Verified)
+
+### M12 | Consumption Analytics (`AnalyticsController` — `GET /api/analytics/consumption`)
+- **Authorization:** `AuthenticatedUser`, scoped by `scope`:
+  - `user` (alias `end-user`): `Consumer` own `userId` only (`403` on foreign `userId`); `ZoneAdmin` consumers in own zone (`404` if not found/outside zone); `EnterpriseAdmin` any consumer.
+  - `zone`: `EnterpriseAdmin` any zone; `ZoneAdmin` own zone only (`403` on foreign `zoneId`); `Consumer` → `403`.
+  - `meter`: `EnterpriseAdmin` any meter; `ZoneAdmin` own-zone meter; `Consumer` own meter.
+  - `enterprise`: `EnterpriseAdminOnly` (`403` for `ZoneAdmin`/`Consumer`).
+- **Default Granularity & Bucket Definitions (IST / `Asia/Kolkata`, UTC+05:30):**
+  - `Day` → `hourly`: **24 hourly buckets** (`00:00`..`23:00`).
+  - `Week` → `daily`: **7 daily buckets** (`anchorDate - 6`..`anchorDate`).
+  - `Month` → `weekly`: **weeks 1–5** (`Week 1`..`Week N`, 7-day slices from day 1 of month).
+  - `Year` → `monthly`: **12 monthly buckets** (11 months prior through anchor month).
+  - Explicit `granularity` (`hourly`, `daily`, `weekly`, `monthly`) overrides the default when provided.
+- **Missing-Data & Deduplication Semantics:**
+  - Empty buckets are always returned in chronological order with `currentKwh = 0`, `previousKwh = 0`, and `hasData = false` (no fabricated/interpolated readings).
+  - `changePercent` is `null` when `totalPreviousKwh <= 0`; `peakLabel`/`peakKwh` are `null` when `!hasData`.
+  - **Hourly/Daily Deduplication:** If a meter has both hourly/sub-daily readings and a daily rollup (`23:59 UTC` or `Notes` containing `"daily rollup"`) on the same UTC or IST calendar day, the daily rollup is excluded to prevent double counting.
+
+### M12 | Meter Lifecycle Analytics (`AnalyticsController` — `GET /api/analytics/meter-status`)
+- **Authorization:** `AdminOrZoneAdmin` (`EnterpriseAdmin` all zones or optional `zoneId`; `ZoneAdmin` own zone only, `403` on foreign `zoneId`; `Consumer` → `403`).
+- **Query:** `year?` (`2000..2100`, defaults to current IST year), `zoneId?` (`>= 1`).
+- **Response (`200 OK` `MeterLifecycleAnalyticsDto`):** `year`, `zoneId`, `totalMeters`, `activeMeters`, `deactivatedMeters`, `pendingMeters`, `hasData`, `availableYears[]`, `breakdown[]` (`status`, `count`, `percentage`), `semanticsNote`.
+- **Snapshot & Schema Limitation Semantics:**
+  - Evaluates meters with `InstalledDate <= Dec 31, year` (or `Owner.CreatedAt` when `InstalledDate` is null).
+  - Reconstructs status as of `Dec 31` (IST) from successful `AuditLogs` (`Meter.Create`, `Meter.Activate`, `Meter.Deactivate`), handling deactivation and subsequent reactivation across years.
+  - **Schema Limitation:** `Meters` does not have a dedicated `MeterStatusHistories` table; meters with no recorded lifecycle audit events fall back to `Meter.Status`.
+
+### M12 | Enterprise Zone Map Summary (`DashboardsController` — `GET /api/dashboards/enterprise/map`)
+- **Authorization:** `EnterpriseAdminOnly` (`403` for `ZoneAdmin`/`Consumer`).
+- **Response (`200 OK` `EnterpriseMapSummaryDto`):** `asOfDate`, `currentPeriodLabel`, `unit` (`"kWh"`), `zones[]` (`EnterpriseZoneMapItemDto`: `zoneId`, `zoneName`, `location`, `status`, `latitude`, `longitude`, `userCount`, `customerCount`, `meterCount`, `activeMeterCount`, `currentMonthConsumptionKwh`, `criticalAlertCount`, `hasConsumptionData`).
+- **Semantics:** `userCount` = all users assigned to zone; `customerCount` = `Consumer` users in zone; `currentMonthConsumptionKwh` = deduplicated consumption for current IST month anchored to latest persisted reading; `criticalAlertCount` = unresolved critical alerts (`Severity == "Critical"` and `Status != "Resolved"`).
+
+### M13 | Reports & Export Downloads (`ReportsController` — `/api/reports`)
+| Method & Path | Authorization | Parameters | Response / Download Contract |
+|---|---|---|---|
+| `GET /api/reports/zone-usage/export` | `AdminOrZoneAdmin` (`ZoneAdmin` own zone only) | `zoneId` (req), `from?`, `to?`, `meterId?`, `userId?`, `sortBy?`, `sortDir?`, `search?`, `format?` (`csv\|pdf`, default `csv`) | `200 OK` `text/csv; charset=utf-8` (`zone-usage-zone-{zoneId}-{from}-to-{to}.csv`) or `application/pdf` (`.pdf`); exports all matching meter rows |
+| `GET /api/reports/meter-usage` | `AuthenticatedUser` (`EnterpriseAdmin` all; `ZoneAdmin` own zone; `Consumer` own meters) | `meterId` (req), `from?`, `to?`, `PagedQuery` (`page`, `pageSize`, `sortBy`, `sortDir`, `search`) | `200 OK` `MeterUsageReportDto` (metadata, totals, `trendSeries[]`, paged `readings`) |
+| `GET /api/reports/meter-usage/export` | `AuthenticatedUser` (same as `meter-usage`) | `meterId` (req), `from?`, `to?`, `sortBy?`, `sortDir?`, `search?`, `format?` (`csv\|pdf`) | `200 OK` `text/csv; charset=utf-8` or `application/pdf` (`meter-usage-{meterNumber}-{from}-to-{to}.{csv\|pdf}`); exports all readings in period |
+| `GET /api/reports/zone-comparison/export` | `EnterpriseAdminOnly` | `timeRange?` (`Week\|Month\|Year`), `from?`, `to?`, `format?` (`csv\|pdf`) | `200 OK` `text/csv; charset=utf-8` or `application/pdf` (`zone-comparison-{range}-{from}-to-{to}.{csv\|pdf}`) |
+
+### M13 | Bill PDF Download (`BillsController` — `GET /api/bills/{id}/pdf`)
+- **Authorization:** `AuthenticatedUser` (scoped identically to `GET /api/bills/{id}/details`: `EnterpriseAdmin` all, `ZoneAdmin` own zone, `Consumer` own bills; `403` on cross-scope access, `404` if missing).
+- **Parameters:** `id` (route), `userId?`, `zoneId?`.
+- **Response:** `200 OK`, `application/pdf`, `Content-Disposition: attachment; filename="bill-{billId}-{yyyy-MM}.pdf"`. Renders persisted bill metadata, customer/meter context, totals, and multipage `BillDays` table without tariff recalculation.
+
+### M13 | Enterprise Audit Log Exports (`AuditLogsController` — `GET /api/auditlogs/export`)
+- **Authorization:** `EnterpriseAdminOnly` (`403` for `ZoneAdmin`/`Consumer`).
+- **Parameters:** `AuditLogPagedQuery` (`userId?`, `action?`, `resource?`, `status?`, `from?`, `to?`, `search?`, `sortBy?`, `sortDir?`) + `format?` (`csv\|pdf`, default `csv`). Ignores `page`/`pageSize` and exports **all** matching records.
+- **Response:** `200 OK`, `text/csv; charset=utf-8` (`audit-logs-export.csv`) or `application/pdf` (`audit-logs-export.pdf`).
+- **Security:** Exports safe metadata (`LogId, TimestampUtc, ActorUserId, ActorName, ActorEmail, ActorRole, Action, Resource, Outcome`), omits `Details`/raw payloads/credentials, and neutralizes CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r` prefixed with `'`).
+
+### G6 | Download Error & Validation Semantics
+- Invalid `format`, `from > to`, mismatched `from`/`to`, invalid `sortBy`, or non-positive IDs return `400 Bad Request` (`ValidationProblemDetails`).
+- Missing target resources return `404 Not Found`; cross-zone or cross-user requests return `403 Forbidden`.

@@ -14,7 +14,7 @@ public class AnalyticsController(IAnalyticsReadService analyticsService) : Contr
 {
     private static readonly HashSet<string> AllowedScopes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "user", "zone", "meter", "enterprise"
+        "user", "end-user", "zone", "meter", "enterprise"
     };
 
     private static readonly HashSet<string> AllowedTimeRanges = new(StringComparer.OrdinalIgnoreCase)
@@ -128,5 +128,19 @@ public class AnalyticsController(IAnalyticsReadService analyticsService) : Contr
 
         var targetYear = year ?? DateTime.UtcNow.Year;
         return Ok(await analyticsService.GetUserStatusAnalyticsAsync(targetYear, role, cancellationToken));
+    }
+
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+    [HttpGet("meter-status")]
+    [ProducesResponseType(typeof(MeterLifecycleAnalyticsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<MeterLifecycleAnalyticsDto>> GetMeterLifecycleAnalytics(
+        [FromQuery, Range(2000, 2100, ErrorMessage = "year must be between 2000 and 2100.")] int? year,
+        [FromQuery, Range(1, int.MaxValue, ErrorMessage = "zoneId must be a positive integer.")] int? zoneId,
+        CancellationToken cancellationToken)
+    {
+        var result = await analyticsService.GetMeterLifecycleAnalyticsAsync(year, zoneId, cancellationToken);
+        return result is null ? NotFound(new { message = "Zone not found" }) : Ok(result);
     }
 }

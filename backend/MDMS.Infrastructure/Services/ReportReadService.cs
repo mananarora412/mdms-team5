@@ -113,12 +113,14 @@ public sealed class ReportReadService(
                 && (!meterId.HasValue || r.MeterId == meterId.Value)
                 && (!userId.HasValue || r.Meter.OwnerUserId == userId.Value));
 
-        var trendSamples = await filteredReadings
+        var rawTrendSamples = await filteredReadings
             .Where(r => r.Consumption != null
                 && ((r.ReadingTime >= currStartUtc && r.ReadingTime < currEndUtc)
                     || (r.ReadingTime >= prevStartUtc && r.ReadingTime < prevEndUtc)))
-            .Select(r => new { r.ReadingTime, Consumption = r.Consumption!.Value })
+            .Select(r => new ReportingTimeHelper.ConsumptionSample(r.MeterId, r.ReadingTime, r.Consumption!.Value, r.Notes))
             .ToListAsync(cancellationToken);
+
+        var trendSamples = ReportingTimeHelper.DeduplicateHourlyAndDailyRollups(rawTrendSamples);
 
         var dailyTotals = new Dictionary<DateOnly, (decimal Total, int Count)>();
         foreach (var sample in trendSamples)
@@ -385,6 +387,185 @@ public sealed class ReportReadService(
             NetworkAveragePerMeterKwh: networkAvg,
             HasData: currentByZone.Count > 0,
             Zones: items);
+    }
+
+    public async Task<MeterUsageReportDto?> GetMeterUsageReportAsync(
+        int meterId,
+        DateOnly? from,
+        DateOnly? to,
+        PagedQuery pagedQuery,
+        CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        var meter = await context.Meters
+            .AsNoTracking()
+            .Where(m => m.MeterId == meterId)
+            .Select(m => new
+            {
+                m.MeterId,
+                m.MeterNumber,
+                m.OwnerUserId,
+                OwnerName = m.User.FullName,
+                m.ZoneId,
+                ZoneName = m.User.Zone != null ? m.User.Zone.ZoneName : string.Empty,
+                m.Status,
+                m.TariffCategory,
+                m.InstalledDate,
+                m.LastReading
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (meter is null)
+        {
+            return null;
+        }
+
+        if (currentUser.IsZoneAdmin)
+        {
+            AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, meter.ZoneId);
+        }
+        else if (currentUser.IsConsumer)
+        {
+            AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, meter.OwnerUserId);
+        }
+
+        DateOnly effectiveFrom;
+        DateOnly effectiveTo;
+        if (from.HasValue && to.HasValue)
+        {
+            effectiveFrom = from.Value;
+            effectiveTo = to.Value;
+        }
+        else
+        {
+            var latestReadingUtc = await context.MeterReadings
+                .AsNoTracking()
+                .Where(r => r.MeterId == meterId)
+                .MaxAsync(r => (DateTime?)r.ReadingTime, cancellationToken);
+
+            var anchorDate = latestReadingUtc.HasValue
+                ? ReportingTimeHelper.ToIstDate(latestReadingUtc.Value)
+                : ReportingTimeHelper.ToIstDate(DateTime.UtcNow);
+
+            effectiveFrom = new DateOnly(anchorDate.Year, anchorDate.Month, 1);
+            effectiveTo = anchorDate;
+        }
+
+        var spanDays = effectiveTo.DayNumber - effectiveFrom.DayNumber + 1;
+        var prevTo = effectiveFrom.AddDays(-1);
+        var prevFrom = prevTo.AddDays(-(spanDays - 1));
+
+        var currStartUtc = ReportingTimeHelper.IstDayStartUtc(effectiveFrom);
+        var currEndUtc = ReportingTimeHelper.IstDayEndExclusiveUtc(effectiveTo);
+        var prevStartUtc = ReportingTimeHelper.IstDayStartUtc(prevFrom);
+        var prevEndUtc = ReportingTimeHelper.IstDayEndExclusiveUtc(prevTo);
+
+        var rawTrendSamples = await context.MeterReadings
+            .AsNoTracking()
+            .Where(r => r.MeterId == meterId
+                && r.Consumption != null
+                && ((r.ReadingTime >= currStartUtc && r.ReadingTime < currEndUtc)
+                    || (r.ReadingTime >= prevStartUtc && r.ReadingTime < prevEndUtc)))
+            .Select(r => new ReportingTimeHelper.ConsumptionSample(r.MeterId, r.ReadingTime, r.Consumption!.Value, r.Notes))
+            .ToListAsync(cancellationToken);
+
+        var dedupedSamples = ReportingTimeHelper.DeduplicateHourlyAndDailyRollups(rawTrendSamples);
+        var dailyTotals = new Dictionary<DateOnly, (decimal Total, int Count)>();
+        foreach (var sample in dedupedSamples)
+        {
+            var date = ReportingTimeHelper.ToIstDate(sample.ReadingTime);
+            var entry = dailyTotals.GetValueOrDefault(date);
+            dailyTotals[date] = (entry.Total + sample.Consumption, entry.Count + 1);
+        }
+
+        var trendSeries = new List<ChartPointDto>(spanDays);
+        decimal totalConsumption = 0m;
+        int totalConsumptionCount = 0;
+
+        for (var i = 0; i < spanDays; i++)
+        {
+            var currDate = effectiveFrom.AddDays(i);
+            var prevDate = prevFrom.AddDays(i);
+
+            var hasCurr = dailyTotals.TryGetValue(currDate, out var currEntry);
+            dailyTotals.TryGetValue(prevDate, out var prevEntry);
+
+            totalConsumption += currEntry.Total;
+            totalConsumptionCount += currEntry.Count;
+
+            trendSeries.Add(new ChartPointDto(
+                Label: ReportingTimeHelper.FormatMonthDay(currDate),
+                PeriodStart: currDate,
+                PeriodEnd: currDate,
+                CurrentKwh: ReportingTimeHelper.Round2(currEntry.Total),
+                PreviousKwh: ReportingTimeHelper.Round2(prevEntry.Total),
+                HasData: hasCurr));
+        }
+
+        var readingsQuery = context.MeterReadings
+            .AsNoTracking()
+            .Where(r => r.MeterId == meterId
+                && r.ReadingTime >= currStartUtc
+                && r.ReadingTime < currEndUtc);
+
+        if (pagedQuery.NormalizedSearch is { } search)
+        {
+            var pattern = SearchPatternHelper.ToContainsPattern(search);
+            readingsQuery = readingsQuery.Where(r =>
+                (r.Source != null && EF.Functions.ILike(r.Source, pattern)) ||
+                (r.Notes != null && EF.Functions.ILike(r.Notes, pattern)));
+        }
+
+        var desc = SearchPatternHelper.IsDescending(pagedQuery.SortDir, defaultDesc: true);
+        var sortBy = pagedQuery.SortBy?.Trim().ToLowerInvariant();
+        var orderedReadings = sortBy switch
+        {
+            "readingvalue" => desc
+                ? readingsQuery.OrderByDescending(r => r.ReadingValue).ThenByDescending(r => r.ReadingId)
+                : readingsQuery.OrderBy(r => r.ReadingValue).ThenBy(r => r.ReadingId),
+            "consumption" => desc
+                ? readingsQuery.OrderByDescending(r => r.Consumption).ThenByDescending(r => r.ReadingId)
+                : readingsQuery.OrderBy(r => r.Consumption).ThenBy(r => r.ReadingId),
+            "source" => desc
+                ? readingsQuery.OrderByDescending(r => r.Source).ThenByDescending(r => r.ReadingId)
+                : readingsQuery.OrderBy(r => r.Source).ThenBy(r => r.ReadingId),
+            _ => desc
+                ? readingsQuery.OrderByDescending(r => r.ReadingTime).ThenByDescending(r => r.ReadingId)
+                : readingsQuery.OrderBy(r => r.ReadingTime).ThenBy(r => r.ReadingId)
+        };
+
+        var projectedReadings = orderedReadings.Select(r => new MeterReadingReportRowDto(
+            r.ReadingId,
+            r.ReadingTime,
+            r.ReadingValue,
+            r.Consumption,
+            r.Source,
+            r.Notes));
+
+        var pagedReadings = await projectedReadings.ToPagedResultAsync(pagedQuery, cancellationToken);
+        var roundedTotal = ReportingTimeHelper.Round2(totalConsumption);
+        var avgDaily = spanDays > 0 ? ReportingTimeHelper.Round2(totalConsumption / spanDays) : 0m;
+
+        return new MeterUsageReportDto(
+            MeterId: meter.MeterId,
+            MeterNumber: meter.MeterNumber,
+            OwnerUserId: meter.OwnerUserId,
+            OwnerName: meter.OwnerName,
+            ZoneId: meter.ZoneId,
+            ZoneName: meter.ZoneName,
+            Status: meter.Status,
+            TariffCategory: meter.TariffCategory,
+            InstalledDate: meter.InstalledDate,
+            LastReading: meter.LastReading,
+            From: effectiveFrom,
+            To: effectiveTo,
+            Unit: ConsumptionUnit,
+            TotalConsumptionKwh: roundedTotal,
+            AverageDailyConsumptionKwh: avgDaily,
+            ReadingCount: pagedReadings.TotalCount,
+            HasData: totalConsumptionCount > 0 || pagedReadings.TotalCount > 0,
+            TrendSeries: trendSeries,
+            Readings: pagedReadings);
     }
 
     private static IQueryable<MeterReportProjection> ApplyMeterSort(

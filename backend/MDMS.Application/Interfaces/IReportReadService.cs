@@ -18,4 +18,11 @@ public interface IReportReadService
         DateOnly? from,
         DateOnly? to,
         CancellationToken cancellationToken = default);
+
+    Task<MeterUsageReportDto?> GetMeterUsageReportAsync(
+        int meterId,
+        DateOnly? from,
+        DateOnly? to,
+        PagedQuery pagedQuery,
+        CancellationToken cancellationToken = default);
 }
