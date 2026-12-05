@@ -2,6 +2,17 @@ using MDMS.Web.Services.ApiClient;
 
 namespace MDMS.Web.ViewModels;
 
+public sealed class EnterpriseUserWriteFormInput
+{
+    public int UserId { get; set; }
+    [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(150, MinimumLength = 2)]
+    public string FullName { get; set; } = string.Empty;
+    [System.ComponentModel.DataAnnotations.StringLength(15)]
+    public string? Phone { get; set; }
+    public string Role { get; set; } = "ZoneAdmin";
+    public int? ZoneId { get; set; }
+}
+
 public sealed class EnterpriseUsersViewModel
 {
     public UserApiResponse? Identity { get; init; }

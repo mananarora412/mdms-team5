@@ -7,6 +7,8 @@ export interface Zone {
   description?: string;
   status: string;
   adminUserId?: number;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface User {
@@ -38,6 +40,8 @@ export interface ZoneRow {
   meterCount: number;
   consumerCount: number;
   status: string;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface ZoneFormValues {
@@ -46,6 +50,12 @@ export interface ZoneFormValues {
   location: string;
   pincode: string;
   description: string;
+  adminMode: "existing" | "new";
+  newAdminFullName: string;
+  newAdminEmail: string;
+  newAdminPhone: string;
+  latitude: string;
+  longitude: string;
 }
 
 export type ZoneFormErrors = Partial<Record<keyof ZoneFormValues, string>>;

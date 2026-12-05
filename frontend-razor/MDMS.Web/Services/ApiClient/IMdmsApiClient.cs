@@ -2,6 +2,16 @@ namespace MDMS.Web.Services.ApiClient;
 
 public interface IMdmsApiClient
 {
+    Task<ApiReadResult<ZoneMutationApiResponse>> CreateZoneAsync(CreateZoneApiRequest request, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<EnterpriseMapSummaryApiResponse>> GetEnterpriseMapSummaryAsync(CancellationToken cancellationToken = default);
+    Task<ApiReadResult<ZoneMutationApiResponse>> UpdateZoneAsync(int zoneId, UpdateZoneApiRequest request, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<ZoneDeactivationImpactApiResponse>> GetZoneDeactivationImpactAsync(int zoneId, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<ZoneMutationApiResponse>> UpdateZoneStatusAsync(int zoneId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<UserMutationApiResponse>> UpdateUserAsync(int userId, UpdateUserApiRequest request, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<UserMutationApiResponse>> UpdateUserStatusAsync(int userId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<MeterMutationApiResponse>> UpdateMeterAsync(int meterId, UpdateMeterApiRequest request, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<MeterMutationApiResponse>> UpdateMeterStatusAsync(int meterId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<IReadOnlyList<ZoneApiResponse>>> GetZonesAsync(
         CancellationToken cancellationToken = default);
 

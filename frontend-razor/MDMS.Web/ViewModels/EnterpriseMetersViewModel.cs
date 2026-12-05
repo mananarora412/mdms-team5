@@ -14,10 +14,17 @@ public sealed class MeterPreviewFormInput
     [StringLength(200, ErrorMessage = "Address cannot exceed 200 characters.")]
     public string? Address { get; set; }
 
+    public int? ZoneId { get; set; }
+    public int? OwnerUserId { get; set; }
+    public DateOnly? InstalledDate { get; set; }
+    public decimal? LastReading { get; set; }
+
     [Required(ErrorMessage = "Tariff category is required.")]
     [StringLength(50, ErrorMessage = "Tariff category cannot exceed 50 characters.")]
     public string TariffCategory { get; set; } = string.Empty;
 }
+
+public sealed record EnterpriseMeterOwnerOption(int UserId, string FullName, int? ZoneId);
 
 public sealed class EnterpriseMetersViewModel
 {
@@ -43,6 +50,7 @@ public sealed class EnterpriseMetersViewModel
     public IReadOnlyList<SelectOptionViewModel> StatusOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> PageSizeOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> TariffOptions { get; init; } = [];
+    public IReadOnlyList<EnterpriseMeterOwnerOption> ConsumerOptions { get; init; } = [];
 
     public ChartCardViewModel? ConsumptionChart { get; init; }
     public bool HasConsumptionData { get; init; }

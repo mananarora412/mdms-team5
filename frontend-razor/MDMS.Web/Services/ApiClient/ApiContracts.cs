@@ -1,5 +1,18 @@
 namespace MDMS.Web.Services.ApiClient;
 
+public sealed record ZoneAdminInlineApiRequest(string FullName, string Email, string? Phone = null, string? ClientApp = "razor");
+public sealed record CreateZoneApiRequest(string ZoneName, string? Location = null, string? Pincode = null, string? Description = null, decimal? Latitude = null, decimal? Longitude = null, int? AdminUserId = null, ZoneAdminInlineApiRequest? NewAdmin = null);
+public sealed record UpdateZoneApiRequest(string ZoneName, string? Location = null, string? Pincode = null, string? Description = null, decimal? Latitude = null, decimal? Longitude = null, int? AdminUserId = null);
+public sealed record UpdateStatusApiRequest(string Status, string? Reason = null);
+public sealed record UpdateUserApiRequest(string FullName, string? Phone = null, string? Role = null, int? ZoneId = null, DateTime? ExpectedUpdatedAt = null);
+public sealed record UpdateMeterApiRequest(string MeterNumber, int OwnerUserId, int ZoneId, string? Address = null, DateOnly? InstalledDate = null, string? TariffCategory = null, decimal? LastReading = null);
+public sealed record ZoneMutationApiResponse(ZoneApiResponse Zone, string? AdminEmailDeliveryStatus, string? AdminEmailDeliveryMessage, int AffectedMeterCount);
+public sealed record UserMutationApiResponse(UserApiResponse User, string? EmailDeliveryStatus, string? EmailDeliveryMessage, int AffectedMeterCount);
+public sealed record MeterMutationApiResponse(MeterApiResponse Meter);
+public sealed record ZoneDeactivationImpactApiResponse(int ZoneId, string ZoneName, string CurrentStatus, int TotalMeters, int ActiveMeters, int PendingMeters, int DeactivatedMeters, int ActiveUsers, int ActiveConsumers);
+public sealed record EnterpriseMapSummaryApiResponse(DateOnly? AsOfDate, string? CurrentPeriodLabel, string Unit, IReadOnlyList<EnterpriseZoneMapItemApiResponse> Zones);
+public sealed record EnterpriseZoneMapItemApiResponse(int ZoneId, string ZoneName, string? Location, string Status, decimal? Latitude, decimal? Longitude, int UserCount, int CustomerCount, int MeterCount, int ActiveMeterCount, decimal CurrentMonthConsumptionKwh, int CriticalAlertCount, bool HasConsumptionData);
+
 // These records mirror the JSON returned by the backend. They intentionally live
 // in the frontend project so MVC remains independent from backend assemblies.
 public sealed record ZoneApiResponse(

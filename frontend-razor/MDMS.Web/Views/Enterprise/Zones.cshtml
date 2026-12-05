@@ -1,3 +1,4 @@
+@using System.Globalization
 @model EnterpriseZonesViewModel
 @{
     ViewData["Title"] = Model.Header.Title;
@@ -16,6 +17,9 @@
 else
 {
     <partial name="Components/_PageHeader" model="@Model.Header" />
+
+    @if (TempData["EnterpriseStatusMessage"] is string statusMessage) { <div class="notice mb-4" role="status" aria-live="polite">@statusMessage</div> }
+    @if (TempData["EnterpriseErrorMessage"] is string errorMessage) { <div class="alert alert-danger mb-4" role="alert">@errorMessage</div> }
 
     @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
     {
@@ -129,23 +133,39 @@ else
             </div>
 
             <div class="mdms-dialog-body">
-                <p class="supporting-copy mt-0 mb-3">Read-only preview: entries are validated only and will not be saved.</p>
+                <p class="supporting-copy mt-0 mb-3">Changes are validated and saved to the shared MDMS backend.</p>
 
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.ZoneName", "Zone name", Model.FormInput.ZoneName, Placeholder: "e.g. Mangalore South", ErrorMessage: FieldError("ZoneName"), Required: true))' />
-                <partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.AdminUserId", "Assigned Zone Admin", Model.ZoneAdminOptions, ErrorMessage: FieldError("AdminUserId"), Required: true))' />
+                <div class="form-field" id="existing-zone-admin-field"><label for="field-FormInput.AdminUserId">Assigned Zone Admin</label><select class="form-select" id="field-FormInput.AdminUserId" name="FormInput.AdminUserId" aria-describedby="@(FieldError("AdminUserId") is not null ? "field-FormInput.AdminUserId-error" : null)" aria-invalid="@(FieldError("AdminUserId") is not null ? "true" : "false")"><option value="">Select a Zone Admin</option>@foreach (var admin in Model.ZoneAdminOptions){<option value="@admin.UserId" data-assigned-zone-id="@admin.ZoneId" selected="@admin.Selected">@(string.IsNullOrWhiteSpace(admin.ZoneName) ? admin.FullName : $"{admin.FullName} · Assigned to {admin.ZoneName}")</option>}</select>@if (FieldError("AdminUserId") is string adminError){<small id="field-FormInput.AdminUserId-error" class="field-error">@adminError</small>}<small class="field-help">For a new zone, choose an unassigned administrator. Editing also allows the zone’s currently assigned administrator.</small></div>
+                <label class="form-check mb-2" id="new-zone-admin-toggle"><input class="form-check-input" type="checkbox" id="zone-create-new-admin" name="FormInput.CreateNewAdmin" value="true" checked="@(Model.FormInput.CreateNewAdmin ? "checked" : null)" /><span class="form-check-label">Create and assign a new Zone Admin</span></label>
+                <div id="new-zone-admin-fields" hidden>
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminFullName", "Administrator full name", Model.FormInput.NewAdminFullName ?? string.Empty, ErrorMessage: FieldError("NewAdminFullName")) )' />
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminEmail", "Administrator email", Model.FormInput.NewAdminEmail ?? string.Empty, InputType: "email", ErrorMessage: FieldError("NewAdminEmail")) )' />
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminPhone", "Administrator phone (optional)", Model.FormInput.NewAdminPhone ?? string.Empty) )' />
+                    <p class="supporting-copy">The backend provisions a one-time setup link and returns safe email delivery status.</p>
+                </div>
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Location", "Location", Model.FormInput.Location, Placeholder: "e.g. Mangalore, Karnataka", ErrorMessage: FieldError("Location"), Required: true))' />
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Pincode", "Pincode", Model.FormInput.Pincode, Placeholder: "6-digit pincode (e.g. 575001)", HelpText: "Must be a 6-digit numeric postal code.", ErrorMessage: FieldError("Pincode"), Required: true))' />
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Description", "Description", Model.FormInput.Description ?? string.Empty, InputType: "textarea", Placeholder: "Optional zone notes", ErrorMessage: FieldError("Description")))' />
+                <div class="row"><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Latitude", "Latitude (optional)", Model.FormInput.Latitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Longitude", "Longitude (optional)", Model.FormInput.Longitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div></div>
             </div>
 
             <div class="mdms-dialog-footer">
                 <button class="button button-secondary" type="button" data-close-zone-modal>Cancel</button>
-                <button class="button button-primary" type="submit">Validate Preview</button>
+                <button class="button button-primary" type="submit">Save Zone</button>
             </div>
         </form>
     </dialog>
 
-    <partial name="Components/_ConfirmDialog" model='@(new ModalViewModel("zone-status-confirm-dialog", "Confirm zone status change", "Phase 1 preview only: zone status changes are not persisted.", "Confirm preview", "Cancel", "primary"))' />
+    <dialog class="mdms-dialog" id="zone-status-confirm-dialog" aria-labelledby="zone-status-title">
+      <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="UpdateZoneStatus">
+        @Html.AntiForgeryToken()<input type="hidden" name="userId" value="@Model.Identity.UserId" /><input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="zoneStatusFilter" value="@Model.Status" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" />
+        <input type="hidden" id="zone-status-id" name="zoneId" /><input type="hidden" id="zone-status-value" name="status" />
+        <div class="mdms-dialog-header"><h2 id="zone-status-title">Confirm zone status change</h2><button class="icon-button" type="button" data-close-zone-status aria-label="Close dialog">×</button></div>
+        <div class="mdms-dialog-body"><p id="zone-status-impact" class="mb-0">Confirm this status change.</p></div>
+        <div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-zone-status>Cancel</button><button class="button button-destructive" type="submit" id="zone-status-submit">Confirm</button></div>
+      </form>
+    </dialog>
 }
 
 @section Scripts {
@@ -162,6 +182,26 @@ else
             const locationInput = document.getElementById("field-FormInput.Location");
             const pincodeInput = document.getElementById("field-FormInput.Pincode");
             const descriptionInput = document.getElementById("field-FormInput.Description");
+            const newAdminToggle = document.getElementById("zone-create-new-admin");
+            const newAdminFields = document.getElementById("new-zone-admin-fields");
+            const existingAdminField = document.getElementById("existing-zone-admin-field");
+            const newAdminToggleLabel = document.getElementById("new-zone-admin-toggle");
+
+            const syncAdminFields = () => {
+                const useNew = Boolean(newAdminToggle?.checked) && !idInput?.value;
+                if (newAdminFields) newAdminFields.hidden = !useNew;
+                if (existingAdminField) existingAdminField.hidden = useNew;
+                if (adminSelect) {
+                    const editingZoneId = idInput?.value || "";
+                    [...adminSelect.options].forEach((option) => {
+                        if (!option.value) return;
+                        const assignedZoneId = option.dataset.assignedZoneId || "";
+                        option.hidden = Boolean(assignedZoneId && assignedZoneId !== editingZoneId);
+                    });
+                    if (adminSelect.selectedOptions[0]?.hidden) adminSelect.value = "";
+                }
+            };
+            newAdminToggle?.addEventListener("change", syncAdminFields);
 
             if (pincodeInput) {
                 pincodeInput.setAttribute("pattern", "\\d{6}");
@@ -177,6 +217,8 @@ else
                 if (trigger.dataset.dialogTarget === "zone-form-modal") {
                     const editId = trigger.dataset.zoneEditId;
                     if (editId) {
+                        if (newAdminToggleLabel) newAdminToggleLabel.hidden = true;
+                        if (newAdminToggle) newAdminToggle.checked = false;
                         if (titleEl) titleEl.textContent = "Edit Zone";
                         if (idInput) idInput.value = editId;
                         if (nameInput) nameInput.value = trigger.dataset.zoneName || "";
@@ -188,6 +230,8 @@ else
                         if (pincodeInput) pincodeInput.value = trigger.dataset.zonePincode || "";
                         if (descriptionInput) descriptionInput.value = trigger.dataset.zoneDescription || "";
                     } else {
+                        if (newAdminToggleLabel) newAdminToggleLabel.hidden = false;
+                        if (newAdminToggle) newAdminToggle.checked = false;
                         if (titleEl) titleEl.textContent = "Add Zone";
                         if (idInput) idInput.value = "";
                         if (nameInput) nameInput.value = "";
@@ -199,6 +243,7 @@ else
                         if (pincodeInput) pincodeInput.value = "";
                         if (descriptionInput) descriptionInput.value = "";
                     }
+                    syncAdminFields();
                 }
 
                 if (trigger.dataset.dialogTarget === "zone-status-confirm-dialog" && confirmDialog) {
@@ -207,24 +252,30 @@ else
                     const heading = confirmDialog.querySelector("h2");
                     const body = confirmDialog.querySelector("p");
                     const confirmBtn = confirmDialog.querySelector("button[value='confirm']");
+                    const idInput = document.getElementById("zone-status-id");
+                    const statusInput = document.getElementById("zone-status-value");
+                    const impact = document.getElementById("zone-status-impact");
                     if (heading) heading.textContent = `${action} ${zoneName}?`;
-                    if (body) body.textContent = `This is a read-only preview. ${zoneName} will not be ${action.toLowerCase()}d.`;
-                    if (confirmBtn) {
-                        confirmBtn.textContent = `${action} (Preview)`;
-                        confirmBtn.className = action.toLowerCase() === "deactivate"
-                            ? "button button-destructive"
-                            : "button button-primary";
-                    }
+                    const status = trigger.dataset.zoneToggleStatus || "Active";
+                    if (idInput) idInput.value = trigger.dataset.zoneToggleId || "";
+                    if (statusInput) statusInput.value = status;
+                    const description = status === "Deactivated" ? `This will deactivate ${trigger.dataset.zoneActiveMeters || "0"} active meter(s) in ${zoneName}.` : `This will reactivate ${zoneName}.`;
+                    if (body) body.textContent = description;
+                    if (impact) impact.textContent = description;
+                    const submit = document.getElementById("zone-status-submit");
+                    if (submit) { submit.textContent = action; submit.className = action.toLowerCase() === "deactivate" ? "button button-destructive" : "button button-primary"; }
+                    if (confirmBtn) confirmBtn.textContent = action;
                 }
             });
 
             modal.querySelectorAll("[data-close-zone-modal]").forEach((btn) => {
                 btn.addEventListener("click", () => modal.close());
             });
+            confirmDialog?.querySelectorAll("[data-close-zone-status]").forEach((btn) => btn.addEventListener("click", () => confirmDialog.close()));
 
             confirmDialog?.addEventListener("close", () => {
                 if (confirmDialog.returnValue === "confirm" && typeof window.mdmsToast === "function") {
-                    window.mdmsToast("Phase 1 preview only — zone status was not modified.");
+                    window.mdmsToast("Zone status request submitted.");
                 }
             });
 
@@ -233,6 +284,7 @@ else
                 <text>
                 if (typeof modal.showModal === "function") {
                     modal.showModal();
+                    syncAdminFields();
                 }
                 </text>
             }
