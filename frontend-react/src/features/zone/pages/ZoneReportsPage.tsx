@@ -72,8 +72,8 @@ export default function ZoneReportsPage() {
   const sortDirection = searchParams.get("sortDir") === "asc" ? "asc" : "desc";
   const boundsKey = `${zoneId}:${reloadTick}`;
   const reportKey = `${zoneId}:${from}:${to}:${meterIdParam}:${page}:${search}:${sortColumn}:${sortDirection}:${reloadTick}`;
-  const boundsLoading = settledBoundsKey !== boundsKey;
-  const loading = Boolean(from && to) && settledReportKey !== reportKey;
+  const boundsLoading = Boolean(zoneId) && settledBoundsKey !== boundsKey;
+  const loading = Boolean(zoneId) && Boolean(from && to) && settledReportKey !== reportKey;
 
   useEffect(() => {
     searchParamsRef.current = searchParams;
@@ -89,6 +89,7 @@ export default function ZoneReportsPage() {
   }, [searchParams, setSearchParams]);
 
   useEffect(() => {
+    if (!zoneId) return;
     let active = true;
     getZoneReportBounds(zoneId)
       .then((result) => {
@@ -117,7 +118,7 @@ export default function ZoneReportsPage() {
   }, [zoneId, reloadTick, boundsKey, setSearchParams]);
 
   useEffect(() => {
-    if (!from || !to || meterId !== "all" && (!Number.isInteger(meterId) || meterId <= 0)) return;
+    if (!zoneId || !from || !to || meterId !== "all" && (!Number.isInteger(meterId) || meterId <= 0)) return;
     let active = true;
     getZoneReportData({
       zoneId,

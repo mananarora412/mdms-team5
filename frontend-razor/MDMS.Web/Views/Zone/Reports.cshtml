@@ -38,7 +38,6 @@ else
             </div>
 
             <form method="get" asp-controller="Zone" asp-action="Reports" class="filter-toolbar" role="search">
-                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
                 @if (!string.IsNullOrWhiteSpace(Model.SortBy))
                 {
                     <input type="hidden" name="sortBy" value="@Model.SortBy" />
@@ -92,7 +91,7 @@ else
                     "Zone usage report unavailable",
                     Model.ReportError,
                     "Retry",
-                    Url.Action("Reports", "Zone", new { userId = Model.Identity.UserId, from = fromVal, to = toVal, meterId = Model.MeterId, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }));
+                    Url.Action("Reports", "Zone", new { from = fromVal, to = toVal, meterId = Model.MeterId, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }));
                 <partial name="Components/_ErrorState" model="@reportError" />
             }
             else
@@ -146,7 +145,6 @@ else
                     </div>
 
                     <form method="get" asp-controller="Zone" asp-action="Reports" class="filter-toolbar" data-async-table-form>
-                        <input type="hidden" name="userId" value="@Model.Identity.UserId" />
                         @if (!string.IsNullOrWhiteSpace(fromVal))
                         {
                             <input type="hidden" name="from" value="@fromVal" />

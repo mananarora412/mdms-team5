@@ -1,5 +1,5 @@
 import { apiClient } from "../../../services/http";
-import { isApiError } from "../../../shared/types/api";
+import { isApiError, type PagedResult } from "../../../shared/types/api";
 import {
   MeterAccessError,
   type MeterConsumptionPoint,
@@ -48,16 +48,6 @@ interface ChartSeriesDto {
     previousKwh: number;
     hasData: boolean;
   }>;
-}
-
-interface ApiPagedResult<T> {
-  items: T[];
-  page: number;
-  pageSize: number;
-  totalCount: number;
-  totalPages: number;
-  hasPrevious: boolean;
-  hasNext: boolean;
 }
 
 interface MeterReadingListItemDto {
@@ -171,7 +161,7 @@ export async function getMeterRecentReadingsPage(
   page: number,
   pageSize: number,
 ): Promise<MeterRecentReadingsPage> {
-  const response = await apiClient.get<ApiPagedResult<MeterReadingListItemDto>>(
+  const response = await apiClient.get<PagedResult<MeterReadingListItemDto>>(
     "/api/meterreadings/paged",
     {
       params: {

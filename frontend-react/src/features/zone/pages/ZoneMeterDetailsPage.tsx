@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Gauge, ShieldAlert } from "lucide-react";
 import {
   Button,
@@ -73,6 +73,7 @@ function formatReadingTimestamp(
 
 export default function ZoneMeterDetailsPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { meterId: meterIdParam } = useParams<{ meterId: string }>();
   const {
     zoneId,
@@ -95,14 +96,20 @@ export default function ZoneMeterDetailsPage() {
   const [metadataError, setMetadataError] = useState<Error | null>(null);
   const [settledMetaKey, setSettledMetaKey] = useState<string | null>(null);
 
-  // 2. Usage chart state
-  const [range, setRange] = useState<MeterUsageRange>("Week");
+  // 2. Usage chart state (persisted in URL query params)
+  const rawRange = searchParams.get("range");
+  const range: MeterUsageRange =
+    rawRange === "Day" || rawRange === "Week" || rawRange === "Month" || rawRange === "Year"
+      ? rawRange
+      : "Week";
   const [series, setSeries] = useState<MeterConsumptionPoint[]>([]);
   const [chartError, setChartError] = useState<string | null>(null);
   const [settledChartKey, setSettledChartKey] = useState<string | null>(null);
 
-  // 3. Recent readings table state
-  const [readingsPage, setReadingsPage] = useState(1);
+  // 3. Recent readings table state (persisted in URL query params)
+  const parsedReadingsPage = Number(searchParams.get("page"));
+  const readingsPage =
+    Number.isInteger(parsedReadingsPage) && parsedReadingsPage > 0 ? parsedReadingsPage : 1;
   const [readingsRows, setReadingsRows] = useState<MeterRecentReadingRow[]>([]);
   const [readingsTotal, setReadingsTotal] = useState(0);
   const [granularity, setGranularity] = useState<ReadingsGranularity>("none");
@@ -111,12 +118,26 @@ export default function ZoneMeterDetailsPage() {
     null,
   );
 
+  const updateDetailParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      const next = new URLSearchParams(searchParams);
+      for (const [key, value] of Object.entries(updates)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      if (next.toString() !== searchParams.toString()) {
+        setSearchParams(next);
+      }
+    },
+    [searchParams, setSearchParams],
+  );
+
   const metaKey = `${parsedMeterId}-${zoneId}-${reloadTick}`;
   const isMetaLoading =
-    hasValidParam && settledMetaKey !== metaKey;
+    hasValidParam && Boolean(zoneId) && settledMetaKey !== metaKey;
 
   useEffect(() => {
-    if (!hasValidParam) return;
+    if (!hasValidParam || !zoneId) return;
     let active = true;
 
     getZoneMeterDetails(parsedMeterId, zoneId)
@@ -478,7 +499,9 @@ export default function ZoneMeterDetailsPage() {
               <TimeRangeToggle<MeterUsageRange>
                 options={RANGE_OPTIONS}
                 value={range}
-                onChange={setRange}
+                onChange={(nextRange) =>
+                  updateDetailParams({ range: nextRange === "Week" ? null : nextRange })
+                }
                 label="Meter usage time range"
               />
             }
@@ -557,7 +580,9 @@ export default function ZoneMeterDetailsPage() {
               currentPage={readingsPage}
               pageSize={READINGS_PAGE_SIZE}
               totalRecords={readingsTotal}
-              onPageChange={setReadingsPage}
+              onPageChange={(nextPage) =>
+                updateDetailParams({ page: nextPage > 1 ? String(nextPage) : null })
+              }
               empty={
                 <EmptyState
                   icon={Gauge}

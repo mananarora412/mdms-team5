@@ -78,7 +78,6 @@ else
 
         <form method="post" asp-controller="Zone" asp-action="ValidateSettingsPreview" class="d-grid gap-4" id="zone-settings-form">
             @Html.AntiForgeryToken()
-            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
 
             <section class="panel" aria-labelledby="zone-thresholds-heading">
                 <div class="panel-heading">

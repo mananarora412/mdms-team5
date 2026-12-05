@@ -115,6 +115,7 @@ export default function ZoneMetersPage() {
 
   // Load zone consumers once per zoneId (for owner-name resolution and Add/Edit dropdown)
   useEffect(() => {
+    if (!zoneId) return;
     let active = true;
 
     getZoneConsumers(zoneId)
@@ -151,7 +152,7 @@ export default function ZoneMetersPage() {
 
   // Fetch paginated meters whenever query state or consumers change
   useEffect(() => {
-    if (!consumersLoaded) return;
+    if (!zoneId || !consumersLoaded) return;
     let active = true;
 
     getZoneMetersPage(
@@ -271,7 +272,7 @@ export default function ZoneMetersPage() {
   }, [setToggleTarget, toggleTarget]);
 
   const combinedError = zoneError ?? error;
-  const loading = isZoneLoading || !consumersLoaded || settledQueryKey !== queryKey;
+  const loading = isZoneLoading || (Boolean(zoneId) && (!consumersLoaded || settledQueryKey !== queryKey));
   const hasActiveFilters =
     debouncedSearch.trim().length > 0 || statusFilter !== "all";
 

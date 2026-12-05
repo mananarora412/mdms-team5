@@ -41,7 +41,7 @@ public sealed class ZoneController(
         string? range = "Week",
         CancellationToken cancellationToken = default)
     {
-        var identityResult = await LoadIdentityAsync(userId: null, "dashboard", cancellationToken);
+        var identityResult = LoadIdentity("dashboard");
         var selectedRange = NormalizeRange(range, DashboardRanges, "Week");
         var header = new PageHeaderViewModel(
             "Zone Dashboard",
@@ -88,10 +88,10 @@ public sealed class ZoneController(
             "Monitor active smart meters, zone consumption trends, and pending operational alerts.",
             string.IsNullOrWhiteSpace(d.Location) ? $"{d.ZoneName} Zone" : $"{d.ZoneName} Zone · {d.Location}");
 
-        var metersUrl = Url.Action(nameof(Meters), new { userId = identity.UserId }) ?? "#";
-        var alertsUrl = Url.Action(nameof(Alerts), new { userId = identity.UserId }) ?? "#";
-        var addMeterUrl = Url.Action(nameof(Meters), new { userId = identity.UserId, openAdd = true }) ?? metersUrl;
-        var generateReportUrl = Url.Action(nameof(Reports), new { userId = identity.UserId }) ?? "#";
+        var metersUrl = Url.Action(nameof(Meters)) ?? "#";
+        var alertsUrl = Url.Action(nameof(Alerts)) ?? "#";
+        var addMeterUrl = Url.Action(nameof(Meters), new { openAdd = true }) ?? metersUrl;
+        var generateReportUrl = Url.Action(nameof(Reports)) ?? "#";
 
         var usageValue = d.HasConsumptionData
             ? $"{d.CurrentAvgPerMeterKwh.ToString("N1", CultureInfo.InvariantCulture)} {d.Unit}/meter"
@@ -160,7 +160,6 @@ public sealed class ZoneController(
 
     [HttpGet]
     public async Task<IActionResult> Meters(
-        int userId = 0,
         string? search = null,
         string? status = null,
         string? sortBy = null,
@@ -171,7 +170,7 @@ public sealed class ZoneController(
         CancellationToken cancellationToken = default)
     {
         var isPartial = IsAsyncTablePartialRequest();
-        var identityResult = await LoadIdentityAsync(userId, "meters", cancellationToken);
+        var identityResult = LoadIdentity("meters");
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
@@ -244,7 +243,6 @@ public sealed class ZoneController(
                     "Retry",
                     Url.Action(nameof(Meters), new
                     {
-                        userId = identity.UserId,
                         search = model.Search,
                         status = model.Status,
                         sortBy = model.SortBy,
@@ -268,7 +266,6 @@ public sealed class ZoneController(
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ValidateMeterPreview(
-        int userId,
         [Bind(Prefix = "FormInput")] ZoneMeterPreviewFormInput formInput,
         string formMode = "add",
         string? search = null,
@@ -279,7 +276,7 @@ public sealed class ZoneController(
         int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
-        var identityResult = await LoadIdentityAsync(userId, "meters", cancellationToken);
+        var identityResult = LoadIdentity("meters");
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
             return View("Meters", new ZoneMetersViewModel
@@ -361,7 +358,6 @@ public sealed class ZoneController(
     [HttpGet]
     public async Task<IActionResult> MeterDetails(
         int id,
-        int userId = 0,
         string? range = "Week",
         int page = 1,
         int pageSize = 10,
@@ -370,10 +366,10 @@ public sealed class ZoneController(
     {
         var isPartial = IsAsyncTablePartialRequest();
         var isChartPartial = string.Equals(Request.Headers["X-MDMS-Chart-Partial"], "1", StringComparison.Ordinal);
-        var identityResult = await LoadIdentityAsync(userId, "meters", cancellationToken);
+        var identityResult = LoadIdentity("meters");
         var backUrl = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
             ? returnUrl
-            : Url.Action(nameof(Meters), new { userId }) ?? "/Zone/Meters";
+            : Url.Action(nameof(Meters)) ?? "/Zone/Meters";
         var selectedRange = NormalizeRange(range, MeterDetailRanges, "Week");
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = AllowedPageSizes.Contains(pageSize) ? pageSize : 10;
@@ -476,16 +472,16 @@ public sealed class ZoneController(
                         "Readings could not be loaded",
                         partialReadingsResult.ErrorMessage ?? "The backend returned no reading data.",
                         "Retry",
-                        Url.Action(nameof(MeterDetails), new { id, userId = identity.UserId, range = selectedRange, page = normalizedPage, pageSize = normalizedPageSize, returnUrl = backUrl }))));
+                        Url.Action(nameof(MeterDetails), new { id, range = selectedRange, page = normalizedPage, pageSize = normalizedPageSize, returnUrl = backUrl }))));
             }
 
-            var partialTable = BuildReadingsTable(partialReadingsResult.Value, id, identity.UserId, selectedRange, backUrl);
+            var partialTable = BuildReadingsTable(partialReadingsResult.Value, id, selectedRange, backUrl);
             return AsyncTablePartial(new AsyncTableRegionViewModel(
                 partialTable,
                 null,
                 $"{partialReadingsResult.Value.TotalCount} readings",
                 normalizedPageSize != 10,
-                Url.Action(nameof(MeterDetails), new { id, userId = identity.UserId, range = selectedRange, returnUrl = backUrl }) ?? "#"));
+                Url.Action(nameof(MeterDetails), new { id, range = selectedRange, returnUrl = backUrl }) ?? "#"));
         }
 
         var meterTask = apiClient.GetMeterDetailsAsync(id, zoneId: zoneId, cancellationToken: cancellationToken);
@@ -574,7 +570,7 @@ public sealed class ZoneController(
         else
         {
             readingsTotal = readingsResult.Value.TotalCount;
-            readingsTable = BuildReadingsTable(readingsResult.Value, meter.MeterId, identity.UserId, selectedRange, backUrl);
+            readingsTable = BuildReadingsTable(readingsResult.Value, meter.MeterId, selectedRange, backUrl);
         }
 
         return View(new ZoneMeterDetailsViewModel
@@ -603,7 +599,6 @@ public sealed class ZoneController(
 
     [HttpGet]
     public async Task<IActionResult> Users(
-        int userId = 0,
         string? search = null,
         string? sortBy = null,
         string? sortDir = null,
@@ -612,7 +607,7 @@ public sealed class ZoneController(
         CancellationToken cancellationToken = default)
     {
         var isPartial = IsAsyncTablePartialRequest();
-        var identityResult = await LoadIdentityAsync(userId, "users", cancellationToken);
+        var identityResult = LoadIdentity("users");
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
@@ -680,7 +675,6 @@ public sealed class ZoneController(
                     "Retry",
                     Url.Action(nameof(Users), new
                     {
-                        userId = identity.UserId,
                         search = model.Search,
                         sortBy = model.SortBy,
                         sortDir = model.SortDir,
@@ -703,7 +697,6 @@ public sealed class ZoneController(
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ValidateCustomerPreview(
-        int userId,
         [Bind(Prefix = "FormInput")] ZoneCustomerPreviewFormInput formInput,
         string formMode = "add",
         string? search = null,
@@ -713,7 +706,7 @@ public sealed class ZoneController(
         int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
-        var identityResult = await LoadIdentityAsync(userId, "users", cancellationToken);
+        var identityResult = LoadIdentity("users");
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
             return View("Users", new ZoneUsersViewModel
@@ -780,14 +773,13 @@ public sealed class ZoneController(
     [HttpGet]
     public async Task<IActionResult> UserDetails(
         int id,
-        int userId = 0,
         string? returnUrl = null,
         CancellationToken cancellationToken = default)
     {
-        var identityResult = await LoadIdentityAsync(userId, "users", cancellationToken);
+        var identityResult = LoadIdentity("users");
         var backUrl = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
             ? returnUrl
-            : Url.Action(nameof(Users), new { userId }) ?? "/Zone/Users";
+            : Url.Action(nameof(Users)) ?? "/Zone/Users";
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
@@ -838,7 +830,7 @@ public sealed class ZoneController(
             });
         }
 
-        var currentDetailUrl = Url.Action(nameof(UserDetails), new { id = customer.UserId, userId = identity.UserId, returnUrl = backUrl }) ?? backUrl;
+        var currentDetailUrl = Url.Action(nameof(UserDetails), new { id = customer.UserId, returnUrl = backUrl }) ?? backUrl;
         var zoneMeters = (customer.Meters ?? []).Where(m => m.ZoneId == zoneId).ToArray();
 
         var summaryCards = new List<StatCardViewModel>
@@ -853,7 +845,6 @@ public sealed class ZoneController(
             var meterDetailsUrl = Url.Action(nameof(MeterDetails), new
             {
                 id = m.MeterId,
-                userId = identity.UserId,
                 returnUrl = currentDetailUrl,
             }) ?? "#";
 
@@ -904,7 +895,6 @@ public sealed class ZoneController(
 
     [HttpGet]
     public async Task<IActionResult> Reports(
-        int userId = 0,
         DateOnly? from = null,
         DateOnly? to = null,
         int? meterId = null,
@@ -915,7 +905,7 @@ public sealed class ZoneController(
         CancellationToken cancellationToken = default)
     {
         var isPartial = IsAsyncTablePartialRequest();
-        var identityResult = await LoadIdentityAsync(userId, "reports", cancellationToken);
+        var identityResult = LoadIdentity("reports");
         var header = new PageHeaderViewModel(
             "Reports & Analytics",
             "Analyze zone energy consumption trends, filter by date range or meter, and preview summary reports.",
@@ -962,7 +952,7 @@ public sealed class ZoneController(
         var normalizedPageSize = AllowedPageSizes.Contains(pageSize) ? pageSize : 10;
         var normalizedSortBy = NormalizeReportSortBy(sortBy);
         var normalizedSortDir = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
-        var resetUrl = Url.Action(nameof(Reports), new { userId = identity.UserId }) ?? "/Zone/Reports";
+        var resetUrl = Url.Action(nameof(Reports)) ?? "/Zone/Reports";
 
         string? validationError = null;
         if (from.HasValue != to.HasValue)
@@ -1055,7 +1045,7 @@ public sealed class ZoneController(
             {
                 return AsyncTablePartial(new AsyncTableRegionViewModel(
                     null,
-                    new ErrorStateViewModel("Report summary unavailable", errMsg, "Retry", Url.Action(nameof(Reports), new { userId = identity.UserId, from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }))));
+                    new ErrorStateViewModel("Report summary unavailable", errMsg, "Retry", Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }))));
             }
 
             return View(new ZoneReportsViewModel
@@ -1082,7 +1072,6 @@ public sealed class ZoneController(
         var activeSort = normalizedSortBy ?? "totalConsumptionKwh";
         var currentReportUrl = Url.Action(nameof(Reports), new
         {
-            userId = identity.UserId,
             from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             meterId,
@@ -1094,12 +1083,12 @@ public sealed class ZoneController(
 
         var summaryColumns = new List<DataTableColumnViewModel>
         {
-            BuildSortableColumn("meterNumber", "Meter ID", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { userId = identity.UserId, from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "meterNumber", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("ownerName", "Owner", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { userId = identity.UserId, from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "ownerName", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("status", "Status", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { userId = identity.UserId, from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "status", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("totalConsumptionKwh", "Total Usage", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { userId = identity.UserId, from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "totalConsumptionKwh", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("averageDailyKwh", "Avg / Day", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { userId = identity.UserId, from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "averageDailyKwh", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("readingCount", "Readings", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { userId = identity.UserId, from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "readingCount", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("meterNumber", "Meter ID", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "meterNumber", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("ownerName", "Owner", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "ownerName", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("status", "Status", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "status", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("totalConsumptionKwh", "Total Usage", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "totalConsumptionKwh", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("averageDailyKwh", "Avg / Day", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "averageDailyKwh", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("readingCount", "Readings", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "readingCount", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
         };
 
         var summaryRows = report.MeterSummaries.Items.Select(r => new DataTableRowViewModel(
@@ -1114,7 +1103,7 @@ public sealed class ZoneController(
                 ["readingCount"] = new(r.ReadingCount.ToString("N0", CultureInfo.InvariantCulture)),
             },
             [
-                new("View Meter", Url.Action(nameof(MeterDetails), new { id = r.MeterId, userId = identity.UserId, returnUrl = currentReportUrl }) ?? "#", Icon: "eye"),
+                new("View Meter", Url.Action(nameof(MeterDetails), new { id = r.MeterId, returnUrl = currentReportUrl }) ?? "#", Icon: "eye"),
             ])).ToArray();
 
         var summaryTable = new DataTableViewModel
@@ -1126,7 +1115,6 @@ public sealed class ZoneController(
             EmptyDescription = "Try widening the date range or clearing the meter filter.",
             Pagination = BuildPagination(report.MeterSummaries, p => Url.Action(nameof(Reports), new
             {
-                userId = identity.UserId,
                 from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 meterId,
@@ -1216,7 +1204,6 @@ public sealed class ZoneController(
 
     [HttpGet]
     public async Task<IActionResult> Alerts(
-        int userId = 0,
         string? severity = null,
         string? status = null,
         string? sortBy = null,
@@ -1226,7 +1213,7 @@ public sealed class ZoneController(
         CancellationToken cancellationToken = default)
     {
         var isPartial = IsAsyncTablePartialRequest();
-        var identityResult = await LoadIdentityAsync(userId, "alerts", cancellationToken);
+        var identityResult = LoadIdentity("alerts");
         var header = new PageHeaderViewModel(
             "Alerts",
             "Monitor operational alerts, severity levels, and resolution status in your zone.",
@@ -1267,7 +1254,7 @@ public sealed class ZoneController(
             });
         }
 
-        var allowedSeverities = new[] { "Critical", "High", "Medium", "Low" };
+        var allowedSeverities = new[] { "Critical", "Warning", "Info" };
         var allowedAlertStatuses = new[] { "Open", "Acknowledged", "Resolved" };
         var normalizedSeverity = allowedSeverities.FirstOrDefault(s => string.Equals(s, severity?.Trim(), StringComparison.OrdinalIgnoreCase));
         var normalizedStatus = allowedAlertStatuses.FirstOrDefault(s => string.Equals(s, status?.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -1275,7 +1262,7 @@ public sealed class ZoneController(
         var normalizedSortDir = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = AllowedPageSizes.Contains(pageSize) ? pageSize : 10;
-        var resetUrl = Url.Action(nameof(Alerts), new { userId = identity.UserId }) ?? "/Zone/Alerts";
+        var resetUrl = Url.Action(nameof(Alerts)) ?? "/Zone/Alerts";
 
         var alertsResult = await apiClient.GetAlertsPagedAsync(
             new AlertPagedApiQuery
@@ -1292,11 +1279,11 @@ public sealed class ZoneController(
 
         var columns = new List<DataTableColumnViewModel>
         {
-            BuildSortableColumn("title", "Alert", normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { userId = identity.UserId, severity = normalizedSeverity, status = normalizedStatus, sortBy = "title", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("title", "Alert", normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = "title", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
             new("meter", "Meter"),
-            BuildSortableColumn("severity", "Severity", normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { userId = identity.UserId, severity = normalizedSeverity, status = normalizedStatus, sortBy = "severity", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("status", "Status", normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { userId = identity.UserId, severity = normalizedSeverity, status = normalizedStatus, sortBy = "status", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("createdAt", "Created (IST)", normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { userId = identity.UserId, severity = normalizedSeverity, status = normalizedStatus, sortBy = "createdAt", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("severity", "Severity", normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = "severity", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("status", "Status", normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = "status", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("createdAt", "Created (IST)", normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = "createdAt", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
         };
 
         var rows = new List<DataTableRowViewModel>();
@@ -1323,8 +1310,7 @@ public sealed class ZoneController(
                             Url.Action(nameof(MeterDetails), new
                             {
                                 id = a.MeterId.Value,
-                                userId = identity.UserId,
-                                returnUrl = Url.Action(nameof(Alerts), new { userId = identity.UserId, severity = normalizedSeverity, status = normalizedStatus, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }),
+                                returnUrl = Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }),
                             }) ?? "#",
                             Icon: "eye"),
                     }
@@ -1345,7 +1331,6 @@ public sealed class ZoneController(
 
             pagination = BuildPagination(paged, p => Url.Action(nameof(Alerts), new
             {
-                userId = identity.UserId,
                 severity = normalizedSeverity,
                 status = normalizedStatus,
                 sortBy = normalizedSortBy,
@@ -1369,7 +1354,7 @@ public sealed class ZoneController(
         {
             var showReset = normalizedSeverity is not null || normalizedStatus is not null || normalizedPageSize != 10;
             ErrorStateViewModel? regionError = alertsError is not null
-                ? new ErrorStateViewModel("Alerts could not be loaded", alertsError, "Retry", Url.Action(nameof(Alerts), new { userId = identity.UserId, severity = normalizedSeverity, status = normalizedStatus, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }))
+                ? new ErrorStateViewModel("Alerts could not be loaded", alertsError, "Retry", Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }))
                 : null;
 
             return AsyncTablePartial(new AsyncTableRegionViewModel(
@@ -1420,11 +1405,9 @@ public sealed class ZoneController(
     }
 
     [HttpGet]
-    public async Task<IActionResult> Settings(
-        int userId = 0,
-        CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Settings(CancellationToken cancellationToken = default)
     {
-        var identityResult = await LoadIdentityAsync(userId, "settings", cancellationToken);
+        var identityResult = LoadIdentity("settings");
         var header = new PageHeaderViewModel(
             "Zone Settings",
             "Configure consumption alert thresholds, abnormal reading rules, and notification channels.",
@@ -1450,7 +1433,7 @@ public sealed class ZoneController(
             });
         }
 
-        var resetUrl = Url.Action(nameof(Settings), new { userId = identity.UserId }) ?? "/Zone/Settings";
+        var resetUrl = Url.Action(nameof(Settings)) ?? "/Zone/Settings";
         var settingsResult = await apiClient.GetZoneSettingDetailsByZoneAsync(zoneId, cancellationToken);
         if (!settingsResult.IsSuccess || settingsResult.Value is null)
         {
@@ -1489,11 +1472,10 @@ public sealed class ZoneController(
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ValidateSettingsPreview(
-        int userId,
         [Bind(Prefix = "FormInput")] ZoneSettingsPreviewFormInput formInput,
         CancellationToken cancellationToken = default)
     {
-        var identityResult = await LoadIdentityAsync(userId, "settings", cancellationToken);
+        var identityResult = LoadIdentity("settings");
         var header = new PageHeaderViewModel(
             "Zone Settings",
             "Configure consumption alert thresholds, abnormal reading rules, and notification channels.",
@@ -1531,7 +1513,7 @@ public sealed class ZoneController(
         var zoneResult = await apiClient.GetZoneAsync(zoneId, cancellationToken);
         var zoneName = zoneResult.Value?.ZoneName ?? $"Zone {zoneId}";
         var zoneStatus = zoneResult.Value?.Status ?? "Active";
-        var resetUrl = Url.Action(nameof(Settings), new { userId = identity.UserId }) ?? "/Zone/Settings";
+        var resetUrl = Url.Action(nameof(Settings)) ?? "/Zone/Settings";
 
         if (!ModelState.IsValid)
         {
@@ -1616,7 +1598,6 @@ public sealed class ZoneController(
         var metersResult = metersTask.Result;
         var currentListUrl = Url.Action(nameof(Meters), new
         {
-            userId = identity.UserId,
             search = trimmedSearch,
             status = normalizedStatus,
             sortBy = normalizedSortBy,
@@ -1625,14 +1606,14 @@ public sealed class ZoneController(
             pageSize = normalizedPageSize,
         }) ?? "/Zone/Meters";
 
-        var resetUrl = Url.Action(nameof(Meters), new { userId = identity.UserId }) ?? "/Zone/Meters";
+        var resetUrl = Url.Action(nameof(Meters)) ?? "/Zone/Meters";
 
         var columns = new List<DataTableColumnViewModel>
         {
-            BuildSortableColumn("meterNumber", "Meter ID", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Meters), new { userId = identity.UserId, search = trimmedSearch, status = normalizedStatus, sortBy = "meterNumber", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("ownerName", "Owner", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Meters), new { userId = identity.UserId, search = trimmedSearch, status = normalizedStatus, sortBy = "ownerName", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("status", "Status", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Meters), new { userId = identity.UserId, search = trimmedSearch, status = normalizedStatus, sortBy = "status", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("lastReading", "Last Reading", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Meters), new { userId = identity.UserId, search = trimmedSearch, status = normalizedStatus, sortBy = "lastReading", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("meterNumber", "Meter ID", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Meters), new { search = trimmedSearch, status = normalizedStatus, sortBy = "meterNumber", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("ownerName", "Owner", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Meters), new { search = trimmedSearch, status = normalizedStatus, sortBy = "ownerName", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("status", "Status", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Meters), new { search = trimmedSearch, status = normalizedStatus, sortBy = "status", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("lastReading", "Last Reading", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Meters), new { search = trimmedSearch, status = normalizedStatus, sortBy = "lastReading", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
         };
 
         var rows = new List<DataTableRowViewModel>();
@@ -1656,7 +1637,6 @@ public sealed class ZoneController(
                 var detailsUrl = Url.Action(nameof(MeterDetails), new
                 {
                     id = m.MeterId,
-                    userId = identity.UserId,
                     returnUrl = currentListUrl,
                 }) ?? "#";
 
@@ -1690,7 +1670,6 @@ public sealed class ZoneController(
 
             pagination = BuildPagination(paged, p => Url.Action(nameof(Meters), new
             {
-                userId = identity.UserId,
                 search = trimmedSearch,
                 status = normalizedStatus,
                 sortBy = normalizedSortBy,
@@ -1800,7 +1779,6 @@ public sealed class ZoneController(
 
         var currentListUrl = Url.Action(nameof(Users), new
         {
-            userId = identity.UserId,
             search = trimmedSearch,
             sortBy = normalizedSortBy,
             sortDir = normalizedSortBy is not null ? normalizedSortDir : null,
@@ -1808,16 +1786,16 @@ public sealed class ZoneController(
             pageSize = normalizedPageSize,
         }) ?? "/Zone/Users";
 
-        var resetUrl = Url.Action(nameof(Users), new { userId = identity.UserId }) ?? "/Zone/Users";
+        var resetUrl = Url.Action(nameof(Users)) ?? "/Zone/Users";
 
         var columns = new List<DataTableColumnViewModel>
         {
-            BuildSortableColumn("userId", "Customer ID", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { userId = identity.UserId, search = trimmedSearch, sortBy = "userId", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("fullName", "Name", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { userId = identity.UserId, search = trimmedSearch, sortBy = "fullName", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("email", "Email", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { userId = identity.UserId, search = trimmedSearch, sortBy = "email", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("userId", "Customer ID", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { search = trimmedSearch, sortBy = "userId", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("fullName", "Name", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { search = trimmedSearch, sortBy = "fullName", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("email", "Email", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { search = trimmedSearch, sortBy = "email", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
             new("phone", "Phone"),
-            BuildSortableColumn("meterCount", "Meters", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { userId = identity.UserId, search = trimmedSearch, sortBy = "meterCount", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("status", "Status", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { userId = identity.UserId, search = trimmedSearch, sortBy = "status", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("meterCount", "Meters", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { search = trimmedSearch, sortBy = "meterCount", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("status", "Status", normalizedSortBy, normalizedSortDir, p => Url.Action(nameof(Users), new { search = trimmedSearch, sortBy = "status", sortDir = p, page = 1, pageSize = normalizedPageSize }) ?? "#"),
         };
 
         var rows = new List<DataTableRowViewModel>();
@@ -1839,7 +1817,6 @@ public sealed class ZoneController(
                 var detailsUrl = Url.Action(nameof(UserDetails), new
                 {
                     id = u.UserId,
-                    userId = identity.UserId,
                     returnUrl = currentListUrl,
                 }) ?? "#";
 
@@ -1869,7 +1846,6 @@ public sealed class ZoneController(
 
             pagination = BuildPagination(paged, p => Url.Action(nameof(Users), new
             {
-                userId = identity.UserId,
                 search = trimmedSearch,
                 sortBy = normalizedSortBy,
                 sortDir = normalizedSortBy is not null ? normalizedSortDir : null,
@@ -1924,7 +1900,6 @@ public sealed class ZoneController(
     private DataTableViewModel BuildReadingsTable(
         PagedApiResponse<MeterReadingListItemApiResponse> paged,
         int meterId,
-        int userId,
         string selectedRange,
         string returnUrl)
     {
@@ -1956,7 +1931,6 @@ public sealed class ZoneController(
             Pagination = BuildPagination(paged, p => Url.Action(nameof(MeterDetails), new
             {
                 id = meterId,
-                userId,
                 range = selectedRange,
                 page = p,
                 pageSize = paged.PageSize,
@@ -2167,14 +2141,8 @@ public sealed class ZoneController(
             _ => null,
         };
 
-    private Task<ApiReadResult<UserApiResponse>> LoadIdentityAsync(
-        int? userId,
-        string activeKey,
-        CancellationToken cancellationToken)
+    private ApiReadResult<UserApiResponse> LoadIdentity(string activeKey)
     {
-        _ = userId;
-        _ = cancellationToken;
-
         var authUser = currentUserAccessor.GetCurrentUser();
         var user = currentUserAccessor.ToUserApiResponse();
         var identityResult = user is not null
@@ -2184,7 +2152,7 @@ public sealed class ZoneController(
         var navigation = RoleNavigationCatalog.Create(authUser, activeKey);
         ViewData["RoleNavigation"] = navigation;
 
-        return Task.FromResult(identityResult);
+        return identityResult;
     }
 
     private static string FormatIstTimestamp(DateTime? utcTimestamp)
