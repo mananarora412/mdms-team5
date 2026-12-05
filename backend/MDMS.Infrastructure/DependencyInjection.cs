@@ -50,10 +50,13 @@ public static class DependencyInjection
         });
 
         services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IAuditWriter, AuditWriter>();
         services.AddScoped<SingleRoleAssignmentService>();
         services.AddScoped<CurrentUserService>();
         services.AddScoped<ICurrentUserService>(sp => sp.GetRequiredService<CurrentUserService>());
         services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddScoped<IAccountProvisioningService, AccountProvisioningService>();
         services.AddScoped<IAuthService, AuthService>();
 
         services.AddScoped<IAlertReadService, AlertReadService>();
@@ -70,6 +73,10 @@ public static class DependencyInjection
         services.AddScoped<IUserReadService, UserReadService>();
         services.AddScoped<IZoneReadService, ZoneReadService>();
         services.AddScoped<IZoneSettingReadService, ZoneSettingReadService>();
+
+        services.AddScoped<IZoneWriteService, ZoneWriteService>();
+        services.AddScoped<IUserWriteService, UserWriteService>();
+        services.AddScoped<IMeterWriteService, MeterWriteService>();
 
         return services;
     }

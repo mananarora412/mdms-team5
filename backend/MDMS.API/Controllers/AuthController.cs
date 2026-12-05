@@ -72,6 +72,56 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
             "Logged out. Discard the access token on the client; stateless JWT access tokens remain valid until expiry."));
     }
 
+    [AllowAnonymous]
+    [EnableRateLimiting(LoginRateLimitPolicy)]
+    [HttpPost("forgot-password")]
+    [ProducesResponseType(typeof(ForgotPasswordResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<ForgotPasswordResponse>> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await authService.ForgotPasswordAsync(request, cancellationToken);
+        return result.Succeeded && result.Value is not null
+            ? Ok(result.Value)
+            : ToProblemResult(result.Error!);
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting(LoginRateLimitPolicy)]
+    [HttpPost("reset-password")]
+    [ProducesResponseType(typeof(PasswordActionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<PasswordActionResponse>> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await authService.ResetPasswordAsync(request, cancellationToken);
+        return result.Succeeded && result.Value is not null
+            ? Ok(result.Value)
+            : ToProblemResult(result.Error!);
+    }
+
+    [AllowAnonymous]
+    [EnableRateLimiting(LoginRateLimitPolicy)]
+    [HttpPost("setup-password")]
+    [ProducesResponseType(typeof(PasswordActionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<PasswordActionResponse>> SetupPassword(
+        [FromBody] ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await authService.SetupPasswordAsync(request, cancellationToken);
+        return result.Succeeded && result.Value is not null
+            ? Ok(result.Value)
+            : ToProblemResult(result.Error!);
+    }
+
     private ObjectResult ToProblemResult(AuthError error)
     {
         var problemDetails = ProblemDetailsFactory.CreateProblemDetails(

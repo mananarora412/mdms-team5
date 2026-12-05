@@ -423,3 +423,42 @@ function ExampleHeaderStatus() {
 - **`MdmsBearerTokenHandler`:** Attached to `IMdmsApiClient` (`MdmsApiClient`). Reads `access_token` from the `MDMS.Auth` ticket, verifies `expires_at > UtcNow` and that the request URI matches `ApiSettings:BaseUrl`, attaches `Authorization: Bearer <accessToken>`, and signs out the local cookie on `401 Unauthorized`. `IAuthApiClient` (`AuthApiClient`) uses a separate `HttpClient` without `MdmsBearerTokenHandler` to prevent recursive auth calls.
 - **`ApiReadResult<T>` & `ApiErrorParser`:** All client methods return `ApiReadResult<T>` carrying `Value`, `ErrorMessage`, `StatusCode`, `ErrorCode`, `ValidationErrors`, and helpers (`IsUnauthorized`, `IsForbidden`, `IsNotFound`, `IsLocked`, `IsRateLimited`) parsed from backend `ProblemDetails`/`ValidationProblemDetails` (`400`, `401`, `403`, `404`, `409`, `423`, `429`, `5xx`).
 - **Remaining M08 / Feature Migration Dependencies:** Forgot-password, reset-password, and secure single-use account-setup endpoints await **M08**. Unmigrated feature actions in `EnterpriseController` and `ZoneController` still retain Phase 1 `?userId=` route parameters in secondary links for Aroma (`A01`–`A07`), while `LoadIdentityAsync` and `EndUserController`/`ProfileController` now resolve identity exclusively from `ICurrentUserAccessor`.
+
+---
+
+## 8. Phase 2 G3 Management & Account Provisioning Contracts (M07–M09 — Implemented & Verified)
+
+### M07 | Audit & Shared Mutation Conventions
+- **Audit persistence (`IAuditWriter`):** Successful mutations stage `AuditLog` entries in the same `MdmsDbContext` transaction; rejected mutations, auth failures, and SMTP failures persist via an independent scope. `Details` never stores passwords, JWTs, or raw setup/reset tokens.
+- **Audit filtering (`GET /api/auditlogs/paged`):** `EnterpriseAdminOnly`. Supports `userId`, `action`, `resource` (case-insensitive substring), `status` (`Success`, `Rejected`, `Failed`, `Ignored`), `from`, `to`, `search`, `sortBy`, `sortDir`, `page`, `pageSize`.
+- **Standard error responses:**
+  - `400 Bad Request`: `ValidationProblemDetails` (with `errors` dictionary and `errorCode`).
+  - `403 Forbidden`: `ProblemDetails` (`errorCode: "forbidden"` or `"enterprise_cannot_create_customer"`).
+  - `404 Not Found`: `ProblemDetails` (`errorCode: "not_found"`).
+  - `409 Conflict`: `ProblemDetails` (`duplicate_email`, `duplicate_zone_name`, `duplicate_meter_number`, `concurrency_conflict`, `last_enterprise_admin`, `cannot_deactivate_self`, `zone_inactive`, `owner_inactive`, `password_setup_required`, `setup_already_completed`, `admin_inactive`).
+
+### M08 | Account Setup & Password Reset Endpoints (`AuthController`)
+| Method & Path | Access | Request DTO | Response DTO | Notes |
+|---|---|---|---|---|
+| `POST /api/auth/forgot-password` | `[AllowAnonymous]` (rate-limited) | `ForgotPasswordRequest` (`email`, `clientApp?`: `"react"` \| `"razor"`) | `ForgotPasswordResponse` (`message`) | Always returns `200 OK` with generic message to prevent email enumeration. |
+| `POST /api/auth/setup-password` | `[AllowAnonymous]` (rate-limited) | `ResetPasswordRequest` (`token`, `newPassword`) | `PasswordActionResponse` (`message`) | Purpose-bound `"AccountSetup"` token; activates `Pending` user, rotates `SecurityStamp`, updates `UserStatusHistories`. Replay returns `400 invalid_or_expired_token`. |
+| `POST /api/auth/reset-password` | `[AllowAnonymous]` (rate-limited) | `ResetPasswordRequest` (`token`, `newPassword`) | `PasswordActionResponse` (`message`) | Purpose-bound `"ResetPassword"` token for `Active` users; rotates `SecurityStamp`. Replay returns `400 invalid_or_expired_token`. |
+
+### M09 | Zones Write Endpoints (`ZonesController`) — `EnterpriseAdminOnly`
+- `POST /api/zones` → `201 Created` (`ZoneMutationResponse`). Request: `CreateZoneRequest` (`zoneName`, `location?`, `pincode?`, `description?`, `latitude?`, `longitude?`, `adminUserId?`, `newAdmin?`: `{ fullName, email, phone?, clientApp? }`). Cannot pass both `adminUserId` and `newAdmin`.
+- `PUT /api/zones/{id}` → `200 OK` (`ZoneMutationResponse`). Request: `UpdateZoneRequest` (`zoneName`, `location?`, `pincode?`, `description?`, `latitude?`, `longitude?`, `adminUserId?`).
+- `GET /api/zones/{id}/deactivation-impact` → `200 OK` (`ZoneDeactivationImpactDto`: `zoneId`, `zoneName`, `currentStatus`, `totalMeters`, `activeMeters`, `pendingMeters`, `deactivatedMeters`, `activeUsers`, `activeConsumers`).
+- `PATCH /api/zones/{id}/status` → `200 OK` (`ZoneMutationResponse` with `affectedMeterCount`). Request: `UpdateZoneStatusRequest` (`status`: `"Active"` \| `"Deactivated"`, `reason?`). Deactivating a zone soft-deactivates all non-deactivated meters in that zone while preserving historical readings, bills, and alerts.
+
+### M09 | Users & Customers Write Endpoints (`UsersController`) — `AdminOrZoneAdmin`
+- `POST /api/users` → `201 Created` (`UserMutationResponse` with `emailDeliveryStatus`: `"Sent"` \| `"SimulatedInDevelopment"` \| `"Failed"`). Request: `CreateUserRequest` (`fullName`, `email`, `phone?`, `role`, `zoneId?`, `clientApp?`).
+  - `EnterpriseAdmin`: creates `ZoneAdmin` (with `zoneId`) or `EnterpriseAdmin` (`zoneId: null`); **forbidden (`403`)** for `Consumer`.
+  - `ZoneAdmin`: creates `Consumer` in own assigned zone only; **forbidden (`403`)** for other roles or cross-zone `zoneId`.
+- `PUT /api/users/{id}` → `200 OK` (`UserMutationResponse`). Request: `UpdateUserRequest` (`fullName`, `phone?`, `role?`, `zoneId?`, `expectedUpdatedAt?`). Protects last active `EnterpriseAdmin` (`409 last_enterprise_admin`).
+- `PATCH /api/users/{id}/status` → `200 OK` (`UserMutationResponse` with `affectedMeterCount`). Request: `UpdateUserStatusRequest` (`status`: `"Active"` \| `"Deactivated"`, `reason?`). Updates `UserStatusHistories`, prevents self-deactivation and last-Enterprise-Admin deactivation, and soft-deactivates owned meters when deactivating a user.
+- `POST /api/users/{id}/resend-setup` → `200 OK` (`UserMutationResponse`). Request: `ResendSetupRequest?` (`clientApp?`). Safely retries setup email for `Pending` users without creating duplicate accounts.
+
+### M09 | Meters Write Endpoints (`MetersController`)
+- `POST /api/meters` (`AdminOrZoneAdmin`, enforced `ZoneAdmin` only in service — `EnterpriseAdmin` receives `403`) → `201 Created` (`MeterDto`). Request: `CreateMeterRequest` (`meterNumber`, `ownerUserId`, `zoneId?`, `address?`, `installedDate?`, `tariffCategory?`, `status?`, `lastReading?`). Validates unique `meterNumber`, active zone, `Consumer` owner in the same zone.
+- `PUT /api/meters/{id}` (`AdminOrZoneAdmin`; `ZoneAdmin` own zone only) → `200 OK` (`MeterDto`). Request: `UpdateMeterRequest` (`meterNumber`, `ownerUserId`, `zoneId`, `address?`, `installedDate?`, `tariffCategory?`, `lastReading?`).
+- `PATCH /api/meters/{id}/status` (`AdminOrZoneAdmin`; `ZoneAdmin` own zone only) → `200 OK` (`MeterDto`). Request: `UpdateMeterStatusRequest` (`status`: `"Active"` \| `"Deactivated"`, `reason?`). Prevents activating a meter whose zone or owner is `Deactivated`.

@@ -434,6 +434,12 @@ public sealed class AuditLogReadService(
             baseQuery = baseQuery.Where(a => EF.Functions.ILike(a.Action, action));
         }
 
+        if (!string.IsNullOrWhiteSpace(query.Resource))
+        {
+            var resourcePattern = SearchPatternHelper.ToContainsPattern(query.Resource.Trim());
+            baseQuery = baseQuery.Where(a => a.Resource != null && EF.Functions.ILike(a.Resource, resourcePattern));
+        }
+
         if (query.From.HasValue)
         {
             var fromUtc = ReportingTimeHelper.IstDayStartUtc(query.From.Value);

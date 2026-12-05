@@ -10,7 +10,9 @@ namespace MDMS.API.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
-public class UsersController(IUserReadService userService) : ControllerBase
+public class UsersController(
+    IUserReadService userService,
+    IUserWriteService userWriteService) : ControllerBase
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
@@ -64,4 +66,59 @@ public class UsersController(IUserReadService userService) : ControllerBase
     [HttpGet("zone/{zoneId:int}")]
     public async Task<IActionResult> GetUsersByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await userService.GetByZoneAsync(zoneId, cancellationToken));
+
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+    [HttpPost]
+    [ProducesResponseType(typeof(UserMutationResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateUser(
+        [FromBody] CreateUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await userWriteService.CreateAsync(request, cancellationToken);
+        return this.ToCreatedResult(
+            result,
+            nameof(GetUser),
+            result.Value is null ? null : new { id = result.Value.User.UserId });
+    }
+
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(UserMutationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateUser(
+        int id,
+        [FromBody] UpdateUserRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await userWriteService.UpdateAsync(id, request, cancellationToken));
+
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+    [HttpPatch("{id:int}/status")]
+    [ProducesResponseType(typeof(UserMutationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateUserStatus(
+        int id,
+        [FromBody] UpdateUserStatusRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await userWriteService.UpdateStatusAsync(id, request, cancellationToken));
+
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+    [HttpPost("{id:int}/resend-setup")]
+    [ProducesResponseType(typeof(UserMutationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResendSetupLink(
+        int id,
+        [FromBody] ResendSetupRequest? request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await userWriteService.ResendSetupLinkAsync(id, request, cancellationToken));
 }

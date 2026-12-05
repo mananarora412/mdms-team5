@@ -42,6 +42,24 @@ export interface LogoutResponse {
   message: string;
 }
 
+export interface ForgotPasswordRequest {
+  email: string;
+  clientApp?: "react" | "razor";
+}
+
+export interface ForgotPasswordResponse {
+  message: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
+}
+
+export interface PasswordActionResponse {
+  message: string;
+}
+
 export interface ProblemDetails {
   type?: string;
   title?: string;

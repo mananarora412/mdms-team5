@@ -10,7 +10,9 @@ namespace MDMS.API.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
-public class MetersController(IMeterReadService meterService) : ControllerBase
+public class MetersController(
+    IMeterReadService meterService,
+    IMeterWriteService meterWriteService) : ControllerBase
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
@@ -58,4 +60,48 @@ public class MetersController(IMeterReadService meterService) : ControllerBase
     [HttpGet("user/{userId:int}")]
     public async Task<IActionResult> GetMetersByUser(int userId, CancellationToken cancellationToken)
         => Ok(await meterService.GetByUserAsync(userId, cancellationToken));
+
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+    [HttpPost]
+    [ProducesResponseType(typeof(MeterDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateMeter(
+        [FromBody] CreateMeterRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await meterWriteService.CreateAsync(request, cancellationToken);
+        return this.ToCreatedResult(
+            result,
+            nameof(GetMeter),
+            result.Value is null ? null : new { id = result.Value.MeterId });
+    }
+
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(MeterDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateMeter(
+        int id,
+        [FromBody] UpdateMeterRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await meterWriteService.UpdateAsync(id, request, cancellationToken));
+
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+    [HttpPatch("{id:int}/status")]
+    [ProducesResponseType(typeof(MeterDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateMeterStatus(
+        int id,
+        [FromBody] UpdateMeterStatusRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await meterWriteService.UpdateStatusAsync(id, request, cancellationToken));
 }

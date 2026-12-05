@@ -89,7 +89,9 @@ public sealed class AccountController(
 
     [HttpPost("/forgot-password")]
     [ValidateAntiForgeryToken]
-    public IActionResult ForgotPassword(ForgotPasswordViewModel model)
+    public async Task<IActionResult> ForgotPassword(
+        ForgotPasswordViewModel model,
+        CancellationToken cancellationToken = default)
     {
         model.Email = model.Email?.Trim() ?? string.Empty;
         ModelState.Clear();
@@ -99,7 +101,16 @@ public sealed class AccountController(
             return View(model);
         }
 
-        // Actual password reset email dispatch is deferred to M08.
+        var result = await authApiClient.ForgotPasswordAsync(
+            new ForgotPasswordApiRequest(model.Email, "razor"),
+            cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            ApplyApiErrorsToModelState(result);
+            return View(model);
+        }
+
         TempData["ResetEmail"] = model.Email;
         return RedirectToAction(nameof(CheckEmail));
     }
@@ -120,7 +131,10 @@ public sealed class AccountController(
 
     [HttpPost("/reset-password/{token?}")]
     [ValidateAntiForgeryToken]
-    public IActionResult ResetPassword(ResetPasswordViewModel model)
+    public async Task<IActionResult> ResetPassword(
+        ResetPasswordViewModel model,
+        [FromQuery] string? mode = null,
+        CancellationToken cancellationToken = default)
     {
         if (!ModelState.IsValid)
         {
@@ -129,13 +143,21 @@ public sealed class AccountController(
             return View(model);
         }
 
-        // Actual token verification and password persistence depend on M08.
-        ModelState.AddModelError(
-            string.Empty,
-            "Password reset completion is not enabled yet. Contact your administrator if you need immediate access.");
-        model.NewPassword = string.Empty;
-        model.ConfirmPassword = string.Empty;
-        return View(model);
+        var isSetupMode = string.Equals(mode?.Trim(), "setup", StringComparison.OrdinalIgnoreCase);
+        var request = new ResetPasswordApiRequest(model.Token, model.NewPassword);
+        var result = isSetupMode
+            ? await authApiClient.SetupPasswordAsync(request, cancellationToken)
+            : await authApiClient.ResetPasswordAsync(request, cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            ApplyApiErrorsToModelState(result);
+            model.NewPassword = string.Empty;
+            model.ConfirmPassword = string.Empty;
+            return View(model);
+        }
+
+        return RedirectToAction(nameof(PasswordUpdated));
     }
 
     [HttpGet("/password-updated")]

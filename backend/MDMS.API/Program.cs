@@ -62,6 +62,11 @@ builder.Services
     .ValidateOnStart();
 
 builder.Services
+    .AddOptions<FrontendUrlOptions>()
+    .Bind(builder.Configuration.GetSection(FrontendUrlOptions.SectionName))
+    .ValidateOnStart();
+
+builder.Services
     .AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;

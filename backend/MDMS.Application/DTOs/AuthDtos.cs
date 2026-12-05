@@ -29,6 +29,27 @@ public sealed record LoginResponse(
 public sealed record LogoutResponse(
     string Message);
 
+public sealed record ForgotPasswordRequest(
+    [Required(ErrorMessage = "Email is required.")]
+    [EmailAddress(ErrorMessage = "Email must be a valid email address.")]
+    [StringLength(150, ErrorMessage = "Email cannot exceed 150 characters.")]
+    string Email,
+    [StringLength(20, ErrorMessage = "ClientApp cannot exceed 20 characters.")]
+    string? ClientApp = null);
+
+public sealed record ForgotPasswordResponse(
+    string Message);
+
+public sealed record ResetPasswordRequest(
+    [Required(ErrorMessage = "Token is required.")]
+    string Token,
+    [Required(ErrorMessage = "New password is required.")]
+    [StringLength(128, MinimumLength = 8, ErrorMessage = "Password must be at least 8 characters long.")]
+    string NewPassword);
+
+public sealed record PasswordActionResponse(
+    string Message);
+
 public sealed record AuthError(
     int StatusCode,
     string ErrorCode,

@@ -1,7 +1,7 @@
-namespace MDMS.API.Configuration;
+namespace MDMS.Application.Configuration;
 
 /// <summary>
-/// Configuration options for Phase 2 SMTP email delivery (mandatory starting in M08).
+/// Configuration options for provider-independent SMTP email delivery.
 /// </summary>
 public sealed class SmtpOptions
 {
@@ -15,9 +15,10 @@ public sealed class SmtpOptions
     public string Password { get; set; } = string.Empty;
     public bool UseSsl { get; set; } = true;
 
-    /// <summary>
-    /// Validates baseline numeric/format bounds without requiring SMTP credentials before M08.
-    /// </summary>
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(Host) &&
+        !string.IsNullOrWhiteSpace(SenderEmail);
+
     public static bool TryValidateBaseline(SmtpOptions options, out string errorMessage)
     {
         if (options.Port is < 1 or > 65535)
@@ -30,9 +31,6 @@ public sealed class SmtpOptions
         return true;
     }
 
-    /// <summary>
-    /// Strict validation intended for M08+ when email delivery becomes mandatory.
-    /// </summary>
     public static bool TryValidateRequired(SmtpOptions options, out string errorMessage)
     {
         if (string.IsNullOrWhiteSpace(options.Host) ||

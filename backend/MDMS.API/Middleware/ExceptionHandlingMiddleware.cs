@@ -47,6 +47,38 @@ public sealed class ExceptionHandlingMiddleware(
                 ProblemDetails = problemDetails
             });
         }
+        catch (ConcurrencyConflictException ex)
+        {
+            logger.LogWarning(
+                "Concurrency conflict for {Method} {Path} (TraceId: {TraceId}).",
+                context.Request.Method,
+                context.Request.Path,
+                context.TraceIdentifier);
+
+            if (context.Response.HasStarted)
+            {
+                throw;
+            }
+
+            context.Response.Clear();
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+
+            var problemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Concurrency conflict.",
+                Detail = ex.Message,
+                Instance = context.Request.Path,
+            };
+            problemDetails.Extensions["errorCode"] = ex.ErrorCode;
+            problemDetails.Extensions["traceId"] = context.TraceIdentifier;
+
+            await problemDetailsService.WriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = context,
+                ProblemDetails = problemDetails
+            });
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled exception while processing {Method} {Path} (TraceId: {TraceId})",

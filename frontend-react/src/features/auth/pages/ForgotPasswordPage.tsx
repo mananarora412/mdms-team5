@@ -6,12 +6,14 @@ import { Button } from "../../../shared/components/ui/button";
 import { Input } from "../../../shared/components/ui/input";
 import { Label } from "../../../shared/components/ui/label";
 import { ROUTES } from "../../../app/routePaths";
+import { forgotPassword, formatAuthErrorMessage } from "../services/authService";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [submitted, setSubmitted] = useState(false);
-  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const validate = () => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,14 +29,22 @@ export default function ForgotPasswordPage() {
     return true;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (validate()) {
-      // M08 will wire POST /api/auth/forgot-password; do not simulate email delivery here.
-      setPendingNotice(
-        "Password reset email delivery is scheduled for backend M08. Please contact your MDMS administrator to reset your access.",
-      );
+    setStatusMessage(null);
+    if (!validate()) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const response = await forgotPassword({ email, clientApp: "react" });
+      setStatusMessage({ type: "success", text: response.message });
+    } catch (err) {
+      setStatusMessage({ type: "error", text: formatAuthErrorMessage(err) });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -61,12 +71,16 @@ export default function ForgotPasswordPage() {
               </p>
             </div>
 
-            {pendingNotice && (
+            {statusMessage && (
               <div
                 role="status"
-                className="mb-4 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-foreground"
+                className={
+                  statusMessage.type === "success"
+                    ? "mb-4 rounded-xl border border-success/30 bg-success-soft px-3.5 py-2.5 text-xs text-foreground"
+                    : "mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+                }
               >
-                {pendingNotice}
+                {statusMessage.text}
               </div>
             )}
 
@@ -82,7 +96,7 @@ export default function ForgotPasswordPage() {
                   error={Boolean(error)}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    setPendingNotice(null);
+                    setStatusMessage(null);
                     if (submitted) setError(undefined);
                   }}
                 />
@@ -91,8 +105,8 @@ export default function ForgotPasswordPage() {
                 )}
               </div>
 
-              <Button type="submit" className="w-full">
-                Send reset link
+              <Button type="submit" className="w-full" disabled={isSubmitting}>
+                {isSubmitting ? "Sending..." : "Send reset link"}
               </Button>
             </form>
 

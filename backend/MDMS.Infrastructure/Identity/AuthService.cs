@@ -1,4 +1,5 @@
 using System.Globalization;
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Constants;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MDMS.Infrastructure.Identity;
 
@@ -15,6 +17,10 @@ public sealed class AuthService(
     UserManager<User> userManager,
     MdmsDbContext dbContext,
     IJwtTokenService jwtTokenService,
+    IAuditWriter auditWriter,
+    IEmailService emailService,
+    IOptions<FrontendUrlOptions> frontendUrlOptionsAccessor,
+    TimeProvider timeProvider,
     ILogger<AuthService> logger) : IAuthService
 {
     public async Task<AuthResult<LoginResponse>> LoginAsync(
@@ -29,12 +35,18 @@ public sealed class AuthService(
         if (user is null)
         {
             logger.LogWarning("Login failed: account not found.");
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(null, "Auth.Login", "AuthSession", "Rejected", "Login failed: invalid credentials."),
+                cancellationToken);
             return InvalidCredentials();
         }
 
         if (userManager.SupportsUserLockout && await userManager.IsLockedOutAsync(user))
         {
             logger.LogWarning("Login rejected for locked user {UserId}.", user.Id);
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user.Id, "Auth.Login", $"User:{user.Id}", "Rejected", "Login rejected: account locked."),
+                cancellationToken);
             return AuthResult<LoginResponse>.Fail(
                 StatusCodes.Status423Locked,
                 "account_locked",
@@ -70,6 +82,9 @@ public sealed class AuthService(
             }
 
             logger.LogWarning("Login failed for user {UserId}: invalid credentials.", user.Id);
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user.Id, "Auth.Login", $"User:{user.Id}", "Rejected", "Login failed: invalid credentials."),
+                cancellationToken);
             return InvalidCredentials();
         }
 
@@ -81,6 +96,9 @@ public sealed class AuthService(
         if (!string.Equals(user.Status, "Active", StringComparison.OrdinalIgnoreCase))
         {
             logger.LogWarning("Login rejected for user {UserId}: account status is {Status}.", user.Id, user.Status);
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user.Id, "Auth.Login", $"User:{user.Id}", "Rejected", $"Login rejected: status {user.Status}."),
+                cancellationToken);
             return AuthResult<LoginResponse>.Fail(
                 StatusCodes.Status403Forbidden,
                 "account_inactive",
@@ -103,6 +121,9 @@ public sealed class AuthService(
         var authUser = await BuildAuthUserDtoAsync(user, role, cancellationToken);
         var token = jwtTokenService.GenerateAccessToken(user, role);
 
+        await auditWriter.WriteIndependentAsync(
+            new AuditEntry(user.Id, "Auth.Login", $"User:{user.Id}", "Success", $"Authenticated with role {role}."),
+            cancellationToken);
         logger.LogInformation("User {UserId} authenticated with role {Role}.", user.Id, role);
 
         return AuthResult<LoginResponse>.Ok(new LoginResponse(
@@ -164,6 +185,237 @@ public sealed class AuthService(
         return AuthResult<AuthUserDto>.Ok(authUser);
     }
 
+    public async Task<AuthResult<ForgotPasswordResponse>> ForgotPasswordAsync(
+        ForgotPasswordRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        const string genericMessage =
+            "If an eligible account with that email address exists, a password reset link has been sent.";
+
+        var email = request.Email.Trim();
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is null)
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(null, "Auth.ForgotPassword", "AuthSession", "Ignored", "Reset requested for unknown email."),
+                cancellationToken);
+            return AuthResult<ForgotPasswordResponse>.Ok(new ForgotPasswordResponse(genericMessage));
+        }
+
+        if (!string.Equals(user.Status, "Active", StringComparison.OrdinalIgnoreCase) ||
+            !await userManager.HasPasswordAsync(user))
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user.Id, "Auth.ForgotPassword", $"User:{user.Id}", "Ignored", $"Reset skipped for status {user.Status}."),
+                cancellationToken);
+            return AuthResult<ForgotPasswordResponse>.Ok(new ForgotPasswordResponse(genericMessage));
+        }
+
+        var rawToken = await userManager.GeneratePasswordResetTokenAsync(user);
+        var encodedToken = AccountTokenCodec.Encode(user.Id, rawToken);
+        var resetUrl = frontendUrlOptionsAccessor.Value.ResolveActionLink(
+            request.ClientApp,
+            encodedToken,
+            isAccountSetup: false);
+
+        var emailResult = await emailService.SendPasswordResetEmailAsync(
+            user.Email!,
+            user.FullName,
+            resetUrl,
+            cancellationToken);
+
+        await auditWriter.WriteIndependentAsync(
+            new AuditEntry(
+                user.Id,
+                "Auth.ForgotPassword",
+                $"User:{user.Id}",
+                emailResult.Succeeded ? "Success" : "Failed",
+                $"Password reset email dispatch status: {emailResult.DeliveryStatus}."),
+            cancellationToken);
+
+        return AuthResult<ForgotPasswordResponse>.Ok(new ForgotPasswordResponse(genericMessage));
+    }
+
+    public async Task<AuthResult<PasswordActionResponse>> ResetPasswordAsync(
+        ResetPasswordRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!AccountTokenCodec.TryDecode(request.Token, out var userId, out var rawToken))
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(null, "Auth.ResetPassword", "AuthSession", "Rejected", "Invalid reset token format."),
+                cancellationToken);
+            return InvalidOrExpiredToken();
+        }
+
+        var user = await userManager.FindByIdAsync(userId.ToString(CultureInfo.InvariantCulture));
+        if (user is null || !string.Equals(user.Status, "Active", StringComparison.OrdinalIgnoreCase))
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user?.Id, "Auth.ResetPassword", $"User:{userId}", "Rejected", "Reset rejected: account missing or inactive."),
+                cancellationToken);
+            return InvalidOrExpiredToken();
+        }
+
+        if (!await userManager.HasPasswordAsync(user))
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user.Id, "Auth.ResetPassword", $"User:{user.Id}", "Rejected", "Reset rejected: account has not completed initial setup."),
+                cancellationToken);
+            return InvalidOrExpiredToken();
+        }
+
+        var resetResult = await userManager.ResetPasswordAsync(user, rawToken, request.NewPassword);
+        if (!resetResult.Succeeded)
+        {
+            var isTokenFailure = resetResult.Errors.Any(e =>
+                e.Code.Contains("Token", StringComparison.OrdinalIgnoreCase));
+
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(
+                    user.Id,
+                    "Auth.ResetPassword",
+                    $"User:{user.Id}",
+                    "Rejected",
+                    isTokenFailure ? "Reset rejected: invalid or expired token." : "Reset rejected: password policy validation failed."),
+                cancellationToken);
+
+            return isTokenFailure
+                ? InvalidOrExpiredToken()
+                : PasswordPolicyFailure(resetResult);
+        }
+
+        if (userManager.SupportsUserLockout && await userManager.IsLockedOutAsync(user))
+        {
+            await userManager.SetLockoutEndDateAsync(user, null);
+        }
+
+        user.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
+        await userManager.UpdateAsync(user);
+
+        await auditWriter.WriteIndependentAsync(
+            new AuditEntry(user.Id, "Auth.ResetPassword", $"User:{user.Id}", "Success", "Password reset completed."),
+            cancellationToken);
+
+        return AuthResult<PasswordActionResponse>.Ok(new PasswordActionResponse(
+            "Your password has been updated. You can now sign in with your new password."));
+    }
+
+    public async Task<AuthResult<PasswordActionResponse>> SetupPasswordAsync(
+        ResetPasswordRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!AccountTokenCodec.TryDecode(request.Token, out var userId, out var rawToken))
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(null, "Auth.SetupPassword", "AuthSession", "Rejected", "Invalid setup token format."),
+                cancellationToken);
+            return InvalidOrExpiredToken();
+        }
+
+        var user = await userManager.FindByIdAsync(userId.ToString(CultureInfo.InvariantCulture));
+        if (user is null || string.Equals(user.Status, "Deactivated", StringComparison.OrdinalIgnoreCase))
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user?.Id, "Auth.SetupPassword", $"User:{userId}", "Rejected", "Setup rejected: account missing or deactivated."),
+                cancellationToken);
+            return InvalidOrExpiredToken();
+        }
+
+        if (!string.Equals(user.Status, "Pending", StringComparison.OrdinalIgnoreCase) ||
+            await userManager.HasPasswordAsync(user))
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user.Id, "Auth.SetupPassword", $"User:{user.Id}", "Rejected", "Setup rejected: account setup already completed."),
+                cancellationToken);
+            return InvalidOrExpiredToken();
+        }
+
+        var tokenValid = await userManager.VerifyUserTokenAsync(
+            user,
+            TokenOptions.DefaultProvider,
+            AccountProvisioningService.AccountSetupTokenPurpose,
+            rawToken);
+
+        if (!tokenValid)
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user.Id, "Auth.SetupPassword", $"User:{user.Id}", "Rejected", "Setup rejected: invalid or expired setup token."),
+                cancellationToken);
+            return InvalidOrExpiredToken();
+        }
+
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var addPasswordResult = await userManager.AddPasswordAsync(user, request.NewPassword);
+        if (!addPasswordResult.Succeeded)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(user.Id, "Auth.SetupPassword", $"User:{user.Id}", "Rejected", "Setup rejected: password policy validation failed."),
+                cancellationToken);
+            return PasswordPolicyFailure(addPasswordResult);
+        }
+
+        // Rotate SecurityStamp so the setup token cannot be replayed.
+        var stampResult = await userManager.UpdateSecurityStampAsync(user);
+        if (!stampResult.Succeeded)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return PasswordPolicyFailure(stampResult);
+        }
+
+        user.Status = "Active";
+        user.EmailConfirmed = true;
+        user.UpdatedAt = utcNow;
+        var updateResult = await userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return PasswordPolicyFailure(updateResult);
+        }
+
+        var openHistories = await dbContext.UserStatusHistories
+            .Where(h => h.UserId == user.Id && h.EffectiveTo == null)
+            .ToListAsync(cancellationToken);
+        foreach (var history in openHistories)
+        {
+            history.EffectiveTo = utcNow;
+        }
+
+        dbContext.UserStatusHistories.Add(new UserStatusHistory
+        {
+            UserId = user.Id,
+            Status = "Active",
+            EffectiveFrom = utcNow,
+            Notes = "Initial password setup completed.",
+            ChangedByUserId = user.Id
+        });
+
+        auditWriter.Add(new AuditEntry(
+            user.Id,
+            "Auth.SetupPassword",
+            $"User:{user.Id}",
+            "Success",
+            "Account setup completed and account activated."));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return AuthResult<PasswordActionResponse>.Ok(new PasswordActionResponse(
+            "Your account setup is complete. You can now sign in with your new password."));
+    }
+
     private async Task<AuthUserDto> BuildAuthUserDtoAsync(
         User user,
         string role,
@@ -195,4 +447,22 @@ public sealed class AuthService(
             "invalid_credentials",
             "Authentication failed.",
             "Invalid email or password.");
+
+    private static AuthResult<PasswordActionResponse> InvalidOrExpiredToken() =>
+        AuthResult<PasswordActionResponse>.Fail(
+            StatusCodes.Status400BadRequest,
+            "invalid_or_expired_token",
+            "Invalid or expired link.",
+            "This link is invalid, expired, or has already been used.");
+
+    private static AuthResult<PasswordActionResponse> PasswordPolicyFailure(IdentityResult result)
+    {
+        var detail = result.Errors.FirstOrDefault()?.Description
+            ?? "The password does not meet the security requirements.";
+        return AuthResult<PasswordActionResponse>.Fail(
+            StatusCodes.Status400BadRequest,
+            "password_policy_failed",
+            "Password validation failed.",
+            detail);
+    }
 }
