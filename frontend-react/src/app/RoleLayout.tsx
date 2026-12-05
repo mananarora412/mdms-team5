@@ -1,6 +1,10 @@
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/context/useAuth";
+import {
+  getUnreadNotificationCount,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from "../features/end-user/services/endUserService";
 import { Loader } from "../shared/components/Loader";
 import { AppLayout } from "../shared/layout/AppLayout";
 import type { RoleProfile, UserRole } from "../shared/layout/navConfig";
@@ -40,6 +44,41 @@ export function RoleLayout({ role }: RoleLayoutProps) {
 
   const resolvedRole: UserRole = authRole ?? role ?? "end-user";
   const profile: RoleProfile | undefined = user ? toRoleProfile(user) : undefined;
+  const [unreadCount, setUnreadCount] = useState<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (resolvedRole !== "end-user" || !user) {
+      return;
+    }
+
+    let cancelled = false;
+    getUnreadNotificationCount()
+      .then((count) => {
+        if (!cancelled) setUnreadCount(count);
+      })
+      .catch(() => {
+        // Keep undefined if unavailable
+      });
+
+    const handleUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ unreadCount?: number }>).detail;
+      if (typeof detail?.unreadCount === "number") {
+        setUnreadCount(detail.unreadCount);
+      } else {
+        getUnreadNotificationCount()
+          .then((count) => {
+            if (!cancelled) setUnreadCount(count);
+          })
+          .catch(() => {});
+      }
+    };
+
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated);
+    };
+  }, [resolvedRole, user]);
 
   const handleNavigate = (path: string) => {
     navigate(path);
@@ -55,6 +94,7 @@ export function RoleLayout({ role }: RoleLayoutProps) {
     <AppLayout
       role={resolvedRole}
       currentPath={location.pathname}
+      unreadNotificationCount={resolvedRole === "end-user" && user ? unreadCount : undefined}
       onNavigate={handleNavigate}
       onLogout={handleLogout}
       user={profile}

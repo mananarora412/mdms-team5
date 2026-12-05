@@ -348,6 +348,96 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         CancellationToken cancellationToken = default)
         => GetAsync<UserNotificationPreferenceApiResponse>($"api/users/{userId}/notification-preferences", cancellationToken);
 
+    public async Task<ApiReadResult<ApiFileDownload>> DownloadBillPdfAsync(
+        int billId,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await httpClient.GetAsync($"api/bills/{billId}/pdf", cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return await ApiErrorParser.ParseErrorAsync<ApiFileDownload>(response, cancellationToken);
+            }
+
+            var content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            var contentType = response.Content.Headers.ContentType?.ToString() ?? "application/pdf";
+            var rawFileName =
+                response.Content.Headers.ContentDisposition?.FileNameStar
+                ?? response.Content.Headers.ContentDisposition?.FileName
+                ?? $"bill-{billId}.pdf";
+            var sanitizedFileName = Path.GetFileName(rawFileName.Trim().Trim('"'));
+            if (string.IsNullOrWhiteSpace(sanitizedFileName))
+            {
+                sanitizedFileName = $"bill-{billId}.pdf";
+            }
+
+            return ApiReadResult<ApiFileDownload>.Success(
+                new ApiFileDownload(content, contentType, sanitizedFileName));
+        }
+        catch (HttpRequestException)
+        {
+            return ApiReadResult<ApiFileDownload>.Failure(
+                "The backend API could not be reached. Check that it is running and try again.");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ApiReadResult<ApiFileDownload>.Failure(
+                "The backend request timed out. Try again in a moment.");
+        }
+    }
+
+    public Task<ApiReadResult<UnreadCountApiResponse>> GetUnreadNotificationCountAsync(
+        CancellationToken cancellationToken = default)
+        => GetAsync<UnreadCountApiResponse>("api/notifications/unread-count", cancellationToken);
+
+    public Task<ApiReadResult<NotificationActionApiResponse>> MarkNotificationReadAsync(
+        int notificationId,
+        CancellationToken cancellationToken = default)
+        => PatchAsync<NotificationActionApiResponse>($"api/notifications/{notificationId}/read", cancellationToken);
+
+    public Task<ApiReadResult<MarkAllNotificationsReadApiResponse>> MarkAllNotificationsReadAsync(
+        CancellationToken cancellationToken = default)
+        => PatchAsync<MarkAllNotificationsReadApiResponse>("api/notifications/read-all", cancellationToken);
+
+    private async Task<ApiReadResult<T>> PatchAsync<T>(
+        string relativeUri,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Patch, relativeUri);
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return await ApiErrorParser.ParseErrorAsync<T>(response, cancellationToken);
+            }
+
+            var value = await response.Content.ReadFromJsonAsync<T>(
+                JsonOptions,
+                cancellationToken);
+
+            return value is null
+                ? ApiReadResult<T>.Failure("The backend returned an empty response.")
+                : ApiReadResult<T>.Success(value);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiReadResult<T>.Failure(
+                "The backend API could not be reached. Check that it is running and try again.");
+        }
+        catch (JsonException)
+        {
+            return ApiReadResult<T>.Failure(
+                "The backend returned data in an unexpected format.");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ApiReadResult<T>.Failure(
+                "The backend request timed out. Try again in a moment.");
+        }
+    }
+
     private async Task<ApiReadResult<IReadOnlyList<T>>> GetListAsync<T>(
         string relativeUri,
         string emptyErrorMessage,

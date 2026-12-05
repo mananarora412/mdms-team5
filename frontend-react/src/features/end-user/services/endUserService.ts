@@ -1,147 +1,268 @@
-import API from "../../../services/http";
 import type { UserRole } from "../../../shared/layout/navConfig";
+import { apiClient } from "../../../services/http";
+import {
+  ApiError,
+  toPagedQueryParams,
+  type AuthUserDto,
+  type EntityId,
+  type PagedQuery,
+  type PagedResult,
+  type ProblemDetails,
+  type SortDirection,
+  type ValidationProblemDetails,
+} from "../../../shared/types/api";
 import type {
   Bill,
-  BillDay,
-  ConsumptionPoint,
+  BillDetail,
+  ConsumptionAnalytics,
   ConsumptionRange,
   Customer,
-  HourlyReading,
+  DownloadedFile,
+  EndUserDashboard,
+  MarkAllNotificationsReadResponse,
   Meter,
-  MeterDailyReading,
+  MeterReading,
   Notification,
+  NotificationActionResponse,
   NotificationFilter,
-  Zone,
+  UnreadCountResponse,
 } from "../types/endUser";
 
-// Phase 1 uses a fixed demo user per role because authentication is intentionally mocked.
-export const DEMO_USER_ID = 2;
+export const NOTIFICATIONS_UPDATED_EVENT = "mdms:notifications-updated";
 
-const ROLE_DEMO_USER_ID: Record<UserRole, number> = {
-  "end-user": DEMO_USER_ID,
-  "zone-admin": 1,
-  enterprise: 53,
-};
-
-interface PaginatedResult<T> {
-  items: number;
-  data: T[];
+export function notifyNotificationsUpdated(unreadCount?: number): void {
+  window.dispatchEvent(
+    new CustomEvent<{ unreadCount?: number }>(NOTIFICATIONS_UPDATED_EVENT, {
+      detail: { unreadCount },
+    }),
+  );
 }
 
-function asPage<T>(response: T[] | PaginatedResult<T>) {
-  return Array.isArray(response)
-    ? { rows: response, total: response.length }
-    : { rows: response.data, total: response.items };
-}
-
-export async function getCustomer() {
-  const { data } = await API.get<Customer[]>("/users", { params: { userId: DEMO_USER_ID } });
-  return data[0];
-}
-
-export async function getUserProfile(role: UserRole) {
-  const userId = ROLE_DEMO_USER_ID[role];
-  const { data } = await API.get<Customer[]>("/users", { params: { userId } });
-  return data[0];
-}
-
-export async function getZone(zoneId: number) {
-  const { data } = await API.get<Zone[]>("/zones", { params: { zoneId } });
-  return data[0];
-}
-
-export async function getMeters() {
-  const { data } = await API.get<Meter[]>("/meters", {
-    params: { ownerUserId: DEMO_USER_ID, _sort: "meterNumber" },
-  });
-  return data;
-}
-
-export async function getBills({
-  page = 1,
-  perPage = 8,
-  status,
-}: { page?: number; perPage?: number; status?: string } = {}) {
-  const filters = {
-    userId: DEMO_USER_ID,
-    ...(status && status !== "All" ? { status } : {}),
-    _sort: "-billingMonth",
+/**
+ * Temporary compatibility helper for ProfilePage (owned by A06) using `/api/auth/me`
+ * until A06 migrates ProfilePage to dedicated profile endpoints.
+ */
+export async function getUserProfile(role?: UserRole): Promise<Customer> {
+  void role;
+  const { data } = await apiClient.get<AuthUserDto>("/api/auth/me");
+  return {
+    userId: data.userId,
+    zoneId: data.zoneId,
+    fullName: data.fullName,
+    email: data.email,
+    phone: "",
+    role: data.role,
+    status: data.status,
+    emailNotifications: true,
+    smsNotifications: false,
   };
-  const { data: response } = await API.get<Bill[] | PaginatedResult<Bill>>("/bills", {
-    params: {
-      ...filters,
-      _page: page,
-      _per_page: perPage,
-    },
-  });
-  const result = asPage(response);
-  return { bills: result.rows, total: result.total };
 }
 
-export async function getBill(billId: string) {
-  const { data } = await API.get<Bill[]>("/bills", {
-    params: { billId: Number(billId), userId: DEMO_USER_ID },
-  });
-  return data[0];
-}
-
-export async function getBillDays(billId: number) {
-  const { data } = await API.get<BillDay[]>("/billDays", {
-    params: { billId, userId: DEMO_USER_ID, _sort: "readingDate" },
+export async function getEndUserDashboard(userId: EntityId): Promise<EndUserDashboard> {
+  const { data } = await apiClient.get<EndUserDashboard>("/api/dashboards/end-user", {
+    params: { userId },
   });
   return data;
 }
 
-export async function getConsumption(range: ConsumptionRange) {
-  const { data } = await API.get<ConsumptionPoint[]>("/consumptionSeries", {
-    params: { scope: "user", scopeId: DEMO_USER_ID, timeRange: range, _sort: "bucketIndex" },
+export async function getConsumptionAnalytics(params: {
+  userId: EntityId;
+  timeRange: ConsumptionRange;
+  meterId?: EntityId;
+  from?: string;
+  to?: string;
+}): Promise<ConsumptionAnalytics> {
+  const query = toPagedQueryParams({
+    scope: "user",
+    scopeId: params.userId,
+    timeRange: params.timeRange,
+    meterId: params.meterId,
+    from: params.from,
+    to: params.to,
+  } as PagedQuery & Record<string, unknown>);
+
+  const { data } = await apiClient.get<ConsumptionAnalytics>("/api/analytics/consumption", {
+    params: query,
   });
   return data;
 }
 
-export async function getDailyReadings({
-  fromDate,
-  toDate,
-}: { fromDate?: string; toDate?: string } = {}) {
-  const { data: response } = await API.get<MeterDailyReading[] | PaginatedResult<MeterDailyReading>>("/meterDailyReadings", {
-    params: {
-      userId: DEMO_USER_ID,
-      ...(fromDate ? { "readingDate:gte": fromDate } : {}),
-      ...(toDate ? { "readingDate:lte": toDate } : {}),
-      _sort: "-readingDate",
-      _page: 1,
-      _per_page: 20,
-    },
+export async function getMeters(userId: EntityId): Promise<Meter[]> {
+  const { data } = await apiClient.get<PagedResult<Meter>>("/api/meters/paged", {
+    params: toPagedQueryParams({
+      userId,
+      page: 1,
+      pageSize: 100,
+      sortBy: "meterNumber",
+      sortDir: "asc",
+    } as PagedQuery & Record<string, unknown>),
   });
-  return asPage(response).rows;
+  return data.items;
 }
 
-export async function getHourlyReadings({
-  fromDate,
-  toDate,
-}: { fromDate?: string; toDate?: string } = {}) {
-  const { data: response } = await API.get<HourlyReading[] | PaginatedResult<HourlyReading>>("/meterReadings", {
-    params: {
-      userId: DEMO_USER_ID,
-      ...(fromDate ? { "readingTime:gte": `${fromDate}T00:00:00` } : {}),
-      ...(toDate ? { "readingTime:lte": `${toDate}T23:59:59` } : {}),
-      _sort: "-readingTime",
-      _page: 1,
-      _per_page: 24,
-    },
+export async function getBillsPaged(params: {
+  page?: number;
+  pageSize?: number;
+  status?: string;
+  sortBy?: string;
+  sortDir?: SortDirection;
+} = {}): Promise<PagedResult<Bill>> {
+  const query = toPagedQueryParams({
+    page: params.page ?? 1,
+    pageSize: params.pageSize ?? 8,
+    status: params.status && params.status !== "All" ? params.status : undefined,
+    sortBy: params.sortBy ?? "billingMonth",
+    sortDir: params.sortDir ?? "desc",
+  } as PagedQuery & Record<string, unknown>);
+
+  const { data } = await apiClient.get<PagedResult<Bill>>("/api/bills/paged", {
+    params: query,
   });
-  return asPage(response).rows;
+  return data;
 }
 
-export async function getNotifications(filter: NotificationFilter) {
-  const { data: response } = await API.get<Notification[] | PaginatedResult<Notification>>("/notifications", {
-    params: {
-      userId: DEMO_USER_ID,
-      ...(filter === "Unread" ? { isRead: false } : {}),
-      _sort: "-createdAt",
-      _page: 1,
-      _per_page: 50,
-    },
+export async function getBillDetails(billId: EntityId): Promise<BillDetail> {
+  const { data } = await apiClient.get<BillDetail>(`/api/bills/${billId}/details`);
+  return data;
+}
+
+function parseContentDispositionFileName(headerValue: unknown, fallback: string): string {
+  if (typeof headerValue !== "string" || !headerValue.trim()) {
+    return fallback;
+  }
+
+  const utf8Match = /filename\*=UTF-8''([^;\r\n]+)/i.exec(headerValue);
+  if (utf8Match?.[1]) {
+    try {
+      const decoded = decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ""));
+      const sanitized = decoded.replace(/[\\/:*?"<>|]/g, "_").trim();
+      if (sanitized) return sanitized;
+    } catch {
+      // Fall through to standard filename parsing
+    }
+  }
+
+  const plainMatch = /filename="?([^";\r\n]+)"?/i.exec(headerValue);
+  if (plainMatch?.[1]) {
+    const sanitized = plainMatch[1].trim().replace(/[\\/:*?"<>|]/g, "_");
+    if (sanitized) return sanitized;
+  }
+
+  return fallback;
+}
+
+async function parseBlobError(blob: Blob, status: number | null): Promise<ApiError> {
+  try {
+    const text = await blob.text();
+    const parsed = JSON.parse(text) as ProblemDetails & ValidationProblemDetails & { message?: string };
+    const message = parsed.detail || parsed.message || parsed.title || "Could not download the bill PDF.";
+    return new ApiError({
+      message,
+      status,
+      errorCode: parsed.errorCode,
+      title: parsed.title,
+      detail: parsed.detail,
+      fieldErrors: parsed.errors ?? {},
+      traceId: parsed.traceId,
+    });
+  } catch {
+    return new ApiError({
+      message: "Could not download the bill PDF.",
+      status,
+    });
+  }
+}
+
+export async function downloadBillPdf(billId: EntityId): Promise<DownloadedFile> {
+  try {
+    const response = await apiClient.get<Blob>(`/api/bills/${billId}/pdf`, {
+      responseType: "blob",
+    });
+
+    const contentType =
+      (response.headers["content-type"] as string | undefined) ||
+      response.data.type ||
+      "application/pdf";
+
+    if (contentType.includes("json") || contentType.includes("problem")) {
+      throw await parseBlobError(response.data, response.status);
+    }
+
+    const fileName = parseContentDispositionFileName(
+      response.headers["content-disposition"],
+      `bill-${billId}.pdf`,
+    );
+
+    return {
+      blob: response.data,
+      fileName,
+      contentType,
+    };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    throw error;
+  }
+}
+
+export async function getMeterReadingsPaged(params: {
+  meterId?: EntityId;
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortDir?: SortDirection;
+} = {}): Promise<PagedResult<MeterReading>> {
+  const query = toPagedQueryParams({
+    meterId: params.meterId,
+    from: params.from,
+    to: params.to,
+    page: params.page ?? 1,
+    pageSize: params.pageSize ?? 10,
+    sortBy: params.sortBy ?? "readingTime",
+    sortDir: params.sortDir ?? "desc",
+  } as PagedQuery & Record<string, unknown>);
+
+  const { data } = await apiClient.get<PagedResult<MeterReading>>("/api/meterreadings/paged", {
+    params: query,
   });
-  return asPage(response).rows;
+  return data;
+}
+
+export async function getNotificationsPaged(params: {
+  filter?: NotificationFilter;
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<PagedResult<Notification>> {
+  const query = toPagedQueryParams({
+    isRead: params.filter === "Unread" ? false : undefined,
+    page: params.page ?? 1,
+    pageSize: params.pageSize ?? 10,
+    sortBy: "createdAt",
+    sortDir: "desc",
+  } as PagedQuery & Record<string, unknown>);
+
+  const { data } = await apiClient.get<PagedResult<Notification>>("/api/notifications/paged", {
+    params: query,
+  });
+  return data;
+}
+
+export async function getUnreadNotificationCount(): Promise<number> {
+  const { data } = await apiClient.get<UnreadCountResponse>("/api/notifications/unread-count");
+  return data.unreadCount;
+}
+
+export async function markNotificationAsRead(notificationId: EntityId): Promise<NotificationActionResponse> {
+  const { data } = await apiClient.patch<NotificationActionResponse>(`/api/notifications/${notificationId}/read`);
+  notifyNotificationsUpdated(data.unreadCount);
+  return data;
+}
+
+export async function markAllNotificationsAsRead(): Promise<MarkAllNotificationsReadResponse> {
+  const { data } = await apiClient.patch<MarkAllNotificationsReadResponse>("/api/notifications/read-all");
+  notifyNotificationsUpdated(data.unreadCount);
+  return data;
 }

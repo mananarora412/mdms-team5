@@ -28,17 +28,23 @@ public sealed class EndUserController(
         var selectedTimeRange = NormalizeDashboardTimeRange(timeRange);
 
         var authUser = currentUserAccessor.GetCurrentUser();
-        var demoUser = currentUserAccessor.ToUserApiResponse();
-        if (authUser is null || demoUser is null)
+        var currentUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || currentUser is null)
         {
             return Challenge();
         }
 
-        var dashboardTask = apiClient.GetEndUserDashboardAsync(demoUser.UserId, cancellationToken);
-        var chartTask = apiClient.GetConsumptionAnalyticsAsync("user", demoUser.UserId, timeRange: selectedTimeRange, cancellationToken: cancellationToken);
-        await Task.WhenAll(dashboardTask, chartTask);
+        var dashboardTask = apiClient.GetEndUserDashboardAsync(currentUser.UserId, cancellationToken);
+        var chartTask = apiClient.GetConsumptionAnalyticsAsync("user", currentUser.UserId, timeRange: selectedTimeRange, cancellationToken: cancellationToken);
+        var unreadTask = apiClient.GetUnreadNotificationCountAsync(cancellationToken);
+        await Task.WhenAll(dashboardTask, chartTask, unreadTask);
 
         var navigation = RoleNavigationCatalog.Create(authUser, "dashboard");
+        var unreadResult = await unreadTask;
+        if (unreadResult.IsSuccess && unreadResult.Value is not null)
+        {
+            navigation = RoleNavigationCatalog.WithUnreadCount(navigation, unreadResult.Value.UnreadCount);
+        }
         ViewData["RoleNavigation"] = navigation;
 
         var dashboardResult = await dashboardTask;
@@ -48,9 +54,9 @@ public sealed class EndUserController(
         {
             return View(new EndUserDashboardViewModel
             {
-                UserId = demoUser.UserId,
-                CustomerName = demoUser.FullName,
-                ZoneId = demoUser.ZoneId,
+                UserId = currentUser.UserId,
+                CustomerName = currentUser.FullName,
+                ZoneId = currentUser.ZoneId,
                 SelectedTimeRange = selectedTimeRange,
                 ChartCard = BuildDashboardChartCard(selectedTimeRange, chartResult.Value),
                 ConsumptionChart = MapChartSeries(chartResult.Value),
@@ -106,8 +112,8 @@ public sealed class EndUserController(
         var currentPage = Math.Max(1, page);
 
         var authUser = currentUserAccessor.GetCurrentUser();
-        var demoUser = currentUserAccessor.ToUserApiResponse();
-        if (authUser is null || demoUser is null)
+        var currentUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || currentUser is null)
         {
             return Challenge();
         }
@@ -115,7 +121,7 @@ public sealed class EndUserController(
         var billsResult = await apiClient.GetBillsPagedAsync(
             new BillPagedApiQuery
             {
-                UserId = demoUser.UserId,
+                UserId = currentUser.UserId,
                 Page = currentPage,
                 PageSize = BillsPageSize,
                 Status = normalizedStatus == "All" ? null : normalizedStatus,
@@ -127,22 +133,22 @@ public sealed class EndUserController(
         var pagedBills = billsResult.Value;
         var billsError = billsResult.IsSuccess ? null : billsResult.ErrorMessage;
 
-        var navigation = RoleNavigationCatalog.Create(authUser, "bills");
+        var navigation = await BuildNavigationAsync(authUser, "bills", cancellationToken);
         ViewData["RoleNavigation"] = navigation;
 
         var header = new PageHeaderViewModel(
             Title: "Bills & Payments",
-            Subtitle: $"Monthly electricity statements and payment history for {demoUser.FullName}.",
+            Subtitle: $"Monthly electricity statements and payment history for {currentUser.FullName}.",
             Eyebrow: navigation?.RoleLabel ?? "End-user",
             ActionLabel: "Back to dashboard",
-            ActionUrl: Url.Action("Dashboard", "EndUser", new { userId = demoUser.UserId }));
+            ActionUrl: Url.Action("Dashboard", "EndUser"));
 
         if (billsError is not null || pagedBills is null)
         {
             return View(new EndUserBillsViewModel
             {
-                UserId = demoUser.UserId,
-                CustomerName = demoUser.FullName,
+                UserId = currentUser.UserId,
+                CustomerName = currentUser.FullName,
                 SelectedStatus = normalizedStatus,
                 SortBy = normalizedSortBy,
                 SortDir = normalizedSortDir,
@@ -155,7 +161,7 @@ public sealed class EndUserController(
             });
         }
 
-        var columns = BuildBillColumns(demoUser.UserId, normalizedStatus, normalizedSortBy, normalizedSortDir);
+        var columns = BuildBillColumns(normalizedStatus, normalizedSortBy, normalizedSortDir);
         var rows = pagedBills.Items
             .Select(bill => new EndUserBillRowViewModel(
                 BillId: bill.BillId,
@@ -166,11 +172,10 @@ public sealed class EndUserController(
                 PaidOnLabel: bill.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", IndianCulture) : null,
                 Status: new StatusBadgeViewModel(bill.Status),
                 IsPayable: !string.Equals(bill.Status, "Paid", StringComparison.OrdinalIgnoreCase),
-                ViewUrl: $"/user/bills/{bill.BillId}?userId={demoUser.UserId}"))
+                ViewUrl: Url.Action("BillDetails", "EndUser", new { billId = bill.BillId }) ?? $"/user/bills/{bill.BillId}"))
             .ToArray();
 
         var pagination = BuildBillsPagination(
-            demoUser.UserId,
             normalizedStatus,
             normalizedSortBy,
             normalizedSortDir,
@@ -178,8 +183,8 @@ public sealed class EndUserController(
 
         return View(new EndUserBillsViewModel
         {
-            UserId = demoUser.UserId,
-            CustomerName = demoUser.FullName,
+            UserId = currentUser.UserId,
+            CustomerName = currentUser.FullName,
             SelectedStatus = normalizedStatus,
             SortBy = normalizedSortBy,
             SortDir = normalizedSortDir,
@@ -204,29 +209,29 @@ public sealed class EndUserController(
         ViewData["Title"] = "Bill Details";
 
         var authUser = currentUserAccessor.GetCurrentUser();
-        var demoUser = currentUserAccessor.ToUserApiResponse();
-        if (authUser is null || demoUser is null)
+        var currentUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || currentUser is null)
         {
             return Challenge();
         }
 
         var billResult = billId > 0
-            ? await apiClient.GetBillDetailsAsync(billId, demoUser.UserId, cancellationToken: cancellationToken)
+            ? await apiClient.GetBillDetailsAsync(billId, currentUser.UserId, cancellationToken: cancellationToken)
             : ApiReadResult<BillDetailApiResponse>.Failure("The requested bill was not found.", StatusCodes.Status404NotFound);
 
-        var navigation = RoleNavigationCatalog.Create(authUser, "bills");
+        var navigation = await BuildNavigationAsync(authUser, "bills", cancellationToken);
         ViewData["RoleNavigation"] = navigation;
 
         var backUrl = Url.Action("Bills", "EndUser") ?? "/user/bills";
 
-        if (!string.Equals(demoUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(currentUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
         {
             return View(new EndUserBillDetailsViewModel
             {
-                UserId = demoUser.UserId,
+                UserId = currentUser.UserId,
                 BillId = billId,
                 BackToBillsUrl = backUrl,
-                ErrorMessage = "Bill details are available only for Consumer demo identities.",
+                ErrorMessage = "Bill details are available only for Consumer accounts.",
                 Navigation = navigation,
             });
         }
@@ -234,11 +239,12 @@ public sealed class EndUserController(
         if (!billResult.IsSuccess || billResult.Value is null)
         {
             var notFound = billId <= 0 ||
+                billResult.StatusCode == StatusCodes.Status404NotFound ||
                 (billResult.ErrorMessage?.Contains("not found", StringComparison.OrdinalIgnoreCase) ?? false);
 
             return View(new EndUserBillDetailsViewModel
             {
-                UserId = demoUser.UserId,
+                UserId = currentUser.UserId,
                 BillId = billId,
                 BackToBillsUrl = backUrl,
                 IsNotFound = notFound,
@@ -260,7 +266,7 @@ public sealed class EndUserController(
 
         return View(new EndUserBillDetailsViewModel
         {
-            UserId = demoUser.UserId,
+            UserId = currentUser.UserId,
             BillId = detail.BillId,
             CustomerName = detail.CustomerName,
             CustomerEmail = detail.CustomerEmail,
@@ -280,6 +286,38 @@ public sealed class EndUserController(
         });
     }
 
+    [HttpGet("/user/bills/{billId:int}/pdf")]
+    public async Task<IActionResult> DownloadBillPdf(
+        int billId,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is null)
+        {
+            return Challenge();
+        }
+
+        if (billId <= 0)
+        {
+            return NotFound();
+        }
+
+        var result = await apiClient.DownloadBillPdfAsync(billId, cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return result.StatusCode switch
+            {
+                StatusCodes.Status401Unauthorized => Challenge(),
+                StatusCodes.Status403Forbidden => Forbid(),
+                StatusCodes.Status404NotFound => NotFound(),
+                _ => StatusCode(
+                    result.StatusCode ?? StatusCodes.Status502BadGateway,
+                    result.ErrorMessage ?? "Bill PDF could not be downloaded."),
+            };
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
     [HttpGet("/user/meter-data")]
     public async Task<IActionResult> MeterData(
         int? meterId = null,
@@ -295,8 +333,8 @@ public sealed class EndUserController(
         var currentPage = Math.Max(1, page);
 
         var authUser = currentUserAccessor.GetCurrentUser();
-        var demoUser = currentUserAccessor.ToUserApiResponse();
-        if (authUser is null || demoUser is null)
+        var currentUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || currentUser is null)
         {
             return Challenge();
         }
@@ -304,31 +342,31 @@ public sealed class EndUserController(
         var metersResult = await apiClient.GetMetersPagedAsync(
             new MeterPagedApiQuery
             {
-                UserId = demoUser.UserId,
+                UserId = currentUser.UserId,
                 Page = 1,
                 PageSize = 100,
             },
             cancellationToken);
         var ownedMeters = metersResult.Value?.Items ?? [];
 
-        var navigation = RoleNavigationCatalog.Create(authUser, "meter-data");
+        var navigation = await BuildNavigationAsync(authUser, "meter-data", cancellationToken);
         ViewData["RoleNavigation"] = navigation;
 
         var header = new PageHeaderViewModel(
             Title: "Meter Data",
-            Subtitle: $"Detailed electricity usage and readings for {demoUser.FullName}.",
+            Subtitle: $"Detailed electricity usage and readings for {currentUser.FullName}.",
             Eyebrow: navigation?.RoleLabel ?? "End-user",
             ActionLabel: "Back to dashboard",
-            ActionUrl: Url.Action("Dashboard", "EndUser", new { userId = demoUser.UserId }));
+            ActionUrl: Url.Action("Dashboard", "EndUser"));
 
-        if (!string.Equals(demoUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(currentUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
         {
             return View(BuildMeterDataErrorModel(
                 selectedRange,
                 from,
                 to,
-                "Meter Data is available only for Consumer demo identities.",
-                demoUser.UserId,
+                "Meter Data is available only for Consumer accounts.",
+                currentUser.UserId,
                 navigation,
                 header));
         }
@@ -338,8 +376,8 @@ public sealed class EndUserController(
         {
             return View(new EndUserMeterDataViewModel
             {
-                UserId = demoUser.UserId,
-                CustomerName = demoUser.FullName,
+                UserId = currentUser.UserId,
+                CustomerName = currentUser.FullName,
                 SelectedMeterId = selectedMeterId,
                 SelectedTimeRange = selectedRange,
                 FromDate = from,
@@ -348,7 +386,7 @@ public sealed class EndUserController(
                 MeterOptions = BuildMeterOptions(ownedMeters, null),
                 ShowMeterColumn = ownedMeters.Count > 1,
                 ChartCard = BuildMeterDataChartCard(selectedRange, null),
-                ResetUrl = BuildMeterDataUrl(demoUser.UserId, null, selectedRange, null, null, 1),
+                ResetUrl = BuildMeterDataUrl(null, selectedRange, null, null, 1),
                 ErrorMessage = "The selected meter was not found for this consumer account.",
                 Navigation = navigation,
             });
@@ -366,14 +404,14 @@ public sealed class EndUserController(
 
         var meterOptions = BuildMeterOptions(ownedMeters, selectedMeterId);
         var showMeterColumn = !selectedMeterId.HasValue && ownedMeters.Count > 1;
-        var resetUrl = BuildMeterDataUrl(demoUser.UserId, null, selectedRange, null, null, 1);
+        var resetUrl = BuildMeterDataUrl(null, selectedRange, null, null, 1);
 
         if (dateRangeError is not null)
         {
             return View(new EndUserMeterDataViewModel
             {
-                UserId = demoUser.UserId,
-                CustomerName = demoUser.FullName,
+                UserId = currentUser.UserId,
+                CustomerName = currentUser.FullName,
                 SelectedMeterId = selectedMeterId,
                 SelectedTimeRange = selectedRange,
                 FromDate = from,
@@ -390,7 +428,7 @@ public sealed class EndUserController(
 
         var chartTask = apiClient.GetConsumptionAnalyticsAsync(
             scope: "user",
-            scopeId: demoUser.UserId,
+            scopeId: currentUser.UserId,
             meterId: selectedMeterId,
             timeRange: selectedRange,
             from: from,
@@ -400,7 +438,7 @@ public sealed class EndUserController(
         var readingsTask = apiClient.GetMeterReadingsPagedAsync(
             new MeterReadingPagedApiQuery
             {
-                UserId = demoUser.UserId,
+                UserId = currentUser.UserId,
                 MeterId = selectedMeterId,
                 From = from,
                 To = to,
@@ -430,13 +468,13 @@ public sealed class EndUserController(
             .ToArray();
 
         var pagination = readingsResult.Value is not null
-            ? BuildMeterDataPagination(demoUser.UserId, selectedMeterId, selectedRange, from, to, readingsResult.Value)
+            ? BuildMeterDataPagination(selectedMeterId, selectedRange, from, to, readingsResult.Value)
             : null;
 
         return View(new EndUserMeterDataViewModel
         {
-            UserId = demoUser.UserId,
-            CustomerName = demoUser.FullName,
+            UserId = currentUser.UserId,
+            CustomerName = currentUser.FullName,
             SelectedMeterId = selectedMeterId,
             SelectedTimeRange = selectedRange,
             FromDate = from,
@@ -468,8 +506,8 @@ public sealed class EndUserController(
         var currentPage = Math.Max(1, page);
 
         var authUser = currentUserAccessor.GetCurrentUser();
-        var demoUser = currentUserAccessor.ToUserApiResponse();
-        if (authUser is null || demoUser is null)
+        var currentUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || currentUser is null)
         {
             return Challenge();
         }
@@ -479,20 +517,20 @@ public sealed class EndUserController(
 
         var header = new PageHeaderViewModel(
             Title: "Alerts & notifications",
-            Subtitle: $"Billing reminders, meter activity, and service updates for {demoUser.FullName}.",
+            Subtitle: $"Billing reminders, meter activity, and service updates for {currentUser.FullName}.",
             Eyebrow: navigation?.RoleLabel ?? "End-user",
             ActionLabel: "Back to dashboard",
             ActionUrl: Url.Action("Dashboard", "EndUser"));
 
-        if (!string.Equals(demoUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(currentUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
         {
             return View(new EndUserAlertsViewModel
             {
-                UserId = demoUser.UserId,
-                CustomerName = demoUser.FullName,
+                UserId = currentUser.UserId,
+                CustomerName = currentUser.FullName,
                 SelectedFilter = selectedFilter,
                 Header = header,
-                ErrorMessage = "Alerts & Notifications is available only for Consumer demo identities.",
+                ErrorMessage = "Alerts & Notifications is available only for Consumer accounts.",
                 Navigation = navigation,
             });
         }
@@ -500,7 +538,7 @@ public sealed class EndUserController(
         var listTask = apiClient.GetNotificationsPagedAsync(
             new NotificationPagedApiQuery
             {
-                UserId = demoUser.UserId,
+                UserId = currentUser.UserId,
                 IsRead = selectedFilter == "Unread" ? false : null,
                 Page = currentPage,
                 PageSize = DefaultListPageSize,
@@ -509,15 +547,7 @@ public sealed class EndUserController(
             },
             cancellationToken);
 
-        var unreadCountTask = apiClient.GetNotificationsPagedAsync(
-            new NotificationPagedApiQuery
-            {
-                UserId = demoUser.UserId,
-                IsRead = false,
-                Page = 1,
-                PageSize = 1,
-            },
-            cancellationToken);
+        var unreadCountTask = apiClient.GetUnreadNotificationCountAsync(cancellationToken);
 
         await Task.WhenAll(listTask, unreadCountTask);
         var listResult = await listTask;
@@ -527,11 +557,11 @@ public sealed class EndUserController(
         {
             return View(new EndUserAlertsViewModel
             {
-                UserId = demoUser.UserId,
-                CustomerName = demoUser.FullName,
+                UserId = currentUser.UserId,
+                CustomerName = currentUser.FullName,
                 SelectedFilter = selectedFilter,
-                AllFilterUrl = BuildAlertsUrl(demoUser.UserId, "All", 1),
-                UnreadFilterUrl = BuildAlertsUrl(demoUser.UserId, "Unread", 1),
+                AllFilterUrl = BuildAlertsUrl("All", 1),
+                UnreadFilterUrl = BuildAlertsUrl("Unread", 1),
                 Header = header,
                 ErrorMessage = listResult.ErrorMessage ?? "Notifications could not be loaded.",
                 Navigation = navigation,
@@ -539,7 +569,12 @@ public sealed class EndUserController(
         }
 
         var paged = listResult.Value;
-        var unreadCount = unreadResult.Value?.TotalCount ?? paged.Items.Count(n => !n.IsRead);
+        var unreadCount = unreadResult.IsSuccess && unreadResult.Value is not null
+            ? unreadResult.Value.UnreadCount
+            : paged.Items.Count(n => !n.IsRead);
+
+        navigation = RoleNavigationCatalog.WithUnreadCount(navigation, unreadCount);
+        ViewData["RoleNavigation"] = navigation;
 
         var items = paged.Items
             .Select(n => new EndUserNotificationItemViewModel(
@@ -555,17 +590,91 @@ public sealed class EndUserController(
 
         return View(new EndUserAlertsViewModel
         {
-            UserId = demoUser.UserId,
-            CustomerName = demoUser.FullName,
+            UserId = currentUser.UserId,
+            CustomerName = currentUser.FullName,
             SelectedFilter = selectedFilter,
             UnreadCount = unreadCount,
             TotalCount = paged.TotalCount,
-            AllFilterUrl = BuildAlertsUrl(demoUser.UserId, "All", 1),
-            UnreadFilterUrl = BuildAlertsUrl(demoUser.UserId, "Unread", 1),
+            AllFilterUrl = BuildAlertsUrl("All", 1),
+            UnreadFilterUrl = BuildAlertsUrl("Unread", 1),
             Header = header,
             Items = items,
-            Pagination = BuildAlertsPagination(demoUser.UserId, selectedFilter, paged),
+            Pagination = BuildAlertsPagination(selectedFilter, paged),
             Navigation = navigation,
+        });
+    }
+
+    [HttpPost("/user/alerts/{notificationId:int}/read")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkNotificationRead(
+        int notificationId,
+        string? filter = null,
+        int page = 1,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is null)
+        {
+            return Challenge();
+        }
+
+        var selectedFilter = NormalizeAlertsFilter(filter);
+        var currentPage = Math.Max(1, page);
+
+        var result = await apiClient.MarkNotificationReadAsync(notificationId, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            if (result.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                return Challenge();
+            }
+
+            TempData["AlertErrorMessage"] = result.ErrorMessage ?? "Could not mark notification as read.";
+        }
+        else
+        {
+            TempData["AlertStatusMessage"] = "Notification marked as read.";
+        }
+
+        return RedirectToAction(nameof(Alerts), new
+        {
+            filter = selectedFilter == "All" ? null : selectedFilter,
+            page = currentPage > 1 ? currentPage : (int?)null,
+        });
+    }
+
+    [HttpPost("/user/alerts/read-all")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> MarkAllNotificationsRead(
+        string? filter = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is null)
+        {
+            return Challenge();
+        }
+
+        var selectedFilter = NormalizeAlertsFilter(filter);
+        var result = await apiClient.MarkAllNotificationsReadAsync(cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            if (result.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                return Challenge();
+            }
+
+            TempData["AlertErrorMessage"] = result.ErrorMessage ?? "Could not mark all notifications as read.";
+        }
+        else
+        {
+            var marked = result.Value.MarkedCount;
+            TempData["AlertStatusMessage"] = marked > 0
+                ? $"Marked {marked} notification{(marked == 1 ? string.Empty : "s")} as read."
+                : "All notifications are already read.";
+        }
+
+        return RedirectToAction(nameof(Alerts), new
+        {
+            filter = selectedFilter == "All" ? null : selectedFilter,
         });
     }
 
@@ -587,9 +696,9 @@ public sealed class EndUserController(
             Subtitle: string.Join(" · ", subtitleParts),
             Eyebrow: navigation?.RoleLabel ?? "End-user");
 
-        var billsUrl = Url.Action("Bills", "EndUser", new { userId = dashboard.UserId }) ?? "/user/bills";
-        var meterDataUrl = Url.Action("MeterData", "EndUser", new { userId = dashboard.UserId }) ?? "/user/meter-data";
-        var alertsUrl = Url.Action("Alerts", "EndUser", new { userId = dashboard.UserId }) ?? "/user/alerts";
+        var billsUrl = Url.Action("Bills", "EndUser") ?? "/user/bills";
+        var meterDataUrl = Url.Action("MeterData", "EndUser") ?? "/user/meter-data";
+        var alertsUrl = Url.Action("Alerts", "EndUser") ?? "/user/alerts";
 
         var summaryCards = new List<StatCardViewModel>
         {
@@ -754,7 +863,6 @@ public sealed class EndUserController(
     }
 
     private IReadOnlyList<EndUserBillColumnViewModel> BuildBillColumns(
-        int userId,
         string status,
         string activeSortBy,
         string activeSortDir)
@@ -765,7 +873,7 @@ public sealed class EndUserController(
             var nextDir = isCurrent && string.Equals(activeSortDir, "desc", StringComparison.OrdinalIgnoreCase)
                 ? "asc"
                 : "desc";
-            var url = BuildBillsUrl(userId, status, page: 1, sortBy: key, sortDir: nextDir);
+            var url = BuildBillsUrl(status, page: 1, sortBy: key, sortDir: nextDir);
             return new EndUserBillColumnViewModel(
                 key,
                 label,
@@ -785,7 +893,6 @@ public sealed class EndUserController(
     }
 
     private PaginationViewModel? BuildBillsPagination(
-        int userId,
         string status,
         string sortBy,
         string sortDir,
@@ -799,7 +906,7 @@ public sealed class EndUserController(
         var links = Enumerable.Range(1, paged.TotalPages)
             .Select(p => new PaginationLinkViewModel(
                 Page: p,
-                Url: BuildBillsUrl(userId, status, p, sortBy, sortDir),
+                Url: BuildBillsUrl(status, p, sortBy, sortDir),
                 IsCurrent: p == paged.Page))
             .ToArray();
 
@@ -808,12 +915,11 @@ public sealed class EndUserController(
             PageSize: paged.PageSize,
             TotalRecords: paged.TotalCount,
             Links: links,
-            PreviousUrl: paged.HasPrevious ? BuildBillsUrl(userId, status, paged.Page - 1, sortBy, sortDir) : null,
-            NextUrl: paged.HasNext ? BuildBillsUrl(userId, status, paged.Page + 1, sortBy, sortDir) : null);
+            PreviousUrl: paged.HasPrevious ? BuildBillsUrl(status, paged.Page - 1, sortBy, sortDir) : null,
+            NextUrl: paged.HasNext ? BuildBillsUrl(status, paged.Page + 1, sortBy, sortDir) : null);
     }
 
     private PaginationViewModel? BuildMeterDataPagination(
-        int userId,
         int? meterId,
         string timeRange,
         DateOnly? from,
@@ -833,7 +939,7 @@ public sealed class EndUserController(
         var links = Enumerable.Range(startPage, endPage - startPage + 1)
             .Select(p => new PaginationLinkViewModel(
                 Page: p,
-                Url: BuildMeterDataUrl(userId, meterId, timeRange, from, to, p),
+                Url: BuildMeterDataUrl(meterId, timeRange, from, to, p),
                 IsCurrent: p == paged.Page))
             .ToArray();
 
@@ -842,12 +948,11 @@ public sealed class EndUserController(
             PageSize: paged.PageSize,
             TotalRecords: paged.TotalCount,
             Links: links,
-            PreviousUrl: paged.HasPrevious ? BuildMeterDataUrl(userId, meterId, timeRange, from, to, paged.Page - 1) : null,
-            NextUrl: paged.HasNext ? BuildMeterDataUrl(userId, meterId, timeRange, from, to, paged.Page + 1) : null);
+            PreviousUrl: paged.HasPrevious ? BuildMeterDataUrl(meterId, timeRange, from, to, paged.Page - 1) : null,
+            NextUrl: paged.HasNext ? BuildMeterDataUrl(meterId, timeRange, from, to, paged.Page + 1) : null);
     }
 
     private PaginationViewModel? BuildAlertsPagination(
-        int userId,
         string filter,
         PagedApiResponse<NotificationListItemApiResponse> paged)
     {
@@ -859,7 +964,7 @@ public sealed class EndUserController(
         var links = Enumerable.Range(1, paged.TotalPages)
             .Select(p => new PaginationLinkViewModel(
                 Page: p,
-                Url: BuildAlertsUrl(userId, filter, p),
+                Url: BuildAlertsUrl(filter, p),
                 IsCurrent: p == paged.Page))
             .ToArray();
 
@@ -868,22 +973,20 @@ public sealed class EndUserController(
             PageSize: paged.PageSize,
             TotalRecords: paged.TotalCount,
             Links: links,
-            PreviousUrl: paged.HasPrevious ? BuildAlertsUrl(userId, filter, paged.Page - 1) : null,
-            NextUrl: paged.HasNext ? BuildAlertsUrl(userId, filter, paged.Page + 1) : null);
+            PreviousUrl: paged.HasPrevious ? BuildAlertsUrl(filter, paged.Page - 1) : null,
+            NextUrl: paged.HasNext ? BuildAlertsUrl(filter, paged.Page + 1) : null);
     }
 
-    private string BuildBillsUrl(int userId, string status, int page, string sortBy, string sortDir)
+    private string BuildBillsUrl(string status, int page, string sortBy, string sortDir)
         => Url.Action("Bills", "EndUser", new
         {
-            userId,
             status = status == "All" ? null : status,
             page,
             sortBy,
             sortDir,
-        }) ?? $"/user/bills?userId={userId}&page={page}";
+        }) ?? $"/user/bills?page={page}";
 
     private string BuildMeterDataUrl(
-        int userId,
         int? meterId,
         string timeRange,
         DateOnly? from,
@@ -891,21 +994,34 @@ public sealed class EndUserController(
         int page)
         => Url.Action("MeterData", "EndUser", new
         {
-            userId,
             meterId,
             timeRange,
             from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             page,
-        }) ?? $"/user/meter-data?userId={userId}&timeRange={timeRange}&page={page}";
+        }) ?? $"/user/meter-data?timeRange={timeRange}&page={page}";
 
-    private string BuildAlertsUrl(int userId, string filter, int page)
+    private string BuildAlertsUrl(string filter, int page)
         => Url.Action("Alerts", "EndUser", new
         {
-            userId,
             filter = filter == "All" ? null : filter,
             page,
-        }) ?? $"/user/alerts?userId={userId}&page={page}";
+        }) ?? $"/user/alerts?page={page}";
+
+    private async Task<RoleNavigationViewModel?> BuildNavigationAsync(
+        AuthUserApiResponse authUser,
+        string activeKey,
+        CancellationToken cancellationToken)
+    {
+        var navigation = RoleNavigationCatalog.Create(authUser, activeKey);
+        var unreadResult = await apiClient.GetUnreadNotificationCountAsync(cancellationToken);
+        if (unreadResult.IsSuccess && unreadResult.Value is not null)
+        {
+            navigation = RoleNavigationCatalog.WithUnreadCount(navigation, unreadResult.Value.UnreadCount);
+        }
+
+        return navigation;
+    }
 
     private static IReadOnlyList<SelectOptionViewModel> BuildBillStatusOptions(string selectedStatus) =>
     [

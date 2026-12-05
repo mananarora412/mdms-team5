@@ -10,13 +10,22 @@
 <div class="alerts-stack">
     <partial name="Components/_PageHeader" model="Model.Header" />
 
+    @if (TempData["AlertStatusMessage"] is string statusMessage && !string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert alert-success" role="status">@statusMessage</div>
+    }
+    @if (TempData["AlertErrorMessage"] is string alertErrorMessage && !string.IsNullOrWhiteSpace(alertErrorMessage))
+    {
+        <div class="alert alert-danger" role="alert">@alertErrorMessage</div>
+    }
+
     @if (Model.ErrorMessage is not null)
     {
         var errorModel = new ErrorStateViewModel(
             "Notifications could not be loaded",
             Model.ErrorMessage,
-            Model.UserId is > 0 ? "Retry" : "Choose demo identity",
-            Model.UserId is > 0 ? Model.AllFilterUrl : Url.Action("Index", "Home"));
+            "Retry",
+            Model.AllFilterUrl);
         <partial name="Components/_ErrorState" model="@errorModel" />
     }
     else
@@ -39,7 +48,17 @@
                 </a>
             </nav>
 
-            <span class="alerts-count num">@Model.TotalCount @(Model.TotalCount == 1 ? "notification" : "notifications")</span>
+            <div class="alerts-toolbar-meta" style="display:flex;align-items:center;gap:0.75rem;">
+                @if (Model.UnreadCount > 0)
+                {
+                    <form method="post" asp-controller="EndUser" asp-action="MarkAllNotificationsRead" style="display:inline;">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="filter" value="@Model.SelectedFilter" />
+                        <button type="submit" class="button button-secondary">Mark all read (@Model.UnreadCount)</button>
+                    </form>
+                }
+                <span class="alerts-count num">@Model.TotalCount @(Model.TotalCount == 1 ? "notification" : "notifications")</span>
+            </div>
         </div>
 
         @if (Model.Items.Count == 0)
@@ -98,7 +117,15 @@
 
                         @if (!item.IsRead)
                         {
-                            <span class="alert-unread-dot" role="img" aria-label="Unread notification"></span>
+                            <div style="display:flex;align-items:center;gap:0.5rem;">
+                                <form method="post" asp-controller="EndUser" asp-action="MarkNotificationRead" asp-route-notificationId="@item.NotificationId" style="display:inline;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="filter" value="@Model.SelectedFilter" />
+                                    <input type="hidden" name="page" value="@(Model.Pagination?.CurrentPage ?? 1)" />
+                                    <button type="submit" class="button button-ghost">Mark read</button>
+                                </form>
+                                <span class="alert-unread-dot" role="img" aria-label="Unread notification"></span>
+                            </div>
                         }
                     </article>
                 }
@@ -111,9 +138,5 @@
                 </div>
             }
         }
-
-        <p class="bills-footnote">
-            Notifications are displayed from the Phase 1 demo dataset. Read status is not changed in this read-only phase.
-        </p>
     }
 </div>
