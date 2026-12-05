@@ -10,7 +10,9 @@ namespace MDMS.API.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
-public class BillsController(IBillReadService billService) : ControllerBase
+public class BillsController(
+    IBillReadService billService,
+    IDocumentExportService exportService) : ControllerBase
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
@@ -48,6 +50,22 @@ public class BillsController(IBillReadService billService) : ControllerBase
     {
         var bill = await billService.GetDetailsAsync(id, userId, zoneId, cancellationToken);
         return bill is null ? NotFound(new { message = "Bill not found" }) : Ok(bill);
+    }
+
+    [HttpGet("{id:int}/pdf")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DownloadBillPdf(
+        int id,
+        [FromQuery, Range(1, int.MaxValue, ErrorMessage = "userId must be a positive integer.")] int? userId,
+        [FromQuery, Range(1, int.MaxValue, ErrorMessage = "zoneId must be a positive integer.")] int? zoneId,
+        CancellationToken cancellationToken)
+    {
+        var file = await exportService.ExportBillPdfAsync(id, userId, zoneId, cancellationToken);
+        return file is null
+            ? NotFound(new { message = "Bill not found" })
+            : File(file.Content, file.ContentType, file.FileName);
     }
 
     [HttpGet("user/{userId:int}")]

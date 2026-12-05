@@ -119,3 +119,24 @@ public sealed record EndUserDashboardMeterDto(
     decimal? LastReading,
     DateTime? LastSyncedAt,
     string? LastReadingSource);
+
+public sealed record EnterpriseMapSummaryDto(
+    DateOnly? AsOfDate,
+    string? CurrentPeriodLabel,
+    string Unit,
+    IReadOnlyList<EnterpriseZoneMapItemDto> Zones);
+
+public sealed record EnterpriseZoneMapItemDto(
+    int ZoneId,
+    string ZoneName,
+    string? Location,
+    string Status,
+    decimal? Latitude,
+    decimal? Longitude,
+    int UserCount,
+    int CustomerCount,
+    int MeterCount,
+    int ActiveMeterCount,
+    decimal CurrentMonthConsumptionKwh,
+    int CriticalAlertCount,
+    bool HasConsumptionData);

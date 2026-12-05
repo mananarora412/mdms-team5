@@ -16,6 +16,7 @@ public interface IAuditLogReadService
     Task<AuditLogDto?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AuditLogDto>> GetByUserAsync(int userId, CancellationToken cancellationToken = default);
     Task<ScopedReadResult<PagedResult<AuditLogListItemDto>>> GetPagedAsync(AuditLogPagedQuery query, CancellationToken cancellationToken = default);
+    Task<ScopedReadResult<IReadOnlyList<AuditLogListItemDto>>> GetAllFilteredAsync(AuditLogPagedQuery query, CancellationToken cancellationToken = default);
 }
 
 public interface IBillReadService

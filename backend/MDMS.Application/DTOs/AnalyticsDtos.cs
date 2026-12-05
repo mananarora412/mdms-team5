@@ -43,3 +43,20 @@ public sealed record UserStatusCountDto(
     string Status,
     int Count,
     decimal Percentage);
+
+public sealed record MeterLifecycleAnalyticsDto(
+    int Year,
+    int? ZoneId,
+    int TotalMeters,
+    int ActiveMeters,
+    int DeactivatedMeters,
+    int PendingMeters,
+    bool HasData,
+    IReadOnlyList<int> AvailableYears,
+    IReadOnlyList<MeterStatusCountDto> Breakdown,
+    string SemanticsNote);
+
+public sealed record MeterStatusCountDto(
+    string Status,
+    int Count,
+    decimal Percentage);

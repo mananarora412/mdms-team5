@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<IAlertWriteService, AlertWriteService>();
         services.AddScoped<ICsvImportService, CsvImportService>();
         services.AddScoped<IMeterExportAndBulkService, MeterExportAndBulkService>();
+        services.AddScoped<IDocumentExportService, DocumentExportService>();
 
         return services;
     }

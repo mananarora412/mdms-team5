@@ -171,6 +171,122 @@ public sealed class DashboardReadService(
             RecentCriticalAlerts: recentCriticalAlerts);
     }
 
+    public async Task<EnterpriseMapSummaryDto> GetEnterpriseMapSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!currentUser.IsEnterpriseAdmin)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        var zones = await context.Zones
+            .AsNoTracking()
+            .OrderBy(z => z.ZoneId)
+            .Select(z => new
+            {
+                z.ZoneId,
+                z.ZoneName,
+                z.Location,
+                z.Status,
+                z.Latitude,
+                z.Longitude
+            })
+            .ToListAsync(cancellationToken);
+
+        var userCountsByZone = await context.Users
+            .AsNoTracking()
+            .Where(u => u.ZoneId != null)
+            .GroupBy(u => u.ZoneId!.Value)
+            .Select(g => new { ZoneId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ZoneId, x => x.Count, cancellationToken);
+
+        var customerCountsByZone = await context.Users
+            .AsNoTracking()
+            .Where(u => u.ZoneId != null && context.UserRoles.Any(ur =>
+                ur.UserId == u.Id &&
+                context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)))
+            .GroupBy(u => u.ZoneId!.Value)
+            .Select(g => new { ZoneId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ZoneId, x => x.Count, cancellationToken);
+
+        var meterCounts = await context.Meters
+            .AsNoTracking()
+            .GroupBy(m => new { m.ZoneId, m.Status })
+            .Select(g => new { g.Key.ZoneId, g.Key.Status, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+
+        var criticalAlertCounts = await context.Alerts
+            .AsNoTracking()
+            .Where(a => a.Severity == "Critical" && a.Status != "Resolved")
+            .GroupBy(a => a.ZoneId)
+            .Select(g => new { ZoneId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ZoneId, x => x.Count, cancellationToken);
+
+        var latestReadingUtc = await context.MeterReadings
+            .AsNoTracking()
+            .MaxAsync(r => (DateTime?)r.ReadingTime, cancellationToken);
+
+        PeriodComparisonWindow? window = latestReadingUtc.HasValue
+            ? BuildMonthComparisonWindow(ToIstDate(latestReadingUtc.Value))
+            : null;
+
+        Dictionary<int, decimal> currentByZone = [];
+        if (window is not null)
+        {
+            var rawMonthReadings = await context.MeterReadings
+                .AsNoTracking()
+                .Where(r => r.ReadingTime >= window.CurrentStartUtc
+                    && r.ReadingTime < window.CurrentEndUtc
+                    && r.Consumption != null)
+                .Select(r => new
+                {
+                    r.Meter.ZoneId,
+                    Sample = new ReportingTimeHelper.ConsumptionSample(
+                        r.MeterId,
+                        r.ReadingTime,
+                        r.Consumption!.Value,
+                        r.Notes)
+                })
+                .ToListAsync(cancellationToken);
+
+            foreach (var zoneGroup in rawMonthReadings.GroupBy(x => x.ZoneId))
+            {
+                var deduped = ReportingTimeHelper.DeduplicateHourlyAndDailyRollups(zoneGroup.Select(x => x.Sample));
+                currentByZone[zoneGroup.Key] = deduped.Sum(s => s.Consumption);
+            }
+        }
+
+        var items = new List<EnterpriseZoneMapItemDto>(zones.Count);
+        foreach (var zone in zones)
+        {
+            var zoneMeters = meterCounts.Where(m => m.ZoneId == zone.ZoneId).ToList();
+            var meterCount = zoneMeters.Sum(m => m.Count);
+            var activeMeterCount = zoneMeters.Where(m => m.Status == "Active").Sum(m => m.Count);
+            var hasConsumption = currentByZone.TryGetValue(zone.ZoneId, out var rawKwh);
+
+            items.Add(new EnterpriseZoneMapItemDto(
+                ZoneId: zone.ZoneId,
+                ZoneName: zone.ZoneName,
+                Location: zone.Location,
+                Status: zone.Status,
+                Latitude: zone.Latitude,
+                Longitude: zone.Longitude,
+                UserCount: userCountsByZone.GetValueOrDefault(zone.ZoneId),
+                CustomerCount: customerCountsByZone.GetValueOrDefault(zone.ZoneId),
+                MeterCount: meterCount,
+                ActiveMeterCount: activeMeterCount,
+                CurrentMonthConsumptionKwh: Round2(rawKwh),
+                CriticalAlertCount: criticalAlertCounts.GetValueOrDefault(zone.ZoneId),
+                HasConsumptionData: hasConsumption));
+        }
+
+        return new EnterpriseMapSummaryDto(
+            AsOfDate: window?.LatestDate,
+            CurrentPeriodLabel: window?.CurrentLabel,
+            Unit: ConsumptionUnit,
+            Zones: items);
+    }
+
     public async Task<ZoneDashboardDto?> GetZoneDashboardAsync(int zoneId, CancellationToken cancellationToken = default)
     {
         var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);

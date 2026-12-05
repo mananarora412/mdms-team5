@@ -18,4 +18,9 @@ public interface IAnalyticsReadService
         int year,
         string? role,
         CancellationToken cancellationToken = default);
+
+    Task<MeterLifecycleAnalyticsDto?> GetMeterLifecycleAnalyticsAsync(
+        int? year,
+        int? zoneId,
+        CancellationToken cancellationToken = default);
 }

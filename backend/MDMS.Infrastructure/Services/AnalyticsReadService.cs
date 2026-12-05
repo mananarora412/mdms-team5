@@ -27,6 +27,10 @@ public sealed class AnalyticsReadService(
         CancellationToken cancellationToken = default)
     {
         var normalizedScope = scope.Trim().ToLowerInvariant();
+        if (normalizedScope == "end-user")
+        {
+            normalizedScope = "user";
+        }
         var normalizedRange = NormalizeTimeRange(timeRange);
 
         var scopedQuery = await BuildScopedReadingsQueryAsync(
@@ -60,12 +64,14 @@ public sealed class AnalyticsReadService(
         var currentStartUtc = ReportingTimeHelper.IstDayStartUtc(currentFrom);
         var prevEndUtc = ReportingTimeHelper.IstDayEndExclusiveUtc(prevTo);
 
-        var readings = await scopedQuery
+        var rawReadings = await scopedQuery
             .Where(r => r.Consumption != null
                 && ((r.ReadingTime >= currentStartUtc && r.ReadingTime < currentEndUtc)
                     || (r.ReadingTime >= prevStartUtc && r.ReadingTime < prevEndUtc)))
-            .Select(r => new ReadingSample(r.ReadingTime, r.Consumption!.Value))
+            .Select(r => new ReportingTimeHelper.ConsumptionSample(r.MeterId, r.ReadingTime, r.Consumption!.Value, r.Notes))
             .ToListAsync(cancellationToken);
+
+        var readings = ReportingTimeHelper.DeduplicateHourlyAndDailyRollups(rawReadings);
 
         var points = effectiveGranularity switch
         {
@@ -184,6 +190,213 @@ public sealed class AnalyticsReadService(
             HasData: totalUsers > 0,
             AvailableYears: availableYears,
             Breakdown: breakdown);
+    }
+
+    public async Task<MeterLifecycleAnalyticsDto?> GetMeterLifecycleAnalyticsAsync(
+        int? year,
+        int? zoneId,
+        CancellationToken cancellationToken = default)
+    {
+        var targetYear = year ?? ReportingTimeHelper.ToIstDate(DateTime.UtcNow).Year;
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (currentUser.IsConsumer)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        int? effectiveZoneId = zoneId;
+        if (currentUser.IsZoneAdmin)
+        {
+            effectiveZoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser, zoneId);
+        }
+
+        if (effectiveZoneId.HasValue)
+        {
+            var zoneExists = await context.Zones
+                .AsNoTracking()
+                .AnyAsync(z => z.ZoneId == effectiveZoneId.Value, cancellationToken);
+            if (!zoneExists)
+            {
+                return null;
+            }
+        }
+
+        var metersQuery = context.Meters.AsNoTracking();
+        if (effectiveZoneId.HasValue)
+        {
+            metersQuery = metersQuery.Where(m => m.ZoneId == effectiveZoneId.Value);
+        }
+
+        var meters = await metersQuery
+            .Select(m => new
+            {
+                m.MeterId,
+                m.Status,
+                m.InstalledDate,
+                OwnerCreatedAt = m.User.CreatedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var meterIds = meters.Select(m => m.MeterId).ToHashSet();
+        var meterResources = meters.Select(m => $"Meter:{m.MeterId}").ToList();
+
+        var lifecycleEventsByMeter = new Dictionary<int, List<(string Action, DateTime Timestamp, long LogId, string? Details)>>();
+        if (meterResources.Count > 0)
+        {
+            var auditEvents = await context.AuditLogs
+                .AsNoTracking()
+                .Where(a => a.Status == "Success"
+                    && a.Timestamp != null
+                    && a.Resource != null
+                    && meterResources.Contains(a.Resource)
+                    && (a.Action == "Meter.Create" || a.Action == "Meter.Activate" || a.Action == "Meter.Deactivate"))
+                .OrderBy(a => a.Timestamp)
+                .ThenBy(a => a.LogId)
+                .Select(a => new { a.Resource, a.Action, Timestamp = a.Timestamp!.Value, a.LogId, a.Details })
+                .ToListAsync(cancellationToken);
+
+            foreach (var ev in auditEvents)
+            {
+                if (ev.Resource is not null && ev.Resource.StartsWith("Meter:", StringComparison.Ordinal)
+                    && int.TryParse(ev.Resource.AsSpan("Meter:".Length), out var parsedMeterId)
+                    && meterIds.Contains(parsedMeterId))
+                {
+                    if (!lifecycleEventsByMeter.TryGetValue(parsedMeterId, out var list))
+                    {
+                        list = [];
+                        lifecycleEventsByMeter[parsedMeterId] = list;
+                    }
+
+                    list.Add((ev.Action, ev.Timestamp, ev.LogId, ev.Details));
+                }
+            }
+        }
+
+        var currentIstYear = ReportingTimeHelper.ToIstDate(DateTime.UtcNow).Year;
+        var candidateYears = new List<int>();
+        foreach (var m in meters)
+        {
+            if (m.InstalledDate.HasValue)
+            {
+                candidateYears.Add(m.InstalledDate.Value.Year);
+            }
+            else if (m.OwnerCreatedAt.HasValue)
+            {
+                candidateYears.Add(ReportingTimeHelper.ToIstDate(m.OwnerCreatedAt.Value).Year);
+            }
+        }
+        foreach (var evList in lifecycleEventsByMeter.Values)
+        {
+            foreach (var ev in evList)
+            {
+                candidateYears.Add(ReportingTimeHelper.ToIstDate(ev.Timestamp).Year);
+            }
+        }
+
+        var availableYears = new List<int>();
+        if (candidateYears.Count > 0)
+        {
+            var minYear = candidateYears.Min();
+            var maxYear = Math.Max(candidateYears.Max(), currentIstYear);
+            for (var y = minYear; y <= maxYear; y++)
+            {
+                availableYears.Add(y);
+            }
+        }
+
+        var yearEndDate = new DateOnly(targetYear, 12, 31);
+        var yearEndUtc = ReportingTimeHelper.IstDayStartUtc(new DateOnly(targetYear + 1, 1, 1));
+
+        int activeCount = 0;
+        int deactivatedCount = 0;
+        int pendingCount = 0;
+
+        foreach (var m in meters)
+        {
+            lifecycleEventsByMeter.TryGetValue(m.MeterId, out var events);
+
+            var createdDate = m.InstalledDate
+                ?? (m.OwnerCreatedAt.HasValue ? ReportingTimeHelper.ToIstDate(m.OwnerCreatedAt.Value) : (DateOnly?)null);
+
+            if (createdDate.HasValue && createdDate.Value > yearEndDate)
+            {
+                continue;
+            }
+
+            string resolvedStatus;
+            if (events is { Count: > 0 })
+            {
+                var upToYearEnd = events.Where(e => e.Timestamp < yearEndUtc).ToList();
+                var afterYearEnd = events.Where(e => e.Timestamp >= yearEndUtc).ToList();
+
+                if (upToYearEnd.Count > 0)
+                {
+                    var lastInOrBeforeYear = upToYearEnd[^1];
+                    resolvedStatus = lastInOrBeforeYear.Action switch
+                    {
+                        "Meter.Activate" => "Active",
+                        "Meter.Deactivate" => "Deactivated",
+                        "Meter.Create" => InferStatusFromPostYearEvents(afterYearEnd, m.Status),
+                        _ => m.Status
+                    };
+                }
+                else
+                {
+                    // No events in or before the target year, but events exist after it.
+                    var firstAfter = afterYearEnd[0];
+                    if (firstAfter.Action == "Meter.Create" && !m.InstalledDate.HasValue)
+                    {
+                        // Created after target year
+                        continue;
+                    }
+
+                    resolvedStatus = InferStatusFromPostYearEvents(afterYearEnd, m.Status);
+                }
+            }
+            else
+            {
+                resolvedStatus = m.Status;
+            }
+
+            switch (resolvedStatus)
+            {
+                case "Active":
+                    activeCount++;
+                    break;
+                case "Deactivated":
+                    deactivatedCount++;
+                    break;
+                case "Pending":
+                    pendingCount++;
+                    break;
+            }
+        }
+
+        var totalMeters = activeCount + deactivatedCount + pendingCount;
+        var breakdown = new List<MeterStatusCountDto>
+        {
+            BuildMeterStatusCount("Active", activeCount, totalMeters),
+            BuildMeterStatusCount("Deactivated", deactivatedCount, totalMeters),
+            BuildMeterStatusCount("Pending", pendingCount, totalMeters)
+        };
+
+        const string semanticsNote =
+            "Year-end snapshot (Dec 31, IST) of meters installed on or before Dec 31 of the selected year. " +
+            "Lifecycle transitions are reconstructed from persisted Meter.InstalledDate and successful AuditLogs " +
+            "(Meter.Create, Meter.Activate, Meter.Deactivate); schema limitation: Meters lacks a dedicated " +
+            "MeterStatusHistories table, so meters with no recorded lifecycle audit events fall back to current Meter.Status.";
+
+        return new MeterLifecycleAnalyticsDto(
+            Year: targetYear,
+            ZoneId: effectiveZoneId,
+            TotalMeters: totalMeters,
+            ActiveMeters: activeCount,
+            DeactivatedMeters: deactivatedCount,
+            PendingMeters: pendingCount,
+            HasData: totalMeters > 0,
+            AvailableYears: availableYears,
+            Breakdown: breakdown,
+            SemanticsNote: semanticsNote);
     }
 
     private async Task<IQueryable<MeterReading>?> BuildScopedReadingsQueryAsync(
@@ -343,7 +556,7 @@ public sealed class AnalyticsReadService(
         {
             "Day" => "hourly",
             "Week" => "daily",
-            "Month" => scope == "user" && !meterId.HasValue ? "weekly" : "daily",
+            "Month" => "weekly",
             "Year" => "monthly",
             _ => "daily"
         };
@@ -391,7 +604,7 @@ public sealed class AnalyticsReadService(
     }
 
     private static List<ChartPointDto> BuildHourlyPoints(
-        List<ReadingSample> readings,
+        List<ReportingTimeHelper.ConsumptionSample> readings,
         DateOnly currentFrom,
         DateOnly currentTo,
         DateOnly prevFrom,
@@ -434,7 +647,7 @@ public sealed class AnalyticsReadService(
     }
 
     private static List<ChartPointDto> BuildDailyPoints(
-        List<ReadingSample> readings,
+        List<ReportingTimeHelper.ConsumptionSample> readings,
         DateOnly currentFrom,
         DateOnly currentTo,
         DateOnly prevFrom,
@@ -469,7 +682,7 @@ public sealed class AnalyticsReadService(
     }
 
     private static List<ChartPointDto> BuildWeeklyPoints(
-        List<ReadingSample> readings,
+        List<ReportingTimeHelper.ConsumptionSample> readings,
         DateOnly currentFrom,
         DateOnly currentTo,
         DateOnly prevFrom,
@@ -514,7 +727,7 @@ public sealed class AnalyticsReadService(
     }
 
     private static List<ChartPointDto> BuildMonthlyPoints(
-        List<ReadingSample> readings,
+        List<ReportingTimeHelper.ConsumptionSample> readings,
         DateOnly currentFrom,
         DateOnly currentTo,
         DateOnly prevFrom,
@@ -572,7 +785,7 @@ public sealed class AnalyticsReadService(
         return points;
     }
 
-    private static Dictionary<DateOnly, decimal> GroupByIstDate(List<ReadingSample> readings)
+    private static Dictionary<DateOnly, decimal> GroupByIstDate(List<ReportingTimeHelper.ConsumptionSample> readings)
     {
         var result = new Dictionary<DateOnly, decimal>();
         foreach (var reading in readings)
@@ -628,5 +841,26 @@ public sealed class AnalyticsReadService(
         return new UserStatusCountDto(status, count, pct);
     }
 
-    private readonly record struct ReadingSample(DateTime ReadingTime, decimal Consumption);
+    private static MeterStatusCountDto BuildMeterStatusCount(string status, int count, int total)
+    {
+        var pct = total > 0
+            ? Math.Round((count * 100m) / total, 1, MidpointRounding.AwayFromZero)
+            : 0m;
+        return new MeterStatusCountDto(status, count, pct);
+    }
+
+    private static string InferStatusFromPostYearEvents(
+        List<(string Action, DateTime Timestamp, long LogId, string? Details)> afterYearEnd,
+        string fallbackStatus)
+    {
+        var firstTransition = afterYearEnd.FirstOrDefault(e =>
+            e.Action is "Meter.Activate" or "Meter.Deactivate");
+
+        return firstTransition.Action switch
+        {
+            "Meter.Activate" => "Deactivated",
+            "Meter.Deactivate" => "Active",
+            _ => fallbackStatus
+        };
+    }
 }

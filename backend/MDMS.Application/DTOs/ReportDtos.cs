@@ -55,3 +55,37 @@ public sealed record ZoneComparisonItemDto(
     decimal? PreviousAvgPerMeterKwh,
     decimal? ChangePercent,
     bool HasData);
+
+public sealed record MeterUsageReportDto(
+    int MeterId,
+    string MeterNumber,
+    int OwnerUserId,
+    string OwnerName,
+    int ZoneId,
+    string ZoneName,
+    string Status,
+    string? TariffCategory,
+    DateOnly? InstalledDate,
+    decimal? LastReading,
+    DateOnly From,
+    DateOnly To,
+    string Unit,
+    decimal TotalConsumptionKwh,
+    decimal AverageDailyConsumptionKwh,
+    int ReadingCount,
+    bool HasData,
+    IReadOnlyList<ChartPointDto> TrendSeries,
+    PagedResult<MeterReadingReportRowDto> Readings);
+
+public sealed record MeterReadingReportRowDto(
+    long ReadingId,
+    DateTime ReadingTime,
+    decimal ReadingValue,
+    decimal? Consumption,
+    string? Source,
+    string? Notes);
+
+public sealed record ExportFileDto(
+    byte[] Content,
+    string ContentType,
+    string FileName);
