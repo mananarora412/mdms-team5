@@ -134,7 +134,7 @@ The MVC frontend (`frontend-razor/MDMS.Web/`) has no direct database connection 
 
 - **Cookie authentication & session behavior (M06+):** Signing in at `/login` (`AccountController`) posts credentials to `POST /api/auth/login` and stores the returned JWT (`access_token`, `expires_at`) inside the encrypted `HttpOnly` `MDMS.Auth` cookie (`SameSite=Lax`, `SecurePolicy=Always` outside Development, `SlidingExpiration=false`, `ExpiresUtc` pinned to backend `ExpiresAtUtc`). `OnValidatePrincipal` verifies session status via `GET /api/auth/me`, and `POST /logout` (antiforgery-protected) calls `POST /api/auth/logout` best-effort and clears the local cookie.
 - **Auth testing:** Start `MDMS.API` (`http://localhost:5175`) with `Jwt:SigningKey` configured, then start `MDMS.Web` (`http://localhost:5180`). Visit `/login`, sign in with any seeded account above, verify role dashboard redirect (`/Enterprise/Dashboard`, `/Zone/Dashboard`, `/user/dashboard`), verify `/Enterprise/Dashboard` rejects `Consumer`/`ZoneAdmin` with `/access-denied`, and verify unauthenticated requests redirect to `/login`.
-- **Remaining Phase 1 / M08 dependencies:** Forgot-password, reset-password, and account-setup completion await backend **M08** endpoints; full feature CRUD/table migration continues under `A01`–`A07` and `S04`–`S08`. See [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) and [docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md](docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md).
+- **Remaining Phase 1 / M08 dependencies:** Forgot-password, reset-password, and account-setup completion await backend **M08** endpoints; full feature CRUD/table migration continues under `A01`–`A07` and `S04`–`S08`. See [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) and [docs/requirements/MDMS_Phase_2_Execution_Plan.md](docs/requirements/MDMS_Phase_2_Execution_Plan.md).
 
 ### 3. React Frontend & JSON Server (`frontend-react/`)
 
@@ -166,7 +166,7 @@ node scripts/validate-data.mjs       # Validate db.json seed data
 - **Phase 2 target architecture (active)**: ASP.NET Core Identity + JWT Bearer API security, role/zone/customer authorization, CRUD/write endpoints, CSV import/export, PDF/CSV reports, dynamic analytics, Enterprise map, and persisted notifications across both frontends without JSON Server or demo identity fallbacks.
 - **Key Phase 2 references**:
   - [docs/PHASE_2_BASELINE.md](docs/PHASE_2_BASELINE.md) — Verified baseline state, checks, and immediate blockers
-  - [docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md](docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md) — Task ownership, dependencies, and gates
+  - [docs/requirements/MDMS_Phase_2_Execution_Plan.md](docs/requirements/MDMS_Phase_2_Execution_Plan.md) — Task ownership, dependencies, and gates
   - [docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md](docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md) — Backend & Razor Phase 2 requirements
   - [docs/requirements/react/PHASE_2_REQUIREMENTS.md](docs/requirements/react/PHASE_2_REQUIREMENTS.md) — React Phase 2 requirements
 

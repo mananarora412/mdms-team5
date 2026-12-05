@@ -93,7 +93,7 @@ backend/
 
 - **Implemented & verified:** Layered `.NET 10` solution, PostgreSQL/Npgsql integration, `InitialCreate` and `CompletePhase1Schema` migrations (including `UserNotificationPreferences`, `UserStatusHistories`, and `MeterReadings.Source`/`Notes`), idempotent `MdmsDbSeeder`, OpenAPI endpoint, 32 baseline `GET` endpoints, and Phase 1 read APIs for core paged/detail/preference routes (`M4 Groups 1–3`), dashboards (`M4 Group 4`), and analytics/reports (`M4 Group 5`).
 - **Known limitations:** Historical `MeterReadings` cover `2025-11-01`–`2026-11-28` UTC and `UserStatusHistories` cover `2024–2026`; baseline `ZoneSettingDto`/`EnterpriseSettingDto` retain `smsnotifications` for backward compatibility while new detail/preference DTOs use `smsNotifications`.
-- **Future-phase work:** CRUD persistence, real authentication/authorization, and billing/live-ingestion workflows remain out of scope for Phase 1. See `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` and `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md` for task ownership and scope.
+- **Future-phase work:** CRUD persistence, real authentication/authorization, and billing/live-ingestion workflows remain out of scope for Phase 1. See `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md` and `docs/requirements/MDMS_Phase_2_Execution_Plan.md` for task ownership and scope.
 
 ## 10. Backend verification expectations
 

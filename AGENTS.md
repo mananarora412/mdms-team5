@@ -34,18 +34,18 @@ Read only the relevant requirement sections and supporting documents for your as
 | **Backend implementation** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md`, `docs/BACKEND.md`, `docs/API_CONVENTIONS.md`, `docs/DATA_MODEL.md` |
 | **React implementation** | `docs/requirements/react/PHASE_2_REQUIREMENTS.md`, `docs/requirements/react/PHASE_1_REQUIREMENTS.md`, `frontend-react/AGENTS.md` |
 | **Razor implementation** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md`, `docs/DOTNET_MVC_SHARED_UI.md` |
-| **Shared auth & security** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md` (§§03–05), `docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` (M02–M06) |
-| **API integration & contracts** | `docs/API_CONTRACTS.md`, `docs/API_CONVENTIONS.md`, `docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` (§6), `backend/README.md` |
+| **Shared auth & security** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md` (§§03–05), `docs/requirements/MDMS_Phase_2_Execution_Plan.md` (M02–M06) |
+| **API integration & contracts** | `docs/API_CONTRACTS.md`, `docs/API_CONVENTIONS.md`, `docs/requirements/MDMS_Phase_2_Execution_Plan.md` (§6), `backend/README.md` |
 | **UI & shared components** | `docs/DESIGN_SYSTEM.md`, `docs/COMPONENTS.md`, `docs/DOTNET_MVC_SHARED_UI.md` |
-| **Task ownership & gates** | `docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` |
+| **Task ownership & gates** | `docs/requirements/MDMS_Phase_2_Execution_Plan.md` |
 | **Local setup & baseline** | `README.md`, `backend/README.md`, `docs/PHASE_2_BASELINE.md` |
-| **Remaining Phase 1 work** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md`, `docs/requirements/dotnet/DOTNET_PHASE_1_TEAM_EXECUTION_PLAN.md`, `docs/requirements/react/PHASE_1_REQUIREMENTS.md` |
+| **Remaining Phase 1 work** | `docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md`, `docs/requirements/MDMS_Phase_2_Execution_Plan.md` (S01–S03), `docs/requirements/react/PHASE_1_REQUIREMENTS.md` |
 
 ## Instruction hierarchy and conflict handling
 
 1. **Explicit task instructions** define the assigned work and scope.
 2. **Phase 2 requirements** (`MDMS_DOTNET_PHASE_2_REQUIREMENTS.md`, `PHASE_2_REQUIREMENTS.md`) govern functional scope; **Phase 1 requirements** remain applicable to retained functionality unless explicitly superseded.
-3. **Phase 2 execution plan** (`DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md`) governs task IDs, ownership, dependencies, and gates.
+3. **Unified execution plan** (`MDMS_Phase_2_Execution_Plan.md`) governs task IDs, ownership, dependencies, and gates.
 4. **Technical documentation** (`docs/`) and application instructions (`frontend-react/AGENTS.md`) define established conventions.
 5. **Existing implementation** provides the factual basis for current behavior.
 
@@ -115,7 +115,7 @@ If instructions, requirements, documentation, or implementation materially confl
 
 ## Team ownership and agent workflow
 
-`docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` is the authoritative source for task IDs, dependencies, gates, and ownership:
+`docs/requirements/MDMS_Phase_2_Execution_Plan.md` is the authoritative source for task IDs, dependencies, gates, and ownership:
 
 - **Manan:** Backend, database, EF Core migrations, API contracts, shared authentication and API infrastructure for both frontends, technical integration, and final acceptance (`M01`–`M14`).
 - **Aroma:** Administrative read migration, management workflows, server-side tables, CSV/bulk, administrative reports, charts, map, and audit interfaces in both frontends (`A01`–`A08`).

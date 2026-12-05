@@ -12,7 +12,8 @@ namespace MDMS.API.Controllers;
 [Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public class UsersController(
     IUserReadService userService,
-    IUserWriteService userWriteService) : ControllerBase
+    IUserWriteService userWriteService,
+    INotificationOperationsService notificationOperationsService) : ControllerBase
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
@@ -61,6 +62,17 @@ public class UsersController(
             ? NotFound(new { message = result.NotFoundMessage })
             : Ok(result.Value);
     }
+
+    [HttpPut("{userId:int}/notification-preferences")]
+    [ProducesResponseType(typeof(UserNotificationPreferenceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateNotificationPreferences(
+        [Range(1, int.MaxValue, ErrorMessage = "userId must be a positive integer.")] int userId,
+        [FromBody] UpdateNotificationPreferenceRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await notificationOperationsService.UpdatePreferencesAsync(userId, request, cancellationToken));
 
     [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [HttpGet("zone/{zoneId:int}")]

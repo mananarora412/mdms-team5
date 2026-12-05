@@ -49,6 +49,7 @@ public interface IMeterReadService
     Task<IReadOnlyList<MeterDto>> GetByZoneAsync(int zoneId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<MeterDto>> GetByUserAsync(int userId, CancellationToken cancellationToken = default);
     Task<ScopedReadResult<PagedResult<MeterListItemDto>>> GetPagedAsync(MeterPagedQuery query, CancellationToken cancellationToken = default);
+    Task<ScopedReadResult<IReadOnlyList<MeterListItemDto>>> GetAllFilteredAsync(MeterPagedQuery query, CancellationToken cancellationToken = default);
     Task<MeterDetailDto?> GetDetailsAsync(int id, int? zoneId = null, int? userId = null, CancellationToken cancellationToken = default);
 }
 

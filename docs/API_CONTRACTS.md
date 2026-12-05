@@ -462,3 +462,76 @@ function ExampleHeaderStatus() {
 - `POST /api/meters` (`AdminOrZoneAdmin`, enforced `ZoneAdmin` only in service — `EnterpriseAdmin` receives `403`) → `201 Created` (`MeterDto`). Request: `CreateMeterRequest` (`meterNumber`, `ownerUserId`, `zoneId?`, `address?`, `installedDate?`, `tariffCategory?`, `status?`, `lastReading?`). Validates unique `meterNumber`, active zone, `Consumer` owner in the same zone.
 - `PUT /api/meters/{id}` (`AdminOrZoneAdmin`; `ZoneAdmin` own zone only) → `200 OK` (`MeterDto`). Request: `UpdateMeterRequest` (`meterNumber`, `ownerUserId`, `zoneId`, `address?`, `installedDate?`, `tariffCategory?`, `lastReading?`).
 - `PATCH /api/meters/{id}/status` (`AdminOrZoneAdmin`; `ZoneAdmin` own zone only) → `200 OK` (`MeterDto`). Request: `UpdateMeterStatusRequest` (`status`: `"Active"` \| `"Deactivated"`, `reason?`). Prevents activating a meter whose zone or owner is `Deactivated`.
+
+---
+
+## 9. Phase 2 G4 Shared Operational Contracts (M10 — Implemented & Verified)
+
+### M10 | Profile & Password Change (`ProfileController` / `AuthController`) — `AuthenticatedUser`
+| Method & Path | Access | Request DTO | Response DTO | Notes |
+|---|---|---|---|---|
+| `GET /api/profile` | `AuthenticatedUser` | — | `UserProfileDto` (`userId`, `fullName`, `email`, `phone`, `role`, `zoneId`, `zoneName`, `status`, `createdAt`, `updatedAt`) | Resolves authenticated `UserId` from JWT `sub`. |
+| `PUT /api/profile` | `AuthenticatedUser` | `UpdateProfileRequest` (`fullName`, `email`, `phone?`) | `UserProfileDto` (`200 OK`) | Updates own name, email, and phone only; ignores/prevents role, zone, or status changes. Synchronizes domain `Email` and Identity `Email`/`NormalizedEmail`/`UserName` atomically; returns `409 duplicate_email` on conflict. |
+| `POST /api/profile/change-password` | `AuthenticatedUser` | `ChangePasswordRequest` (`currentPassword`, `newPassword`, `confirmPassword?`) | `ChangePasswordResponse` (`message`, `accessToken`, `tokenType`, `expiresAtUtc`, `expiresInSeconds`, `user`) | Verifies current password (`400 invalid_current_password`), enforces Identity password policy (`400 password_policy_violation`), rotates `SecurityStamp` (immediately invalidating all previously issued JWTs with `401`), and returns a fresh token. |
+| `POST /api/auth/change-password` | `AuthenticatedUser` | `ChangePasswordRequest` | `ChangePasswordResponse` | Alias of `/api/profile/change-password`. |
+
+### M10 | Settings (`ZoneSettingsController` & `EnterpriseSettingsController`)
+- **`PUT /api/zonesettings/zone/{zoneId}`** (`AdminOrZoneAdmin`; `ZoneAdmin` own zone only, cross-zone → `403 Forbidden`) → `200 OK` (`ZoneSettingDto`).
+  - Request (`UpdateZoneSettingRequest`): `highConsumptionThreshold?` (`0.01..1000000`), `lowConsumptionThreshold?` (`0..1000000`, must be `< highConsumptionThreshold`), `abnormalReadingFrequency?` (`1..1440`), `inactiveMeterDuration?` (`1..3650`), `emailNotifications?`, `smsNotifications?`.
+  - Audited via `ZoneSetting.Update`.
+- **`GET /api/enterprisesettings/current`** (`EnterpriseAdminOnly`) → `200 OK` (`EnterpriseSettingDto`) or `404`.
+- **`PUT /api/enterprisesettings`** and **`PUT /api/enterprisesettings/{id}`** (`EnterpriseAdminOnly`) → `200 OK` (`EnterpriseSettingDto`).
+  - Request (`UpdateEnterpriseSettingRequest`): `dataRetentionPeriod?` (`1..3650`), `autoLogoutTimer?` (`5..1440` minutes, stored value only), `auditLogRetention?` (`1..3650`), `timeZone?` (validated system/IANA ID), `defaultLanguage?`, `currency?` (normalized uppercase, min 3 chars), `emailNotifications?`, `smsNotifications?`.
+  - Audited via `EnterpriseSetting.Update`.
+
+### M10 | Notifications & Preferences (`NotificationsController` & `UsersController`) — `AuthenticatedUser`
+| Method & Path | Access | Request DTO | Response DTO | Notes |
+|---|---|---|---|---|
+| `GET /api/notifications/latest?limit=10` | `AuthenticatedUser` | Query: `limit` (`1..50`, default `10`) | `IReadOnlyList<NotificationDto>` | Returns latest notifications for the authenticated recipient only. |
+| `GET /api/notifications/unread-count` | `AuthenticatedUser` | — | `UnreadCountDto` (`unreadCount`) | Returns unread count for the authenticated recipient only. |
+| `PATCH /api/notifications/{id}/read` | `AuthenticatedUser` | — | `NotificationActionResponse` (`notification`, `unreadCount`) | Marks single notification read (`403` if owned by another user; `404` if missing). |
+| `PATCH /api/notifications/read-all` | `AuthenticatedUser` | — | `MarkAllNotificationsReadResponse` (`markedCount`, `unreadCount`) | Marks all unread notifications for the authenticated recipient only (`unreadCount: 0`). |
+| `GET /api/notifications/preferences` | `AuthenticatedUser` | — | `UserNotificationPreferenceDto` | Returns own persisted email/SMS preferences (defaults `emailNotifications: true`, `smsNotifications: false`). |
+| `PUT /api/notifications/preferences` | `AuthenticatedUser` | `UpdateNotificationPreferenceRequest` (`emailNotifications`, `smsNotifications`) | `UserNotificationPreferenceDto` | Persists own email/SMS preferences and audits `NotificationPreference.Update`. |
+| `PUT /api/users/{userId}/notification-preferences` | `AuthenticatedUser` (self or `EnterpriseAdmin`; others → `403`) | `UpdateNotificationPreferenceRequest` | `UserNotificationPreferenceDto` | Persists preferences for `userId`. |
+
+### M10 | Alerts (`AlertsController`) — `AdminOrZoneAdmin` (`ZoneAdmin` own zone only; `Consumer` → `403`)
+- `GET /api/alerts/paged` continues to support `zoneId`, `meterId`, `severity` (`Critical` \| `Warning` \| `Info`), `status` (`Open` \| `Acknowledged` \| `Resolved`), `from`, `to`, `search`, `sortBy`, `sortDir`.
+- `PATCH /api/alerts/{id}/acknowledge` (`UpdateAlertStatusRequest?` optional `notes`) → `200 OK` (`AlertDto`). Transitions `Open` → `Acknowledged`.
+- `PATCH /api/alerts/{id}/resolve` (`UpdateAlertStatusRequest?` optional `notes`) → `200 OK` (`AlertDto`). Transitions `Open` \| `Acknowledged` → `Resolved`.
+- `PATCH /api/alerts/{id}/status` (`UpdateAlertStatusRequest`: `status`: `"Acknowledged"` \| `"Resolved"`, `notes?`) → `200 OK` (`AlertDto`).
+- Invalid transitions (e.g., `Resolved` → `Acknowledged`) return `409 Conflict` (`errorCode: "invalid_alert_transition"`). All transitions are audited (`Alert.StatusChange`) and remain distinct from user notification `IsRead` state.
+
+---
+
+## 10. Phase 2 G5 CSV Import/Export & Bulk Operations Contracts (M11 — Implemented & Verified)
+
+### M11 | CSV Templates & Imports (`ImportsController` — `/api/imports`)
+- **Authorization:** `AdminOrZoneAdmin` at controller level; import previews and confirmations enforce **`ZoneAdmin` only** (`EnterpriseAdmin` receives `403 Forbidden`, `Consumer` receives `403 Forbidden`).
+- **Upload limits:** Max `2 MB` (`2,097,152` bytes), `.csv` extension required, max `1,000` data rows per batch. Multipart form field name: `file`.
+
+| Method & Path | Purpose | Exact CSV Headers / Request | Response / Download Contract |
+|---|---|---|---|
+| `GET /api/imports/customers/template` | Download customer CSV template | — | `200 OK`, `text/csv; charset=utf-8`, `customer-import-template.csv` (`FullName,Email,Phone`) |
+| `GET /api/imports/meters/template` | Download meter CSV template | — | `200 OK`, `text/csv; charset=utf-8`, `meter-import-template.csv` (`MeterNumber,OwnerEmail,Address,InstalledDate,TariffCategory,Status,LastReading`) |
+| `POST /api/imports/customers/preview` | Validate & preview customers (no DB writes) | `multipart/form-data` (`file`) | `200 OK` `CustomerImportPreviewResponse` (`totalRows`, `validCount`, `errorCount`, `canConfirm`, `zoneId`, `rows[]`, `errors[]`) |
+| `POST /api/imports/customers/confirm` | All-or-nothing transactional customer import | `ConfirmCustomerImportRequest` (`rows[]`, `clientApp?`) | `200 OK` `ConfirmCustomerImportResponse` (`importedCount`, `customers[]`, `emailFailureCount`) |
+| `POST /api/imports/meters/preview` | Validate & preview meters (no DB writes) | `multipart/form-data` (`file`) | `200 OK` `MeterImportPreviewResponse` (`totalRows`, `validCount`, `errorCount`, `canConfirm`, `zoneId`, `rows[]`, `errors[]`) |
+| `POST /api/imports/meters/confirm` | All-or-nothing transactional meter import | `ConfirmMeterImportRequest` (`rows[]`) | `200 OK` `ConfirmMeterImportResponse` (`importedCount`, `meters[]`) |
+
+- **All-or-nothing confirmation policy:**
+  - Confirmation revalidates all rows server-side and never trusts preview flags.
+  - Validation or uniqueness failures (including duplicates introduced between preview and confirmation) roll back the entire transaction (`409 Conflict`, `import_validation_failed` or `import_aborted_conflict`), write a `Rejected` audit entry, and **never send setup emails for rolled-back accounts**.
+  - Customer setup emails are dispatched only **after** the database transaction commits.
+
+### M11 | Filtered Meter CSV Export (`MetersController`)
+- `GET /api/meters/export` (`AuthenticatedUser`, scoped identically to `GET /api/meters/paged`: `EnterpriseAdmin` all, `ZoneAdmin` own zone, `Consumer` own meters).
+- Accepts `MeterPagedQuery` (`zoneId`, `userId`, `status`, `tariffCategory`, `search`, `sortBy`, `sortDir`); ignores `page`/`pageSize` and exports **all** matching rows.
+- Response: `200 OK`, `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="meters-export.csv"`.
+- Headers: `MeterId,MeterNumber,OwnerUserId,OwnerName,ZoneId,ZoneName,Address,Status,InstalledDate,TariffCategory,LastReading`.
+- Escapes commas/quotes/newlines per RFC 4180 and neutralizes spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r` prefixed with `'`).
+
+### M11 | Bulk Meter Deactivation (`MetersController`)
+- `POST /api/meters/bulk-deactivate` (`AdminOrZoneAdmin`).
+- Request: `BulkDeactivateMetersRequest` (`meterIds`: `int[]` `1..500`, `reason?`).
+- **Partial-success behavior:** Evaluates each explicitly selected `meterId` independently (`Deactivated`, `Skipped` if already `Deactivated`, `Forbidden` if `ZoneAdmin` targets another zone, `NotFound` if missing, `Rejected` if `<= 0`), persists only valid own-scope deactivations in a transaction with per-meter and summary audit entries, and returns `200 OK` `BulkMeterDeactivationResponse` (`requestedCount`, `succeededCount`, `skippedCount`, `failedCount`, `outcomes[]`). Individual `PATCH /api/meters/{id}/status` remains unchanged.

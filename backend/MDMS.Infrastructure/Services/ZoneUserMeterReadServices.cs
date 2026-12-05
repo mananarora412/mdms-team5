@@ -595,6 +595,34 @@ public sealed class MeterReadService(
         MeterPagedQuery query,
         CancellationToken cancellationToken = default)
     {
+        var queryResult = await BuildFilteredQueryAsync(query, cancellationToken);
+        if (queryResult.Value is null)
+        {
+            return ScopedReadResult<PagedResult<MeterListItemDto>>.NotFound(queryResult.NotFoundMessage!);
+        }
+
+        return ScopedReadResult<PagedResult<MeterListItemDto>>.Ok(
+            await queryResult.Value.ToPagedResultAsync(query, cancellationToken));
+    }
+
+    public async Task<ScopedReadResult<IReadOnlyList<MeterListItemDto>>> GetAllFilteredAsync(
+        MeterPagedQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var queryResult = await BuildFilteredQueryAsync(query, cancellationToken);
+        if (queryResult.Value is null)
+        {
+            return ScopedReadResult<IReadOnlyList<MeterListItemDto>>.NotFound(queryResult.NotFoundMessage!);
+        }
+
+        return ScopedReadResult<IReadOnlyList<MeterListItemDto>>.Ok(
+            await queryResult.Value.ToListAsync(cancellationToken));
+    }
+
+    private async Task<ScopedReadResult<IQueryable<MeterListItemDto>>> BuildFilteredQueryAsync(
+        MeterPagedQuery query,
+        CancellationToken cancellationToken)
+    {
         var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
         var effectiveZoneId = query.ZoneId;
         var effectiveUserId = query.UserId;
@@ -616,7 +644,7 @@ public sealed class MeterReadService(
                 .AnyAsync(z => z.ZoneId == effectiveZoneId.Value, cancellationToken);
             if (!zoneExists)
             {
-                return ScopedReadResult<PagedResult<MeterListItemDto>>.NotFound("Zone not found");
+                return ScopedReadResult<IQueryable<MeterListItemDto>>.NotFound("Zone not found");
             }
         }
 
@@ -630,12 +658,12 @@ public sealed class MeterReadService(
 
             if (userZone is null)
             {
-                return ScopedReadResult<PagedResult<MeterListItemDto>>.NotFound("User not found");
+                return ScopedReadResult<IQueryable<MeterListItemDto>>.NotFound("User not found");
             }
 
             if (effectiveZoneId.HasValue && userZone.ZoneId != effectiveZoneId.Value)
             {
-                return ScopedReadResult<PagedResult<MeterListItemDto>>.NotFound("User not found in the specified zone");
+                return ScopedReadResult<IQueryable<MeterListItemDto>>.NotFound("User not found in the specified zone");
             }
         }
 
@@ -721,8 +749,7 @@ public sealed class MeterReadService(
             x.m.TariffCategory,
             x.m.LastReading));
 
-        return ScopedReadResult<PagedResult<MeterListItemDto>>.Ok(
-            await projected.ToPagedResultAsync(query, cancellationToken));
+        return ScopedReadResult<IQueryable<MeterListItemDto>>.Ok(projected);
     }
 
     public async Task<MeterDetailDto?> GetDetailsAsync(

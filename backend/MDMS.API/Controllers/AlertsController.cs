@@ -9,7 +9,9 @@ namespace MDMS.API.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
-public class AlertsController(IAlertReadService alertService) : ControllerBase
+public class AlertsController(
+    IAlertReadService alertService,
+    IAlertWriteService alertWriteService) : ControllerBase
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
@@ -38,4 +40,44 @@ public class AlertsController(IAlertReadService alertService) : ControllerBase
     [HttpGet("zone/{zoneId:int}")]
     public async Task<IActionResult> GetAlertsByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await alertService.GetByZoneAsync(zoneId, cancellationToken));
+
+    [HttpPatch("{id:int}/acknowledge")]
+    [ProducesResponseType(typeof(AlertDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AcknowledgeAlert(
+        int id,
+        [FromBody] UpdateAlertStatusRequest? request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await alertWriteService.UpdateStatusAsync(
+            id,
+            new UpdateAlertStatusRequest("Acknowledged", request?.Notes),
+            cancellationToken));
+
+    [HttpPatch("{id:int}/resolve")]
+    [ProducesResponseType(typeof(AlertDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResolveAlert(
+        int id,
+        [FromBody] UpdateAlertStatusRequest? request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await alertWriteService.UpdateStatusAsync(
+            id,
+            new UpdateAlertStatusRequest("Resolved", request?.Notes),
+            cancellationToken));
+
+    [HttpPatch("{id:int}/status")]
+    [ProducesResponseType(typeof(AlertDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateAlertStatus(
+        int id,
+        [FromBody] UpdateAlertStatusRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await alertWriteService.UpdateStatusAsync(id, request, cancellationToken));
 }

@@ -11,6 +11,7 @@ public enum CurrentUserValidationOutcome
     Valid,
     AccountNotFound,
     AccountInactive,
+    SecurityStampMismatch,
     InvalidRoleAssignment,
     ZoneAssignmentMissing
 }
@@ -36,6 +37,12 @@ public sealed class CurrentUserService(MdmsDbContext dbContext) : ICurrentUserSe
     public async Task<CurrentUserResolutionResult> ResolveAndCacheAsync(
         int userId,
         CancellationToken cancellationToken = default)
+        => await ResolveAndCacheAsync(userId, null, cancellationToken);
+
+    public async Task<CurrentUserResolutionResult> ResolveAndCacheAsync(
+        int userId,
+        string? tokenSecurityStampFingerprint,
+        CancellationToken cancellationToken = default)
     {
         if (_currentUser is not null && _currentUser.UserId == userId)
         {
@@ -47,7 +54,7 @@ public sealed class CurrentUserService(MdmsDbContext dbContext) : ICurrentUserSe
         var user = await dbContext.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.Id, u.Status, u.ZoneId })
+            .Select(u => new { u.Id, u.Status, u.ZoneId, u.SecurityStamp })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (user is null)
@@ -58,6 +65,18 @@ public sealed class CurrentUserService(MdmsDbContext dbContext) : ICurrentUserSe
         if (!string.Equals(user.Status, "Active", StringComparison.OrdinalIgnoreCase))
         {
             return new CurrentUserResolutionResult(CurrentUserValidationOutcome.AccountInactive, null);
+        }
+
+        if (!string.IsNullOrWhiteSpace(tokenSecurityStampFingerprint))
+        {
+            if (string.IsNullOrEmpty(user.SecurityStamp) ||
+                !string.Equals(
+                    tokenSecurityStampFingerprint,
+                    JwtTokenService.ComputeStampFingerprint(user.SecurityStamp),
+                    StringComparison.Ordinal))
+            {
+                return new CurrentUserResolutionResult(CurrentUserValidationOutcome.SecurityStampMismatch, null);
+            }
         }
 
         var roles = await (
