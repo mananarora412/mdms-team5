@@ -77,6 +77,12 @@ public static class DependencyInjection
         services.AddScoped<IZoneWriteService, ZoneWriteService>();
         services.AddScoped<IUserWriteService, UserWriteService>();
         services.AddScoped<IMeterWriteService, MeterWriteService>();
+        services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<ISettingsWriteService, SettingsWriteService>();
+        services.AddScoped<INotificationOperationsService, NotificationOperationsService>();
+        services.AddScoped<IAlertWriteService, AlertWriteService>();
+        services.AddScoped<ICsvImportService, CsvImportService>();
+        services.AddScoped<IMeterExportAndBulkService, MeterExportAndBulkService>();
 
         return services;
     }

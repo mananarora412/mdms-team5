@@ -113,9 +113,11 @@ builder.Services
                     return;
                 }
 
+                var tokenSst = context.Principal?.FindFirstValue("sst");
                 var currentUserService = context.HttpContext.RequestServices.GetRequiredService<CurrentUserService>();
                 var resolution = await currentUserService.ResolveAndCacheAsync(
                     userId,
+                    tokenSst,
                     context.HttpContext.RequestAborted);
 
                 switch (resolution.Outcome)
@@ -125,6 +127,9 @@ builder.Services
                         return;
                     case CurrentUserValidationOutcome.AccountInactive:
                         context.Fail("account_inactive");
+                        return;
+                    case CurrentUserValidationOutcome.SecurityStampMismatch:
+                        context.Fail("token_revoked");
                         return;
                     case CurrentUserValidationOutcome.InvalidRoleAssignment:
                     case CurrentUserValidationOutcome.ZoneAssignmentMissing:

@@ -12,7 +12,8 @@ namespace MDMS.API.Controllers;
 [Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public class MetersController(
     IMeterReadService meterService,
-    IMeterWriteService meterWriteService) : ControllerBase
+    IMeterWriteService meterWriteService,
+    IMeterExportAndBulkService meterExportAndBulkService) : ControllerBase
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
@@ -30,6 +31,31 @@ public class MetersController(
             ? NotFound(new { message = result.NotFoundMessage })
             : Ok(result.Value);
     }
+
+    [HttpGet("export")]
+    [Produces("text/csv")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ExportMetersCsv(
+        [FromQuery] MeterPagedQuery query,
+        CancellationToken cancellationToken)
+    {
+        var result = await meterExportAndBulkService.ExportMetersCsvAsync(query, cancellationToken);
+        return result.Value is null
+            ? NotFound(new { message = result.NotFoundMessage })
+            : File(result.Value, "text/csv; charset=utf-8", "meters-export.csv");
+    }
+
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+    [HttpPost("bulk-deactivate")]
+    [ProducesResponseType(typeof(BulkMeterDeactivationResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> BulkDeactivateMeters(
+        [FromBody] BulkDeactivateMetersRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await meterExportAndBulkService.BulkDeactivateAsync(request, cancellationToken));
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetMeter(int id, CancellationToken cancellationToken)

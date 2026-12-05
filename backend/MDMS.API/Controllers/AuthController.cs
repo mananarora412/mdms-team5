@@ -11,7 +11,9 @@ namespace MDMS.API.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(IAuthService authService) : ControllerBase
+public sealed class AuthController(
+    IAuthService authService,
+    IProfileService profileService) : ControllerBase
 {
     public const string LoginRateLimitPolicy = "auth-login";
 
@@ -121,6 +123,16 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
             ? Ok(result.Value)
             : ToProblemResult(result.Error!);
     }
+
+    [Authorize]
+    [HttpPost("change-password")]
+    [ProducesResponseType(typeof(ChangePasswordResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await profileService.ChangePasswordAsync(request, cancellationToken));
 
     private ObjectResult ToProblemResult(AuthError error)
     {

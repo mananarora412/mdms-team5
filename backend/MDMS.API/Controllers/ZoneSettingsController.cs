@@ -9,7 +9,9 @@ namespace MDMS.API.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
-public class ZoneSettingsController(IZoneSettingReadService settingService) : ControllerBase
+public class ZoneSettingsController(
+    IZoneSettingReadService settingService,
+    ISettingsWriteService settingsWriteService) : ControllerBase
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
@@ -58,4 +60,15 @@ public class ZoneSettingsController(IZoneSettingReadService settingService) : Co
         var setting = await settingService.GetDetailsByZoneAsync(zoneId, cancellationToken);
         return setting is null ? NotFound(new { message = "Settings not found for this zone" }) : Ok(setting);
     }
+
+    [HttpPut("zone/{zoneId:int}")]
+    [ProducesResponseType(typeof(ZoneSettingDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateZoneSetting(
+        int zoneId,
+        [FromBody] UpdateZoneSettingRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await settingsWriteService.UpdateZoneSettingAsync(zoneId, request, cancellationToken));
 }

@@ -171,17 +171,29 @@ public sealed class AccountProvisioningService(
             await transaction.CommitAsync(cancellationToken);
         }
 
-        var emailResult = await DispatchSetupEmailAsync(user, command.ClientApp, cancellationToken);
-        if (!emailResult.Succeeded)
+        string emailDeliveryStatus;
+        string? emailDeliveryMessage;
+        if (command.DeferSetupEmail)
         {
-            await auditWriter.WriteIndependentAsync(
-                new AuditEntry(
-                    command.ActorUserId,
-                    "User.SetupEmail",
-                    $"User:{user.Id}",
-                    "Failed",
-                    "Account created in Pending state, but setup email delivery failed."),
-                cancellationToken);
+            emailDeliveryStatus = "Deferred";
+            emailDeliveryMessage = null;
+        }
+        else
+        {
+            var emailResult = await DispatchSetupEmailAsync(user, command.ClientApp, cancellationToken);
+            if (!emailResult.Succeeded)
+            {
+                await auditWriter.WriteIndependentAsync(
+                    new AuditEntry(
+                        command.ActorUserId,
+                        "User.SetupEmail",
+                        $"User:{user.Id}",
+                        "Failed",
+                        "Account created in Pending state, but setup email delivery failed."),
+                    cancellationToken);
+            }
+            emailDeliveryStatus = emailResult.DeliveryStatus;
+            emailDeliveryMessage = emailResult.ErrorMessage;
         }
 
         var dto = new UserDto(
@@ -196,8 +208,8 @@ public sealed class AccountProvisioningService(
 
         return MutationResult<ProvisionedUserResult>.Ok(new ProvisionedUserResult(
             dto,
-            emailResult.DeliveryStatus,
-            emailResult.ErrorMessage));
+            emailDeliveryStatus,
+            emailDeliveryMessage));
     }
 
     public async Task<MutationResult<ProvisionedUserResult>> ResendSetupLinkAsync(
@@ -258,6 +270,34 @@ public sealed class AccountProvisioningService(
             dto,
             emailResult.DeliveryStatus,
             emailResult.ErrorMessage));
+    }
+
+    public async Task<(string DeliveryStatus, string? DeliveryMessage)> DispatchPendingSetupEmailAsync(
+        int userId,
+        int actorUserId,
+        string? clientApp = null,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return (EmailDeliveryStatuses.Failed, "Provisioned user not found.");
+        }
+
+        var emailResult = await DispatchSetupEmailAsync(user, clientApp, cancellationToken);
+        if (!emailResult.Succeeded)
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(
+                    actorUserId,
+                    "User.SetupEmail",
+                    $"User:{user.Id}",
+                    "Failed",
+                    "Account created in Pending state, but setup email delivery failed."),
+                cancellationToken);
+        }
+
+        return (emailResult.DeliveryStatus, emailResult.ErrorMessage);
     }
 
     private async Task<EmailSendResult> DispatchSetupEmailAsync(

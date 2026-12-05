@@ -9,7 +9,8 @@ public sealed record ProvisionUserCommand(
     string Role,
     int? ZoneId,
     int ActorUserId,
-    string? ClientApp = null);
+    string? ClientApp = null,
+    bool DeferSetupEmail = false);
 
 public sealed record ProvisionedUserResult(
     UserDto User,
@@ -24,6 +25,12 @@ public interface IAccountProvisioningService
 
     Task<MutationResult<ProvisionedUserResult>> ResendSetupLinkAsync(
         int targetUserId,
+        int actorUserId,
+        string? clientApp = null,
+        CancellationToken cancellationToken = default);
+
+    Task<(string DeliveryStatus, string? DeliveryMessage)> DispatchPendingSetupEmailAsync(
+        int userId,
         int actorUserId,
         string? clientApp = null,
         CancellationToken cancellationToken = default);

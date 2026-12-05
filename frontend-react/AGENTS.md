@@ -13,7 +13,7 @@ MDMS (Meter Data Management System) is a Vite + React + TypeScript application f
 | `../AGENTS.md`                                  | Monorepo-wide Phase 2 architecture, security rules, ownership, and workflow.                                                                |
 | `../docs/requirements/react/PHASE_2_REQUIREMENTS.md` | Phase 2 functional requirements, authentication, CRUD, server-side tables, charts, map, and evaluation criteria.                        |
 | `../docs/requirements/react/PHASE_1_REQUIREMENTS.md` | Retained Phase 1 screen structure, navigation, and shared UI requirements.                                                              |
-| `../docs/requirements/dotnet/DOTNET_PHASE_2_TEAM_EXECUTION_PLAN.md` | Authoritative task IDs (`M05`, `A01`, `A03`–`A08`, `S04`–`S09`), dependencies, and handoff gates.                                |
+| `../docs/requirements/MDMS_Phase_2_Execution_Plan.md` | Authoritative task IDs, dependencies, and handoff gates.                                                                                    |
 | `../docs/DESIGN_SYSTEM.md`                      | Visual direction, UI conventions, component patterns, responsiveness and accessibility.                                                     |
 | `../docs/COMPONENTS.md`                         | Shared reusable component API contracts, props, types, usage patterns and DataTable integration guidelines.                                 |
 | `src/styles/globals.css`                        | Semantic design tokens, Tailwind CSS v4 theme mappings and shared utilities.                                                                |
