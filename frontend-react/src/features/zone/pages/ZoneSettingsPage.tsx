@@ -169,6 +169,7 @@ export default function ZoneSettingsPage() {
   const fetchKey = `${zoneId}-${reloadTick}`;
 
   useEffect(() => {
+    if (!zoneId) return;
     let active = true;
 
     getZoneSettings(zoneId)
@@ -259,7 +260,7 @@ export default function ZoneSettingsPage() {
   );
 
   const combinedError = zoneError ?? error;
-  const loading = isZoneLoading || settledKey !== fetchKey;
+  const loading = isZoneLoading || (Boolean(zoneId) && settledKey !== fetchKey);
   const lastUpdatedLabel = formatUpdatedAt(savedSettings?.updatedAt);
 
   return (

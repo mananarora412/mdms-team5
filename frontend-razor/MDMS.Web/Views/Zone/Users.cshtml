@@ -41,7 +41,7 @@ else
             "Customers could not be loaded",
             Model.UsersError,
             "Retry",
-            Url.Action("Users", "Zone", new { userId = Model.Identity.UserId, search = Model.Search, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
+            Url.Action("Users", "Zone", new { search = Model.Search, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
         : null;
     var usersBadgeText = usersRegionError is null ? $"{Model.TotalCount} customers" : null;
     var usersRegionModel = new AsyncTableRegionViewModel(
@@ -70,7 +70,6 @@ else
         </div>
 
         <form method="get" asp-controller="Zone" asp-action="Users" class="filter-toolbar" role="search" data-async-table-form>
-            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
             @if (!string.IsNullOrWhiteSpace(Model.SortBy))
             {
                 <input type="hidden" name="sortBy" value="@Model.SortBy" />
@@ -112,7 +111,6 @@ else
     <dialog class="mdms-dialog" id="zone-customer-form-modal" aria-labelledby="zone-customer-form-modal-title">
         <form class="mdms-dialog-form" method="post" asp-controller="Zone" asp-action="ValidateCustomerPreview">
             @Html.AntiForgeryToken()
-            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
             <input type="hidden" name="search" value="@Model.Search" />
             <input type="hidden" name="sortBy" value="@Model.SortBy" />
             <input type="hidden" name="sortDir" value="@Model.SortDir" />

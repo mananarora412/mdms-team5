@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ShieldAlert, X } from "lucide-react";
 import {
   Button,
@@ -77,6 +78,7 @@ export default function ZoneAlertsPage() {
     refresh: refreshZone,
   } = useZone();
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [rows, setRows] = useState<ZoneAlert[]>([]);
   const [totalRecords, setTotalRecords] = useState(0);
   const [totalZoneAlerts, setTotalZoneAlerts] = useState(0);
@@ -84,17 +86,52 @@ export default function ZoneAlertsPage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
-  // Filter, sort, and pagination state (most recent alerts first by default)
-  const [severityFilter, setSeverityFilter] =
-    useState<AlertSeverityFilter>("all");
-  const [statusFilter, setStatusFilter] = useState<AlertStatusFilter>("all");
-  const [sortColumn, setSortColumn] = useState<AlertSortColumn | null>(
-    "createdAt",
+  // Filter, sort, and pagination state persisted in URL query params (most recent first by default).
+  const rawSeverity = searchParams.get("severity");
+  const severityFilter: AlertSeverityFilter =
+    rawSeverity === "Critical" || rawSeverity === "Warning" || rawSeverity === "Info"
+      ? rawSeverity
+      : "all";
+  const rawStatus = searchParams.get("status");
+  const statusFilter: AlertStatusFilter =
+    rawStatus === "Open" || rawStatus === "Acknowledged" || rawStatus === "Resolved"
+      ? rawStatus
+      : "all";
+  const rawSort = searchParams.get("sortBy");
+  const sortColumn: AlertSortColumn | null =
+    rawSort === "alertId" ||
+    rawSort === "title" ||
+    rawSort === "zoneName" ||
+    rawSort === "severity" ||
+    rawSort === "status" ||
+    rawSort === "createdAt"
+      ? rawSort
+      : rawSort === "none"
+        ? null
+        : "createdAt";
+  const rawDirection = searchParams.get("sortDir");
+  const sortDirection: AlertSortDirection | null =
+    sortColumn === null
+      ? null
+      : rawDirection === "asc" || rawDirection === "desc"
+        ? rawDirection
+        : "desc";
+  const parsedPage = Number(searchParams.get("page"));
+  const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
+  const updateTableParams = useCallback(
+    (updates: Record<string, string | null>, replace = false) => {
+      const next = new URLSearchParams(searchParams);
+      for (const [key, value] of Object.entries(updates)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      if (next.toString() !== searchParams.toString()) {
+        setSearchParams(next, { replace });
+      }
+    },
+    [searchParams, setSearchParams],
   );
-  const [sortDirection, setSortDirection] = useState<AlertSortDirection | null>(
-    "desc",
-  );
-  const [currentPage, setCurrentPage] = useState(1);
 
   const queryKey = JSON.stringify({
     zoneId,
@@ -107,6 +144,7 @@ export default function ZoneAlertsPage() {
   });
 
   useEffect(() => {
+    if (!zoneId) return;
     let active = true;
 
     getZoneAlertsPage({
@@ -149,30 +187,41 @@ export default function ZoneAlertsPage() {
     queryKey,
   ]);
 
-  const handleSeverityChange = useCallback((value: string) => {
-    setSeverityFilter(value as AlertSeverityFilter);
-    setCurrentPage(1);
-  }, []);
+  const handleSeverityChange = useCallback(
+    (value: string) => {
+      updateTableParams({ severity: value === "all" ? null : value, page: null });
+    },
+    [updateTableParams],
+  );
 
-  const handleStatusChange = useCallback((value: string) => {
-    setStatusFilter(value as AlertStatusFilter);
-    setCurrentPage(1);
-  }, []);
+  const handleStatusChange = useCallback(
+    (value: string) => {
+      updateTableParams({ status: value === "all" ? null : value, page: null });
+    },
+    [updateTableParams],
+  );
 
   const handleSortChange = useCallback(
     (columnKey: string, direction: "asc" | "desc" | null) => {
-      setSortColumn(direction ? (columnKey as AlertSortColumn) : null);
-      setSortDirection(direction);
-      setCurrentPage(1);
+      updateTableParams({
+        sortBy: direction ? columnKey : "none",
+        sortDir: direction,
+        page: null,
+      });
     },
-    [],
+    [updateTableParams],
   );
 
   const handleClearFilters = useCallback(() => {
-    setSeverityFilter("all");
-    setStatusFilter("all");
-    setCurrentPage(1);
-  }, []);
+    updateTableParams({ severity: null, status: null, page: null });
+  }, [updateTableParams]);
+
+  const handlePageChange = useCallback(
+    (page: number) => {
+      updateTableParams({ page: page > 1 ? String(page) : null });
+    },
+    [updateTableParams],
+  );
 
   const columns = useMemo<Column<ZoneAlert>[]>(
     () => [
@@ -254,7 +303,7 @@ export default function ZoneAlertsPage() {
   const hasActiveFilters =
     severityFilter !== "all" || statusFilter !== "all";
   const combinedError = zoneError ?? error;
-  const loading = isZoneLoading || settledQueryKey !== queryKey;
+  const loading = isZoneLoading || (Boolean(zoneId) && settledQueryKey !== queryKey);
 
   const filtersNode = (
     <div className="flex flex-wrap items-center gap-2">
@@ -368,7 +417,7 @@ export default function ZoneAlertsPage() {
         currentPage={currentPage}
         pageSize={PAGE_SIZE}
         totalRecords={totalRecords}
-        onPageChange={setCurrentPage}
+        onPageChange={handlePageChange}
         loading={loading}
         empty={emptyStateNode}
       />

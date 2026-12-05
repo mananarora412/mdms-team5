@@ -44,7 +44,7 @@ else
             "Meters could not be loaded",
             Model.MetersError,
             "Retry",
-            Url.Action("Meters", "Zone", new { userId = Model.Identity.UserId, search = Model.Search, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
+            Url.Action("Meters", "Zone", new { search = Model.Search, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
         : null;
     var metersBadgeText = metersRegionError is null ? $"{Model.TotalCount} meters" : null;
     var metersRegionModel = new AsyncTableRegionViewModel(
@@ -73,7 +73,6 @@ else
         </div>
 
         <form method="get" asp-controller="Zone" asp-action="Meters" class="filter-toolbar" role="search" data-async-table-form>
-            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
             @if (!string.IsNullOrWhiteSpace(Model.SortBy))
             {
                 <input type="hidden" name="sortBy" value="@Model.SortBy" />
@@ -124,7 +123,6 @@ else
     <dialog class="mdms-dialog" id="zone-meter-form-modal" aria-labelledby="zone-meter-form-modal-title">
         <form class="mdms-dialog-form" method="post" asp-controller="Zone" asp-action="ValidateMeterPreview">
             @Html.AntiForgeryToken()
-            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
             <input type="hidden" name="search" value="@Model.Search" />
             <input type="hidden" name="status" value="@Model.Status" />
             <input type="hidden" name="sortBy" value="@Model.SortBy" />

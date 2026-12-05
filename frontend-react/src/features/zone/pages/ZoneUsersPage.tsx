@@ -85,6 +85,7 @@ export default function ZoneUsersPage() {
   });
 
   useEffect(() => {
+    if (!zoneId) return;
     let active = true;
 
     getZoneUsersPage({
@@ -230,7 +231,7 @@ export default function ZoneUsersPage() {
   );
 
   const combinedError = zoneError ?? error;
-  const loading = isZoneLoading || settledQueryKey !== queryKey;
+  const loading = isZoneLoading || (Boolean(zoneId) && settledQueryKey !== queryKey);
   const hasSearch = debouncedSearch.trim().length > 0;
 
   const emptyStateNode =

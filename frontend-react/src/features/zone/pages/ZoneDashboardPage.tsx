@@ -32,33 +32,25 @@ export default function ZoneDashboardPage() {
 
   const [range, setRange] = useState<ZoneDashboardRange>("Week");
   const [data, setData] = useState<ZoneDashboardData | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
+  const fetchKey = `${zoneId}-${reloadTick}`;
+
   const loadDashboard = useCallback(() => {
-    setIsLoading(true);
+    if (!zoneId) return;
     setError(null);
-    getZoneDashboardData(zoneId)
-      .then((result) => {
-        setData(result);
-      })
-      .catch((err: unknown) => {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load zone dashboard metrics.",
-        );
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
+    setReloadTick((t) => t + 1);
   }, [zoneId]);
 
   useEffect(() => {
+    if (!zoneId) return;
     let active = true;
     getZoneDashboardData(zoneId)
       .then((result) => {
         if (!active) return;
+        setError(null);
         setData(result);
       })
       .catch((err: unknown) => {
@@ -71,16 +63,16 @@ export default function ZoneDashboardPage() {
       })
       .finally(() => {
         if (!active) return;
-        setIsLoading(false);
+        setSettledKey(fetchKey);
       });
 
     return () => {
       active = false;
     };
-  }, [zoneId]);
+  }, [zoneId, fetchKey]);
 
   const combinedError = zoneError ?? error;
-  const loading = isZoneLoading || isLoading;
+  const loading = isZoneLoading || (Boolean(zoneId) && settledKey !== fetchKey);
 
   const chartData =
     range === "Week"

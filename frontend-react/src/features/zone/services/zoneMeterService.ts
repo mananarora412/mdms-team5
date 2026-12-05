@@ -1,20 +1,11 @@
 import { apiClient } from "../../../services/http";
+import type { PagedResult } from "../../../shared/types/api";
 import type {
   ZoneConsumerOption,
   ZoneMeterPageResult,
   ZoneMeterQuery,
   ZoneMeterRow,
 } from "../types/meter";
-
-interface ApiPagedResult<T> {
-  items: T[];
-  page: number;
-  pageSize: number;
-  totalCount: number;
-  totalPages: number;
-  hasPrevious: boolean;
-  hasNext: boolean;
-}
 
 interface MeterListItemDto {
   meterId: number;
@@ -60,7 +51,7 @@ function toZoneMeterRow(meter: MeterListItemDto): ZoneMeterRow {
 
 /** Loads the assigned-zone customer directory for the meter owner selector. */
 export async function getZoneConsumers(zoneId: number): Promise<ZoneConsumerOption[]> {
-  const response = await apiClient.get<ApiPagedResult<UserListItemDto>>("/api/users/paged", {
+  const response = await apiClient.get<PagedResult<UserListItemDto>>("/api/users/paged", {
     params: {
       zoneId,
       role: "Consumer",
@@ -103,8 +94,8 @@ export async function getZoneMetersPage(
 
   const totalParams = { zoneId, page: 1, pageSize: 1 };
   const [pageResponse, totalResponse] = await Promise.all([
-    apiClient.get<ApiPagedResult<MeterListItemDto>>("/api/meters/paged", { params }),
-    apiClient.get<ApiPagedResult<MeterListItemDto>>("/api/meters/paged", {
+    apiClient.get<PagedResult<MeterListItemDto>>("/api/meters/paged", { params }),
+    apiClient.get<PagedResult<MeterListItemDto>>("/api/meters/paged", {
       params: totalParams,
     }),
   ]);

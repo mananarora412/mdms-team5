@@ -31,7 +31,7 @@ else
             "Alerts could not be loaded",
             Model.AlertsError,
             "Retry",
-            Url.Action("Alerts", "Zone", new { userId = Model.Identity.UserId, severity = Model.Severity, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
+            Url.Action("Alerts", "Zone", new { severity = Model.Severity, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
         : null;
     var alertsBadgeText = alertsRegionError is null ? $"{Model.TotalCount} alerts" : null;
     var alertsRegionModel = new AsyncTableRegionViewModel(
@@ -60,7 +60,6 @@ else
         </div>
 
         <form method="get" asp-controller="Zone" asp-action="Alerts" class="filter-toolbar" role="search" data-async-table-form>
-            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
             @if (!string.IsNullOrWhiteSpace(Model.SortBy))
             {
                 <input type="hidden" name="sortBy" value="@Model.SortBy" />

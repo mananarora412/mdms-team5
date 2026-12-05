@@ -1,4 +1,5 @@
 import { apiClient } from "../../../services/http";
+import type { PagedResult } from "../../../shared/types/api";
 import type {
   ZoneReportBounds,
   ZoneReportBucket,
@@ -7,16 +8,6 @@ import type {
   ZoneReportMeterSummary,
 } from "../types/reports";
 import type { ZoneMeter } from "../types/zone";
-
-interface ApiPagedResult<T> {
-  items: T[];
-  page: number;
-  pageSize: number;
-  totalCount: number;
-  totalPages: number;
-  hasPrevious: boolean;
-  hasNext: boolean;
-}
 
 interface MeterListItemDto {
   meterId: number;
@@ -70,7 +61,7 @@ interface ZoneUsageReportDto {
   readingCount: number;
   hasData: boolean;
   trendSeries: ChartPointDto[];
-  meterSummaries: ApiPagedResult<ZoneUsageReportRowDto>;
+  meterSummaries: PagedResult<ZoneUsageReportRowDto>;
 }
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
@@ -135,7 +126,7 @@ export async function getZoneReportBounds(zoneId: number): Promise<ZoneReportBou
     apiClient.get<ZoneUsageReportDto>("/api/reports/zone-usage", {
       params: { zoneId, page: 1, pageSize: 1 },
     }),
-    apiClient.get<ApiPagedResult<MeterListItemDto>>("/api/meters/paged", {
+    apiClient.get<PagedResult<MeterListItemDto>>("/api/meters/paged", {
       params: {
         zoneId,
         page: 1,

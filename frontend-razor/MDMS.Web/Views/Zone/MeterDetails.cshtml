@@ -80,7 +80,7 @@ else
                 <div id="meter-usage-body">
                     @if (Model.ChartError is not null)
                     {
-                        <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Usage chart unavailable", Model.ChartError, "Retry", Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl })))' />
+                        <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Usage chart unavailable", Model.ChartError, "Retry", Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl })))' />
                     }
                     else if (chartJson is not null)
                     {
@@ -96,12 +96,12 @@ else
             </section>
 
             @{
-                ErrorStateViewModel? readingsRegionError = Model.ReadingsError is not null
+                    ErrorStateViewModel? readingsRegionError = Model.ReadingsError is not null
                     ? new ErrorStateViewModel(
                         "Readings could not be loaded",
                         Model.ReadingsError,
                         "Retry",
-                        Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl }))
+                        Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl }))
                     : null;
                 var readingsBadgeText = readingsRegionError is null ? $"{Model.ReadingsTotalCount} readings" : null;
                 var readingsRegionModel = new AsyncTableRegionViewModel(
@@ -109,14 +109,14 @@ else
                     readingsRegionError,
                     readingsBadgeText,
                     false,
-                    Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, returnUrl = Model.ReturnUrl }) ?? "#");
+                    Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, range = Model.SelectedRange, returnUrl = Model.ReturnUrl }) ?? "#");
             }
 
             <section class="panel"
                      aria-labelledby="meter-readings-heading"
                      data-mdms-async-table
                      data-async-table-id="zone-meter-readings"
-                     data-async-table-url="@Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, userId = Model.Identity.UserId, range = Model.SelectedRange, returnUrl = Model.ReturnUrl })">
+                     data-async-table-url="@Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, range = Model.SelectedRange, returnUrl = Model.ReturnUrl })">
                 <div class="panel-heading">
                     <div>
                         <h2 id="meter-readings-heading">Recent Readings</h2>

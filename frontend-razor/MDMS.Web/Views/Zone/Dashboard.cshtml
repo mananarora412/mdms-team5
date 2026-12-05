@@ -53,7 +53,7 @@ else
             "Zone dashboard could not be loaded",
             Model.DashboardError,
             "Retry",
-            Url.Action("Dashboard", "Zone", new { userId = Model.Identity.UserId, range = Model.SelectedRange }));
+            Url.Action("Dashboard", "Zone", new { range = Model.SelectedRange }));
         <partial name="Components/_ErrorState" model="@dashboardError" />
     }
     else
