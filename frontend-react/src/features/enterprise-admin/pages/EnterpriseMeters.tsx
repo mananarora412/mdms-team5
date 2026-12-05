@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Gauge, Zap } from "lucide-react";
 import {
@@ -15,7 +15,10 @@ import {
   ChartCard,
   ChartTooltipCard,
   ConfirmDialog,
+  Button,
   EmptyState,
+  Input,
+  Label,
   MeterTable,
   Modal,
   PageHeader,
@@ -28,6 +31,8 @@ import {
 
 import { getEnterpriseMetersData } from "../services/enterpriseMeterService";
 import type { Meter, Zone, ConsumptionSeries } from "../types/EnterpriseMeters";
+import { getZoneConsumers, updateMeter, updateMeterStatus } from "../services/enterpriseManagementService";
+import { isApiError } from "../../../shared/types/api";
 
 
 
@@ -67,6 +72,13 @@ export default function EnterpriseMeters() {
     null,
   );
   const [toggleTarget, setToggleTarget] = useState<MeterTableRow | null>(null);
+  const [editingMeter, setEditingMeter] = useState<MeterTableRow | null>(null);
+  const [meterForm, setMeterForm] = useState({ meterNumber: "", ownerUserId: "", zoneId: "", address: "", installedDate: "", tariffCategory: "", lastReading: "" });
+  const [consumers, setConsumers] = useState<Array<{ userId: number; fullName: string }>>([]);
+  const [saving, setSaving] = useState(false);
+  const [writeErrors, setWriteErrors] = useState<Record<string, string>>({});
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -98,7 +110,25 @@ export default function EnterpriseMeters() {
     };
 
     fetchData();
-  }, [currentPage, search, statusFilter, zoneFilter]);
+  }, [currentPage, search, statusFilter, zoneFilter, refreshKey]);
+
+  const openMeterEdit = async (meter: MeterTableRow) => {
+    setEditingMeter(meter);
+    setWriteErrors({});
+    setMeterForm({ meterNumber: meter.meterNumber, ownerUserId: String(meter.ownerUserId), zoneId: String(meter.zoneId), address: meter.address ?? "", installedDate: meter.installedDate ?? "", tariffCategory: meter.tariffCategory ?? "", lastReading: String(meter.lastReading ?? "") });
+    try { setConsumers((await getZoneConsumers(meter.zoneId)).data.items); }
+    catch (err) { toast.error(err instanceof Error ? err.message : "Unable to load eligible consumers."); }
+  };
+
+  const saveMeter = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); if (!editingMeter) return;
+    setSaving(true);
+    try {
+      await updateMeter(editingMeter.meterId, { meterNumber: meterForm.meterNumber.trim(), ownerUserId: Number(meterForm.ownerUserId), zoneId: Number(meterForm.zoneId), address: meterForm.address.trim() || undefined, installedDate: meterForm.installedDate || undefined, tariffCategory: meterForm.tariffCategory.trim() || undefined, lastReading: meterForm.lastReading === "" ? undefined : Number(meterForm.lastReading) });
+      toast.success("Meter updated."); setEditingMeter(null); setRefreshKey((key) => key + 1);
+    } catch (err) { if (isApiError(err)) setWriteErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([key, messages]) => [(key.split(".").at(-1) ?? key).toLowerCase(), messages[0] ?? "Check this value."]))); toast.error(err instanceof Error ? err.message : "Unable to update meter."); }
+    finally { setSaving(false); }
+  };
 
   const zoneOptions: MeterFilterOption[] = useMemo(
     () => [
@@ -280,11 +310,7 @@ export default function EnterpriseMeters() {
         totalRecords={totalRecords}
         onPageChange={(page) => updateTableParams({ page: page > 1 ? String(page) : null })}
         onViewDetails={(meter) => setSelectedMeter(meter)}
-        onEdit={() =>
-          toast.info(
-            `Meter editing is unavailable until the meter write APIs are ready.`,
-          )
-        }
+        onEdit={(meter) => void openMeterEdit(meter)}
         onToggleStatus={(meter) => setToggleTarget(meter)}
         empty={
           <EmptyState
@@ -296,6 +322,18 @@ export default function EnterpriseMeters() {
       />
 
       {/* Meter Details Modal */}
+      <Modal open={Boolean(editingMeter)} onOpenChange={(open) => { if (!open) setEditingMeter(null); }} title="Edit meter" description="Update the meter, zone and consumer assignment." size="md">
+        {editingMeter && <form className="space-y-4" onSubmit={(event) => void saveMeter(event)}>
+          <div className="space-y-1.5"><Label htmlFor="meter-number">Meter number</Label><Input id="meter-number" required maxLength={50} value={meterForm.meterNumber} onChange={(e) => setMeterForm({ ...meterForm, meterNumber: e.target.value })} />{writeErrors.meternumber && <p className="text-xs text-destructive">{writeErrors.meternumber}</p>}</div>
+          <div className="space-y-1.5"><Label htmlFor="meter-zone">Zone</Label><select id="meter-zone" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={meterForm.zoneId} onChange={async (e) => { const zoneId=e.target.value; setMeterForm({ ...meterForm, zoneId, ownerUserId: "" }); try { setConsumers((await getZoneConsumers(Number(zoneId))).data.items); } catch (err) { toast.error(err instanceof Error ? err.message : "Unable to load consumers."); } }} required>{zones.map((zone) => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneName}</option>)}</select></div>
+          <div className="space-y-1.5"><Label htmlFor="meter-owner">Active consumer</Label><select id="meter-owner" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={meterForm.ownerUserId} onChange={(e) => setMeterForm({ ...meterForm, ownerUserId: e.target.value })} required><option value="">Select consumer</option>{consumers.map((consumer) => <option key={consumer.userId} value={consumer.userId}>{consumer.fullName}</option>)}</select>{writeErrors.owneruserid && <p className="text-xs text-destructive">{writeErrors.owneruserid}</p>}</div>
+          <div className="space-y-1.5"><Label htmlFor="meter-address">Address</Label><Input id="meter-address" maxLength={300} value={meterForm.address} onChange={(e) => setMeterForm({ ...meterForm, address: e.target.value })} /></div>
+          <div className="grid grid-cols-2 gap-3"><div className="space-y-1.5"><Label htmlFor="meter-installed">Installed date</Label><Input id="meter-installed" type="date" value={meterForm.installedDate} onChange={(e) => setMeterForm({ ...meterForm, installedDate: e.target.value })} /></div><div className="space-y-1.5"><Label htmlFor="meter-tariff">Tariff category</Label><Input id="meter-tariff" maxLength={50} value={meterForm.tariffCategory} onChange={(e) => setMeterForm({ ...meterForm, tariffCategory: e.target.value })} /></div></div>
+          <div className="space-y-1.5"><Label htmlFor="meter-reading">Last reading (kWh)</Label><Input id="meter-reading" type="number" min="0" step="0.01" value={meterForm.lastReading} onChange={(e) => setMeterForm({ ...meterForm, lastReading: e.target.value })} /></div>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setEditingMeter(null)}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button></div>
+        </form>}
+      </Modal>
+
       <Modal
         open={Boolean(selectedMeter)}
         onOpenChange={(open) => {
@@ -356,19 +394,13 @@ export default function EnterpriseMeters() {
             ? `Deactivate ${toggleTarget.meterNumber}?`
             : `Activate ${toggleTarget?.meterNumber}?`
         }
-        description="This previews the confirmation workflow. Meter status APIs are pending, so no change will be saved."
+        description="Change this meter’s operational status?"
         confirmText={
           toggleTarget?.status === "Active" ? "Deactivate" : "Activate"
         }
         variant={toggleTarget?.status === "Active" ? "destructive" : "default"}
-        onConfirm={() => {
-          if (toggleTarget) {
-            toast.info(
-              `Status change for ${toggleTarget.meterNumber} was not applied because meter status APIs are pending.`,
-            );
-          }
-          setToggleTarget(null);
-        }}
+        loading={statusSaving}
+        onConfirm={() => { if (!toggleTarget) return; setStatusSaving(true); void updateMeterStatus(toggleTarget.meterId, toggleTarget.status === "Active" ? "Deactivated" : "Active").then(() => { toast.success("Meter status updated."); setRefreshKey((key) => key + 1); }).catch((err: unknown) => toast.error(err instanceof Error ? err.message : "Unable to update status.")).finally(() => { setStatusSaving(false); setToggleTarget(null); }); }}
       />
     </div>
   );

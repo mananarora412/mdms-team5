@@ -6,6 +6,40 @@ namespace MDMS.Web.Services.ApiClient;
 public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public Task<ApiReadResult<ZoneMutationApiResponse>> CreateZoneAsync(CreateZoneApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<ZoneMutationApiResponse>(HttpMethod.Post, "api/zones", request, cancellationToken);
+    public Task<ApiReadResult<EnterpriseMapSummaryApiResponse>> GetEnterpriseMapSummaryAsync(CancellationToken cancellationToken = default)
+        => GetAsync<EnterpriseMapSummaryApiResponse>("api/dashboards/enterprise/map", cancellationToken);
+    public Task<ApiReadResult<ZoneMutationApiResponse>> UpdateZoneAsync(int zoneId, UpdateZoneApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<ZoneMutationApiResponse>(HttpMethod.Put, $"api/zones/{zoneId}", request, cancellationToken);
+    public Task<ApiReadResult<ZoneDeactivationImpactApiResponse>> GetZoneDeactivationImpactAsync(int zoneId, CancellationToken cancellationToken = default)
+        => GetAsync<ZoneDeactivationImpactApiResponse>($"api/zones/{zoneId}/deactivation-impact", cancellationToken);
+    public Task<ApiReadResult<ZoneMutationApiResponse>> UpdateZoneStatusAsync(int zoneId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<ZoneMutationApiResponse>(HttpMethod.Patch, $"api/zones/{zoneId}/status", request, cancellationToken);
+    public Task<ApiReadResult<UserMutationApiResponse>> UpdateUserAsync(int userId, UpdateUserApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<UserMutationApiResponse>(HttpMethod.Put, $"api/users/{userId}", request, cancellationToken);
+    public Task<ApiReadResult<UserMutationApiResponse>> UpdateUserStatusAsync(int userId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<UserMutationApiResponse>(HttpMethod.Patch, $"api/users/{userId}/status", request, cancellationToken);
+    public Task<ApiReadResult<MeterMutationApiResponse>> UpdateMeterAsync(int meterId, UpdateMeterApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<MeterMutationApiResponse>(HttpMethod.Put, $"api/meters/{meterId}", request, cancellationToken);
+    public Task<ApiReadResult<MeterMutationApiResponse>> UpdateMeterStatusAsync(int meterId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<MeterMutationApiResponse>(HttpMethod.Patch, $"api/meters/{meterId}/status", request, cancellationToken);
+
+    private async Task<ApiReadResult<T>> SendJsonAsync<T>(HttpMethod method, string route, object requestBody, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(method, route) { Content = JsonContent.Create(requestBody, options: JsonOptions) };
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode) return await ApiErrorParser.ParseErrorAsync<T>(response, cancellationToken);
+            var value = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken);
+            return value is null ? ApiReadResult<T>.Failure("The backend returned an empty response.") : ApiReadResult<T>.Success(value);
+        }
+        catch (HttpRequestException) { return ApiReadResult<T>.Failure("The backend API could not be reached. Check that it is running."); }
+        catch (JsonException) { return ApiReadResult<T>.Failure("The backend returned data in an unexpected format."); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return ApiReadResult<T>.Failure("The backend request timed out."); }
+    }
     public Task<ApiReadResult<IReadOnlyList<ZoneApiResponse>>> GetZonesAsync(
         CancellationToken cancellationToken = default)
         => GetListAsync<ZoneApiResponse>("api/zones", "The backend returned no zone data.", cancellationToken);

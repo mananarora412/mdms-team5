@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Eye,
   MapPin,
+  Pencil,
+  Power,
+  PowerOff,
   ShieldCheck,
   UserRound,
   Users,
@@ -18,8 +21,12 @@ import {
 import {
   ChartCard,
   ChartTooltipCard,
+  Button,
+  ConfirmDialog,
   DataTable,
   EmptyState,
+  Input,
+  Label,
   Modal,
   PageHeader,
   Select,
@@ -33,11 +40,14 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  toast,
   type RowActionItem,
 } from "../../../shared/components";
 
 import { getEnterpriseUsersData, type EnterpriseUserRole } from "../services/enterpriseUserService";
 import type { Zone, UserRow } from "../types/EnterpriseUsers";
+import { updateUser, updateUserStatus } from "../services/enterpriseManagementService";
+import { isApiError } from "../../../shared/types/api";
 
 
 
@@ -55,6 +65,13 @@ export default function EnterpriseUsers() {
     availableYears: number[]; breakdown: Array<{ status: string; count: number; percentage: number }>;
   } | null>(null);
   const [viewingUser, setViewingUser] = useState<UserRow | null>(null);
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
+  const [statusTarget, setStatusTarget] = useState<UserRow | null>(null);
+  const [userForm, setUserForm] = useState({ fullName: "", phone: "", role: "", zoneId: "" });
+  const [saving, setSaving] = useState(false);
+  const [writeErrors, setWriteErrors] = useState<Record<string, string>>({});
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const roleValues: EnterpriseUserRole[] = ["EnterpriseAdmin", "ZoneAdmin", "Consumer"];
   const roleParam = searchParams.get("role");
@@ -109,7 +126,18 @@ export default function EnterpriseUsers() {
     };
 
     fetchData();
-  }, [activeTab, currentPage, search, zoneFilter, statusFilter, selectedYear, sortColumn, sortDirection]);
+  }, [activeTab, currentPage, search, zoneFilter, statusFilter, selectedYear, sortColumn, sortDirection, refreshKey]);
+
+  const openUserEdit = (row: UserRow) => { setEditingUser(row); setWriteErrors({}); setUserForm({ fullName: row.fullName, phone: row.phone === "—" ? "" : row.phone, role: row.role, zoneId: zones.find((zone) => zone.zoneName === row.zoneName)?.zoneId.toString() ?? "" }); };
+  const saveUser = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); if (!editingUser) return;
+    setSaving(true);
+    try {
+      await updateUser(editingUser.userId, { fullName: userForm.fullName.trim(), phone: userForm.phone.trim() || undefined, ...(editingUser.role !== "Consumer" ? { role: userForm.role, zoneId: userForm.role === "ZoneAdmin" && userForm.zoneId ? Number(userForm.zoneId) : undefined } : {}) });
+      toast.success("User updated."); setEditingUser(null); setRefreshKey((key) => key + 1);
+    } catch (err) { if (isApiError(err)) setWriteErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([key, messages]) => [(key.split(".").at(-1) ?? key).toLowerCase(), messages[0] ?? "Check this value."]))); toast.error(err instanceof Error ? err.message : "Unable to update user."); }
+    finally { setSaving(false); }
+  };
 
   const availableYears = analytics?.availableYears ?? [];
   const donutData = (analytics?.breakdown ?? [])
@@ -181,6 +209,8 @@ export default function EnterpriseUsers() {
       icon: Eye,
       onClick: () => setViewingUser(row),
     },
+    { label: "Edit user", icon: Pencil, onClick: () => openUserEdit(row) },
+    { label: row.status === "Active" ? "Deactivate" : "Activate", icon: row.status === "Active" ? PowerOff : Power, variant: row.status === "Active" ? "destructive" : "default", separator: true, onClick: () => setStatusTarget(row) },
   ];
 
   const sharedFilters = (
@@ -392,6 +422,20 @@ export default function EnterpriseUsers() {
       </Tabs>
 
       {/* Read-only User Details Modal */}
+      <Modal open={Boolean(editingUser)} onOpenChange={(open) => { if (!open) setEditingUser(null); }} title="Edit user" description="Update this account’s profile and permitted administrative assignment." size="md">
+        {editingUser && <form className="space-y-4" onSubmit={(event) => void saveUser(event)}>
+          <div className="space-y-1.5"><Label htmlFor="user-full-name">Full name</Label><Input id="user-full-name" required maxLength={150} value={userForm.fullName} onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })} />{writeErrors.fullname && <p className="text-xs text-destructive">{writeErrors.fullname}</p>}</div>
+          <div className="space-y-1.5"><Label htmlFor="user-phone">Phone</Label><Input id="user-phone" maxLength={15} value={userForm.phone} onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })} />{writeErrors.phone && <p className="text-xs text-destructive">{writeErrors.phone}</p>}</div>
+          {editingUser.role !== "Consumer" && <>
+            <div className="space-y-1.5"><Label htmlFor="user-role">Administrative role</Label><select id="user-role" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value, zoneId: e.target.value === "ZoneAdmin" ? userForm.zoneId : "" })}><option value="ZoneAdmin">Zone Admin</option><option value="EnterpriseAdmin">Enterprise Admin</option></select></div>
+            {userForm.role === "ZoneAdmin" && <div className="space-y-1.5"><Label htmlFor="user-zone">Assigned zone</Label><select id="user-zone" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" required value={userForm.zoneId} onChange={(e) => setUserForm({ ...userForm, zoneId: e.target.value })}><option value="">Select zone</option>{zones.map((zone) => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneName}</option>)}</select></div>}
+          </>}
+          <p className="text-xs text-muted-foreground">Email and consumer role assignments cannot be changed here.</p>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setEditingUser(null)}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button></div>
+        </form>}
+      </Modal>
+      <ConfirmDialog open={Boolean(statusTarget)} onOpenChange={(open) => { if (!open) setStatusTarget(null); }} title={`${statusTarget?.status === "Active" ? "Deactivate" : "Activate"} ${statusTarget?.fullName ?? "user"}?`} description="This changes the account’s access status. The backend will prevent deactivation of protected administrator accounts." confirmText={statusTarget?.status === "Active" ? "Deactivate" : "Activate"} variant={statusTarget?.status === "Active" ? "destructive" : "default"} loading={statusSaving} onConfirm={() => { if (!statusTarget) return; setStatusSaving(true); void updateUserStatus(statusTarget.userId, statusTarget.status === "Active" ? "Deactivated" : "Active", "Changed by Enterprise Admin").then((response) => { toast.success(`User status updated. ${response.data.affectedMeterCount} meter(s) affected.`); setRefreshKey((key) => key + 1); }).catch((err: unknown) => toast.error(err instanceof Error ? err.message : "Unable to update user status.")).finally(() => { setStatusSaving(false); setStatusTarget(null); }); }} />
+
       <Modal
         open={Boolean(viewingUser)}
         onOpenChange={(open) => {

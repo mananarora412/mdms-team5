@@ -21,7 +21,11 @@ export interface EnterpriseZoneListItemDto {
   meterCount: number;
   activeMeterCount: number;
   customerCount: number;
+  latitude?: number | null;
+  longitude?: number | null;
 }
+
+interface EnterpriseMapSummaryDto { zones: Array<{ zoneId: number; latitude: number | null; longitude: number | null }> }
 
 export interface EnterpriseZoneAdminDto {
   userId: number;
@@ -52,7 +56,7 @@ export interface EnterpriseZoneListQuery {
 }
 
 export async function getZoneManagementData(query: EnterpriseZoneListQuery) {
-  const [zonePage, admins, overview, consumers] = await Promise.all([
+  const [zonePage, admins, overview, consumers, mapSummary] = await Promise.all([
     apiClient.get<PagedResult<EnterpriseZoneListItemDto>>("/api/zones/paged", {
       params: query,
     }),
@@ -63,10 +67,14 @@ export async function getZoneManagementData(query: EnterpriseZoneListQuery) {
     apiClient.get<PagedResult<EnterpriseZoneAdminDto>>("/api/users/paged", {
       params: { role: "Consumer", page: 1, pageSize: 1 },
     }),
+    apiClient.get<EnterpriseMapSummaryDto>("/api/dashboards/enterprise/map"),
   ]);
 
+  const coordinates = new Map(mapSummary.data.zones.map((zone) => [zone.zoneId, zone]));
+  const zoneItems = zonePage.data.items.map((zone) => ({ ...zone, latitude: coordinates.get(zone.zoneId)?.latitude ?? null, longitude: coordinates.get(zone.zoneId)?.longitude ?? null }));
+
   return {
-    zones: zonePage.data,
+    zones: { ...zonePage.data, items: zoneItems },
     zoneAdmins: admins.data.items,
     overview: overview.data,
     totalConsumers: consumers.data.totalCount,

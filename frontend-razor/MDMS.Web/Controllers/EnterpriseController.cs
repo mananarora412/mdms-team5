@@ -222,22 +222,100 @@ public sealed class EnterpriseController(
                 cancellationToken);
         }
 
-        var actionLabel = formInput.ZoneId.HasValue ? "Edit Zone" : "Add Zone";
-        var notice = $"{actionLabel} validation passed for \"{formInput.ZoneName.Trim()}\". Phase 1 preview only — no zone was created or modified.";
+        if ((!formInput.CreateNewAdmin && !formInput.AdminUserId.HasValue) || (formInput.CreateNewAdmin && (formInput.ZoneId.HasValue || string.IsNullOrWhiteSpace(formInput.NewAdminFullName) || string.IsNullOrWhiteSpace(formInput.NewAdminEmail))))
+        {
+            var key = formInput.CreateNewAdmin ? "NewAdminEmail" : "AdminUserId";
+            var message = formInput.CreateNewAdmin ? "A new administrator requires a full name and valid email and can only be provisioned when creating a zone." : "Select a Zone Admin or choose to create one.";
+            ModelState.AddModelError($"FormInput.{key}", message);
+            return await BuildZonesViewAsync(userId, search, status, sortBy, sortDir, page, pageSize, formInput, new Dictionary<string, string> { [key] = message }, true, null, cancellationToken);
+        }
 
-        return await BuildZonesViewAsync(
-            userId,
-            search,
-            status,
-            sortBy,
-            sortDir,
-            page,
-            pageSize,
-            formInput: new ZonePreviewFormInput(),
-            formErrors: null,
-            openFormModal: false,
-            previewNotice: notice,
-            cancellationToken);
+        var existingCoordinates = formInput.ZoneId is > 0
+            ? await apiClient.GetEnterpriseMapSummaryAsync(cancellationToken)
+            : null;
+        var existingCoordinate = existingCoordinates?.Value?.Zones.FirstOrDefault(zone => zone.ZoneId == formInput.ZoneId);
+        if (formInput.ZoneId is > 0 && (existingCoordinates is not { IsSuccess: true, Value: not null } || existingCoordinate is null))
+        {
+            var message = existingCoordinates?.ErrorMessage ?? "Zone coordinates could not be loaded, so the update was stopped to preserve them.";
+            return await BuildZonesViewAsync(userId, search, status, sortBy, sortDir, page, pageSize, formInput, new Dictionary<string, string> { ["ZoneName"] = message }, true, null, cancellationToken);
+        }
+        ApiReadResult<ZoneMutationApiResponse> result = formInput.ZoneId is > 0
+            ? await apiClient.UpdateZoneAsync(formInput.ZoneId.Value, new UpdateZoneApiRequest(formInput.ZoneName.Trim(), formInput.Location.Trim(), formInput.Pincode.Trim(), formInput.Description?.Trim(), formInput.Latitude ?? existingCoordinate?.Latitude, formInput.Longitude ?? existingCoordinate?.Longitude, formInput.AdminUserId), cancellationToken)
+            : await apiClient.CreateZoneAsync(new CreateZoneApiRequest(formInput.ZoneName.Trim(), formInput.Location.Trim(), formInput.Pincode.Trim(), formInput.Description?.Trim(), formInput.Latitude, formInput.Longitude, formInput.CreateNewAdmin ? null : formInput.AdminUserId, formInput.CreateNewAdmin ? new ZoneAdminInlineApiRequest(formInput.NewAdminFullName!.Trim(), formInput.NewAdminEmail!.Trim(), formInput.NewAdminPhone?.Trim(), "razor") : null), cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            if (result.ValidationErrors is { Count: > 0 })
+            {
+                foreach (var (field, messages) in result.ValidationErrors)
+                    ModelState.AddModelError($"FormInput.{field}", messages.FirstOrDefault() ?? "Check this value.");
+            }
+            else ModelState.AddModelError(string.Empty, result.ErrorMessage ?? "The zone could not be saved.");
+            var errors = ModelState.Where(entry => entry.Value?.Errors.Count > 0).ToDictionary(
+                entry => entry.Key.StartsWith("FormInput.", StringComparison.OrdinalIgnoreCase) ? entry.Key["FormInput.".Length..] : entry.Key,
+                entry => entry.Value!.Errors[0].ErrorMessage,
+                StringComparer.OrdinalIgnoreCase);
+            return await BuildZonesViewAsync(userId, search, status, sortBy, sortDir, page, pageSize, formInput, errors, true, null, cancellationToken);
+        }
+
+        TempData["EnterpriseStatusMessage"] = formInput.ZoneId.HasValue ? "Zone changes were saved." : "Zone was created.";
+        if (!string.IsNullOrWhiteSpace(result.Value.AdminEmailDeliveryStatus))
+            TempData["EnterpriseStatusMessage"] += $" Administrator setup email status: {result.Value.AdminEmailDeliveryStatus}. {result.Value.AdminEmailDeliveryMessage}";
+        return RedirectToAction(nameof(Zones), new { userId, search, status, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateZoneStatus(int zoneId, string status, int userId = 0, string? search = null, string? zoneStatusFilter = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
+    {
+        if (status is not ("Active" or "Deactivated")) return BadRequest();
+        var result = await apiClient.UpdateZoneStatusAsync(zoneId, new UpdateStatusApiRequest(status, "Changed by Enterprise Admin"), cancellationToken);
+        if (!result.IsSuccess) TempData["EnterpriseErrorMessage"] = result.ErrorMessage ?? "The zone status could not be updated.";
+        else TempData["EnterpriseStatusMessage"] = $"Zone status updated. {result.Value!.AffectedMeterCount} meter(s) were affected.";
+        return RedirectToAction(nameof(Zones), new { userId, search, status = zoneStatusFilter, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateMeterStatus(int meterId, string status, int userId = 0, string? search = null, int? zoneId = null, string? meterStatusFilter = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
+    {
+        if (status is not ("Active" or "Deactivated")) return BadRequest();
+        var result = await apiClient.UpdateMeterStatusAsync(meterId, new UpdateStatusApiRequest(status, "Changed by Enterprise Admin"), cancellationToken);
+        if (!result.IsSuccess) TempData["EnterpriseErrorMessage"] = result.ErrorMessage ?? "The meter status could not be updated.";
+        else TempData["EnterpriseStatusMessage"] = "Meter status updated.";
+        return RedirectToAction(nameof(Meters), new { userId, search, zoneId, status = meterStatusFilter, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateEnterpriseUser([Bind(Prefix = "FormInput")] EnterpriseUserWriteFormInput input, int userId = 0, string? tab = "admins", string? search = null, string? roleFilter = null, int? zoneFilter = null, string? statusFilter = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, int? year = null, CancellationToken cancellationToken = default)
+    {
+        if (!ModelState.IsValid || input.UserId <= 0) { TempData["EnterpriseErrorMessage"] = "Enter a valid name and phone number."; return RedirectToAction(nameof(Users), new { userId, tab, search, role = roleFilter, zoneId = zoneFilter, status = statusFilter, sortBy, sortDir, page, pageSize, year }); }
+        var current = await apiClient.GetUserDetailsAsync(input.UserId, cancellationToken);
+        if (!current.IsSuccess || current.Value is null) { TempData["EnterpriseErrorMessage"] = current.ErrorMessage ?? "User details could not be loaded."; }
+        else
+        {
+            var isAdmin = current.Value.Role is "EnterpriseAdmin" or "ZoneAdmin";
+            var nextRole = isAdmin && input.Role is "EnterpriseAdmin" or "ZoneAdmin" ? input.Role : current.Value.Role;
+            int? nextZone = nextRole == "ZoneAdmin" ? (input.ZoneId ?? current.Value.ZoneId) : nextRole == "Consumer" ? current.Value.ZoneId : null;
+            var saved = await apiClient.UpdateUserAsync(input.UserId, new UpdateUserApiRequest(input.FullName.Trim(), input.Phone?.Trim(), isAdmin ? nextRole : null, nextZone), cancellationToken);
+            if (!saved.IsSuccess) TempData["EnterpriseErrorMessage"] = saved.ValidationErrors is { Count: > 0 }
+                ? string.Join(" ", saved.ValidationErrors.SelectMany(pair => pair.Value.Select(message => $"{pair.Key}: {message}")))
+                : saved.ErrorMessage ?? "User changes could not be saved.";
+            else TempData["EnterpriseStatusMessage"] = "User changes were saved.";
+        }
+        return RedirectToAction(nameof(Users), new { userId, tab, search, role = roleFilter, zoneId = zoneFilter, status = statusFilter, sortBy, sortDir, page, pageSize, year });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateEnterpriseUserStatus(int targetUserId, string status, int userId = 0, string? tab = "admins", string? search = null, string? roleFilter = null, int? zoneFilter = null, string? statusFilter = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, int? year = null, CancellationToken cancellationToken = default)
+    {
+        if (status is not ("Active" or "Deactivated")) return BadRequest();
+        var result = await apiClient.UpdateUserStatusAsync(targetUserId, new UpdateStatusApiRequest(status, "Changed by Enterprise Admin"), cancellationToken);
+        if (!result.IsSuccess) TempData["EnterpriseErrorMessage"] = result.ErrorMessage ?? "User status could not be updated.";
+        else TempData["EnterpriseStatusMessage"] = $"User status updated. {result.Value!.AffectedMeterCount} meter(s) affected.";
+        return RedirectToAction(nameof(Users), new { userId, tab, search, role = roleFilter, zoneId = zoneFilter, status = statusFilter, sortBy, sortDir, page, pageSize, year });
     }
 
     [HttpGet("Enterprise/ZoneDetails/{id:int?}")]
@@ -705,22 +783,27 @@ public sealed class EnterpriseController(
                 cancellationToken);
         }
 
-        var notice = $"Edit Meter validation passed for \"{formInput.MeterNumber.Trim()}\". Phase 1 preview only — no meter was modified.";
-        return await BuildMetersViewAsync(
-            userId,
-            search,
-            zoneId,
-            status,
-            sortBy,
-            sortDir,
-            page,
-            pageSize,
-            detailMeterId: null,
-            formInput: new MeterPreviewFormInput(),
-            formErrors: null,
-            openEditModal: false,
-            previewNotice: notice,
-            cancellationToken);
+        if (formInput.MeterId is not > 0)
+        {
+            ModelState.AddModelError(string.Empty, "Select an existing meter to edit.");
+            return await BuildMetersViewAsync(userId, search, zoneId, status, sortBy, sortDir, page, pageSize, null, formInput, new Dictionary<string, string> { ["MeterId"] = "Select an existing meter." }, true, null, cancellationToken);
+        }
+        var meterResult = await apiClient.GetMeterDetailsAsync(formInput.MeterId.Value, cancellationToken: cancellationToken);
+        if (!meterResult.IsSuccess || meterResult.Value is null)
+        {
+            TempData["EnterpriseErrorMessage"] = meterResult.ErrorMessage ?? "The meter could not be loaded for editing.";
+            return RedirectToAction(nameof(Meters), new { userId, search, zoneId, status, sortBy, sortDir, page, pageSize });
+        }
+        var meter = meterResult.Value;
+        var saveResult = await apiClient.UpdateMeterAsync(meter.MeterId, new UpdateMeterApiRequest(formInput.MeterNumber.Trim(), formInput.OwnerUserId ?? meter.OwnerUserId, formInput.ZoneId ?? meter.ZoneId, formInput.Address?.Trim(), formInput.InstalledDate ?? meter.InstalledDate, formInput.TariffCategory.Trim(), formInput.LastReading ?? meter.LastReading), cancellationToken);
+        if (!saveResult.IsSuccess)
+        {
+            var errors = saveResult.ValidationErrors?.ToDictionary(pair => pair.Key, pair => pair.Value.FirstOrDefault() ?? "Check this value.", StringComparer.OrdinalIgnoreCase)
+                ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["MeterNumber"] = saveResult.ErrorMessage ?? "The meter could not be saved." };
+            return await BuildMetersViewAsync(userId, search, zoneId, status, sortBy, sortDir, page, pageSize, null, formInput, errors, true, null, cancellationToken);
+        }
+        TempData["EnterpriseStatusMessage"] = "Meter changes were saved.";
+        return RedirectToAction(nameof(Meters), new { userId, search, zoneId, status, sortBy, sortDir, page, pageSize });
     }
 
     [HttpGet]
@@ -1029,6 +1112,18 @@ public sealed class EnterpriseController(
                     },
                     [
                         new("View Details", detailUrl, Icon: "eye"),
+                        new("Edit", "#", DialogTarget: "enterprise-user-edit-modal", Icon: "pencil", DataAttributes: new Dictionary<string, string>
+                        {
+                            ["user-id"] = u.UserId.ToString(CultureInfo.InvariantCulture), ["user-name"] = u.FullName,
+                            ["user-phone"] = u.Phone ?? "", ["user-role"] = u.Role, ["user-zone-id"] = u.ZoneId?.ToString(CultureInfo.InvariantCulture) ?? "",
+                            ["user-status"] = u.Status,
+                        }),
+                        new(string.Equals(u.Status, "Active", StringComparison.OrdinalIgnoreCase) ? "Deactivate" : "Activate", "#", Variant: string.Equals(u.Status, "Active", StringComparison.OrdinalIgnoreCase) ? "destructive" : null, DialogTarget: "enterprise-user-status-modal", Icon: "power", SeparatorBefore: true, DataAttributes: new Dictionary<string, string>
+                        {
+                            ["user-id"] = u.UserId.ToString(CultureInfo.InvariantCulture), ["user-name"] = u.FullName,
+                            ["user-next-status"] = string.Equals(u.Status, "Active", StringComparison.OrdinalIgnoreCase) ? "Deactivated" : "Active",
+                            ["user-next-action"] = string.Equals(u.Status, "Active", StringComparison.OrdinalIgnoreCase) ? "Deactivate" : "Activate",
+                        }),
                     ]);
             }).ToArray(),
             EmptyTitle = "No users match the current filters",
@@ -2353,18 +2448,21 @@ public sealed class EnterpriseController(
             cancellationToken);
 
         Task<ApiReadResult<IReadOnlyList<ZoneApiResponse>>>? zonesTask = null;
+        Task<ApiReadResult<PagedApiResponse<UserListItemApiResponse>>>? consumersTask = null;
         Task<ApiReadResult<ZoneComparisonReportApiResponse>>? reportTask = null;
         Task<ApiReadResult<MeterDetailApiResponse>>? detailTask = null;
 
         if (!isPartial)
         {
             zonesTask = apiClient.GetZonesAsync(cancellationToken);
+            consumersTask = apiClient.GetUsersPagedAsync(new UserPagedApiQuery { Role = "Consumer", Status = "Active", Page = 1, PageSize = 100, SortBy = "fullName", SortDir = "asc" }, cancellationToken);
             reportTask = apiClient.GetZoneComparisonReportAsync("Month", cancellationToken: cancellationToken);
             detailTask = detailMeterId is > 0
                 ? apiClient.GetMeterDetailsAsync(detailMeterId.Value, cancellationToken: cancellationToken)
                 : null;
 
             var tasks = new List<Task> { zonesTask, metersTask, reportTask };
+            tasks.Add(consumersTask);
             if (detailTask is not null) tasks.Add(detailTask);
             await Task.WhenAll(tasks);
         }
@@ -2374,6 +2472,7 @@ public sealed class EnterpriseController(
         }
 
         var zonesResult = zonesTask?.Result;
+        var consumersResult = consumersTask?.Result;
         var metersResult = metersTask.Result;
         var reportResult = reportTask?.Result;
         var detailResult = detailTask?.Result;
@@ -2543,11 +2642,17 @@ public sealed class EnterpriseController(
                             ["meter-number"] = m.MeterNumber,
                             ["meter-address"] = m.Address ?? "",
                             ["meter-tariff"] = m.TariffCategory ?? "",
+                            ["meter-owner-id"] = m.OwnerUserId.ToString(CultureInfo.InvariantCulture),
+                            ["meter-zone-id"] = m.ZoneId.ToString(CultureInfo.InvariantCulture),
+                            ["meter-installed-date"] = m.InstalledDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+                            ["meter-last-reading"] = m.LastReading?.ToString(CultureInfo.InvariantCulture) ?? "",
                         }),
                         new(toggleLabel, "#", Variant: isActive ? "destructive" : null, DialogTarget: "meter-status-confirm-dialog", Icon: "power", SeparatorBefore: true, DataAttributes: new Dictionary<string, string>
                         {
                             ["meter-toggle-number"] = m.MeterNumber,
                             ["meter-toggle-action"] = toggleLabel,
+                            ["meter-toggle-id"] = m.MeterId.ToString(CultureInfo.InvariantCulture),
+                            ["meter-toggle-status"] = isActive ? "Deactivated" : "Active",
                         }),
                     ]);
             }).ToArray(),
@@ -2598,6 +2703,7 @@ public sealed class EnterpriseController(
             StatusOptions = statusOptions,
             PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
             TariffOptions = tariffOptions,
+            ConsumerOptions = (consumersResult?.Value?.Items ?? []).Select(user => new EnterpriseMeterOwnerOption(user.UserId, user.FullName, user.ZoneId)).ToArray(),
             ConsumptionChart = consumptionChart,
             HasConsumptionData = hasConsumptionData,
             SelectedMeterDetail = detailResult is { IsSuccess: true } ? detailResult.Value : null,
@@ -2690,10 +2796,11 @@ public sealed class EnterpriseController(
                     SortDir = "asc",
                 },
                 cancellationToken);
+        Task<ApiReadResult<EnterpriseMapSummaryApiResponse>>? mapTask = isPartial ? null : apiClient.GetEnterpriseMapSummaryAsync(cancellationToken);
 
         if (adminsTask is not null)
         {
-            await Task.WhenAll(zonesTask, adminsTask);
+            await Task.WhenAll(zonesTask, adminsTask, mapTask!);
         }
         else
         {
@@ -2701,23 +2808,15 @@ public sealed class EnterpriseController(
         }
         var zonesResult = zonesTask.Result;
         var adminsResult = adminsTask?.Result;
+        var mapResult = mapTask?.Result;
 
         var selectedAdminId = formInput?.AdminUserId;
-        var adminOptions = new List<SelectOptionViewModel>
-        {
-            new("", "Select a Zone Admin", !selectedAdminId.HasValue),
-        };
+        var adminOptions = new List<ZoneAdminOptionViewModel>();
         if (adminsResult is { IsSuccess: true, Value: not null })
         {
-            foreach (var admin in adminsResult.Value.Items)
+            foreach (var admin in adminsResult.Value.Items.Where(admin => string.Equals(admin.Status, "Active", StringComparison.OrdinalIgnoreCase)))
             {
-                var label = string.IsNullOrWhiteSpace(admin.ZoneName)
-                    ? admin.FullName
-                    : $"{admin.FullName} ({admin.ZoneName})";
-                adminOptions.Add(new SelectOptionViewModel(
-                    admin.UserId.ToString(CultureInfo.InvariantCulture),
-                    label,
-                    selectedAdminId == admin.UserId));
+                adminOptions.Add(new ZoneAdminOptionViewModel(admin.UserId, admin.FullName, admin.ZoneName, admin.ZoneId, selectedAdminId == admin.UserId));
             }
         }
 
@@ -2855,11 +2954,16 @@ public sealed class EnterpriseController(
                             ["zone-location"] = z.Location ?? "",
                             ["zone-pincode"] = z.Pincode ?? "",
                             ["zone-description"] = z.Description ?? "",
+                            ["zone-latitude"] = mapResult?.Value?.Zones.FirstOrDefault(item => item.ZoneId == z.ZoneId)?.Latitude?.ToString(CultureInfo.InvariantCulture) ?? "",
+                            ["zone-longitude"] = mapResult?.Value?.Zones.FirstOrDefault(item => item.ZoneId == z.ZoneId)?.Longitude?.ToString(CultureInfo.InvariantCulture) ?? "",
                         }),
                         new(toggleLabel, "#", Variant: isActive ? "destructive" : null, DialogTarget: "zone-status-confirm-dialog", Icon: "power", SeparatorBefore: true, DataAttributes: new Dictionary<string, string>
                         {
                             ["zone-toggle-name"] = z.ZoneName,
                             ["zone-toggle-action"] = toggleLabel,
+                            ["zone-toggle-id"] = z.ZoneId.ToString(CultureInfo.InvariantCulture),
+                            ["zone-toggle-status"] = isActive ? "Deactivated" : "Active",
+                            ["zone-active-meters"] = z.ActiveMeterCount.ToString(CultureInfo.InvariantCulture),
                         }),
                     ]);
             }).ToArray(),

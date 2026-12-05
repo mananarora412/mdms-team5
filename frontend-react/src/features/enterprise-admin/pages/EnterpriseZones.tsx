@@ -34,6 +34,8 @@ import {
 
 import { getZoneManagementData, type EnterpriseZoneAdminDto, type EnterpriseZoneListItemDto, type EnterpriseOverviewCounts } from "../services/enterpriseZoneService";
 import type { ZoneRow, ZoneFormValues, ZoneFormErrors } from "../types/EnterpriseZones";
+import { createZone, getZoneDeactivationImpact, updateZone, updateZoneStatus, type ZoneDeactivationImpact } from "../services/enterpriseManagementService";
+import { isApiError } from "../../../shared/types/api";
 
 
 
@@ -47,6 +49,12 @@ const EMPTY_FORM: ZoneFormValues = {
   location: "",
   pincode: "",
   description: "",
+  adminMode: "existing",
+  newAdminFullName: "",
+  newAdminEmail: "",
+  newAdminPhone: "",
+  latitude: "",
+  longitude: "",
 };
 
 export default function EnterpriseZones() {
@@ -91,6 +99,9 @@ export default function EnterpriseZones() {
 
   // ConfirmDialog state (Activate / Deactivate — preview until M09 status APIs are available)
   const [toggleTarget, setToggleTarget] = useState<ZoneRow | null>(null);
+  const [deactivationImpact, setDeactivationImpact] = useState<ZoneDeactivationImpact | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [statusSaving, setStatusSaving] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -139,6 +150,8 @@ export default function EnterpriseZones() {
         meterCount: zone.meterCount,
         consumerCount: zone.customerCount,
         status: zone.status,
+        latitude: zone.latitude,
+        longitude: zone.longitude,
       };
     });
   }, [zones]);
@@ -158,6 +171,7 @@ export default function EnterpriseZones() {
       location: zone.location,
       pincode: zone.pincode,
       description: zone.description,
+      adminMode: "existing", newAdminFullName: "", newAdminEmail: "", newAdminPhone: "", latitude: zone.latitude == null ? "" : String(zone.latitude), longitude: zone.longitude == null ? "" : String(zone.longitude),
     });
     setFormErrors({});
     setModalOpen(true);
@@ -170,15 +184,19 @@ export default function EnterpriseZones() {
     }
   };
 
-  const handleFormSubmit = (event: FormEvent) => {
+  const handleFormSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const errors: ZoneFormErrors = {};
 
     if (!formValues.zoneName.trim()) {
       errors.zoneName = "Zone name is required.";
     }
-    if (!formValues.adminUserId) {
+    if (formValues.adminMode === "existing" && !formValues.adminUserId) {
       errors.adminUserId = "Please assign a Zone Admin.";
+    }
+    if (!editingZone && formValues.adminMode === "new") {
+      if (formValues.newAdminFullName.trim().length < 2) errors.newAdminFullName = "Enter the administrator’s full name.";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formValues.newAdminEmail.trim())) errors.newAdminEmail = "Enter a valid administrator email.";
     }
     if (!formValues.location.trim()) {
       errors.location = "Location is required.";
@@ -193,22 +211,59 @@ export default function EnterpriseZones() {
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    setModalOpen(false);
-    toast.info(
-      editingZone
-        ? `Zone "${formValues.zoneName}" is valid. Nothing was saved because zone write APIs are pending.`
-        : `Zone "${formValues.zoneName}" is valid. Nothing was created because zone write APIs are pending.`,
-    );
+    setSaving(true);
+    try {
+      const body = {
+        zoneName: formValues.zoneName.trim(),
+        location: formValues.location.trim(),
+        pincode: formValues.pincode.trim(),
+        description: formValues.description.trim(),
+        latitude: formValues.latitude === "" ? undefined : Number(formValues.latitude),
+        longitude: formValues.longitude === "" ? undefined : Number(formValues.longitude),
+        ...(formValues.adminMode === "new" && !editingZone
+          ? { newAdmin: { fullName: formValues.newAdminFullName.trim(), email: formValues.newAdminEmail.trim(), phone: formValues.newAdminPhone.trim() || undefined, clientApp: "react" as const } }
+          : { adminUserId: Number(formValues.adminUserId) }),
+      };
+      const response = editingZone
+        ? await updateZone(editingZone.zoneId, body)
+        : await createZone(body);
+      setModalOpen(false);
+      toast.success(editingZone ? "Zone updated." : "Zone created.");
+      if (response.data.adminEmailDeliveryStatus) toast.info(response.data.adminEmailDeliveryMessage ?? `Administrator setup email: ${response.data.adminEmailDeliveryStatus}.`);
+      const refreshed = await getZoneManagementData({ page: currentPage, pageSize: 8, search, status: statusFilter === "All" ? undefined : statusFilter, sortBy: sortColumn ?? undefined, sortDir: sortDirection ?? undefined });
+      setZones(refreshed.zones.items); setTotalZones(refreshed.zones.totalCount); setZoneAdmins(refreshed.zoneAdmins); setOverview(refreshed.overview); setTotalConsumers(refreshed.totalConsumers);
+    } catch (err) {
+      if (isApiError(err)) {
+        const fieldErrors = Object.fromEntries(Object.entries(err.fieldErrors).map(([key, messages]) => {
+          const field = key.split(".").at(-1) ?? key;
+          return [field.charAt(0).toLowerCase() + field.slice(1), messages[0] ?? "Check this value."];
+        })) as ZoneFormErrors;
+        setFormErrors((current) => ({ ...current, ...fieldErrors }));
+      }
+      toast.error(err instanceof Error ? err.message : "Unable to save zone. Check the entered values and try again.");
+    } finally { setSaving(false); }
   };
 
-  const handleConfirmToggle = () => {
+  const openToggleDialog = async (zone: ZoneRow) => {
+    setToggleTarget(zone); setDeactivationImpact(null);
+    if (zone.status === "Active") {
+      try { setDeactivationImpact((await getZoneDeactivationImpact(zone.zoneId)).data); }
+      catch (err) { toast.error(err instanceof Error ? err.message : "Could not load deactivation impact."); }
+    }
+  };
+
+  const handleConfirmToggle = async () => {
     if (!toggleTarget) return;
-    const nextAction =
-      toggleTarget.status === "Active" ? "deactivation" : "activation";
-    toast.info(
-      `Zone ${nextAction} was not applied because zone status APIs are pending.`,
-    );
-    setToggleTarget(null);
+    if (toggleTarget.status === "Active" && !deactivationImpact) { toast.error("Zone impact is not available yet. Wait for it to load before confirming."); return; }
+    setStatusSaving(true);
+    try {
+      const response = await updateZoneStatus(toggleTarget.zoneId, toggleTarget.status === "Active" ? "Deactivated" : "Active", "Changed by Enterprise Admin");
+      toast.success(`Zone status updated. ${response.data.affectedMeterCount} meter(s) affected.`);
+      setToggleTarget(null); setDeactivationImpact(null);
+      const refreshed = await getZoneManagementData({ page: currentPage, pageSize: 8, search, status: statusFilter === "All" ? undefined : statusFilter, sortBy: sortColumn ?? undefined, sortDir: sortDirection ?? undefined });
+      setZones(refreshed.zones.items); setTotalZones(refreshed.zones.totalCount); setZoneAdmins(refreshed.zoneAdmins); setOverview(refreshed.overview); setTotalConsumers(refreshed.totalConsumers);
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Unable to update zone status."); }
+    finally { setStatusSaving(false); }
   };
 
   const columns = [
@@ -286,7 +341,7 @@ export default function EnterpriseZones() {
       icon: row.status === "Active" ? PowerOff : Power,
       variant: row.status === "Active" ? "destructive" : "default",
       separator: true,
-      onClick: () => setToggleTarget(row),
+      onClick: () => void openToggleDialog(row),
     },
   ];
 
@@ -406,26 +461,35 @@ export default function EnterpriseZones() {
           <div className="space-y-1.5">
             <Label htmlFor="zone-admin">Assigned Zone Admin</Label>
             <Select
-              value={formValues.adminUserId}
-              onValueChange={(value) => handleFieldChange("adminUserId", value)}
+              value={formValues.adminMode === "new" ? "__new__" : formValues.adminUserId}
+              onValueChange={(value) => value === "__new__" && !editingZone ? setFormValues((prev) => ({ ...prev, adminMode: "new", adminUserId: "" })) : setFormValues((prev) => ({ ...prev, adminMode: "existing", adminUserId: value }))}
             >
               <SelectTrigger id="zone-admin" error={formErrors.adminUserId}>
                 <SelectValue placeholder="Select a Zone Admin" />
               </SelectTrigger>
               <SelectContent>
-                {zoneAdmins.map((admin) => (
+                {!editingZone && <SelectItem value="__new__">Create a new Zone Admin…</SelectItem>}
+                {zoneAdmins.filter((admin) => admin.status === "Active" && (admin.zoneId === null || admin.zoneId === undefined || admin.zoneId === editingZone?.zoneId)).map((admin) => (
                   <SelectItem key={admin.userId} value={String(admin.userId)}>
                     {admin.fullName}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {formValues.adminMode === "new" && !editingZone && <div className="mt-3 space-y-3 rounded-lg border border-border p-3">
+              <div className="space-y-1.5"><Label htmlFor="new-admin-name">New admin full name</Label><Input id="new-admin-name" required value={formValues.newAdminFullName} onChange={(e) => handleFieldChange("newAdminFullName", e.target.value)} />{formErrors.newAdminFullName && <p className="text-xs text-destructive">{formErrors.newAdminFullName}</p>}</div>
+              <div className="space-y-1.5"><Label htmlFor="new-admin-email">New admin email</Label><Input id="new-admin-email" type="email" required value={formValues.newAdminEmail} onChange={(e) => handleFieldChange("newAdminEmail", e.target.value)} />{formErrors.newAdminEmail && <p className="text-xs text-destructive">{formErrors.newAdminEmail}</p>}</div>
+              <div className="space-y-1.5"><Label htmlFor="new-admin-phone">Phone (optional)</Label><Input id="new-admin-phone" value={formValues.newAdminPhone} onChange={(e) => handleFieldChange("newAdminPhone", e.target.value)} /></div>
+              <p className="text-xs text-muted-foreground">The backend provisions the account and reports whether the setup email was delivered.</p>
+            </div>}
             {formErrors.adminUserId && (
               <p className="text-xs text-destructive">
                 {formErrors.adminUserId}
               </p>
             )}
           </div>
+
+          <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="zone-latitude">Latitude (optional)</Label><Input id="zone-latitude" type="number" min="-90" max="90" step="any" value={formValues.latitude} onChange={(e) => handleFieldChange("latitude", e.target.value)} /></div><div className="space-y-1.5"><Label htmlFor="zone-longitude">Longitude (optional)</Label><Input id="zone-longitude" type="number" min="-180" max="180" step="any" value={formValues.longitude} onChange={(e) => handleFieldChange("longitude", e.target.value)} /></div></div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -485,8 +549,8 @@ export default function EnterpriseZones() {
             >
               Cancel
             </Button>
-            <Button type="submit">
-              {editingZone ? "Validate only" : "Validate only"}
+            <Button type="submit" disabled={saving}>
+              {saving ? "Saving…" : editingZone ? "Save changes" : "Create zone"}
             </Button>
           </div>
         </form>
@@ -503,12 +567,13 @@ export default function EnterpriseZones() {
             ? `Deactivate ${toggleTarget.zoneName}?`
             : `Activate ${toggleTarget?.zoneName}?`
         }
-        description="This previews the confirmation workflow. Zone status APIs are pending, so no change will be saved."
+        description={toggleTarget?.status === "Active" ? (deactivationImpact ? `Deactivating this zone will deactivate ${deactivationImpact.activeMeters} active meter(s). ${deactivationImpact.activeConsumers} active consumer(s) are in this zone.` : "Loading the zone impact…") : "Reactivate this zone?"}
         confirmText={
           toggleTarget?.status === "Active" ? "Deactivate" : "Activate"
         }
         variant={toggleTarget?.status === "Active" ? "destructive" : "default"}
-        onConfirm={handleConfirmToggle}
+        loading={statusSaving}
+        onConfirm={() => void handleConfirmToggle()}
       />
     </div>
   );

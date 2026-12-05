@@ -3,6 +3,8 @@ using MDMS.Web.Services.ApiClient;
 
 namespace MDMS.Web.ViewModels;
 
+public sealed record ZoneAdminOptionViewModel(int UserId, string FullName, string? ZoneName, int? ZoneId, bool Selected = false);
+
 public sealed class ZonePreviewFormInput
 {
     public int? ZoneId { get; set; }
@@ -11,7 +13,6 @@ public sealed class ZonePreviewFormInput
     [StringLength(100, MinimumLength = 2, ErrorMessage = "Zone name must be between 2 and 100 characters.")]
     public string ZoneName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Assigned Zone Admin is required.")]
     [Range(1, int.MaxValue, ErrorMessage = "Select a valid Zone Admin.")]
     public int? AdminUserId { get; set; }
 
@@ -25,6 +26,12 @@ public sealed class ZonePreviewFormInput
 
     [StringLength(300, ErrorMessage = "Description cannot exceed 300 characters.")]
     public string? Description { get; set; }
+    public bool CreateNewAdmin { get; set; }
+    [StringLength(150, MinimumLength = 2)] public string? NewAdminFullName { get; set; }
+    [System.ComponentModel.DataAnnotations.EmailAddress] [StringLength(150)] public string? NewAdminEmail { get; set; }
+    [StringLength(15)] public string? NewAdminPhone { get; set; }
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
 }
 
 public sealed class EnterpriseZonesViewModel
@@ -47,7 +54,7 @@ public sealed class EnterpriseZonesViewModel
     public DataTableViewModel ZonesTable { get; init; } = new();
     public IReadOnlyList<SelectOptionViewModel> StatusOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> PageSizeOptions { get; init; } = [];
-    public IReadOnlyList<SelectOptionViewModel> ZoneAdminOptions { get; init; } = [];
+    public IReadOnlyList<ZoneAdminOptionViewModel> ZoneAdminOptions { get; init; } = [];
 
     public ZonePreviewFormInput FormInput { get; init; } = new();
     public IReadOnlyDictionary<string, string> FormErrors { get; init; } = new Dictionary<string, string>();

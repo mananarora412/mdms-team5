@@ -21,6 +21,8 @@
 else
 {
     <partial name="Components/_PageHeader" model="@Model.Header" />
+    @if (TempData["EnterpriseStatusMessage"] is string statusMessage) { <div class="notice mb-4" role="status" aria-live="polite">@statusMessage</div> }
+    @if (TempData["EnterpriseErrorMessage"] is string errorMessage) { <div class="alert alert-danger mb-4" role="alert">@errorMessage</div> }
 
     <div class="d-grid gap-4">
         <section class="panel chart-card" aria-labelledby="user-status-analytics-heading">
@@ -244,20 +246,53 @@ else
             </div>
         </div>
     </dialog>
+
+    <dialog class="mdms-dialog" id="enterprise-user-edit-modal" aria-labelledby="enterprise-user-edit-title">
+      <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="UpdateEnterpriseUser">
+        @Html.AntiForgeryToken()<input type="hidden" name="userId" value="@Model.Identity.UserId" /><input type="hidden" name="tab" value="@Model.ActiveTab" /><input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="roleFilter" value="@Model.Role" /><input type="hidden" name="zoneFilter" value="@Model.ZoneId" /><input type="hidden" name="statusFilter" value="@Model.Status" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" /><input type="hidden" name="year" value="@Model.SelectedYear" />
+        <input type="hidden" id="enterprise-user-id" name="FormInput.UserId" />
+        <div class="mdms-dialog-header"><h2 id="enterprise-user-edit-title">Edit user</h2><button class="icon-button" type="button" data-close-enterprise-user aria-label="Close dialog">×</button></div>
+        <div class="mdms-dialog-body"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.FullName", "Full name", "", Placeholder: "Full name", Required: true))' /><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Phone", "Phone", "", Placeholder: "Optional phone"))' /><div id="enterprise-user-role-field"><partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.Role", "Administrator role", Model.AdminRoleOptions))' /></div><div id="enterprise-user-zone-field"><partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.ZoneId", "Assigned zone", Model.ZoneOptions))' /></div></div>
+        <div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-enterprise-user>Cancel</button><button class="button button-primary" type="submit">Save changes</button></div>
+      </form>
+    </dialog>
+    <dialog class="mdms-dialog" id="enterprise-user-status-modal" aria-labelledby="enterprise-user-status-title">
+      <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="UpdateEnterpriseUserStatus">
+        @Html.AntiForgeryToken()<input type="hidden" name="userId" value="@Model.Identity.UserId" /><input type="hidden" name="tab" value="@Model.ActiveTab" /><input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="roleFilter" value="@Model.Role" /><input type="hidden" name="zoneFilter" value="@Model.ZoneId" /><input type="hidden" name="statusFilter" value="@Model.Status" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" /><input type="hidden" name="year" value="@Model.SelectedYear" /><input type="hidden" id="enterprise-user-status-id" name="targetUserId" /><input type="hidden" id="enterprise-user-next-status" name="status" />
+        <div class="mdms-dialog-header"><h2 id="enterprise-user-status-title">Confirm user status change</h2><button class="icon-button" type="button" data-close-enterprise-user-status aria-label="Close dialog">×</button></div><div class="mdms-dialog-body"><p id="enterprise-user-status-copy" class="mb-0">Confirm account status change.</p></div><div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-enterprise-user-status>Cancel</button><button class="button button-destructive" id="enterprise-user-status-submit" type="submit">Confirm</button></div>
+      </form>
+    </dialog>
 }
 
 @section Scripts {
-    <script>
-        (() => {
-            const detailModal = document.getElementById("user-details-modal");
-            @if (showDetailModal)
-            {
-                <text>
-                if (detailModal && typeof detailModal.showModal === "function") {
-                    detailModal.showModal();
-                }
-                </text>
-            }
-        })();
-    </script>
+<script>
+(() => {
+ const edit=document.getElementById("enterprise-user-edit-modal"), status=document.getElementById("enterprise-user-status-modal");
+ document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element)) return; const trigger=event.target.closest("[data-dialog-target]"); if (!trigger) return;
+  if (trigger.dataset.dialogTarget === "enterprise-user-edit-modal") {
+   const set=(id,value)=>{const element=document.getElementById(id);if(element){element.value=value||"";element.dispatchEvent(new CustomEvent("mdms:selectsync"));}};
+   set("enterprise-user-id",trigger.dataset.userId); set("field-FormInput.FullName",trigger.dataset.userName); set("field-FormInput.Phone",trigger.dataset.userPhone); set("field-FormInput.Role",trigger.dataset.userRole); set("field-FormInput.ZoneId",trigger.dataset.userZoneId);
+   syncAdminFields(trigger.dataset.userRole);
+  }
+  if (trigger.dataset.dialogTarget === "enterprise-user-status-modal") {
+   document.getElementById("enterprise-user-status-id").value=trigger.dataset.userId||""; document.getElementById("enterprise-user-next-status").value=trigger.dataset.userNextStatus||"";
+   document.getElementById("enterprise-user-status-title").textContent=`${trigger.dataset.userNextAction} ${trigger.dataset.userName}?`; document.getElementById("enterprise-user-status-copy").textContent="This updates the account’s access status. Protected administrator accounts cannot be deactivated."; document.getElementById("enterprise-user-status-submit").textContent=trigger.dataset.userNextAction||"Confirm";
+  }
+ });
+ const syncAdminFields=(role)=>{
+  const isAdmin=role!=="Consumer"; const roleField=document.getElementById("enterprise-user-role-field"), zoneField=document.getElementById("enterprise-user-zone-field");
+  const roleSelect=document.getElementById("field-FormInput.Role"), zoneSelect=document.getElementById("field-FormInput.ZoneId");
+  const needsZone=isAdmin && role==="ZoneAdmin";
+  if(roleField) roleField.hidden=!isAdmin; if(zoneField) zoneField.hidden=!needsZone;
+  if(roleSelect){roleSelect.disabled=!isAdmin;roleSelect.required=isAdmin;}
+  if(zoneSelect){zoneSelect.disabled=!needsZone;zoneSelect.required=needsZone;}
+ };
+ document.getElementById("field-FormInput.Role")?.addEventListener("change",(event)=>syncAdminFields(event.target.value));
+ document.querySelectorAll("[data-close-enterprise-user]").forEach(button=>button.addEventListener("click",()=>edit.close()));
+ document.querySelectorAll("[data-close-enterprise-user-status]").forEach(button=>button.addEventListener("click",()=>status.close()));
+ const detailModal=document.getElementById("user-details-modal");
+ if (detailModal && @((showDetailModal).ToString().ToLowerInvariant()) && typeof detailModal.showModal === "function") detailModal.showModal();
+})();
+</script>
 }

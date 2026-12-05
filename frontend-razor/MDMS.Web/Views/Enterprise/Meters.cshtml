@@ -18,6 +18,8 @@
 else
 {
     <partial name="Components/_PageHeader" model="@Model.Header" />
+    @if (TempData["EnterpriseStatusMessage"] is string statusMessage) { <div class="notice mb-4" role="status" aria-live="polite">@statusMessage</div> }
+    @if (TempData["EnterpriseErrorMessage"] is string errorMessage) { <div class="alert alert-danger mb-4" role="alert">@errorMessage</div> }
 
     @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
     {
@@ -206,20 +208,29 @@ else
                 <button class="icon-button" type="button" data-close-meter-modal aria-label="Close dialog">×</button>
             </div>
             <div class="mdms-dialog-body">
-                <p class="supporting-copy mt-0 mb-3">Read-only preview: entries are validated only and will not be saved.</p>
+                <p class="supporting-copy mt-0 mb-3">Changes are validated and saved to the shared MDMS backend.</p>
 
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.MeterNumber", "Meter number", Model.FormInput.MeterNumber, Placeholder: "e.g. KA-MNG-0021", ErrorMessage: FieldError("MeterNumber"), Required: true))' />
+                <div class="filter-field"><label class="filter-label" for="meter-edit-zone">Zone</label><select class="form-select" id="meter-edit-zone" name="FormInput.ZoneId" required><option value="">Select zone</option>@foreach(var option in Model.ZoneOptions.Where(option => !string.IsNullOrWhiteSpace(option.Value))){<option value="@option.Value">@option.Label</option>}</select></div>
+                <div class="filter-field"><label class="filter-label" for="meter-edit-owner">Consumer owner</label><select class="form-select" id="meter-edit-owner" name="FormInput.OwnerUserId" required><option value="">Select active consumer</option>@foreach(var consumer in Model.ConsumerOptions){<option value="@consumer.UserId" data-zone-id="@consumer.ZoneId">@consumer.FullName</option>}</select></div>
                 <partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.TariffCategory", "Tariff category", Model.TariffOptions, ErrorMessage: FieldError("TariffCategory"), Required: true))' />
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Address", "Service address", Model.FormInput.Address ?? string.Empty, InputType: "textarea", Placeholder: "Installation address", ErrorMessage: FieldError("Address")))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.InstalledDate", "Installed date", Model.FormInput.InstalledDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty, InputType: "date"))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.LastReading", "Last reading (kWh)", Model.FormInput.LastReading?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number", ErrorMessage: FieldError("LastReading")))' />
             </div>
             <div class="mdms-dialog-footer">
                 <button class="button button-secondary" type="button" data-close-meter-modal>Cancel</button>
-                <button class="button button-primary" type="submit">Validate Preview</button>
+                <button class="button button-primary" type="submit">Save Meter</button>
             </div>
         </form>
     </dialog>
 
-    <partial name="Components/_ConfirmDialog" model='@(new ModalViewModel("meter-status-confirm-dialog", "Confirm meter status change", "This is a read-only preview. Meter status will not be modified.", "Confirm (Preview)", "Cancel", "primary"))' />
+    <dialog class="mdms-dialog" id="meter-status-confirm-dialog" aria-labelledby="meter-status-title">
+      <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="UpdateMeterStatus">
+        @Html.AntiForgeryToken()<input type="hidden" name="userId" value="@Model.Identity.UserId" /><input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="zoneId" value="@Model.ZoneId" /><input type="hidden" name="meterStatusFilter" value="@Model.Status" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" /><input type="hidden" id="meter-status-id" name="meterId" /><input type="hidden" id="meter-status-value" name="status" />
+        <div class="mdms-dialog-header"><h2 id="meter-status-title">Confirm meter status change</h2><button class="icon-button" type="button" data-close-meter-status aria-label="Close dialog">×</button></div><div class="mdms-dialog-body"><p id="meter-status-description" class="mb-0">Confirm this status change.</p></div><div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-meter-status>Cancel</button><button class="button button-destructive" type="submit" id="meter-status-submit">Confirm</button></div>
+      </form>
+    </dialog>
 }
 
 @section Scripts {
@@ -233,6 +244,19 @@ else
             const numberInput = document.getElementById("field-FormInput.MeterNumber");
             const tariffSelect = document.getElementById("field-FormInput.TariffCategory");
             const addressInput = document.getElementById("field-FormInput.Address");
+            const zoneSelect = document.getElementById("meter-edit-zone");
+            const ownerSelect = document.getElementById("meter-edit-owner");
+            const installedInput = document.getElementById("field-FormInput.InstalledDate");
+            const readingInput = document.getElementById("field-FormInput.LastReading");
+            readingInput?.setAttribute("step", "any");
+            readingInput?.setAttribute("min", "0");
+            const filterOwners = () => {
+                const selectedZone = zoneSelect?.value || "";
+                if (!ownerSelect) return;
+                [...ownerSelect.options].forEach((option) => { if (option.value) option.hidden = Boolean(selectedZone && option.dataset.zoneId !== selectedZone); });
+                if (ownerSelect.selectedOptions[0]?.hidden) ownerSelect.value = "";
+            };
+            zoneSelect?.addEventListener("change", filterOwners);
 
             document.addEventListener("click", (event) => {
                 if (!(event.target instanceof Element)) return;
@@ -247,6 +271,11 @@ else
                         tariffSelect.dispatchEvent(new CustomEvent("mdms:selectsync"));
                     }
                     if (addressInput) addressInput.value = trigger.dataset.meterAddress || "";
+                    if (zoneSelect) zoneSelect.value = trigger.dataset.meterZoneId || "";
+                    if (ownerSelect) ownerSelect.value = trigger.dataset.meterOwnerId || "";
+                    if (installedInput) installedInput.value = trigger.dataset.meterInstalledDate || "";
+                    if (readingInput) readingInput.value = trigger.dataset.meterLastReading || "";
+                    filterOwners();
                 }
 
                 if (trigger.dataset.dialogTarget === "meter-status-confirm-dialog" && confirmDialog) {
@@ -255,24 +284,28 @@ else
                     const heading = confirmDialog.querySelector("h2");
                     const body = confirmDialog.querySelector("p");
                     const confirmBtn = confirmDialog.querySelector("button[value='confirm']");
+                    const idInput = document.getElementById("meter-status-id");
+                    const statusInput = document.getElementById("meter-status-value");
+                    const description = document.getElementById("meter-status-description");
                     if (heading) heading.textContent = `${action} ${meterNumber}?`;
-                    if (body) body.textContent = `This is a read-only preview. ${meterNumber} will not be ${action.toLowerCase()}d.`;
-                    if (confirmBtn) {
-                        confirmBtn.textContent = `${action} (Preview)`;
-                        confirmBtn.className = action.toLowerCase() === "deactivate"
-                            ? "button button-destructive"
-                            : "button button-primary";
-                    }
+                    if (idInput) idInput.value = trigger.dataset.meterToggleId || "";
+                    if (statusInput) statusInput.value = trigger.dataset.meterToggleStatus || "Active";
+                    if (body) body.textContent = `${meterNumber} will be ${action.toLowerCase()}d.`;
+                    if (description) description.textContent = body?.textContent || "Confirm status change.";
+                    const submit = document.getElementById("meter-status-submit");
+                    if (submit) { submit.textContent = action; submit.className = action.toLowerCase() === "deactivate" ? "button button-destructive" : "button button-primary"; }
+                    if (confirmBtn) confirmBtn.textContent = action;
                 }
             });
 
             editModal?.querySelectorAll("[data-close-meter-modal]").forEach((btn) => {
                 btn.addEventListener("click", () => editModal.close());
             });
+            confirmDialog?.querySelectorAll("[data-close-meter-status]").forEach((btn) => btn.addEventListener("click", () => confirmDialog.close()));
 
             confirmDialog?.addEventListener("close", () => {
                 if (confirmDialog.returnValue === "confirm" && typeof window.mdmsToast === "function") {
-                    window.mdmsToast("Read-only preview — meter status was not modified.");
+                    window.mdmsToast("Meter status request submitted.");
                 }
             });
 
