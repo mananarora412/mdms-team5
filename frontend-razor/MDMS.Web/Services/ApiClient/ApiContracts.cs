@@ -487,3 +487,27 @@ public sealed record UserNotificationPreferenceApiResponse(
     bool EmailNotifications,
     bool SmsNotifications,
     DateTime? UpdatedAt);
+
+public sealed record UnreadCountApiResponse(int UnreadCount);
+
+public sealed record NotificationApiResponse(
+    int NotificationId,
+    int UserId,
+    string Title,
+    string? Message,
+    string? Type,
+    bool IsRead,
+    DateTime? CreatedAt);
+
+public sealed record NotificationActionApiResponse(
+    NotificationApiResponse Notification,
+    int UnreadCount);
+
+public sealed record MarkAllNotificationsReadApiResponse(
+    int MarkedCount,
+    int UnreadCount);
+
+public sealed record ApiFileDownload(
+    byte[] Content,
+    string ContentType,
+    string FileName);

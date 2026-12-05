@@ -125,4 +125,32 @@ public static class RoleNavigationCatalog
             roleData.Notifications,
             roleData.Notifications.Count);
     }
+
+    public static RoleNavigationViewModel? WithUnreadCount(
+        RoleNavigationViewModel? navigation,
+        int unreadCount)
+    {
+        if (navigation is null)
+        {
+            return null;
+        }
+
+        var normalizedCount = Math.Max(0, unreadCount);
+        var badgeText = normalizedCount > 0 ? normalizedCount.ToString() : null;
+        var updatedGroups = navigation.Groups
+            .Select(group => new NavigationGroupViewModel(
+                group.Section,
+                group.Items
+                    .Select(item => item.Key == "alerts" ? item with { Badge = badgeText } : item)
+                    .ToArray()))
+            .ToArray();
+        var updatedItems = updatedGroups.SelectMany(group => group.Items).ToArray();
+
+        return navigation with
+        {
+            Groups = updatedGroups,
+            Items = updatedItems,
+            UnreadCount = normalizedCount,
+        };
+    }
 }

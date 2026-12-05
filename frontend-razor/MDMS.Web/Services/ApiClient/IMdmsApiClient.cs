@@ -165,4 +165,18 @@ public interface IMdmsApiClient
     Task<ApiReadResult<UserNotificationPreferenceApiResponse>> GetUserNotificationPreferencesAsync(
         int userId,
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ApiFileDownload>> DownloadBillPdfAsync(
+        int billId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<UnreadCountApiResponse>> GetUnreadNotificationCountAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<NotificationActionApiResponse>> MarkNotificationReadAsync(
+        int notificationId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<MarkAllNotificationsReadApiResponse>> MarkAllNotificationsReadAsync(
+        CancellationToken cancellationToken = default);
 }

@@ -67,18 +67,22 @@
                         </svg>
                         Print
                     </button>
-                    <button type="button"
-                            class="button button-secondary bill-toolbar-btn"
-                            disabled
-                            aria-disabled="true"
-                            title="PDF downloads are not part of Phase 1">
+                    <a asp-controller="EndUser"
+                       asp-action="DownloadBillPdf"
+                       asp-route-billId="@Model.BillId"
+                       class="button button-secondary bill-toolbar-btn">
+                        <svg class="bill-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7 10 12 15 17 10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
+                        </svg>
                         Download PDF
-                    </button>
+                    </a>
                     <button type="button"
                             class="button button-primary bill-toolbar-btn"
                             disabled
                             aria-disabled="true"
-                            title="Payments are not part of Phase 1">
+                            title="Online payment processing is scheduled for a future release">
                         Pay now
                     </button>
                 </div>

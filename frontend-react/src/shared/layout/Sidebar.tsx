@@ -5,6 +5,7 @@ import { ROLE_META, ROLE_NAVIGATION, type UserRole } from "./navConfig";
 export interface SidebarProps {
   role: UserRole;
   currentPath: string;
+  unreadNotificationCount?: number;
   onNavigate?: (path: string) => void;
   onItemSelect?: () => void;
 }
@@ -13,7 +14,7 @@ function isRouteActive(currentPath: string, targetPath: string): boolean {
   return currentPath === targetPath || currentPath.startsWith(`${targetPath}/`);
 }
 
-export function Sidebar({ role, currentPath, onNavigate, onItemSelect }: SidebarProps) {
+export function Sidebar({ role, currentPath, unreadNotificationCount, onNavigate, onItemSelect }: SidebarProps) {
   const nav = ROLE_NAVIGATION[role];
   const meta = ROLE_META[role];
 
@@ -76,18 +77,26 @@ export function Sidebar({ role, currentPath, onNavigate, onItemSelect }: Sidebar
                         strokeWidth={1.8}
                       />
                       <span className="flex-1 truncate">{item.label}</span>
-                      {item.badge && (
-                        <span
-                          className={cn(
-                            "num rounded-full px-1.5 py-px text-[10.5px] font-medium",
-                            active
-                              ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                              : "bg-destructive-soft text-destructive",
-                          )}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
+                      {(() => {
+                        const badgeText =
+                          unreadNotificationCount !== undefined && item.to.endsWith("/alerts")
+                            ? unreadNotificationCount > 0
+                              ? String(unreadNotificationCount)
+                              : undefined
+                            : item.badge;
+                        return badgeText ? (
+                          <span
+                            className={cn(
+                              "num rounded-full px-1.5 py-px text-[10.5px] font-medium",
+                              active
+                                ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                                : "bg-destructive-soft text-destructive",
+                            )}
+                          >
+                            {badgeText}
+                          </span>
+                        ) : null;
+                      })()}
                     </a>
                   </li>
                 );
