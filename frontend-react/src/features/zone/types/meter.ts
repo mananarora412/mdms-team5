@@ -45,3 +45,24 @@ export function toZoneConsumerOption(user: ZoneUser): ZoneConsumerOption {
     status: user.status,
   };
 }
+
+export interface CreateZoneMeterPayload {
+  meterNumber: string;
+  ownerUserId: number;
+  zoneId: number;
+  address?: string;
+  installedDate?: string;
+  tariffCategory?: string;
+  status: "Active" | "Deactivated";
+  lastReading?: number;
+}
+
+export interface UpdateZoneMeterPayload {
+  meterNumber: string;
+  ownerUserId: number;
+  zoneId: number;
+  address?: string;
+  installedDate?: string;
+  tariffCategory?: string;
+  lastReading?: number;
+}

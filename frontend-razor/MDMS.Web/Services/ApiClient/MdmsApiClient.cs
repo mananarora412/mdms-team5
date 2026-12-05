@@ -400,6 +400,117 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         CancellationToken cancellationToken = default)
         => PatchAsync<MarkAllNotificationsReadApiResponse>("api/notifications/read-all", cancellationToken);
 
+    public Task<ApiReadResult<UserMutationApiResponse>> CreateUserAsync(
+        CreateUserApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<CreateUserApiRequest, UserMutationApiResponse>(
+            HttpMethod.Post,
+            "api/users",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<UserMutationApiResponse>> UpdateUserAsync(
+        int userId,
+        UpdateUserApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateUserApiRequest, UserMutationApiResponse>(
+            HttpMethod.Put,
+            $"api/users/{userId}",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<UserMutationApiResponse>> UpdateUserStatusAsync(
+        int userId,
+        UpdateUserStatusApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateUserStatusApiRequest, UserMutationApiResponse>(
+            HttpMethod.Patch,
+            $"api/users/{userId}/status",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<UserMutationApiResponse>> ResendUserSetupAsync(
+        int userId,
+        ResendSetupApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<ResendSetupApiRequest, UserMutationApiResponse>(
+            HttpMethod.Post,
+            $"api/users/{userId}/resend-setup",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<MeterApiResponse>> CreateMeterAsync(
+        CreateMeterApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<CreateMeterApiRequest, MeterApiResponse>(
+            HttpMethod.Post,
+            "api/meters",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<MeterApiResponse>> UpdateMeterAsync(
+        int meterId,
+        UpdateMeterApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateMeterApiRequest, MeterApiResponse>(
+            HttpMethod.Put,
+            $"api/meters/{meterId}",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<MeterApiResponse>> UpdateMeterStatusAsync(
+        int meterId,
+        UpdateMeterStatusApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateMeterStatusApiRequest, MeterApiResponse>(
+            HttpMethod.Patch,
+            $"api/meters/{meterId}/status",
+            request,
+            cancellationToken);
+
+    private async Task<ApiReadResult<TResponse>> SendJsonAsync<TRequest, TResponse>(
+        HttpMethod method,
+        string relativeUri,
+        TRequest payload,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(method, relativeUri)
+            {
+                Content = JsonContent.Create(payload, options: JsonOptions)
+            };
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return await ApiErrorParser.ParseErrorAsync<TResponse>(response, cancellationToken);
+            }
+
+            var value = await response.Content.ReadFromJsonAsync<TResponse>(
+                JsonOptions,
+                cancellationToken);
+
+            return value is null
+                ? ApiReadResult<TResponse>.Failure("The backend returned an empty response.")
+                : ApiReadResult<TResponse>.Success(value);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiReadResult<TResponse>.Failure(
+                "The backend API could not be reached. Check that it is running and try again.");
+        }
+        catch (JsonException)
+        {
+            return ApiReadResult<TResponse>.Failure(
+                "The backend returned data in an unexpected format.");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ApiReadResult<TResponse>.Failure(
+                "The backend request timed out. Try again in a moment.");
+        }
+    }
+
     private async Task<ApiReadResult<T>> PatchAsync<T>(
         string relativeUri,
         CancellationToken cancellationToken)

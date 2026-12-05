@@ -227,9 +227,11 @@ public sealed class ZoneController(
             isPartial,
             openFormModal: openAdd,
             formMode: "add",
-            formInput: new ZoneMeterPreviewFormInput { InstalledDate = DateOnly.FromDateTime(DateTime.Today) },
+            formInput: new ZoneMeterPreviewFormInput { InstalledDate = DateOnly.FromDateTime(DateTime.Today), Status = "Active", LastReading = 0m },
             formErrors: new Dictionary<string, string>(),
-            previewNotice: null,
+            formErrorMessage: null,
+            statusMessage: isPartial ? null : TempData["ZoneMetersStatus"] as string,
+            errorMessage: isPartial ? null : TempData["ZoneMetersError"] as string,
             cancellationToken);
 
         if (isPartial)
@@ -265,7 +267,7 @@ public sealed class ZoneController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ValidateMeterPreview(
+    public async Task<IActionResult> SaveMeter(
         [Bind(Prefix = "FormInput")] ZoneMeterPreviewFormInput formInput,
         string formMode = "add",
         string? search = null,
@@ -298,6 +300,16 @@ public sealed class ZoneController(
         }
 
         var normalizedMode = string.Equals(formMode, "edit", StringComparison.OrdinalIgnoreCase) ? "edit" : "add";
+        if (normalizedMode == "edit" && !formInput.MeterId.HasValue)
+        {
+            ModelState.AddModelError("FormInput.MeterNumber", "Meter identifier is missing for update.");
+        }
+
+        if (formInput.InstalledDate.HasValue && formInput.InstalledDate.Value > DateOnly.FromDateTime(DateTime.Today))
+        {
+            ModelState.AddModelError("FormInput.InstalledDate", "Installed date cannot be in the future.");
+        }
+
         var zoneUsersResult = await apiClient.GetUsersByZoneAsync(zoneId, cancellationToken);
         var zoneConsumers = (zoneUsersResult.Value ?? [])
             .Where(u => string.Equals(u.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
@@ -325,34 +337,143 @@ public sealed class ZoneController(
                 formMode: normalizedMode,
                 formInput: formInput,
                 formErrors: errors,
-                previewNotice: null,
+                formErrorMessage: null,
+                statusMessage: null,
+                errorMessage: null,
                 cancellationToken);
 
             return View("Meters", invalidModel);
         }
 
-        var actionLabel = normalizedMode == "edit" ? "Edit Meter" : "Add Meter";
-        var ownerName = zoneConsumers.FirstOrDefault(c => c.UserId == formInput.OwnerUserId)?.FullName ?? $"Customer #{formInput.OwnerUserId}";
-        var notice = $"{actionLabel} validation passed for \"{formInput.MeterNumber.Trim()}\" ({ownerName}, {formInput.TariffCategory}). Phase 1 preview only — no changes were saved to the database.";
+        var trimmedMeterNumber = formInput.MeterNumber.Trim();
+        var trimmedAddress = string.IsNullOrWhiteSpace(formInput.Address) ? null : formInput.Address.Trim();
+        var trimmedTariff = string.IsNullOrWhiteSpace(formInput.TariffCategory) ? null : formInput.TariffCategory.Trim();
 
-        var validModel = await BuildMetersViewModelAsync(
-            identity,
-            zoneId,
-            search,
-            status,
-            sortBy,
-            sortDir,
-            page,
-            pageSize,
-            skipOwnersLookup: false,
-            openFormModal: false,
-            formMode: "add",
-            formInput: new ZoneMeterPreviewFormInput { InstalledDate = DateOnly.FromDateTime(DateTime.Today) },
-            formErrors: new Dictionary<string, string>(),
-            previewNotice: notice,
+        ApiReadResult<MeterApiResponse> mutationResult;
+        if (normalizedMode == "edit")
+        {
+            mutationResult = await apiClient.UpdateMeterAsync(
+                formInput.MeterId!.Value,
+                new UpdateMeterApiRequest(
+                    trimmedMeterNumber,
+                    formInput.OwnerUserId!.Value,
+                    zoneId,
+                    trimmedAddress,
+                    formInput.InstalledDate,
+                    trimmedTariff,
+                    formInput.LastReading),
+                cancellationToken);
+        }
+        else
+        {
+            var requestedStatus = string.Equals(formInput.Status, "Deactivated", StringComparison.OrdinalIgnoreCase)
+                ? "Deactivated"
+                : "Active";
+
+            mutationResult = await apiClient.CreateMeterAsync(
+                new CreateMeterApiRequest(
+                    trimmedMeterNumber,
+                    formInput.OwnerUserId!.Value,
+                    zoneId,
+                    trimmedAddress,
+                    formInput.InstalledDate,
+                    trimmedTariff,
+                    requestedStatus,
+                    formInput.LastReading),
+                cancellationToken);
+        }
+
+        if (!mutationResult.IsSuccess || mutationResult.Value is null)
+        {
+            var (apiErrors, formBanner) = MapApiMutationErrors(
+                mutationResult,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["MeterNumber"] = "MeterNumber",
+                    ["OwnerUserId"] = "OwnerUserId",
+                    ["Address"] = "Address",
+                    ["TariffCategory"] = "TariffCategory",
+                    ["InstalledDate"] = "InstalledDate",
+                    ["LastReading"] = "LastReading",
+                    ["Status"] = "Status",
+                },
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["duplicate_meter_number"] = "MeterNumber",
+                    ["owner_inactive"] = "OwnerUserId",
+                },
+                normalizedMode == "edit" ? "Could not update smart meter." : "Could not register smart meter.");
+
+            var failedModel = await BuildMetersViewModelAsync(
+                identity,
+                zoneId,
+                search,
+                status,
+                sortBy,
+                sortDir,
+                page,
+                pageSize,
+                skipOwnersLookup: false,
+                openFormModal: true,
+                formMode: normalizedMode,
+                formInput: formInput,
+                formErrors: apiErrors,
+                formErrorMessage: formBanner,
+                statusMessage: null,
+                errorMessage: null,
+                cancellationToken);
+
+            return View("Meters", failedModel);
+        }
+
+        TempData["ZoneMetersStatus"] = normalizedMode == "edit"
+            ? $"Updated meter \"{mutationResult.Value.MeterNumber}\"."
+            : $"Registered meter \"{mutationResult.Value.MeterNumber}\" in your zone.";
+
+        return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleMeterStatus(
+        int meterId,
+        string targetStatus,
+        string? search = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("meters");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is null)
+        {
+            TempData["ZoneMetersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
+        }
+
+        var normalizedTarget = string.Equals(targetStatus?.Trim(), "Active", StringComparison.OrdinalIgnoreCase)
+            ? "Active"
+            : "Deactivated";
+
+        var result = await apiClient.UpdateMeterStatusAsync(
+            meterId,
+            new UpdateMeterStatusApiRequest(normalizedTarget),
             cancellationToken);
 
-        return View("Meters", validModel);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneMetersError"] = result.ErrorMessage ?? "Unable to update meter status.";
+        }
+        else
+        {
+            TempData["ZoneMetersStatus"] = normalizedTarget == "Active"
+                ? $"Activated meter \"{result.Value.MeterNumber}\"."
+                : $"Deactivated meter \"{result.Value.MeterNumber}\".";
+        }
+
+        return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
     }
 
     [HttpGet]
@@ -662,7 +783,10 @@ public sealed class ZoneController(
             formMode: "add",
             formInput: new ZoneCustomerPreviewFormInput(),
             formErrors: new Dictionary<string, string>(),
-            previewNotice: null,
+            formErrorMessage: null,
+            statusMessage: isPartial ? null : TempData["ZoneUsersStatus"] as string,
+            warningMessage: isPartial ? null : TempData["ZoneUsersWarning"] as string,
+            errorMessage: isPartial ? null : TempData["ZoneUsersError"] as string,
             cancellationToken);
 
         if (isPartial)
@@ -696,7 +820,7 @@ public sealed class ZoneController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ValidateCustomerPreview(
+    public async Task<IActionResult> SaveCustomer(
         [Bind(Prefix = "FormInput")] ZoneCustomerPreviewFormInput formInput,
         string formMode = "add",
         string? search = null,
@@ -728,6 +852,22 @@ public sealed class ZoneController(
         }
 
         var normalizedMode = string.Equals(formMode, "edit", StringComparison.OrdinalIgnoreCase) ? "edit" : "add";
+        if (normalizedMode == "add")
+        {
+            if (string.IsNullOrWhiteSpace(formInput.Email))
+            {
+                ModelState.AddModelError("FormInput.Email", "Email address is required.");
+            }
+        }
+        else
+        {
+            ModelState.Remove("FormInput.Email");
+            if (!formInput.UserId.HasValue)
+            {
+                ModelState.AddModelError("FormInput.FullName", "Customer identifier is missing for update.");
+            }
+        }
+
         if (!ModelState.IsValid)
         {
             var errors = ExtractFormErrors("FormInput.");
@@ -743,31 +883,167 @@ public sealed class ZoneController(
                 formMode: normalizedMode,
                 formInput: formInput,
                 formErrors: errors,
-                previewNotice: null,
+                formErrorMessage: null,
+                statusMessage: null,
+                warningMessage: null,
+                errorMessage: null,
                 cancellationToken);
 
             return View("Users", invalidModel);
         }
 
-        var actionLabel = normalizedMode == "edit" ? "Edit Customer" : "Add Customer";
-        var notice = $"{actionLabel} validation passed for \"{formInput.FullName.Trim()}\" ({formInput.Email.Trim()}). Phase 1 preview only — no changes were saved to the database.";
+        var trimmedName = formInput.FullName.Trim();
+        var trimmedPhone = string.IsNullOrWhiteSpace(formInput.Phone) ? null : formInput.Phone.Trim();
 
-        var validModel = await BuildUsersViewModelAsync(
-            identity,
-            zoneId,
-            search,
-            sortBy,
-            sortDir,
-            page,
-            pageSize,
-            openFormModal: false,
-            formMode: "add",
-            formInput: new ZoneCustomerPreviewFormInput(),
-            formErrors: new Dictionary<string, string>(),
-            previewNotice: notice,
+        ApiReadResult<UserMutationApiResponse> mutationResult;
+        if (normalizedMode == "edit")
+        {
+            mutationResult = await apiClient.UpdateUserAsync(
+                formInput.UserId!.Value,
+                new UpdateUserApiRequest(trimmedName, trimmedPhone, "Consumer", zoneId),
+                cancellationToken);
+        }
+        else
+        {
+            mutationResult = await apiClient.CreateUserAsync(
+                new CreateUserApiRequest(trimmedName, formInput.Email.Trim(), trimmedPhone, "Consumer", zoneId, "razor"),
+                cancellationToken);
+        }
+
+        if (!mutationResult.IsSuccess || mutationResult.Value is null)
+        {
+            var (apiErrors, formBanner) = MapApiMutationErrors(
+                mutationResult,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["FullName"] = "FullName",
+                    ["Email"] = "Email",
+                    ["Phone"] = "Phone",
+                },
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["duplicate_email"] = "Email",
+                },
+                normalizedMode == "edit" ? "Could not update customer details." : "Could not create customer account.");
+
+            var failedModel = await BuildUsersViewModelAsync(
+                identity,
+                zoneId,
+                search,
+                sortBy,
+                sortDir,
+                page,
+                pageSize,
+                openFormModal: true,
+                formMode: normalizedMode,
+                formInput: formInput,
+                formErrors: apiErrors,
+                formErrorMessage: formBanner,
+                statusMessage: null,
+                warningMessage: null,
+                errorMessage: null,
+                cancellationToken);
+
+            return View("Users", failedModel);
+        }
+
+        var saved = mutationResult.Value;
+        if (normalizedMode == "edit")
+        {
+            TempData["ZoneUsersStatus"] = $"Updated customer details for \"{saved.User.FullName}\".";
+        }
+        else
+        {
+            SetCustomerSetupDeliveryFeedback("created", saved);
+        }
+
+        return RedirectToAction(nameof(Users), new { search, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleCustomerStatus(
+        int userId,
+        string targetStatus,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("users");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is null)
+        {
+            TempData["ZoneUsersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Users), new { search, sortBy, sortDir, page, pageSize });
+        }
+
+        var normalizedTarget = string.Equals(targetStatus?.Trim(), "Active", StringComparison.OrdinalIgnoreCase)
+            ? "Active"
+            : "Deactivated";
+
+        var result = await apiClient.UpdateUserStatusAsync(
+            userId,
+            new UpdateUserStatusApiRequest(normalizedTarget),
             cancellationToken);
 
-        return View("Users", validModel);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneUsersError"] = result.ErrorMessage ?? "Unable to update customer account status.";
+        }
+        else
+        {
+            var saved = result.Value;
+            if (normalizedTarget == "Deactivated")
+            {
+                var meterSuffix = saved.AffectedMeterCount > 0
+                    ? $" ({saved.AffectedMeterCount} assigned meter{(saved.AffectedMeterCount == 1 ? "" : "s")} also deactivated)"
+                    : string.Empty;
+                TempData["ZoneUsersStatus"] = $"Deactivated customer \"{saved.User.FullName}\"{meterSuffix}.";
+            }
+            else
+            {
+                TempData["ZoneUsersStatus"] = $"Activated customer \"{saved.User.FullName}\".";
+            }
+        }
+
+        return RedirectToAction(nameof(Users), new { search, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendCustomerSetup(
+        int userId,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("users");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is null)
+        {
+            TempData["ZoneUsersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Users), new { search, sortBy, sortDir, page, pageSize });
+        }
+
+        var result = await apiClient.ResendUserSetupAsync(
+            userId,
+            new ResendSetupApiRequest("razor"),
+            cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneUsersError"] = result.ErrorMessage ?? "Unable to resend customer setup link.";
+        }
+        else
+        {
+            SetCustomerSetupDeliveryFeedback("refreshed", result.Value);
+        }
+
+        return RedirectToAction(nameof(Users), new { search, sortBy, sortDir, page, pageSize });
     }
 
     [HttpGet]
@@ -1559,7 +1835,9 @@ public sealed class ZoneController(
         string formMode,
         ZoneMeterPreviewFormInput formInput,
         IReadOnlyDictionary<string, string> formErrors,
-        string? previewNotice,
+        string? formErrorMessage,
+        string? statusMessage,
+        string? errorMessage,
         CancellationToken cancellationToken)
     {
         var trimmedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
@@ -1659,11 +1937,16 @@ public sealed class ZoneController(
                             ["meter-tariff"] = m.TariffCategory ?? string.Empty,
                             ["meter-installed"] = m.InstalledDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
                             ["meter-address"] = m.Address ?? string.Empty,
+                            ["meter-status"] = m.Status,
+                            ["meter-last-reading"] = (m.LastReading ?? 0m).ToString(CultureInfo.InvariantCulture),
                         }),
                         new(toggleAction, "#", Variant: isDeactivated ? null : "destructive", DialogTarget: "zone-meter-status-confirm-dialog", Icon: "power", SeparatorBefore: true, DataAttributes: new Dictionary<string, string>
                         {
+                            ["meter-toggle-id"] = m.MeterId.ToString(CultureInfo.InvariantCulture),
                             ["meter-toggle-number"] = m.MeterNumber,
+                            ["meter-toggle-owner"] = m.OwnerName,
                             ["meter-toggle-action"] = toggleAction,
+                            ["meter-toggle-target"] = isDeactivated ? "Active" : "Deactivated",
                         }),
                     ]));
             }
@@ -1687,9 +1970,12 @@ public sealed class ZoneController(
         {
             foreach (var c in ownersRes.Value.Where(u => string.Equals(u.Role, "Consumer", StringComparison.OrdinalIgnoreCase)).OrderBy(u => u.FullName))
             {
+                var statusSuffix = string.Equals(c.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                    ? string.Empty
+                    : $" · {c.Status}";
                 ownerOptions.Add(new SelectOptionViewModel(
                     c.UserId.ToString(CultureInfo.InvariantCulture),
-                    $"{c.FullName} (#{c.UserId})",
+                    $"{c.FullName} (#{c.UserId}{statusSuffix})",
                     formInput.OwnerUserId == c.UserId));
             }
         }
@@ -1703,13 +1989,19 @@ public sealed class ZoneController(
             tariffOptions.Add(new SelectOptionViewModel(t, t, string.Equals(formInput.TariffCategory, t, StringComparison.OrdinalIgnoreCase)));
         }
 
+        var meterStatusOptions = new List<SelectOptionViewModel>();
+        foreach (var s in AllowedStatuses)
+        {
+            meterStatusOptions.Add(new SelectOptionViewModel(s, s, string.Equals(formInput.Status, s, StringComparison.OrdinalIgnoreCase)));
+        }
+
         return new ZoneMetersViewModel
         {
             Identity = identity,
             MetersError = metersError,
             Header = new PageHeaderViewModel(
                 "Meter Management",
-                "Manage smart meters, inspect readings, and preview meter registration in your zone.",
+                "Register smart meters, edit assignments, inspect readings, and manage meter status in your zone.",
                 "Zone Administration",
                 "Add Meter",
                 ActionDialogTarget: "zone-meter-form-modal"),
@@ -1735,11 +2027,14 @@ public sealed class ZoneController(
             PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
             OwnerOptions = ownerOptions,
             TariffOptions = tariffOptions,
+            MeterStatusOptions = meterStatusOptions,
             FormInput = formInput,
             FormErrors = formErrors,
             OpenFormModal = openFormModal,
             FormMode = formMode,
-            PreviewNotice = previewNotice,
+            FormErrorMessage = formErrorMessage,
+            StatusMessage = statusMessage,
+            ErrorMessage = errorMessage,
         };
     }
 
@@ -1755,7 +2050,10 @@ public sealed class ZoneController(
         string formMode,
         ZoneCustomerPreviewFormInput formInput,
         IReadOnlyDictionary<string, string> formErrors,
-        string? previewNotice,
+        string? formErrorMessage,
+        string? statusMessage,
+        string? warningMessage,
+        string? errorMessage,
         CancellationToken cancellationToken)
     {
         var trimmedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
@@ -1820,6 +2118,44 @@ public sealed class ZoneController(
                     returnUrl = currentListUrl,
                 }) ?? "#";
 
+                var isDeactivated = string.Equals(u.Status, "Deactivated", StringComparison.OrdinalIgnoreCase);
+                var isPending = string.Equals(u.Status, "Pending", StringComparison.OrdinalIgnoreCase);
+                var toggleAction = isDeactivated ? "Activate" : "Deactivate";
+                var toggleTarget = isDeactivated ? "Active" : "Deactivated";
+
+                var rowActions = new List<DataTableActionViewModel>
+                {
+                    new("View", detailsUrl, Icon: "eye"),
+                    new("Edit", "#", DialogTarget: "zone-customer-form-modal", Icon: "pencil", DataAttributes: new Dictionary<string, string>
+                    {
+                        ["customer-edit-id"] = u.UserId.ToString(CultureInfo.InvariantCulture),
+                        ["customer-name"] = u.FullName,
+                        ["customer-email"] = u.Email,
+                        ["customer-phone"] = u.Phone ?? string.Empty,
+                        ["customer-status"] = u.Status,
+                    }),
+                };
+
+                if (isPending)
+                {
+                    rowActions.Add(new("Resend Setup Link", "#", DialogTarget: "zone-customer-resend-confirm-dialog", Icon: "mail", DataAttributes: new Dictionary<string, string>
+                    {
+                        ["customer-resend-id"] = u.UserId.ToString(CultureInfo.InvariantCulture),
+                        ["customer-resend-name"] = u.FullName,
+                        ["customer-resend-email"] = u.Email,
+                    }));
+                }
+
+                rowActions.Add(new(toggleAction, "#", Variant: isDeactivated ? null : "destructive", DialogTarget: "zone-customer-status-confirm-dialog", Icon: "power", SeparatorBefore: true, DataAttributes: new Dictionary<string, string>
+                {
+                    ["customer-toggle-id"] = u.UserId.ToString(CultureInfo.InvariantCulture),
+                    ["customer-toggle-name"] = u.FullName,
+                    ["customer-toggle-email"] = u.Email,
+                    ["customer-toggle-action"] = toggleAction,
+                    ["customer-toggle-target"] = toggleTarget,
+                    ["customer-toggle-meters"] = u.MeterCount.ToString(CultureInfo.InvariantCulture),
+                }));
+
                 rows.Add(new DataTableRowViewModel(
                     u.UserId.ToString(CultureInfo.InvariantCulture),
                     new Dictionary<string, DataTableCellViewModel>
@@ -1831,17 +2167,7 @@ public sealed class ZoneController(
                         ["meterCount"] = new(u.MeterCount.ToString("N0", CultureInfo.InvariantCulture)),
                         ["status"] = new(u.Status, u.Status),
                     },
-                    [
-                        new("View", detailsUrl, Icon: "eye"),
-                        new("Edit", "#", DialogTarget: "zone-customer-form-modal", Icon: "pencil", DataAttributes: new Dictionary<string, string>
-                        {
-                            ["customer-edit-id"] = u.UserId.ToString(CultureInfo.InvariantCulture),
-                            ["customer-name"] = u.FullName,
-                            ["customer-email"] = u.Email,
-                            ["customer-phone"] = u.Phone ?? string.Empty,
-                            ["customer-status"] = u.Status,
-                        }),
-                    ]));
+                    rowActions));
             }
 
             pagination = BuildPagination(paged, p => Url.Action(nameof(Users), new
@@ -1893,7 +2219,10 @@ public sealed class ZoneController(
             FormErrors = formErrors,
             OpenFormModal = openFormModal,
             FormMode = formMode,
-            PreviewNotice = previewNotice,
+            FormErrorMessage = formErrorMessage,
+            StatusMessage = statusMessage,
+            WarningMessage = warningMessage,
+            ErrorMessage = errorMessage,
         };
     }
 
@@ -2075,6 +2404,67 @@ public sealed class ZoneController(
                 $"{size} / page",
                 size == selectedSize))
             .ToArray();
+
+    private void SetCustomerSetupDeliveryFeedback(string verb, UserMutationApiResponse saved)
+    {
+        if (string.Equals(saved.EmailDeliveryStatus, "Failed", StringComparison.OrdinalIgnoreCase))
+        {
+            var reason = string.IsNullOrWhiteSpace(saved.EmailDeliveryMessage)
+                ? "Check SMTP settings."
+                : saved.EmailDeliveryMessage;
+            TempData["ZoneUsersWarning"] = verb == "created"
+                ? $"Customer \"{saved.User.FullName}\" was created in Pending status, but the setup email failed to send ({reason}). Use Resend Setup Link to try again."
+                : $"A new setup link was generated for \"{saved.User.FullName}\", but email delivery failed ({reason}).";
+            return;
+        }
+
+        if (string.Equals(saved.EmailDeliveryStatus, "SimulatedInDevelopment", StringComparison.OrdinalIgnoreCase))
+        {
+            TempData["ZoneUsersStatus"] = verb == "created"
+                ? $"Customer \"{saved.User.FullName}\" created ({saved.User.Email}). Setup link simulated in development — check backend logs."
+                : $"Setup link refreshed for \"{saved.User.FullName}\" and logged in backend development logs.";
+            return;
+        }
+
+        TempData["ZoneUsersStatus"] = verb == "created"
+            ? $"Customer \"{saved.User.FullName}\" created. Account setup email sent to {saved.User.Email}."
+            : $"Account setup link sent to {saved.User.Email}.";
+    }
+
+    private static (Dictionary<string, string> FieldErrors, string? FormErrorMessage) MapApiMutationErrors<T>(
+        ApiReadResult<T> result,
+        IReadOnlyDictionary<string, string> fieldMap,
+        IReadOnlyDictionary<string, string> conflictFieldMap,
+        string fallbackMessage)
+    {
+        var errors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (result.ValidationErrors is { Count: > 0 })
+        {
+            foreach (var (rawField, messages) in result.ValidationErrors)
+            {
+                var first = messages?.FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
+                if (first is null) continue;
+                if (fieldMap.TryGetValue(rawField, out var mappedField))
+                {
+                    errors[mappedField] = first;
+                }
+            }
+        }
+
+        if (errors.Count == 0 &&
+            !string.IsNullOrWhiteSpace(result.ErrorCode) &&
+            conflictFieldMap.TryGetValue(result.ErrorCode, out var conflictField))
+        {
+            errors[conflictField] = result.ErrorMessage ?? fallbackMessage;
+        }
+
+        var banner = errors.Count == 0
+            ? (result.ErrorMessage ?? fallbackMessage)
+            : null;
+
+        return (errors, banner);
+    }
 
     private Dictionary<string, string> ExtractFormErrors(string prefix)
     {

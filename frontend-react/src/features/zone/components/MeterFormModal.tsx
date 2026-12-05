@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Loader2 } from "lucide-react";
 import {
   Button,
   Input,
@@ -22,7 +23,7 @@ export interface MeterFormValues {
   lastReading: string;
 }
 
-type MeterFormErrors = Partial<Record<keyof MeterFormValues, string>>;
+export type MeterFormErrors = Partial<Record<keyof MeterFormValues, string>>;
 
 export interface MeterFormModalProps {
   open: boolean;
@@ -31,10 +32,20 @@ export interface MeterFormModalProps {
   zoneName?: string;
   consumers: ZoneConsumerOption[];
   initialMeter?: ZoneMeterRow | null;
+  submitting?: boolean;
+  serverFormError?: string | null;
+  serverErrors?: MeterFormErrors;
+  onClearServerError?: (field?: keyof MeterFormValues) => void;
   onValidatedSubmit: (mode: "add" | "edit", values: MeterFormValues) => void;
 }
 
 const METER_NUMBER_PATTERN = /^[A-Za-z0-9-]+$/;
+const ALLOWED_TARIFFS = [
+  "Domestic",
+  "Commercial",
+  "Industrial",
+  "Agricultural",
+] as const;
 
 function getTodayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
@@ -74,20 +85,26 @@ export function MeterFormModal({
   zoneName,
   consumers,
   initialMeter,
+  submitting = false,
+  serverFormError = null,
+  serverErrors,
+  onClearServerError,
   onValidatedSubmit,
 }: MeterFormModalProps) {
   const title = mode === "add" ? "Add Meter" : "Edit Meter";
   const description =
     mode === "add"
       ? `Register a smart meter in ${zoneName ? `${zoneName} Zone` : "the current zone"}.`
-      : `Review or validate details for ${initialMeter?.meterNumber ?? "this meter"}.`;
+      : `Update meter details for ${initialMeter?.meterNumber ?? "this meter"}.`;
 
   const formKey = `${mode}-${initialMeter?.meterId ?? "new"}-${open ? "open" : "closed"}`;
 
   return (
     <Modal
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!submitting) onOpenChange(next);
+      }}
       title={title}
       description={description}
       size="md"
@@ -98,7 +115,13 @@ export function MeterFormModal({
           mode={mode}
           consumers={consumers}
           initialMeter={initialMeter}
-          onCancel={() => onOpenChange(false)}
+          submitting={submitting}
+          serverFormError={serverFormError}
+          serverErrors={serverErrors}
+          onClearServerError={onClearServerError}
+          onCancel={() => {
+            if (!submitting) onOpenChange(false);
+          }}
           onValidatedSubmit={onValidatedSubmit}
         />
       )}
@@ -110,6 +133,10 @@ interface MeterFormContentProps {
   mode: "add" | "edit";
   consumers: ZoneConsumerOption[];
   initialMeter?: ZoneMeterRow | null;
+  submitting: boolean;
+  serverFormError: string | null;
+  serverErrors?: MeterFormErrors;
+  onClearServerError?: (field?: keyof MeterFormValues) => void;
   onCancel: () => void;
   onValidatedSubmit: (mode: "add" | "edit", values: MeterFormValues) => void;
 }
@@ -118,6 +145,10 @@ function MeterFormContent({
   mode,
   consumers,
   initialMeter,
+  submitting,
+  serverFormError,
+  serverErrors,
+  onClearServerError,
   onCancel,
   onValidatedSubmit,
 }: MeterFormContentProps) {
@@ -137,6 +168,9 @@ function MeterFormContent({
         delete next[key];
         return next;
       });
+    }
+    if (serverErrors?.[key] || serverFormError) {
+      onClearServerError?.(key);
     }
   };
 
@@ -170,13 +204,18 @@ function MeterFormContent({
     }
 
     if (
-      values.tariffCategory !== "Domestic" &&
-      values.tariffCategory !== "Commercial"
+      !ALLOWED_TARIFFS.includes(
+        values.tariffCategory as (typeof ALLOWED_TARIFFS)[number],
+      )
     ) {
       nextErrors.tariffCategory = "Please select a valid tariff category.";
     }
 
-    if (values.status !== "Active" && values.status !== "Deactivated") {
+    if (
+      mode === "add" &&
+      values.status !== "Active" &&
+      values.status !== "Deactivated"
+    ) {
       nextErrors.status = "Please select a valid status.";
     }
 
@@ -198,6 +237,7 @@ function MeterFormContent({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -211,8 +251,20 @@ function MeterFormContent({
     });
   };
 
+  const getFieldError = (key: keyof MeterFormValues) =>
+    errors[key] ?? serverErrors?.[key];
+
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      {serverFormError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive-soft/50 px-3 py-2 text-xs text-destructive"
+        >
+          {serverFormError}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="meter-number">Meter ID</Label>
@@ -220,11 +272,12 @@ function MeterFormContent({
               id="meter-number"
               placeholder="e.g. MDMS-00101"
               value={values.meterNumber}
+              disabled={submitting}
               onChange={(e) => updateField("meterNumber", e.target.value)}
-              error={Boolean(errors.meterNumber)}
+              error={Boolean(getFieldError("meterNumber"))}
             />
-            {errors.meterNumber && (
-              <p className="text-xs text-destructive">{errors.meterNumber}</p>
+            {getFieldError("meterNumber") && (
+              <p className="text-xs text-destructive">{getFieldError("meterNumber")}</p>
             )}
           </div>
 
@@ -233,10 +286,11 @@ function MeterFormContent({
             <Select
               value={values.status}
               onValueChange={(val) => updateField("status", val)}
+              disabled={submitting || mode === "edit"}
             >
               <SelectTrigger
                 id="meter-status"
-                error={Boolean(errors.status)}
+                error={Boolean(getFieldError("status"))}
               >
                 <SelectValue placeholder="Select status" />
               </SelectTrigger>
@@ -245,8 +299,13 @@ function MeterFormContent({
                 <SelectItem value="Deactivated">Deactivated</SelectItem>
               </SelectContent>
             </Select>
-            {errors.status && (
-              <p className="text-xs text-destructive">{errors.status}</p>
+            {mode === "edit" && (
+              <p className="text-[11px] text-muted-foreground">
+                Use Activate or Deactivate in table actions to change status.
+              </p>
+            )}
+            {getFieldError("status") && (
+              <p className="text-xs text-destructive">{getFieldError("status")}</p>
             )}
           </div>
         </div>
@@ -256,11 +315,11 @@ function MeterFormContent({
           <Select
             value={values.ownerUserId}
             onValueChange={(val) => updateField("ownerUserId", val)}
-            disabled={consumers.length === 0}
+            disabled={submitting || consumers.length === 0}
           >
             <SelectTrigger
               id="meter-owner"
-              error={Boolean(errors.ownerUserId)}
+              error={Boolean(getFieldError("ownerUserId"))}
             >
               <SelectValue
                 placeholder={
@@ -276,13 +335,15 @@ function MeterFormContent({
                   key={consumer.userId}
                   value={String(consumer.userId)}
                 >
-                  {consumer.fullName}
+                  {consumer.status === "Active"
+                    ? consumer.fullName
+                    : `${consumer.fullName} (${consumer.status})`}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          {errors.ownerUserId && (
-            <p className="text-xs text-destructive">{errors.ownerUserId}</p>
+          {getFieldError("ownerUserId") && (
+            <p className="text-xs text-destructive">{getFieldError("ownerUserId")}</p>
           )}
         </div>
 
@@ -292,11 +353,12 @@ function MeterFormContent({
             id="meter-address"
             placeholder="House / Plot number, Street, Area"
             value={values.address}
+            disabled={submitting}
             onChange={(e) => updateField("address", e.target.value)}
-            error={Boolean(errors.address)}
+            error={Boolean(getFieldError("address"))}
           />
-          {errors.address && (
-            <p className="text-xs text-destructive">{errors.address}</p>
+          {getFieldError("address") && (
+            <p className="text-xs text-destructive">{getFieldError("address")}</p>
           )}
         </div>
 
@@ -306,21 +368,25 @@ function MeterFormContent({
             <Select
               value={values.tariffCategory}
               onValueChange={(val) => updateField("tariffCategory", val)}
+              disabled={submitting}
             >
               <SelectTrigger
                 id="meter-tariff"
-                error={Boolean(errors.tariffCategory)}
+                error={Boolean(getFieldError("tariffCategory"))}
               >
                 <SelectValue placeholder="Select tariff" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Domestic">Domestic</SelectItem>
-                <SelectItem value="Commercial">Commercial</SelectItem>
+                {ALLOWED_TARIFFS.map((tariff) => (
+                  <SelectItem key={tariff} value={tariff}>
+                    {tariff}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-            {errors.tariffCategory && (
+            {getFieldError("tariffCategory") && (
               <p className="text-xs text-destructive">
-                {errors.tariffCategory}
+                {getFieldError("tariffCategory")}
               </p>
             )}
           </div>
@@ -331,11 +397,12 @@ function MeterFormContent({
               id="meter-installed-date"
               type="date"
               value={values.installedDate}
+              disabled={submitting}
               onChange={(e) => updateField("installedDate", e.target.value)}
-              error={Boolean(errors.installedDate)}
+              error={Boolean(getFieldError("installedDate"))}
             />
-            {errors.installedDate && (
-              <p className="text-xs text-destructive">{errors.installedDate}</p>
+            {getFieldError("installedDate") && (
+              <p className="text-xs text-destructive">{getFieldError("installedDate")}</p>
             )}
           </div>
 
@@ -347,26 +414,34 @@ function MeterFormContent({
               step="0.01"
               min="0"
               value={values.lastReading}
+              disabled={submitting}
               onChange={(e) => updateField("lastReading", e.target.value)}
-              error={Boolean(errors.lastReading)}
+              error={Boolean(getFieldError("lastReading"))}
             />
-            {errors.lastReading && (
-              <p className="text-xs text-destructive">{errors.lastReading}</p>
+            {getFieldError("lastReading") && (
+              <p className="text-xs text-destructive">{getFieldError("lastReading")}</p>
             )}
           </div>
         </div>
 
-        <p className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
-          Meter write APIs are pending. This form validates inputs but does not
-          save changes yet.
-        </p>
-
         <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitting}
+            onClick={onCancel}
+          >
             Cancel
           </Button>
-          <Button type="submit">
-            Validate Only
+          <Button type="submit" disabled={submitting}>
+            {submitting && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
+            {submitting
+              ? mode === "add"
+                ? "Registering..."
+                : "Saving..."
+              : mode === "add"
+                ? "Register Meter"
+                : "Save Changes"}
           </Button>
         </div>
       </form>

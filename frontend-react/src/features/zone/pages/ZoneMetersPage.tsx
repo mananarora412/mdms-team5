@@ -12,8 +12,11 @@ import {
 import { ROUTES } from "../../../app/routePaths";
 import { useZone } from "../context/zoneContext";
 import {
+  createZoneMeter,
   getZoneConsumers,
   getZoneMetersPage,
+  updateZoneMeter,
+  updateZoneMeterStatus,
 } from "../services/zoneMeterService";
 import type {
   MeterSortColumn,
@@ -24,8 +27,10 @@ import type {
 } from "../types/meter";
 import {
   MeterFormModal,
+  type MeterFormErrors,
   type MeterFormValues,
 } from "../components/MeterFormModal";
+import { extractFormApiError, getApiErrorMessage } from "../utils/apiErrorHelpers";
 
 const PAGE_SIZE = 10;
 
@@ -84,7 +89,12 @@ export default function ZoneMetersPage() {
   const [formOpen, setFormOpen] = useState(shouldOpenAddOnMount);
   const [formMode, setFormMode] = useState<"add" | "edit">("add");
   const [editingMeter, setEditingMeter] = useState<ZoneMeterRow | null>(null);
+  const [formSubmitting, setFormSubmitting] = useState(false);
+  const [formServerError, setFormServerError] = useState<string | null>(null);
+  const [formServerErrors, setFormServerErrors] = useState<MeterFormErrors>({});
+
   const [toggleTarget, setToggleTarget] = useState<ZoneMeterRow | null>(null);
+  const [toggleSubmitting, setToggleSubmitting] = useState(false);
 
   // Clear navigation state/query param after consuming it so refresh doesn't re-open
   useEffect(() => {
@@ -227,17 +237,50 @@ export default function ZoneMetersPage() {
     updateTableParams({ page: page > 1 ? String(page) : null });
   }, [updateTableParams]);
 
+  const clearServerFormFeedback = useCallback(
+    (field?: keyof MeterFormValues) => {
+      setFormServerError(null);
+      if (field) {
+        setFormServerErrors((prev) => {
+          if (!prev[field]) return prev;
+          const next = { ...prev };
+          delete next[field];
+          return next;
+        });
+      } else {
+        setFormServerErrors({});
+      }
+    },
+    [setFormServerError, setFormServerErrors],
+  );
+
   const handleOpenAdd = useCallback(() => {
     setFormMode("add");
     setEditingMeter(null);
+    setFormServerError(null);
+    setFormServerErrors({});
     setFormOpen(true);
-  }, [setEditingMeter, setFormMode, setFormOpen]);
+  }, [
+    setEditingMeter,
+    setFormMode,
+    setFormOpen,
+    setFormServerError,
+    setFormServerErrors,
+  ]);
 
   const handleOpenEdit = useCallback((meter: ZoneMeterRow) => {
     setFormMode("edit");
     setEditingMeter(meter);
+    setFormServerError(null);
+    setFormServerErrors({});
     setFormOpen(true);
-  }, [setEditingMeter, setFormMode, setFormOpen]);
+  }, [
+    setEditingMeter,
+    setFormMode,
+    setFormOpen,
+    setFormServerError,
+    setFormServerErrors,
+  ]);
 
   const handleViewDetails = useCallback(
     (meter: ZoneMeterRow) => {
@@ -249,27 +292,117 @@ export default function ZoneMetersPage() {
   );
 
   const handleValidatedSubmit = useCallback(
-    (mode: "add" | "edit", values: MeterFormValues) => {
-      setFormOpen(false);
-      toast.info(
-        mode === "add"
-          ? `Validation passed for ${values.meterNumber}. Nothing was saved because meter write APIs are pending.`
-          : `Validation passed for ${values.meterNumber}. Changes were not saved because meter write APIs are pending.`,
-      );
+    async (mode: "add" | "edit", values: MeterFormValues) => {
+      if (!zoneId) return;
+      setFormSubmitting(true);
+      setFormServerError(null);
+      setFormServerErrors({});
+
+      const ownerUserId = Number(values.ownerUserId);
+      const lastReading =
+        values.lastReading.trim() !== "" ? Number(values.lastReading) : undefined;
+
+      try {
+        if (mode === "add") {
+          const created = await createZoneMeter({
+            meterNumber: values.meterNumber,
+            ownerUserId,
+            zoneId,
+            address: values.address,
+            installedDate: values.installedDate || undefined,
+            tariffCategory: values.tariffCategory || undefined,
+            status: values.status === "Deactivated" ? "Deactivated" : "Active",
+            lastReading,
+          });
+          setFormOpen(false);
+          setReloadTick((t) => t + 1);
+          refreshZone();
+          toast.success(`Registered meter ${created.meterNumber}.`);
+        } else if (editingMeter) {
+          const updated = await updateZoneMeter(editingMeter.meterId, {
+            meterNumber: values.meterNumber,
+            ownerUserId,
+            zoneId,
+            address: values.address,
+            installedDate: values.installedDate || undefined,
+            tariffCategory: values.tariffCategory || undefined,
+            lastReading,
+          });
+          setFormOpen(false);
+          setReloadTick((t) => t + 1);
+          refreshZone();
+          toast.success(`Updated meter ${updated.meterNumber}.`);
+        }
+      } catch (err: unknown) {
+        const extracted = extractFormApiError<keyof MeterFormValues>(
+          err,
+          {
+            meterNumber: "meterNumber",
+            ownerUserId: "ownerUserId",
+            address: "address",
+            tariffCategory: "tariffCategory",
+            status: "status",
+            installedDate: "installedDate",
+            lastReading: "lastReading",
+          },
+          mode === "add"
+            ? "Could not register smart meter."
+            : "Could not update smart meter.",
+          {
+            duplicate_meter_number: "meterNumber",
+            owner_inactive: "ownerUserId",
+          },
+        );
+        setFormServerError(extracted.formError);
+        setFormServerErrors(extracted.fieldErrors);
+      } finally {
+        setFormSubmitting(false);
+      }
     },
-    [setFormOpen],
+    [
+      editingMeter,
+      refreshZone,
+      setFormOpen,
+      setFormServerError,
+      setFormServerErrors,
+      setFormSubmitting,
+      setReloadTick,
+      zoneId,
+    ],
   );
 
-  const handleConfirmToggleStatus = useCallback(() => {
-    if (!toggleTarget) return;
-    const actionLabel =
-      toggleTarget.status === "Active" ? "Deactivation" : "Activation";
-    const meterNumber = toggleTarget.meterNumber;
-    setToggleTarget(null);
-    toast.info(
-      `${actionLabel} confirmed for ${meterNumber}. Nothing changed because meter status APIs are pending.`,
-    );
-  }, [setToggleTarget, toggleTarget]);
+  const handleConfirmToggleStatus = useCallback(async () => {
+    if (!toggleTarget || toggleSubmitting) return;
+    const nextStatus =
+      toggleTarget.status === "Deactivated" ? "Active" : "Deactivated";
+    setToggleSubmitting(true);
+    try {
+      const updated = await updateZoneMeterStatus(
+        toggleTarget.meterId,
+        nextStatus,
+      );
+      setToggleTarget(null);
+      setReloadTick((t) => t + 1);
+      refreshZone();
+      toast.success(
+        `${nextStatus === "Active" ? "Activated" : "Deactivated"} meter ${updated.meterNumber}.`,
+      );
+    } catch (err: unknown) {
+      setToggleTarget(null);
+      toast.error(
+        getApiErrorMessage(err, "Unable to update meter status."),
+      );
+    } finally {
+      setToggleSubmitting(false);
+    }
+  }, [
+    refreshZone,
+    setReloadTick,
+    setToggleSubmitting,
+    setToggleTarget,
+    toggleSubmitting,
+    toggleTarget,
+  ]);
 
   const combinedError = zoneError ?? error;
   const loading = isZoneLoading || (Boolean(zoneId) && (!consumersLoaded || settledQueryKey !== queryKey));
@@ -371,29 +504,36 @@ export default function ZoneMetersPage() {
         zoneName={zone?.zoneName}
         consumers={consumers}
         initialMeter={editingMeter}
+        submitting={formSubmitting}
+        serverFormError={formServerError}
+        serverErrors={formServerErrors}
+        onClearServerError={clearServerFormFeedback}
         onValidatedSubmit={handleValidatedSubmit}
       />
 
       <ConfirmDialog
         open={Boolean(toggleTarget)}
         onOpenChange={(open) => {
-          if (!open) setToggleTarget(null);
+          if (!open && !toggleSubmitting) setToggleTarget(null);
         }}
+        loading={toggleSubmitting}
         title={
-          toggleTarget?.status === "Active"
-            ? `Deactivate ${toggleTarget.meterNumber}?`
-            : `Activate ${toggleTarget?.meterNumber ?? "meter"}?`
+          toggleTarget?.status === "Deactivated"
+            ? `Activate ${toggleTarget.meterNumber}?`
+            : `Deactivate ${toggleTarget?.meterNumber ?? "meter"}?`
         }
         description={
-          toggleTarget?.status === "Active"
-            ? `This previews deactivation for ${toggleTarget.meterNumber} (${toggleTarget.ownerName}). Meter status APIs are pending, so no change will be saved.`
-            : `This previews activation for ${toggleTarget?.meterNumber ?? ""} (${toggleTarget?.ownerName ?? ""}). Meter status APIs are pending, so no change will be saved.`
+          toggleTarget?.status === "Deactivated"
+            ? `Activating ${toggleTarget.meterNumber} (${toggleTarget.ownerName}) marks the meter as Active so it can resume operational reporting. Its owner must be Active.`
+            : toggleTarget
+              ? `Deactivating ${toggleTarget.meterNumber} (${toggleTarget.ownerName}) pauses operational reporting for this meter while preserving its historical readings and bills.`
+              : ""
         }
         confirmText={
-          toggleTarget?.status === "Active" ? "Deactivate" : "Activate"
+          toggleTarget?.status === "Deactivated" ? "Activate" : "Deactivate"
         }
         variant={
-          toggleTarget?.status === "Active" ? "destructive" : "default"
+          toggleTarget?.status === "Deactivated" ? "default" : "destructive"
         }
         onConfirm={handleConfirmToggleStatus}
       />

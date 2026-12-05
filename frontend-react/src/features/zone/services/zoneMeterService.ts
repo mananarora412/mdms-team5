@@ -1,11 +1,40 @@
 import { apiClient } from "../../../services/http";
 import type { PagedResult } from "../../../shared/types/api";
 import type {
+  CreateZoneMeterPayload,
+  UpdateZoneMeterPayload,
   ZoneConsumerOption,
   ZoneMeterPageResult,
   ZoneMeterQuery,
   ZoneMeterRow,
 } from "../types/meter";
+import type { ZoneMeter } from "../types/zone";
+
+interface MeterDto {
+  meterId: number;
+  meterNumber: string;
+  ownerUserId: number;
+  zoneId: number;
+  address: string | null;
+  status: string;
+  installedDate: string | null;
+  tariffCategory: string | null;
+  lastReading: number | null;
+}
+
+function toZoneMeter(meter: MeterDto): ZoneMeter {
+  return {
+    meterId: meter.meterId,
+    meterNumber: meter.meterNumber,
+    ownerUserId: meter.ownerUserId,
+    zoneId: meter.zoneId,
+    address: meter.address ?? "",
+    status: meter.status,
+    installedDate: meter.installedDate ?? "",
+    tariffCategory: meter.tariffCategory ?? "",
+    lastReading: meter.lastReading ?? 0,
+  };
+}
 
 interface MeterListItemDto {
   meterId: number;
@@ -105,4 +134,54 @@ export async function getZoneMetersPage(
     totalRecords: pageResponse.data.totalCount,
     totalZoneMeters: totalResponse.data.totalCount,
   };
+}
+
+/** Registers a new smart meter within the Zone Admin's assigned zone. */
+export async function createZoneMeter(
+  payload: CreateZoneMeterPayload,
+): Promise<ZoneMeter> {
+  const response = await apiClient.post<MeterDto>("/api/meters", {
+    meterNumber: payload.meterNumber.trim(),
+    ownerUserId: payload.ownerUserId,
+    zoneId: payload.zoneId,
+    address: payload.address?.trim() || null,
+    installedDate: payload.installedDate || null,
+    tariffCategory: payload.tariffCategory || null,
+    status: payload.status,
+    lastReading: payload.lastReading ?? null,
+  });
+  return toZoneMeter(response.data);
+}
+
+/** Updates an existing smart meter within the Zone Admin's assigned zone. */
+export async function updateZoneMeter(
+  meterId: number,
+  payload: UpdateZoneMeterPayload,
+): Promise<ZoneMeter> {
+  const response = await apiClient.put<MeterDto>(`/api/meters/${meterId}`, {
+    meterNumber: payload.meterNumber.trim(),
+    ownerUserId: payload.ownerUserId,
+    zoneId: payload.zoneId,
+    address: payload.address?.trim() || null,
+    installedDate: payload.installedDate || null,
+    tariffCategory: payload.tariffCategory || null,
+    lastReading: payload.lastReading ?? null,
+  });
+  return toZoneMeter(response.data);
+}
+
+/** Activates or deactivates a meter in the current zone. */
+export async function updateZoneMeterStatus(
+  meterId: number,
+  status: "Active" | "Deactivated",
+  reason?: string,
+): Promise<ZoneMeter> {
+  const response = await apiClient.patch<MeterDto>(
+    `/api/meters/${meterId}/status`,
+    {
+      status,
+      reason: reason?.trim() || null,
+    },
+  );
+  return toZoneMeter(response.data);
 }

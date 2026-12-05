@@ -1,6 +1,9 @@
 import { apiClient } from "../../../services/http";
 import type { PagedResult } from "../../../shared/types/api";
 import type {
+  CreateZoneCustomerPayload,
+  UpdateZoneCustomerPayload,
+  ZoneCustomerMutationResult,
   ZoneCustomerRow,
   ZoneUserQuery,
   ZoneUsersPageResult,
@@ -115,4 +118,63 @@ export async function getZoneCustomerMeters(
     tariffCategory: meter.tariffCategory ?? "",
     lastReading: meter.lastReading ?? 0,
   }));
+}
+
+/** Provisions a customer account within the Zone Admin's assigned zone. */
+export async function createZoneCustomer(
+  payload: CreateZoneCustomerPayload,
+): Promise<ZoneCustomerMutationResult> {
+  const response = await apiClient.post<ZoneCustomerMutationResult>("/api/users", {
+    fullName: payload.fullName.trim(),
+    email: payload.email.trim(),
+    phone: payload.phone?.trim() || null,
+    role: "Consumer",
+    zoneId: payload.zoneId,
+    clientApp: "react",
+  });
+  return response.data;
+}
+
+/** Updates editable profile details for an existing customer in the current zone. */
+export async function updateZoneCustomer(
+  userId: number,
+  payload: UpdateZoneCustomerPayload,
+): Promise<ZoneCustomerMutationResult> {
+  const response = await apiClient.put<ZoneCustomerMutationResult>(
+    `/api/users/${userId}`,
+    {
+      fullName: payload.fullName.trim(),
+      phone: payload.phone?.trim() || null,
+      role: "Consumer",
+      zoneId: payload.zoneId ?? null,
+    },
+  );
+  return response.data;
+}
+
+/** Activates or deactivates a customer account in the current zone. */
+export async function updateZoneCustomerStatus(
+  userId: number,
+  status: "Active" | "Deactivated",
+  reason?: string,
+): Promise<ZoneCustomerMutationResult> {
+  const response = await apiClient.patch<ZoneCustomerMutationResult>(
+    `/api/users/${userId}/status`,
+    {
+      status,
+      reason: reason?.trim() || null,
+    },
+  );
+  return response.data;
+}
+
+/** Re-issues a single-use account setup link for a pending customer account. */
+export async function resendZoneCustomerSetup(
+  userId: number,
+): Promise<ZoneCustomerMutationResult> {
+  const response = await apiClient.post<ZoneCustomerMutationResult>(
+    `/api/users/${userId}/resend-setup`,
+    { clientApp: "react" },
+  );
+  return response.data;
 }
