@@ -7,8 +7,9 @@ public sealed class ZoneMeterPreviewFormInput
 {
     public int? MeterId { get; set; }
 
-    [Required(ErrorMessage = "Meter number is required.")]
-    [StringLength(40, MinimumLength = 3, ErrorMessage = "Meter number must be between 3 and 40 characters.")]
+    [Required(ErrorMessage = "Meter ID is required.")]
+    [StringLength(24, MinimumLength = 4, ErrorMessage = "Meter ID must be between 4 and 24 characters.")]
+    [RegularExpression("^[A-Za-z0-9-]+$", ErrorMessage = "Meter ID may only contain letters, numbers, and hyphens.")]
     public string MeterNumber { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Please select a zone customer as the meter owner.")]
@@ -19,11 +20,17 @@ public sealed class ZoneMeterPreviewFormInput
     [StringLength(40, ErrorMessage = "Tariff category must be 40 characters or fewer.")]
     public string TariffCategory { get; set; } = string.Empty;
 
+    public string Status { get; set; } = "Active";
+
     [Required(ErrorMessage = "Installed date is required.")]
     [DataType(DataType.Date)]
     public DateOnly? InstalledDate { get; set; }
 
-    [StringLength(200, ErrorMessage = "Service address must be 200 characters or fewer.")]
+    [Range(typeof(decimal), "0", "9999999999.99", ErrorMessage = "Reading must be a non-negative number.")]
+    public decimal? LastReading { get; set; } = 0m;
+
+    [Required(ErrorMessage = "Service address is required.")]
+    [StringLength(200, MinimumLength = 5, ErrorMessage = "Service address must be between 5 and 200 characters.")]
     public string? Address { get; set; }
 }
 
@@ -48,9 +55,12 @@ public sealed class ZoneMetersViewModel
     public IReadOnlyList<SelectOptionViewModel> PageSizeOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> OwnerOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> TariffOptions { get; init; } = [];
+    public IReadOnlyList<SelectOptionViewModel> MeterStatusOptions { get; init; } = [];
     public ZoneMeterPreviewFormInput FormInput { get; init; } = new();
     public IReadOnlyDictionary<string, string> FormErrors { get; init; } = new Dictionary<string, string>();
     public bool OpenFormModal { get; init; }
     public string FormMode { get; init; } = "add";
-    public string? PreviewNotice { get; init; }
+    public string? FormErrorMessage { get; init; }
+    public string? StatusMessage { get; init; }
+    public string? ErrorMessage { get; init; }
 }

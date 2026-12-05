@@ -179,4 +179,37 @@ public interface IMdmsApiClient
 
     Task<ApiReadResult<MarkAllNotificationsReadApiResponse>> MarkAllNotificationsReadAsync(
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<UserMutationApiResponse>> CreateUserAsync(
+        CreateUserApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<UserMutationApiResponse>> UpdateUserAsync(
+        int userId,
+        UpdateUserApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<UserMutationApiResponse>> UpdateUserStatusAsync(
+        int userId,
+        UpdateUserStatusApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<UserMutationApiResponse>> ResendUserSetupAsync(
+        int userId,
+        ResendSetupApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<MeterApiResponse>> CreateMeterAsync(
+        CreateMeterApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<MeterApiResponse>> UpdateMeterAsync(
+        int meterId,
+        UpdateMeterApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<MeterApiResponse>> UpdateMeterStatusAsync(
+        int meterId,
+        UpdateMeterStatusApiRequest request,
+        CancellationToken cancellationToken = default);
 }

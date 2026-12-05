@@ -27,3 +27,34 @@ export interface ZoneUsersPageResult {
   totalRecords: number;
   totalZoneConsumers: number;
 }
+
+export type EmailDeliveryStatus = "Sent" | "SimulatedInDevelopment" | "Failed";
+
+export interface ZoneCustomerMutationResult {
+  user: {
+    userId: number;
+    fullName: string;
+    email: string;
+    phone: string | null;
+    role: string;
+    status: string;
+    zoneId: number | null;
+    createdAt: string | null;
+  };
+  emailDeliveryStatus: EmailDeliveryStatus | string | null;
+  emailDeliveryMessage: string | null;
+  affectedMeterCount: number;
+}
+
+export interface CreateZoneCustomerPayload {
+  fullName: string;
+  email: string;
+  phone?: string;
+  zoneId: number;
+}
+
+export interface UpdateZoneCustomerPayload {
+  fullName: string;
+  phone?: string;
+  zoneId?: number;
+}

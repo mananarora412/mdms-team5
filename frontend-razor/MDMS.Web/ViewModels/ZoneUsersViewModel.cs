@@ -8,19 +8,16 @@ public sealed class ZoneCustomerPreviewFormInput
     public int? UserId { get; set; }
 
     [Required(ErrorMessage = "Customer full name is required.")]
-    [StringLength(120, MinimumLength = 2, ErrorMessage = "Full name must be between 2 and 120 characters.")]
+    [StringLength(150, MinimumLength = 2, ErrorMessage = "Full name must be between 2 and 150 characters.")]
     public string FullName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Email address is required.")]
     [EmailAddress(ErrorMessage = "Enter a valid email address.")]
-    [StringLength(160, ErrorMessage = "Email must be 160 characters or fewer.")]
+    [StringLength(150, ErrorMessage = "Email must be 150 characters or fewer.")]
     public string Email { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Phone number is required.")]
-    [StringLength(30, MinimumLength = 7, ErrorMessage = "Enter a valid phone number.")]
-    public string Phone { get; set; } = string.Empty;
+    [StringLength(15, ErrorMessage = "Phone number cannot exceed 15 characters.")]
+    public string? Phone { get; set; }
 
-    [Required(ErrorMessage = "Status is required.")]
     public string Status { get; set; } = "Active";
 }
 
@@ -46,5 +43,8 @@ public sealed class ZoneUsersViewModel
     public IReadOnlyDictionary<string, string> FormErrors { get; init; } = new Dictionary<string, string>();
     public bool OpenFormModal { get; init; }
     public string FormMode { get; init; } = "add";
-    public string? PreviewNotice { get; init; }
+    public string? FormErrorMessage { get; init; }
+    public string? StatusMessage { get; init; }
+    public string? WarningMessage { get; init; }
+    public string? ErrorMessage { get; init; }
 }

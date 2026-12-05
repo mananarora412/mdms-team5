@@ -27,12 +27,17 @@ else
 {
     <partial name="Components/_PageHeader" model="@Model.Header" />
 
-    @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
+    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
     {
-        <div class="notice mb-4" role="status" aria-live="polite">
-            <strong>Validation preview</strong>
-            <p class="mb-0">@Model.PreviewNotice</p>
-        </div>
+        <div class="alert alert-success mb-4" role="status" aria-live="polite">@Model.StatusMessage</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.WarningMessage))
+    {
+        <div class="alert alert-warning mb-4" role="status" aria-live="polite">@Model.WarningMessage</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger mb-4" role="alert">@Model.ErrorMessage</div>
     }
 
     var usersShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
@@ -109,7 +114,7 @@ else
     </section>
 
     <dialog class="mdms-dialog" id="zone-customer-form-modal" aria-labelledby="zone-customer-form-modal-title">
-        <form class="mdms-dialog-form" method="post" asp-controller="Zone" asp-action="ValidateCustomerPreview">
+        <form class="mdms-dialog-form" id="zone-customer-form" method="post" asp-controller="Zone" asp-action="SaveCustomer">
             @Html.AntiForgeryToken()
             <input type="hidden" name="search" value="@Model.Search" />
             <input type="hidden" name="sortBy" value="@Model.SortBy" />
@@ -124,16 +129,67 @@ else
                 <button class="icon-button" type="button" data-close-customer-modal aria-label="Close dialog">×</button>
             </div>
             <div class="mdms-dialog-body">
-                <p class="supporting-copy mt-0 mb-3">Phase 1 read-only preview: entries are validated on the client and server, and will not be saved.</p>
+                @if (!string.IsNullOrWhiteSpace(Model.FormErrorMessage))
+                {
+                    <div class="alert alert-danger py-2 px-3 mb-3 small" role="alert">@Model.FormErrorMessage</div>
+                }
 
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.FullName", "Full name", Model.FormInput.FullName, Placeholder: "e.g. Ananya Rao", ErrorMessage: FieldError("FullName"), Required: true))' />
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Email", "Email address", Model.FormInput.Email, InputType: "email", Placeholder: "customer@example.com", ErrorMessage: FieldError("Email"), Required: true))' />
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Phone", "Phone number", Model.FormInput.Phone, InputType: "tel", Placeholder: "+91 98450 12345", ErrorMessage: FieldError("Phone"), Required: true))' />
-                <partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.Status", "Account status", Model.StatusOptions, ErrorMessage: FieldError("Status"), Required: true))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Email", "Email address", Model.FormInput.Email, InputType: "email", Placeholder: "customer@example.com", ErrorMessage: FieldError("Email"), Required: !isEditMode))' />
+                <p class="supporting-copy mt-0 mb-3" id="zone-customer-email-hint" hidden="@(!isEditMode)">Customer email cannot be changed after account provisioning.</p>
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Phone", "Phone number (optional)", Model.FormInput.Phone ?? string.Empty, InputType: "tel", Placeholder: "+91 98450 12345", ErrorMessage: FieldError("Phone")))' />
+                <p class="supporting-copy mt-2 mb-0" id="zone-customer-setup-hint" hidden="@isEditMode">New customers start in Pending status and receive a secure single-use setup link to choose their own password.</p>
             </div>
             <div class="mdms-dialog-footer">
                 <button class="button button-secondary" type="button" data-close-customer-modal>Cancel</button>
-                <button class="button button-primary" type="submit" id="zone-customer-submit-btn">@(isEditMode ? "Validate Edit (Preview)" : "Validate Add (Preview)")</button>
+                <button class="button button-primary" type="submit" id="zone-customer-submit-btn">@(isEditMode ? "Save Changes" : "Add Customer")</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="mdms-dialog" id="zone-customer-status-confirm-dialog" aria-labelledby="zone-customer-status-confirm-dialog-title">
+        <form class="mdms-dialog-form" id="zone-customer-status-form" method="post" asp-controller="Zone" asp-action="ToggleCustomerStatus">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="search" value="@Model.Search" />
+            <input type="hidden" name="sortBy" value="@Model.SortBy" />
+            <input type="hidden" name="sortDir" value="@Model.SortDir" />
+            <input type="hidden" name="page" value="@Model.Page" />
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <input type="hidden" id="zone-customer-toggle-id" name="userId" value="" />
+            <input type="hidden" id="zone-customer-toggle-target" name="targetStatus" value="" />
+            <div class="mdms-dialog-header">
+                <h2 id="zone-customer-status-confirm-dialog-title">Confirm status change</h2>
+                <button class="icon-button" type="button" data-close-status-modal aria-label="Close dialog">×</button>
+            </div>
+            <div class="mdms-dialog-body">
+                <p class="mb-0" id="zone-customer-status-confirm-body"></p>
+            </div>
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-status-modal>Cancel</button>
+                <button class="button button-destructive" type="submit" id="zone-customer-status-confirm-btn">Confirm</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="mdms-dialog" id="zone-customer-resend-confirm-dialog" aria-labelledby="zone-customer-resend-confirm-dialog-title">
+        <form class="mdms-dialog-form" id="zone-customer-resend-form" method="post" asp-controller="Zone" asp-action="ResendCustomerSetup">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="search" value="@Model.Search" />
+            <input type="hidden" name="sortBy" value="@Model.SortBy" />
+            <input type="hidden" name="sortDir" value="@Model.SortDir" />
+            <input type="hidden" name="page" value="@Model.Page" />
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <input type="hidden" id="zone-customer-resend-id" name="userId" value="" />
+            <div class="mdms-dialog-header">
+                <h2 id="zone-customer-resend-confirm-dialog-title">Resend setup link?</h2>
+                <button class="icon-button" type="button" data-close-resend-modal aria-label="Close dialog">×</button>
+            </div>
+            <div class="mdms-dialog-body">
+                <p class="mb-0" id="zone-customer-resend-confirm-body"></p>
+            </div>
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-resend-modal>Cancel</button>
+                <button class="button button-primary" type="submit" id="zone-customer-resend-confirm-btn">Resend Setup Link</button>
             </div>
         </form>
     </dialog>
@@ -143,6 +199,7 @@ else
     <script>
         (() => {
             const formModal = document.getElementById("zone-customer-form-modal");
+            const formEl = document.getElementById("zone-customer-form");
             const modeInput = document.getElementById("zone-customer-form-mode");
             const idInput = document.getElementById("zone-customer-edit-id");
             const titleEl = document.getElementById("zone-customer-form-modal-title");
@@ -151,30 +208,125 @@ else
             const nameInput = document.getElementById("field-FormInput.FullName");
             const emailInput = document.getElementById("field-FormInput.Email");
             const phoneInput = document.getElementById("field-FormInput.Phone");
-            const statusSelect = document.getElementById("field-FormInput.Status");
+            const emailHint = document.getElementById("zone-customer-email-hint");
+            const setupHint = document.getElementById("zone-customer-setup-hint");
+
+            const statusDialog = document.getElementById("zone-customer-status-confirm-dialog");
+            const statusForm = document.getElementById("zone-customer-status-form");
+            const toggleIdInput = document.getElementById("zone-customer-toggle-id");
+            const toggleTargetInput = document.getElementById("zone-customer-toggle-target");
+            const statusTitle = document.getElementById("zone-customer-status-confirm-dialog-title");
+            const statusBody = document.getElementById("zone-customer-status-confirm-body");
+            const statusConfirmBtn = document.getElementById("zone-customer-status-confirm-btn");
+
+            const resendDialog = document.getElementById("zone-customer-resend-confirm-dialog");
+            const resendForm = document.getElementById("zone-customer-resend-form");
+            const resendIdInput = document.getElementById("zone-customer-resend-id");
+            const resendTitle = document.getElementById("zone-customer-resend-confirm-dialog-title");
+            const resendBody = document.getElementById("zone-customer-resend-confirm-body");
+            const resendConfirmBtn = document.getElementById("zone-customer-resend-confirm-btn");
+
+            function syncEditState(isEdit) {
+                if (emailInput) {
+                    emailInput.readOnly = isEdit;
+                    emailInput.required = !isEdit;
+                    emailInput.classList.toggle("bg-body-secondary", isEdit);
+                }
+                if (emailHint) emailHint.hidden = !isEdit;
+                if (setupHint) setupHint.hidden = isEdit;
+            }
+
+            syncEditState(@(isEditMode ? "true" : "false"));
 
             document.addEventListener("click", (event) => {
                 if (!(event.target instanceof Element)) return;
-                const trigger = event.target.closest("[data-dialog-target='zone-customer-form-modal']");
-                if (!trigger || !formModal) return;
+                const trigger = event.target.closest("[data-dialog-target]");
+                if (!trigger) return;
 
-                const isEdit = Boolean(trigger.dataset.customerEditId);
-                if (modeInput) modeInput.value = isEdit ? "edit" : "add";
-                if (idInput) idInput.value = trigger.dataset.customerEditId || "";
-                if (titleEl) titleEl.textContent = isEdit ? "Edit Customer" : "Add Customer";
-                if (submitBtn) submitBtn.textContent = isEdit ? "Validate Edit (Preview)" : "Validate Add (Preview)";
+                if (trigger.dataset.dialogTarget === "zone-customer-form-modal" && formModal) {
+                    const isEdit = Boolean(trigger.dataset.customerEditId);
+                    if (modeInput) modeInput.value = isEdit ? "edit" : "add";
+                    if (idInput) idInput.value = trigger.dataset.customerEditId || "";
+                    if (titleEl) titleEl.textContent = isEdit ? "Edit Customer" : "Add Customer";
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = isEdit ? "Save Changes" : "Add Customer";
+                    }
 
-                if (nameInput) nameInput.value = isEdit ? (trigger.dataset.customerName || "") : "";
-                if (emailInput) emailInput.value = isEdit ? (trigger.dataset.customerEmail || "") : "";
-                if (phoneInput) phoneInput.value = isEdit ? (trigger.dataset.customerPhone || "") : "";
-                if (statusSelect) {
-                    statusSelect.value = isEdit ? (trigger.dataset.customerStatus || "Active") : "Active";
-                    statusSelect.dispatchEvent(new CustomEvent("mdms:selectsync"));
+                    if (nameInput) nameInput.value = isEdit ? (trigger.dataset.customerName || "") : "";
+                    if (emailInput) emailInput.value = isEdit ? (trigger.dataset.customerEmail || "") : "";
+                    if (phoneInput) phoneInput.value = isEdit ? (trigger.dataset.customerPhone || "") : "";
+                    syncEditState(isEdit);
+                }
+
+                if (trigger.dataset.dialogTarget === "zone-customer-status-confirm-dialog" && statusDialog) {
+                    const name = trigger.dataset.customerToggleName || "this customer";
+                    const email = trigger.dataset.customerToggleEmail || "";
+                    const action = trigger.dataset.customerToggleAction || "Deactivate";
+                    const target = trigger.dataset.customerToggleTarget || "Deactivated";
+                    const meterCount = Number(trigger.dataset.customerToggleMeters || "0");
+                    const isDeactivate = target === "Deactivated";
+
+                    if (toggleIdInput) toggleIdInput.value = trigger.dataset.customerToggleId || "";
+                    if (toggleTargetInput) toggleTargetInput.value = target;
+                    if (statusTitle) statusTitle.textContent = `${action} ${name}?`;
+                    if (statusBody) {
+                        statusBody.textContent = isDeactivate
+                            ? `Deactivating ${name} (${email}) will block their sign-in access and automatically deactivate ${meterCount} assigned meter${meterCount === 1 ? "" : "s"} in your zone. Historical bills and readings are preserved.`
+                            : `Activating ${name} (${email}) restores their ability to sign in to the customer portal. Assigned meters remain deactivated unless reactivated individually.`;
+                    }
+                    if (statusConfirmBtn) {
+                        statusConfirmBtn.disabled = false;
+                        statusConfirmBtn.textContent = action;
+                        statusConfirmBtn.className = isDeactivate ? "button button-destructive" : "button button-primary";
+                    }
+                }
+
+                if (trigger.dataset.dialogTarget === "zone-customer-resend-confirm-dialog" && resendDialog) {
+                    const name = trigger.dataset.customerResendName || "this customer";
+                    const email = trigger.dataset.customerResendEmail || "";
+                    if (resendIdInput) resendIdInput.value = trigger.dataset.customerResendId || "";
+                    if (resendTitle) resendTitle.textContent = `Resend setup link to ${name}?`;
+                    if (resendBody) {
+                        resendBody.textContent = `This generates a new single-use password setup link for ${email} and invalidates any previous unused link.`;
+                    }
+                    if (resendConfirmBtn) {
+                        resendConfirmBtn.disabled = false;
+                        resendConfirmBtn.textContent = "Resend Setup Link";
+                    }
+                }
+            });
+
+            formEl?.addEventListener("submit", () => {
+                if (submitBtn) {
+                    const isEdit = modeInput?.value === "edit";
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = isEdit ? "Saving..." : "Creating...";
+                }
+            });
+
+            statusForm?.addEventListener("submit", () => {
+                if (statusConfirmBtn) {
+                    statusConfirmBtn.disabled = true;
+                    statusConfirmBtn.textContent = "Updating...";
+                }
+            });
+
+            resendForm?.addEventListener("submit", () => {
+                if (resendConfirmBtn) {
+                    resendConfirmBtn.disabled = true;
+                    resendConfirmBtn.textContent = "Sending...";
                 }
             });
 
             formModal?.querySelectorAll("[data-close-customer-modal]").forEach((btn) => {
                 btn.addEventListener("click", () => formModal.close());
+            });
+            statusDialog?.querySelectorAll("[data-close-status-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => statusDialog.close());
+            });
+            resendDialog?.querySelectorAll("[data-close-resend-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => resendDialog.close());
             });
 
             @if (Model.OpenFormModal)

@@ -511,3 +511,54 @@ public sealed record ApiFileDownload(
     byte[] Content,
     string ContentType,
     string FileName);
+
+public sealed record CreateUserApiRequest(
+    string FullName,
+    string Email,
+    string? Phone = null,
+    string Role = "Consumer",
+    int? ZoneId = null,
+    string? ClientApp = null);
+
+public sealed record UpdateUserApiRequest(
+    string FullName,
+    string? Phone = null,
+    string? Role = null,
+    int? ZoneId = null,
+    DateTime? ExpectedUpdatedAt = null);
+
+public sealed record UpdateUserStatusApiRequest(
+    string Status,
+    string? Reason = null);
+
+public sealed record ResendSetupApiRequest(
+    string? ClientApp = null);
+
+public sealed record UserMutationApiResponse(
+    UserApiResponse User,
+    string? EmailDeliveryStatus = null,
+    string? EmailDeliveryMessage = null,
+    int AffectedMeterCount = 0);
+
+public sealed record CreateMeterApiRequest(
+    string MeterNumber,
+    int OwnerUserId,
+    int? ZoneId = null,
+    string? Address = null,
+    DateOnly? InstalledDate = null,
+    string? TariffCategory = null,
+    string Status = "Active",
+    decimal? LastReading = null);
+
+public sealed record UpdateMeterApiRequest(
+    string MeterNumber,
+    int OwnerUserId,
+    int ZoneId,
+    string? Address = null,
+    DateOnly? InstalledDate = null,
+    string? TariffCategory = null,
+    decimal? LastReading = null);
+
+public sealed record UpdateMeterStatusApiRequest(
+    string Status,
+    string? Reason = null);
