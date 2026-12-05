@@ -15,6 +15,7 @@ public class AlertsController(
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<AlertDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAlerts(CancellationToken cancellationToken)
         => Ok(await alertService.GetAllAsync(cancellationToken));
 
@@ -31,6 +32,8 @@ public class AlertsController(
     }
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(AlertDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAlert(int id, CancellationToken cancellationToken)
     {
         var alert = await alertService.GetByIdAsync(id, cancellationToken);
@@ -38,6 +41,7 @@ public class AlertsController(
     }
 
     [HttpGet("zone/{zoneId:int}")]
+    [ProducesResponseType(typeof(IReadOnlyList<AlertDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAlertsByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await alertService.GetByZoneAsync(zoneId, cancellationToken));
 

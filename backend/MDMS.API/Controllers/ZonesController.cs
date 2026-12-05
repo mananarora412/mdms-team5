@@ -14,6 +14,7 @@ public class ZonesController(
     IZoneWriteService zoneWriteService) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<ZoneDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetZones(CancellationToken cancellationToken)
         => Ok(await zoneService.GetAllAsync(cancellationToken));
 
@@ -25,6 +26,8 @@ public class ZonesController(
         => Ok(await zoneService.GetPagedAsync(query, cancellationToken));
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(ZoneDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetZone(int id, CancellationToken cancellationToken)
     {
         var zone = await zoneService.GetByIdAsync(id, cancellationToken);

@@ -15,6 +15,7 @@ public class NotificationsController(
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<NotificationDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetNotifications(CancellationToken cancellationToken)
         => Ok(await notificationService.GetAllAsync(cancellationToken));
 
@@ -33,6 +34,8 @@ public class NotificationsController(
     }
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(NotificationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetNotification(int id, CancellationToken cancellationToken)
     {
         var notification = await notificationService.GetByIdAsync(id, cancellationToken);
@@ -40,6 +43,7 @@ public class NotificationsController(
     }
 
     [HttpGet("user/{userId:int}")]
+    [ProducesResponseType(typeof(IReadOnlyList<NotificationDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetNotificationsByUser(int userId, CancellationToken cancellationToken)
         => Ok(await notificationService.GetByUserAsync(userId, cancellationToken));
 

@@ -145,7 +145,34 @@ dotnet run --launch-profile http
 
 - HTTP: `http://localhost:5175`
 - HTTPS: `https://localhost:7218`
-- OpenAPI (Development): `http://localhost:5175/openapi/v1.json`
+- OpenAPI JSON (Development): `http://localhost:5175/openapi/v1.json`
+- Swagger UI (Development): `http://localhost:5175/swagger`
+
+## OpenAPI / Swagger UI (Development)
+
+Interactive API documentation is served by `MDMS.API` using `Microsoft.AspNetCore.OpenApi` (`/openapi/v1.json`) and `Swashbuckle.AspNetCore.SwaggerUI` (`/swagger`).
+
+- **Availability (Development vs. Production):** Swagger UI and `/openapi/v1.json` are enabled automatically when `ASPNETCORE_ENVIRONMENT=Development`. In non-Development environments (including Production), both are disabled by default and are only exposed if `OpenApi:Enabled` is explicitly set to `true` with approval.
+- **URLs (with `--launch-profile http` or `https`):**
+  - Swagger UI: `http://localhost:5175/swagger` (or `https://localhost:7218/swagger`)
+  - OpenAPI v1 JSON: `http://localhost:5175/openapi/v1.json` (or `https://localhost:7218/openapi/v1.json`)
+- **Logging in and authorizing with JWT:**
+  1. Expand **Authentication and Account Setup** → `POST /api/auth/login` → **Try it out**.
+  2. Enter a valid email/password (for seeded dev accounts, use the password configured via `Seed:DefaultPassword`) and click **Execute**.
+  3. Copy the `accessToken` value from the `200 OK` response.
+  4. Click **Authorize** at the top of Swagger UI, paste the token (without the `Bearer ` prefix), and click **Authorize** → **Close**.
+  5. Swagger UI will now attach `Authorization: Bearer <token>` to all protected requests.
+- **Finding valid resource IDs:** Use existing read endpoints (`GET /api/zones`, `GET /api/users/paged`, `GET /api/meters/paged`, `GET /api/bills/paged`, `GET /api/alerts/paged`) to discover valid `zoneId`, `userId`, `meterId`, `billId`, and `alertId` values within your role's scope.
+- **Testing PDF and CSV downloads:**
+  - Bill PDF: `GET /api/bills/{id}/pdf` (`application/pdf`)
+  - Reports: `GET /api/reports/zone-usage/export`, `GET /api/reports/meter-usage/export`, `GET /api/reports/zone-comparison/export` (`format=pdf` or `format=csv`)
+  - Audit logs & meters: `GET /api/auditlogs/export` (`format=csv` or `format=pdf`), `GET /api/meters/export` (`text/csv`)
+  - Click **Execute** in Swagger UI and use the **Download file** link in the response panel.
+- **Testing CSV upload, preview, and confirmation:**
+  1. Download a template via `GET /api/imports/customers/template` or `GET /api/imports/meters/template`.
+  2. Upload the populated `.csv` file (max 2 MB) using the file picker on `POST /api/imports/customers/preview` or `POST /api/imports/meters/preview` (`multipart/form-data`).
+  3. Inspect the preview response (`canConfirm`, `rows`, `errors`) and submit the validated `rows` array to `POST /api/imports/customers/confirm` or `POST /api/imports/meters/confirm` (all-or-nothing transaction).
+- **Adding documentation for future endpoints:** Keep controllers clean with standard `[ProducesResponseType]` and `[Authorize]` attributes, and add the endpoint's functional group, summary, description, and examples to `backend/MDMS.API/OpenApi/MdmsEndpointDocumentationCatalog.cs` (see `AGENTS.md` → *OpenAPI / Swagger Documentation Standards*).
 
 ## Existing Read API Coverage
 

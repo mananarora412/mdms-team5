@@ -14,6 +14,7 @@ public class AuditLogsController(
     IDocumentExportService exportService) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<AuditLogDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAuditLogs(CancellationToken cancellationToken)
         => Ok(await auditLogService.GetAllAsync(cancellationToken));
 
@@ -54,6 +55,8 @@ public class AuditLogsController(
     }
 
     [HttpGet("{id:long}")]
+    [ProducesResponseType(typeof(AuditLogDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAuditLog(long id, CancellationToken cancellationToken)
     {
         var log = await auditLogService.GetByIdAsync(id, cancellationToken);
@@ -61,6 +64,7 @@ public class AuditLogsController(
     }
 
     [HttpGet("user/{userId:int}")]
+    [ProducesResponseType(typeof(IReadOnlyList<AuditLogDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAuditLogsByUser(int userId, CancellationToken cancellationToken)
         => Ok(await auditLogService.GetByUserAsync(userId, cancellationToken));
 }

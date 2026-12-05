@@ -17,6 +17,7 @@ public class MetersController(
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<MeterDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMeters(CancellationToken cancellationToken)
         => Ok(await meterService.GetAllAsync(cancellationToken));
 
@@ -58,6 +59,8 @@ public class MetersController(
         => this.ToActionResult(await meterExportAndBulkService.BulkDeactivateAsync(request, cancellationToken));
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(MeterDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetMeter(int id, CancellationToken cancellationToken)
     {
         var meter = await meterService.GetByIdAsync(id, cancellationToken);
@@ -80,10 +83,12 @@ public class MetersController(
 
     [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [HttpGet("zone/{zoneId:int}")]
+    [ProducesResponseType(typeof(IReadOnlyList<MeterDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMetersByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await meterService.GetByZoneAsync(zoneId, cancellationToken));
 
     [HttpGet("user/{userId:int}")]
+    [ProducesResponseType(typeof(IReadOnlyList<MeterDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMetersByUser(int userId, CancellationToken cancellationToken)
         => Ok(await meterService.GetByUserAsync(userId, cancellationToken));
 

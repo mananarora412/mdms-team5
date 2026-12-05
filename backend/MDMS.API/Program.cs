@@ -6,6 +6,7 @@ using System.Threading.RateLimiting;
 using MDMS.API.Configuration;
 using MDMS.API.Controllers;
 using MDMS.API.Middleware;
+using MDMS.API.OpenApi;
 using MDMS.Application.Configuration;
 using MDMS.Domain.Constants;
 using MDMS.Domain.Entities;
@@ -20,7 +21,6 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -321,49 +321,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.Services.AddOpenApi(options =>
-{
-    options.AddDocumentTransformer((document, _, _) =>
-    {
-        document.Info.Title = "MDMS API";
-        document.Info.Version = "v1";
-        document.Info.Description =
-            "Shared ASP.NET Core Web API for MDMS. All business endpoints require JWT Bearer authentication " +
-            "and enforce database-backed role and resource-scope authorization. Anonymous access is limited to " +
-            "POST /api/auth/login and POST /api/auth/logout.";
-
-        document.Components ??= new OpenApiComponents();
-        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
-        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
-        {
-            Type = SecuritySchemeType.Http,
-            Scheme = "bearer",
-            BearerFormat = "JWT",
-            In = ParameterLocation.Header,
-            Name = "Authorization",
-            Description = "JWT Bearer access token returned by POST /api/auth/login."
-        };
-
-        return Task.CompletedTask;
-    });
-
-    options.AddOperationTransformer((operation, context, _) =>
-    {
-        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
-        var hasAllowAnonymous = metadata.OfType<IAllowAnonymous>().Any();
-
-        if (!hasAllowAnonymous)
-        {
-            operation.Security ??= [];
-            operation.Security.Add(new OpenApiSecurityRequirement
-            {
-                [new OpenApiSecuritySchemeReference("Bearer", context.Document)] = []
-            });
-        }
-
-        return Task.CompletedTask;
-    });
-});
+builder.Services.AddMdmsOpenApi();
 
 var app = builder.Build();
 
@@ -417,10 +375,11 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi().AllowAnonymous();
+    app.UseMdmsOpenApi();
 }
 else
 {
+    app.UseMdmsOpenApi();
     app.UseHsts();
     app.UseHttpsRedirection();
 }
