@@ -1,11 +1,35 @@
 <!DOCTYPE html>
+@using System.Globalization
+@using MDMS.Web
 @using MDMS.Web.Services.Auth
 @using MDMS.Web.Services.Navigation
 @using MDMS.Web.ViewModels
+@using Microsoft.AspNetCore.Antiforgery
+@using Microsoft.Extensions.Localization
 @inject ICurrentUserAccessor CurrentUserAccessor
+@inject IStringLocalizer<SharedResource> L
+@inject IAntiforgery Antiforgery
 @{
+    var currentAuthUser = CurrentUserAccessor.GetCurrentUser();
     var roleNavigation = ViewData["RoleNavigation"] as RoleNavigationViewModel
-        ?? RoleNavigationCatalog.Create(CurrentUserAccessor.GetCurrentUser());
+        ?? RoleNavigationCatalog.Create(currentAuthUser);
+    var uiLang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    var activeLanguageCode = string.Equals(uiLang, "kn", StringComparison.OrdinalIgnoreCase)
+        ? "KN"
+        : string.Equals(uiLang, "hi", StringComparison.OrdinalIgnoreCase)
+            ? "HI"
+            : (currentAuthUser?.PreferredLanguage ?? "EN");
+    var htmlLang = activeLanguageCode == "KN" ? "kn" : activeLanguageCode == "HI" ? "hi" : "en";
+    var preferredTheme = currentAuthUser?.PreferredTheme;
+    var autoLogoutMinutes = currentAuthUser?.AutoLogoutMinutes ?? 0;
+    var antiforgeryToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
+    var localizedSubtitle = roleNavigation?.Role switch
+    {
+        MdmsRoles.Consumer => L["Role_EndUser_Subtitle"].Value,
+        MdmsRoles.ZoneAdmin => L["Role_ZoneAdmin_Subtitle"].Value,
+        MdmsRoles.EnterpriseAdmin => L["Role_Enterprise_Subtitle"].Value,
+        _ => roleNavigation?.RoleSubtitle ?? ""
+    };
     var homeItem = roleNavigation?.Items.FirstOrDefault();
     var homeController = homeItem?.Controller ?? "Home";
     var homeAction = homeItem?.Action ?? "Index";
@@ -24,14 +48,26 @@
             ? $" · Zone {zoneId}"
             : "";
 }
-<html lang="en" data-mdms-theme="light">
+<html lang="@htmlLang" data-mdms-theme="@(preferredTheme == "dark" ? "dark" : "light")">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="mdms-antiforgery" content="@antiforgeryToken" />
     <title>@ViewData["Title"] - MDMS</title>
     <script>
-        try { const saved = localStorage.getItem("mdms-theme"); if (saved === "dark") document.documentElement.dataset.mdmsTheme = "dark"; } catch { }
+        (function () {
+            try {
+                var backendTheme = "@(preferredTheme ?? "")";
+                if (backendTheme === "dark" || backendTheme === "light") {
+                    document.documentElement.dataset.mdmsTheme = backendTheme;
+                    localStorage.setItem("mdms-theme", backendTheme);
+                } else {
+                    var saved = localStorage.getItem("mdms-theme");
+                    if (saved === "dark") document.documentElement.dataset.mdmsTheme = "dark";
+                }
+            } catch { }
+        })();
     </script>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -40,7 +76,9 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
+<body data-mdms-user-id="@(currentAuthUser?.UserId.ToString(CultureInfo.InvariantCulture) ?? "")"
+      data-mdms-auto-logout-minutes="@autoLogoutMinutes.ToString(CultureInfo.InvariantCulture)"
+      data-mdms-preferred-language="@activeLanguageCode">
     <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
         <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></symbol>
         <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
@@ -72,24 +110,48 @@
             <aside class="role-sidebar" id="role-sidebar" aria-label="@roleNavigation.RoleLabel navigation">
                 <a class="sidebar-brand" asp-controller="@homeController" asp-action="@homeAction" aria-label="MDMS home">
                     <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92"/><rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg>
-                    <span class="sidebar-brand-copy"><strong>MDMS</strong><small>@roleNavigation.RoleSubtitle</small></span>
+                    <span class="sidebar-brand-copy"><strong>MDMS</strong><small>@localizedSubtitle</small></span>
                 </a>
                 <nav class="sidebar-nav" aria-label="@roleNavigation.RoleLabel pages">
                     @foreach (var group in roleNavigation.Groups)
                     {
-                        <section class="sidebar-group" aria-label="@group.Section">
-                            <h2 class="sidebar-section-label">@group.Section</h2>
+                        var sectionKey = group.Section switch
+                        {
+                            "My account" => "Nav_MyAccount",
+                            "Operations" => "Nav_Operations",
+                            "Administration" => "Nav_Administration",
+                            _ => null
+                        };
+                        var localizedSection = sectionKey is not null ? L[sectionKey].Value : group.Section;
+                        <section class="sidebar-group" aria-label="@localizedSection">
+                            <h2 class="sidebar-section-label">@localizedSection</h2>
                             <ul>
                                 @foreach (var item in group.Items)
                                 {
                                     var active = item.Key == roleNavigation.ActiveKey;
                                     var itemController = item.Controller ?? homeController;
                                     var itemAction = item.Action ?? homeAction;
+                                    var itemKey = item.Label switch
+                                    {
+                                        "Dashboard" => "Nav_Dashboard",
+                                        "Bills & Payments" => "Nav_BillsPayments",
+                                        "Meter Data" => "Nav_MeterData",
+                                        "Alerts" => "Nav_Alerts",
+                                        "Meter Management" => "Nav_MeterManagement",
+                                        "User Management" => "Nav_UserManagement",
+                                        "Reports & Analytics" => "Nav_ReportsAnalytics",
+                                        "Settings" => "Nav_Settings",
+                                        "Zone Management" => "Nav_ZoneManagement",
+                                        "User & Role Management" => "Nav_UserRoleManagement",
+                                        "Audit Logs" => "Nav_AuditLogs",
+                                        _ => null
+                                    };
+                                    var localizedItemLabel = itemKey is not null ? L[itemKey].Value : item.Label;
                                     <li>
                                         <a class="sidebar-link @(active ? "is-active" : "")" aria-current="@(active ? "page" : null)"
                                            asp-controller="@itemController" asp-action="@itemAction">
                                             <svg class="sidebar-icon" aria-hidden="true"><use href="#icon-@item.Icon"></use></svg>
-                                            <span class="sidebar-link-label">@item.Label</span>
+                                            <span class="sidebar-link-label">@localizedItemLabel</span>
                                             @if (item.Key == "alerts")
                                             {
                                                 <span class="sidebar-badge" data-sidebar-alerts-badge hidden="@(item.Badge is null)">@item.Badge</span>
@@ -116,12 +178,12 @@
                         </a>
                         <nav class="header-actions" aria-label="Application controls">
                             <details class="header-menu language-menu">
-                                <summary aria-label="Select language"><svg class="header-icon"><use href="#icon-globe"></use></svg><span data-current-language>EN</span><svg class="menu-chevron"><use href="#icon-chevron"></use></svg></summary>
-                                <div class="header-popover language-popover" role="group" aria-label="Language">
-                                    <span class="popover-label">Language</span>
-                                    <button type="button" aria-pressed="true" data-language-option="EN" data-language-label="English">English <svg class="language-check"><use href="#icon-check"></use></svg></button>
-                                    <button type="button" aria-pressed="false" data-language-option="HI" data-language-label="Hindi">Hindi <svg class="language-check"><use href="#icon-check"></use></svg></button>
-                                    <button type="button" aria-pressed="false" data-language-option="KN" data-language-label="Kannada">Kannada <svg class="language-check"><use href="#icon-check"></use></svg></button>
+                                <summary aria-label="Select language"><svg class="header-icon"><use href="#icon-globe"></use></svg><span data-current-language>@activeLanguageCode</span><svg class="menu-chevron"><use href="#icon-chevron"></use></svg></summary>
+                                <div class="header-popover language-popover" role="group" aria-label="@L["Header_Language"]">
+                                    <span class="popover-label">@L["Header_Language"]</span>
+                                    <button type="button" aria-pressed="@(activeLanguageCode == "EN" ? "true" : "false")" data-language-option="EN" data-language-label="English">@L["Header_English"] <svg class="language-check"><use href="#icon-check"></use></svg></button>
+                                    <button type="button" aria-pressed="@(activeLanguageCode == "HI" ? "true" : "false")" data-language-option="HI" data-language-label="Hindi">@L["Header_Hindi"] <svg class="language-check"><use href="#icon-check"></use></svg></button>
+                                    <button type="button" aria-pressed="@(activeLanguageCode == "KN" ? "true" : "false")" data-language-option="KN" data-language-label="Kannada">@L["Header_Kannada"] <svg class="language-check"><use href="#icon-check"></use></svg></button>
                                 </div>
                             </details>
                             <button class="theme-switch" type="button" role="switch" aria-label="Toggle dark theme" aria-checked="false" data-theme-toggle>
@@ -134,20 +196,20 @@
                                 </summary>
                                 <div class="header-popover notification-popover">
                                     <div class="notification-heading">
-                                        <strong>Notifications</strong>
+                                        <strong>@L["Header_Notifications"]</strong>
                                         <span class="notification-heading-actions">
-                                            <span data-notification-unread-label>@roleNavigation.UnreadCount unread</span>
+                                            <span data-notification-unread-label>@roleNavigation.UnreadCount @L["Header_Unread"]</span>
                                             <form asp-controller="Notifications" asp-action="MarkAllRead" method="post" class="m-0" data-notification-read-all hidden="@(roleNavigation.UnreadCount == 0)">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="returnUrl" value="@currentReturnUrl" />
-                                                <button type="submit" class="notification-mark-all-btn">Mark all read</button>
+                                                <button type="submit" class="notification-mark-all-btn">@L["Header_MarkAllRead"]</button>
                                             </form>
                                         </span>
                                     </div>
                                     <div class="notification-list" data-notification-list>
                                         @if (roleNavigation.Notifications.Count == 0)
                                         {
-                                            <div class="notification-empty">You&apos;re all caught up — no notifications yet.</div>
+                                            <div class="notification-empty">@L["Header_NoNotifications"]</div>
                                         }
                                         else
                                         {
@@ -179,7 +241,7 @@
                                     </div>
                                     <div class="notification-footer">
                                         <a asp-controller="@alertsController" asp-action="@alertsAction">
-                                            @(isConsumerRole ? "View all notifications" : "View operational alerts")
+                                            @(isConsumerRole ? L["Header_ViewAllNotifications"].Value : L["Header_ViewOperationalAlerts"].Value)
                                         </a>
                                     </div>
                                 </div>
@@ -189,11 +251,11 @@
                                     <span class="user-avatar">@initials</span><span class="user-copy"><strong>@roleNavigation.UserName</strong><small>@roleNavigation.RoleLabel@zoneSubtitle</small></span>
                                 </summary>
                                 <div class="header-popover user-popover">
-                                    <span class="popover-label">Signed in as @roleNavigation.UserName</span>
-                                    <a asp-controller="Profile" asp-action="Index"><svg class="menu-item-icon"><use href="#icon-user"></use></svg>Profile and Settings</a>
-                                    <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                    <span class="popover-label">@L["Header_SignedInAs"] @roleNavigation.UserName</span>
+                                    <a asp-controller="Profile" asp-action="Index"><svg class="menu-item-icon"><use href="#icon-user"></use></svg>@L["Header_ProfileSettings"]</a>
+                                    <form asp-controller="Account" asp-action="Logout" method="post" class="m-0" data-logout-form>
                                         @Html.AntiForgeryToken()
-                                        <button type="submit" class="user-popover-action"><svg class="menu-item-icon"><use href="#icon-logout"></use></svg>Logout</button>
+                                        <button type="submit" class="user-popover-action"><svg class="menu-item-icon"><use href="#icon-logout"></use></svg>@L["Header_Logout"]</button>
                                     </form>
                                 </div>
                             </details>

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Brand" xml:space="preserve"><value>MDMS</value></data>
+  <data name="Nav_MyAccount" xml:space="preserve"><value>My account</value></data>
+  <data name="Nav_Operations" xml:space="preserve"><value>Operations</value></data>
+  <data name="Nav_Administration" xml:space="preserve"><value>Administration</value></data>
+  <data name="Nav_Dashboard" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="Nav_BillsPayments" xml:space="preserve"><value>Bills &amp; Payments</value></data>
+  <data name="Nav_MeterData" xml:space="preserve"><value>Meter Data</value></data>
+  <data name="Nav_Alerts" xml:space="preserve"><value>Alerts</value></data>
+  <data name="Nav_MeterManagement" xml:space="preserve"><value>Meter Management</value></data>
+  <data name="Nav_UserManagement" xml:space="preserve"><value>User Management</value></data>
+  <data name="Nav_ReportsAnalytics" xml:space="preserve"><value>Reports &amp; Analytics</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Nav_ZoneManagement" xml:space="preserve"><value>Zone Management</value></data>
+  <data name="Nav_UserRoleManagement" xml:space="preserve"><value>User &amp; Role Management</value></data>
+  <data name="Nav_AuditLogs" xml:space="preserve"><value>Audit Logs</value></data>
+  <data name="Role_EndUser_Subtitle" xml:space="preserve"><value>Customer Portal</value></data>
+  <data name="Role_ZoneAdmin_Subtitle" xml:space="preserve"><value>Zone Administration</value></data>
+  <data name="Role_Enterprise_Subtitle" xml:space="preserve"><value>Enterprise Administration</value></data>
+  <data name="Header_Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Header_English" xml:space="preserve"><value>English</value></data>
+  <data name="Header_Hindi" xml:space="preserve"><value>Hindi</value></data>
+  <data name="Header_Kannada" xml:space="preserve"><value>Kannada</value></data>
+  <data name="Header_Notifications" xml:space="preserve"><value>Notifications</value></data>
+  <data name="Header_Unread" xml:space="preserve"><value>unread</value></data>
+  <data name="Header_MarkAllRead" xml:space="preserve"><value>Mark all read</value></data>
+  <data name="Header_NoNotifications" xml:space="preserve"><value>You're all caught up — no notifications yet.</value></data>
+  <data name="Header_ViewAllNotifications" xml:space="preserve"><value>View all notifications</value></data>
+  <data name="Header_ViewOperationalAlerts" xml:space="preserve"><value>View operational alerts</value></data>
+  <data name="Header_SignedInAs" xml:space="preserve"><value>Signed in as</value></data>
+  <data name="Header_ProfileSettings" xml:space="preserve"><value>Profile and Settings</value></data>
+  <data name="Header_Logout" xml:space="preserve"><value>Logout</value></data>
+  <data name="Common_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Common_Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Common_GoBack" xml:space="preserve"><value>Go Back</value></data>
+  <data name="Common_BackToLogin" xml:space="preserve"><value>Back to Login</value></data>
+  <data name="Common_Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Common_Month" xml:space="preserve"><value>Month</value></data>
+  <data name="Common_Year" xml:space="preserve"><value>Year</value></data>
+  <data name="Common_Week" xml:space="preserve"><value>Week</value></data>
+  <data name="Common_Day" xml:space="preserve"><value>Day</value></data>
+  <data name="Status_Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Status_Deactivated" xml:space="preserve"><value>Deactivated</value></data>
+  <data name="Status_Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Status_Paid" xml:space="preserve"><value>Paid</value></data>
+  <data name="Status_Overdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="Status_Critical" xml:space="preserve"><value>Critical</value></data>
+  <data name="Status_Warning" xml:space="preserve"><value>Warning</value></data>
+  <data name="Status_Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Status_Acknowledged" xml:space="preserve"><value>Acknowledged</value></data>
+  <data name="Status_Resolved" xml:space="preserve"><value>Resolved</value></data>
+  <data name="Utility_SessionExpiredEyebrow" xml:space="preserve"><value>Session Expired</value></data>
+  <data name="Utility_SessionExpiredTitle" xml:space="preserve"><value>Your session has expired</value></data>
+  <data name="Utility_SessionExpiredDesc" xml:space="preserve"><value>You were signed out due to inactivity or an expired session. Please sign in again to continue.</value></data>
+  <data name="Utility_AccessDeniedEyebrow" xml:space="preserve"><value>Error 403</value></data>
+  <data name="Utility_AccessDeniedTitle" xml:space="preserve"><value>Access denied</value></data>
+  <data name="Utility_AccessDeniedDesc" xml:space="preserve"><value>You do not have permission to view this page. Contact your administrator if you need access.</value></data>
+  <data name="Utility_NotFoundEyebrow" xml:space="preserve"><value>Error 404</value></data>
+  <data name="Utility_NotFoundTitle" xml:space="preserve"><value>Page not found</value></data>
+  <data name="Utility_NotFoundDesc" xml:space="preserve"><value>The page you are looking for doesn't exist or may have been moved.</value></data>
+  <data name="Utility_MaintenanceEyebrow" xml:space="preserve"><value>System Notice</value></data>
+  <data name="Utility_MaintenanceTitle" xml:space="preserve"><value>Scheduled maintenance</value></data>
+  <data name="Utility_MaintenanceDesc" xml:space="preserve"><value>MDMS is currently undergoing routine maintenance and will be back online shortly. Thank you for your patience.</value></data>
+  <data name="Heatmap_Title" xml:space="preserve"><value>Consumption Heat-map</value></data>
+  <data name="Heatmap_Subtitle" xml:space="preserve"><value>Zone-wise consumption intensity for the selected period.</value></data>
+  <data name="Heatmap_Lowest" xml:space="preserve"><value>Lowest</value></data>
+  <data name="Heatmap_Highest" xml:space="preserve"><value>Highest</value></data>
+  <data name="Heatmap_NoData" xml:space="preserve"><value>No consumption data available</value></data>
+  <data name="Heatmap_NoDataDesc" xml:space="preserve"><value>Zone consumption readings are not available for the selected period.</value></data>
+  <data name="Heatmap_HoverHint" xml:space="preserve"><value>Hover or focus any cell to inspect zone, date/month, and exact consumption.</value></data>
+  <data name="Heatmap_ZeroConsumption" xml:space="preserve"><value>Zero consumption</value></data>
+  <data name="Heatmap_MissingData" xml:space="preserve"><value>No readings</value></data>
+  <data name="Heatmap_FuturePeriod" xml:space="preserve"><value>Future period</value></data>
+</root>

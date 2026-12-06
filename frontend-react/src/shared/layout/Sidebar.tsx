@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import { cn } from "../utils/cn";
 import { BrandMark } from "./BrandMark";
 import { ROLE_META, ROLE_NAVIGATION, type UserRole } from "./navConfig";
@@ -15,6 +17,7 @@ function isRouteActive(currentPath: string, targetPath: string): boolean {
 }
 
 export function Sidebar({ role, currentPath, unreadNotificationCount, onNavigate, onItemSelect }: SidebarProps) {
+  const { t } = useTranslation();
   const nav = ROLE_NAVIGATION[role];
   const meta = ROLE_META[role];
 
@@ -26,7 +29,9 @@ export function Sidebar({ role, currentPath, unreadNotificationCount, onNavigate
           <div className="text-[14.5px] font-semibold tracking-[-0.02em] text-sidebar-accent-foreground">
             MDMS
           </div>
-          <div className="text-[11px] text-sidebar-muted">{meta.subtitle}</div>
+          <div className="text-[11px] text-sidebar-muted">
+            {t(`roles.${role}.subtitle`, { defaultValue: meta.subtitle })}
+          </div>
         </div>
       </div>
 
@@ -34,7 +39,7 @@ export function Sidebar({ role, currentPath, unreadNotificationCount, onNavigate
         {nav.map((group) => (
           <div key={group.section}>
             <div className="px-2.5 pb-1.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-sidebar-muted">
-              {group.section}
+              {t(`nav.sections.${group.section}`, { defaultValue: group.section })}
             </div>
             <ul className="space-y-0.5">
               {group.items.map((item) => {
@@ -76,7 +81,9 @@ export function Sidebar({ role, currentPath, unreadNotificationCount, onNavigate
                         )}
                         strokeWidth={1.8}
                       />
-                      <span className="flex-1 truncate">{item.label}</span>
+                      <span className="flex-1 truncate">
+                        {t(`nav.items.${item.label}`, { defaultValue: item.label })}
+                      </span>
                       {(() => {
                         const badgeText =
                           unreadNotificationCount !== undefined && item.to.endsWith("/alerts")

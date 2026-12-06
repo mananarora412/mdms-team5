@@ -42,4 +42,5 @@ export const ROUTES = {
   PROFILE: "/profile",
   MAINTENANCE: "/maintenance",
   ACCESS_DENIED: "/access-denied",
+  SESSION_EXPIRED: "/session-expired",
 };

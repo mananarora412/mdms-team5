@@ -56,7 +56,7 @@ public sealed record UpdateZoneSettingRequest(
 public sealed record UpdateEnterpriseSettingRequest(
     [Range(1, 3650, ErrorMessage = "Data retention period must be between 1 and 3650 days.")]
     int? DataRetentionPeriod = null,
-    [Range(5, 1440, ErrorMessage = "Auto-logout timer must be between 5 and 1440 minutes.")]
+    [Range(1, 1440, ErrorMessage = "Auto-logout timer must be between 1 and 1440 minutes.")]
     int? AutoLogoutTimer = null,
     [Range(1, 3650, ErrorMessage = "Audit log retention must be between 1 and 3650 days.")]
     int? AuditLogRetention = null,
@@ -81,7 +81,15 @@ public sealed record MarkAllNotificationsReadResponse(
 
 public sealed record UpdateNotificationPreferenceRequest(
     bool EmailNotifications,
-    bool SmsNotifications);
+    bool SmsNotifications,
+    string? PreferredTheme = null,
+    string? PreferredLanguage = null);
+
+public sealed record UpdateUserUiPreferencesRequest(
+    [StringLength(20, ErrorMessage = "Preferred theme cannot exceed 20 characters.")]
+    string? PreferredTheme = null,
+    [StringLength(20, ErrorMessage = "Preferred language cannot exceed 20 characters.")]
+    string? PreferredLanguage = null);
 
 public sealed record UpdateAlertStatusRequest(
     [Required(ErrorMessage = "Status is required.")]

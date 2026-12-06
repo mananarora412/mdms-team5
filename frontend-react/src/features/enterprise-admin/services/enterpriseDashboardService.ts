@@ -86,3 +86,50 @@ export async function getEnterpriseDashboardData(timeRange: string): Promise<Ent
   ]);
   return { ...dashboard.data, zoneComparison: zoneComparison.data, zoneMap: zoneMap.data, zoneMapError: zoneMap.error };
 }
+
+export interface EnterpriseHeatmapColumnDto {
+  key: string;
+  label: string;
+  fullLabel: string;
+  isFuture: boolean;
+}
+
+export type HeatmapCellState = "data" | "zero" | "missing" | "future";
+
+export interface EnterpriseHeatmapCellDto {
+  columnKey: string;
+  consumptionKwh: number | null;
+  state: HeatmapCellState;
+}
+
+export interface EnterpriseHeatmapRowDto {
+  zoneId: number;
+  zoneName: string;
+  status: string;
+  totalConsumptionKwh: number;
+  cells: EnterpriseHeatmapCellDto[];
+}
+
+export interface EnterpriseHeatmapDto {
+  period: "Month" | "Year";
+  year: number;
+  month: number | null;
+  periodLabel: string;
+  asOfDate: string;
+  unit: string;
+  minConsumptionKwh: number;
+  maxConsumptionKwh: number;
+  hasData: boolean;
+  columns: EnterpriseHeatmapColumnDto[];
+  rows: EnterpriseHeatmapRowDto[];
+}
+
+export async function getEnterpriseConsumptionHeatmap(
+  period: "Month" | "Year",
+): Promise<EnterpriseHeatmapDto> {
+  const { data } = await apiClient.get<EnterpriseHeatmapDto>(
+    "/api/analytics/enterprise/heatmap",
+    { params: { period } },
+  );
+  return data;
+}

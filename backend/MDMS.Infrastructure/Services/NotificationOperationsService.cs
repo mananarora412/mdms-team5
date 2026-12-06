@@ -134,7 +134,9 @@ public sealed class NotificationOperationsService(
                 p.User.Email ?? string.Empty,
                 p.EmailNotifications,
                 p.Smsnotifications,
-                p.UpdatedAt))
+                p.UpdatedAt,
+                p.PreferredTheme,
+                p.PreferredLanguage))
             .FirstOrDefaultAsync(cancellationToken);
 
         if (pref is null)
@@ -217,6 +219,159 @@ public sealed class NotificationOperationsService(
             userInfo.Email,
             pref.EmailNotifications,
             pref.Smsnotifications,
+            pref.UpdatedAt,
+            pref.PreferredTheme,
+            pref.PreferredLanguage));
+    }
+
+    public async Task<MutationResult<UserUiPreferencesDto>> GetCurrentUserUiPreferencesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var actor = currentUserService.GetRequiredUser();
+        var userExists = await dbContext.Users
+            .AsNoTracking()
+            .AnyAsync(u => u.Id == actor.UserId, cancellationToken);
+        if (!userExists)
+        {
+            return MutationResult<UserUiPreferencesDto>.NotFound("User not found.");
+        }
+
+        var pref = await dbContext.UserNotificationPreferences
+            .AsNoTracking()
+            .Where(p => p.UserId == actor.UserId)
+            .Select(p => new { p.PreferredTheme, p.PreferredLanguage, p.UpdatedAt })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var enterpriseSetting = await dbContext.EnterpriseSettings
+            .AsNoTracking()
+            .OrderBy(e => e.SettingId)
+            .Select(e => new { e.DefaultLanguage, e.AutoLogoutTimer })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var effectiveLanguage = pref?.PreferredLanguage
+            ?? MDMS.Infrastructure.Identity.AuthService.NormalizeEnterpriseLanguageCode(enterpriseSetting?.DefaultLanguage);
+
+        return MutationResult<UserUiPreferencesDto>.Ok(new UserUiPreferencesDto(
+            actor.UserId,
+            pref?.PreferredTheme,
+            pref?.PreferredLanguage,
+            effectiveLanguage,
+            enterpriseSetting?.DefaultLanguage,
+            enterpriseSetting?.AutoLogoutTimer,
+            pref?.UpdatedAt));
+    }
+
+    public async Task<MutationResult<UserUiPreferencesDto>> UpdateCurrentUserUiPreferencesAsync(
+        UpdateUserUiPreferencesRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var actor = currentUserService.GetRequiredUser();
+
+        var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+
+        string? normalizedTheme = null;
+        if (request.PreferredTheme is not null)
+        {
+            var trimmedTheme = request.PreferredTheme.Trim().ToLowerInvariant();
+            if (trimmedTheme is not ("light" or "dark"))
+            {
+                errors[nameof(request.PreferredTheme)] = ["PreferredTheme must be 'light' or 'dark'."];
+            }
+            else
+            {
+                normalizedTheme = trimmedTheme;
+            }
+        }
+
+        string? normalizedLanguage = null;
+        if (request.PreferredLanguage is not null)
+        {
+            var trimmedLang = request.PreferredLanguage.Trim();
+            if (string.Equals(trimmedLang, "EN", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmedLang, "English", StringComparison.OrdinalIgnoreCase))
+            {
+                normalizedLanguage = "EN";
+            }
+            else if (string.Equals(trimmedLang, "HI", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(trimmedLang, "Hindi", StringComparison.OrdinalIgnoreCase))
+            {
+                normalizedLanguage = "HI";
+            }
+            else if (string.Equals(trimmedLang, "KN", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(trimmedLang, "Kannada", StringComparison.OrdinalIgnoreCase))
+            {
+                normalizedLanguage = "KN";
+            }
+            else
+            {
+                errors[nameof(request.PreferredLanguage)] = ["PreferredLanguage must be 'EN' (English), 'HI' (Hindi), or 'KN' (Kannada)."];
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            return MutationResult<UserUiPreferencesDto>.ValidationErrors(errors);
+        }
+
+        var userExists = await dbContext.Users
+            .AsNoTracking()
+            .AnyAsync(u => u.Id == actor.UserId, cancellationToken);
+        if (!userExists)
+        {
+            return MutationResult<UserUiPreferencesDto>.NotFound("User not found.");
+        }
+
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var pref = await dbContext.UserNotificationPreferences
+            .FirstOrDefaultAsync(p => p.UserId == actor.UserId, cancellationToken);
+
+        if (pref is null)
+        {
+            pref = new UserNotificationPreference
+            {
+                UserId = actor.UserId,
+                EmailNotifications = true,
+                Smsnotifications = false,
+                PreferredTheme = normalizedTheme,
+                PreferredLanguage = normalizedLanguage,
+                UpdatedAt = nowUtc
+            };
+            dbContext.UserNotificationPreferences.Add(pref);
+        }
+        else
+        {
+            if (normalizedTheme is not null)
+            {
+                pref.PreferredTheme = normalizedTheme;
+            }
+
+            if (normalizedLanguage is not null)
+            {
+                pref.PreferredLanguage = normalizedLanguage;
+            }
+
+            pref.UpdatedAt = nowUtc;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var enterpriseSetting = await dbContext.EnterpriseSettings
+            .AsNoTracking()
+            .OrderBy(e => e.SettingId)
+            .Select(e => new { e.DefaultLanguage, e.AutoLogoutTimer })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var effectiveLanguage = pref.PreferredLanguage
+            ?? MDMS.Infrastructure.Identity.AuthService.NormalizeEnterpriseLanguageCode(enterpriseSetting?.DefaultLanguage);
+
+        return MutationResult<UserUiPreferencesDto>.Ok(new UserUiPreferencesDto(
+            actor.UserId,
+            pref.PreferredTheme,
+            pref.PreferredLanguage,
+            effectiveLanguage,
+            enterpriseSetting?.DefaultLanguage,
+            enterpriseSetting?.AutoLogoutTimer,
             pref.UpdatedAt));
     }
 }

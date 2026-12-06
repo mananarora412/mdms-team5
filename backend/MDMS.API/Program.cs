@@ -131,6 +131,9 @@ builder.Services
                     case CurrentUserValidationOutcome.SecurityStampMismatch:
                         context.Fail("token_revoked");
                         return;
+                    case CurrentUserValidationOutcome.SessionExpired:
+                        context.Fail("session_expired");
+                        return;
                     case CurrentUserValidationOutcome.InvalidRoleAssignment:
                     case CurrentUserValidationOutcome.ZoneAssignmentMissing:
                         if (context.Principal?.Identity is ClaimsIdentity invalidIdentity)
@@ -174,6 +177,10 @@ builder.Services
                         "account_inactive",
                         "Account inactive.",
                         "Your account is not active."),
+                    "session_expired" => (
+                        "session_expired",
+                        "Session expired.",
+                        "Your session has expired due to inactivity. Please sign in again."),
                     _ => (
                         "unauthorized",
                         "Authentication required.",

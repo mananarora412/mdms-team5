@@ -7,6 +7,7 @@ import {
   type ElementType,
 } from "react";
 
+import { useUiTranslator } from "../i18n/phrases";
 import { cn } from "../utils/cn";
 
 export interface EmptyStateProps {
@@ -24,6 +25,7 @@ export function EmptyState({
   action,
   className,
 }: EmptyStateProps) {
+  const { trNode } = useUiTranslator();
   const iconProps = {
     className: "size-6 text-muted-foreground",
     strokeWidth: 1.5,
@@ -56,11 +58,11 @@ export function EmptyState({
         {renderedIcon}
       </div>
 
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{trNode(title)}</h3>
 
       {description && (
         <p className="mt-1 max-w-sm text-xs text-muted-foreground leading-relaxed">
-          {description}
+          {trNode(description)}
         </p>
       )}
 

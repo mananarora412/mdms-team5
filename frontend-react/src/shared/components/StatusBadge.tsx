@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "../utils/cn";
 
@@ -86,10 +87,16 @@ export function StatusBadge({
   children,
   className,
 }: StatusBadgeProps) {
-  const mapped = status ? statusToneMap[status.toLowerCase()] : undefined;
+  const { t } = useTranslation();
+  const normalizedStatus = status?.toLowerCase();
+  const mapped = normalizedStatus ? statusToneMap[normalizedStatus] : undefined;
   const resolvedTone = tone ?? mapped?.tone ?? "neutral";
   const resolvedPulse = pulse ?? mapped?.pulse ?? false;
-  const content = children ?? status;
+  const content =
+    children ??
+    (normalizedStatus
+      ? t(`status.${normalizedStatus}`, { defaultValue: status ?? "" })
+      : status);
 
   return (
     <span className={cn(badgeVariants({ tone: resolvedTone, size }), className)}>

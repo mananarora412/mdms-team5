@@ -1,6 +1,7 @@
+@using MDMS.Web.Services.Localization
 @model SelectFieldViewModel
 @{ var inputId = $"field-{Model.Name}"; }
-<div class="form-field"><label for="@inputId">@Model.Label @if (Model.Required) { <span aria-hidden="true">*</span> }</label>
+<div class="form-field"><label for="@inputId">@MdmsUiText.T(Model.Label) @if (Model.Required) { <span aria-hidden="true">*</span> }</label>
     <select class="form-select" id="@inputId" name="@Model.Name" aria-describedby="@(Model.ErrorMessage is not null ? $"{inputId}-error" : Model.HelpText is not null ? $"{inputId}-help" : null)" aria-invalid="@(Model.ErrorMessage is not null ? "true" : "false")" required="@Model.Required" disabled="@Model.Disabled">
         @foreach (var option in Model.Options) { <option value="@option.Value" selected="@option.Selected">@option.Label</option> }
     </select>

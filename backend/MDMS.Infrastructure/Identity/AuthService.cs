@@ -118,6 +118,9 @@ public sealed class AuthService(
         }
 
         var role = roles[0];
+        user.LastActivityAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
         var authUser = await BuildAuthUserDtoAsync(user, role, cancellationToken);
         var token = jwtTokenService.GenerateAccessToken(user, role);
 
@@ -183,6 +186,44 @@ public sealed class AuthService(
 
         var authUser = await BuildAuthUserDtoAsync(user, roles[0], cancellationToken);
         return AuthResult<AuthUserDto>.Ok(authUser);
+    }
+
+    public async Task<AuthResult<SessionActivityResponse>> RecordActivityAsync(
+        int userId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (userId <= 0)
+        {
+            return AuthResult<SessionActivityResponse>.Fail(
+                StatusCodes.Status401Unauthorized,
+                "invalid_token",
+                "Authentication required.",
+                "The authentication token does not contain a valid user identifier.");
+        }
+
+        var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return AuthResult<SessionActivityResponse>.Fail(
+                StatusCodes.Status401Unauthorized,
+                "account_not_found",
+                "Session invalid.",
+                "The authenticated user account no longer exists.");
+        }
+
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+        user.LastActivityAtUtc = nowUtc;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var autoLogoutMinutes = await dbContext.EnterpriseSettings
+            .AsNoTracking()
+            .OrderBy(e => e.SettingId)
+            .Select(e => e.AutoLogoutTimer)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return AuthResult<SessionActivityResponse>.Ok(new SessionActivityResponse(nowUtc, autoLogoutMinutes));
     }
 
     public async Task<AuthResult<ForgotPasswordResponse>> ForgotPasswordAsync(
@@ -431,6 +472,21 @@ public sealed class AuthService(
                 .FirstOrDefaultAsync(cancellationToken);
         }
 
+        var enterpriseSetting = await dbContext.EnterpriseSettings
+            .AsNoTracking()
+            .OrderBy(e => e.SettingId)
+            .Select(e => new { e.AutoLogoutTimer, e.DefaultLanguage })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var userPref = await dbContext.UserNotificationPreferences
+            .AsNoTracking()
+            .Where(p => p.UserId == user.Id)
+            .Select(p => new { p.PreferredTheme, p.PreferredLanguage })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var effectiveLanguage = userPref?.PreferredLanguage
+            ?? NormalizeEnterpriseLanguageCode(enterpriseSetting?.DefaultLanguage);
+
         return new AuthUserDto(
             UserId: user.Id,
             FullName: user.FullName,
@@ -438,7 +494,28 @@ public sealed class AuthService(
             Role: role,
             ZoneId: user.ZoneId,
             ZoneName: zoneName,
-            Status: user.Status);
+            Status: user.Status,
+            AutoLogoutMinutes: enterpriseSetting?.AutoLogoutTimer,
+            PreferredTheme: userPref?.PreferredTheme,
+            PreferredLanguage: effectiveLanguage);
+    }
+
+    internal static string NormalizeEnterpriseLanguageCode(string? language)
+    {
+        var trimmed = language?.Trim();
+        if (string.Equals(trimmed, "KN", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "Kannada", StringComparison.OrdinalIgnoreCase))
+        {
+            return "KN";
+        }
+
+        if (string.Equals(trimmed, "HI", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(trimmed, "Hindi", StringComparison.OrdinalIgnoreCase))
+        {
+            return "HI";
+        }
+
+        return "EN";
     }
 
     private static AuthResult<LoginResponse> InvalidCredentials() =>

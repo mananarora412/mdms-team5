@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Brand" xml:space="preserve"><value>MDMS</value></data>
+  <data name="Nav_MyAccount" xml:space="preserve"><value>ನನ್ನ ಖಾತೆ</value></data>
+  <data name="Nav_Operations" xml:space="preserve"><value>ಕಾರ್ಯಾಚರಣೆಗಳು</value></data>
+  <data name="Nav_Administration" xml:space="preserve"><value>ಆಡಳಿತ</value></data>
+  <data name="Nav_Dashboard" xml:space="preserve"><value>ಡ್ಯಾಶ್‌ಬೋರ್ಡ್</value></data>
+  <data name="Nav_BillsPayments" xml:space="preserve"><value>ಬಿಲ್‌ಗಳು ಮತ್ತು ಪಾವತಿಗಳು</value></data>
+  <data name="Nav_MeterData" xml:space="preserve"><value>ಮೀಟರ್ ಡೇಟಾ</value></data>
+  <data name="Nav_Alerts" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಗಳು</value></data>
+  <data name="Nav_MeterManagement" xml:space="preserve"><value>ಮೀಟರ್ ನಿರ್ವಹಣೆ</value></data>
+  <data name="Nav_UserManagement" xml:space="preserve"><value>ಬಳಕೆದಾರರ ನಿರ್ವಹಣೆ</value></data>
+  <data name="Nav_ReportsAnalytics" xml:space="preserve"><value>ವರದಿಗಳು ಮತ್ತು ವಿಶ್ಲೇಷಣೆ</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>ಸೆಟ್ಟಿಂಗ್‌ಗಳು</value></data>
+  <data name="Nav_ZoneManagement" xml:space="preserve"><value>ವಲಯ ನಿರ್ವಹಣೆ</value></data>
+  <data name="Nav_UserRoleManagement" xml:space="preserve"><value>ಬಳಕೆದಾರ ಮತ್ತು ಪಾತ್ರ ನಿರ್ವಹಣೆ</value></data>
+  <data name="Nav_AuditLogs" xml:space="preserve"><value>ಆಡಿಟ್ ಲಾಗ್‌ಗಳು</value></data>
+  <data name="Role_EndUser_Subtitle" xml:space="preserve"><value>ಗ್ರಾಹಕ ಪೋರ್ಟಲ್</value></data>
+  <data name="Role_ZoneAdmin_Subtitle" xml:space="preserve"><value>ವಲಯ ಆಡಳಿತ</value></data>
+  <data name="Role_Enterprise_Subtitle" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್ ಆಡಳಿತ</value></data>
+  <data name="Header_Language" xml:space="preserve"><value>ಭಾಷೆ</value></data>
+  <data name="Header_English" xml:space="preserve"><value>English</value></data>
+  <data name="Header_Hindi" xml:space="preserve"><value>ಹಿಂದಿ (Hindi)</value></data>
+  <data name="Header_Kannada" xml:space="preserve"><value>ಕನ್ನಡ (Kannada)</value></data>
+  <data name="Header_Notifications" xml:space="preserve"><value>ಸೂಚನೆಗಳು</value></data>
+  <data name="Header_Unread" xml:space="preserve"><value>ಓದದಿರುವವು</value></data>
+  <data name="Header_MarkAllRead" xml:space="preserve"><value>ಎಲ್ಲಾ ಓದಿದಂತೆ ಗುರುತಿಸಿ</value></data>
+  <data name="Header_NoNotifications" xml:space="preserve"><value>ಯಾವುದೇ ಹೊಸ ಸೂಚನೆಗಳಿಲ್ಲ.</value></data>
+  <data name="Header_ViewAllNotifications" xml:space="preserve"><value>ಎಲ್ಲಾ ಸೂಚನೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="Header_ViewOperationalAlerts" xml:space="preserve"><value>ಕಾರ್ಯಾಚರಣೆಯ ಎಚ್ಚರಿಕೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="Header_SignedInAs" xml:space="preserve"><value>ಸೈನ್ ಇನ್:</value></data>
+  <data name="Header_ProfileSettings" xml:space="preserve"><value>ಪ್ರೊಫೈಲ್ ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು</value></data>
+  <data name="Header_Logout" xml:space="preserve"><value>ಲಾಗ್ ಔಟ್</value></data>
+  <data name="Common_Save" xml:space="preserve"><value>ಉಳಿಸಿ</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>ರದ್ದುಮಾಡಿ</value></data>
+  <data name="Common_Retry" xml:space="preserve"><value>ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ</value></data>
+  <data name="Common_GoBack" xml:space="preserve"><value>ಹಿಂದಕ್ಕೆ ಹೋಗಿ</value></data>
+  <data name="Common_BackToLogin" xml:space="preserve"><value>ಲಾಗಿನ್‌ಗೆ ಹಿಂತಿರುಗಿ</value></data>
+  <data name="Common_Refresh" xml:space="preserve"><value>ರಿಫ್ರೆಶ್ ಮಾಡಿ</value></data>
+  <data name="Common_Month" xml:space="preserve"><value>ತಿಂಗಳು</value></data>
+  <data name="Common_Year" xml:space="preserve"><value>ವರ್ಷ</value></data>
+  <data name="Common_Week" xml:space="preserve"><value>ವಾರ</value></data>
+  <data name="Common_Day" xml:space="preserve"><value>ದಿನ</value></data>
+  <data name="Status_Active" xml:space="preserve"><value>ಸಕ್ರಿಯ</value></data>
+  <data name="Status_Deactivated" xml:space="preserve"><value>ನಿಷ್ಕ್ರಿಯ</value></data>
+  <data name="Status_Pending" xml:space="preserve"><value>ಬಾಕಿ ಇದೆ</value></data>
+  <data name="Status_Paid" xml:space="preserve"><value>ಪಾವತಿಸಲಾಗಿದೆ</value></data>
+  <data name="Status_Overdue" xml:space="preserve"><value>ಅವಧಿ ಮೀರಿದೆ</value></data>
+  <data name="Status_Critical" xml:space="preserve"><value>ಗಂಭೀರ</value></data>
+  <data name="Status_Warning" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ</value></data>
+  <data name="Status_Open" xml:space="preserve"><value>ತೆರೆದಿದೆ</value></data>
+  <data name="Status_Acknowledged" xml:space="preserve"><value>ಅಂಗೀಕರಿಸಲಾಗಿದೆ</value></data>
+  <data name="Status_Resolved" xml:space="preserve"><value>ಪರಿಹರಿಸಲಾಗಿದೆ</value></data>
+  <data name="Utility_SessionExpiredEyebrow" xml:space="preserve"><value>ಸೆಷನ್ ಅವಧಿ ಮುಗಿದಿದೆ</value></data>
+  <data name="Utility_SessionExpiredTitle" xml:space="preserve"><value>ನಿಮ್ಮ ಸೆಷನ್ ಅವಧಿ ಮುಗಿದಿದೆ</value></data>
+  <data name="Utility_SessionExpiredDesc" xml:space="preserve"><value>ನಿಷ್ಕ್ರಿಯತೆ ಅಥವಾ ಅವಧಿ ಮೀರಿದ ಕಾರಣದಿಂದಾಗಿ ನಿಮ್ಮನ್ನು ಸೈನ್ ಔಟ್ ಮಾಡಲಾಗಿದೆ. ಮುಂದುವರಿಸಲು ದಯವಿಟ್ಟು ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.</value></data>
+  <data name="Utility_AccessDeniedEyebrow" xml:space="preserve"><value>ದೋಷ 403</value></data>
+  <data name="Utility_AccessDeniedTitle" xml:space="preserve"><value>ಪ್ರವೇಶ ನಿರಾಕರಿಸಲಾಗಿದೆ</value></data>
+  <data name="Utility_AccessDeniedDesc" xml:space="preserve"><value>ಈ ಪುಟವನ್ನು ವೀಕ್ಷಿಸಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ. ಪ್ರವೇಶದ ಅಗತ್ಯವಿದ್ದರೆ ನಿಮ್ಮ ನಿರ್ವಾಹಕರನ್ನು ಸಂಪರ್ಕಿಸಿ.</value></data>
+  <data name="Utility_NotFoundEyebrow" xml:space="preserve"><value>ದೋಷ 404</value></data>
+  <data name="Utility_NotFoundTitle" xml:space="preserve"><value>ಪುಟ ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="Utility_NotFoundDesc" xml:space="preserve"><value>ನೀವು ಹುಡುಕುತ್ತಿರುವ ಪುಟವು ಅಸ್ತಿತ್ವದಲ್ಲಿಲ್ಲ ಅಥವಾ ಸ್ಥಳಾಂತರಗೊಂಡಿರಬಹುದು.</value></data>
+  <data name="Utility_MaintenanceEyebrow" xml:space="preserve"><value>ವ್ಯವಸ್ಥೆಯ ಸೂಚನೆ</value></data>
+  <data name="Utility_MaintenanceTitle" xml:space="preserve"><value>ನಿಗದಿತ ನಿರ್ವಹಣೆ</value></data>
+  <data name="Utility_MaintenanceDesc" xml:space="preserve"><value>MDMS ಪ್ರಸ್ತುತ ನಿಯಮಿತ ನಿರ್ವಹಣೆಯಲ್ಲಿದೆ ಮತ್ತು ಶೀಘ್ರದಲ್ಲೇ ಮತ್ತೆ ಆನ್‌ಲೈನ್‌ಗೆ ಬರಲಿದೆ.</value></data>
+  <data name="Heatmap_Title" xml:space="preserve"><value>ಬಳಕೆಯ ಹೀಟ್-ಮ್ಯಾಪ್</value></data>
+  <data name="Heatmap_Subtitle" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ಅವಧಿಗೆ ವಲಯವಾರು ಬಳಕೆಯ ತೀವ್ರತೆ.</value></data>
+  <data name="Heatmap_Lowest" xml:space="preserve"><value>ಕನಿಷ್ಠ</value></data>
+  <data name="Heatmap_Highest" xml:space="preserve"><value>ಗರಿಷ್ಠ</value></data>
+  <data name="Heatmap_NoData" xml:space="preserve"><value>ಯಾವುದೇ ಬಳಕೆಯ ಡೇಟಾ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Heatmap_NoDataDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ಅವಧಿಗೆ ವಲಯ ಬಳಕೆಯ ರೀಡಿಂಗ್‌ಗಳು ಲಭ್ಯವಿಲ್ಲ.</value></data>
+  <data name="Heatmap_HoverHint" xml:space="preserve"><value>ವಲಯ, ದಿನಾಂಕ/ತಿಂಗಳು ಮತ್ತು ನಿಖರ ಬಳಕೆಯನ್ನು ವೀಕ್ಷಿಸಲು ಯಾವುದೇ ಸೆಲ್ ಮೇಲೆ ಹೋವರ್ ಮಾಡಿ.</value></data>
+  <data name="Heatmap_ZeroConsumption" xml:space="preserve"><value>ಶೂನ್ಯ ಬಳಕೆ</value></data>
+  <data name="Heatmap_MissingData" xml:space="preserve"><value>ರೀಡಿಂಗ್‌ಗಳಿಲ್ಲ</value></data>
+  <data name="Heatmap_FuturePeriod" xml:space="preserve"><value>ಭವಿಷ್ಯದ ಅವಧಿ</value></data>
+</root>

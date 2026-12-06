@@ -9,6 +9,7 @@ import {
   NotFoundPage,
   MaintenancePage,
   AccessDeniedPage,
+  SessionExpiredPage,
 } from "./UtilityPages";
 import { ROUTES } from "./routePaths";
 
@@ -279,6 +280,10 @@ const router = createBrowserRouter([
       {
         path: ROUTES.ACCESS_DENIED,
         element: <AccessDeniedPage />,
+      },
+      {
+        path: ROUTES.SESSION_EXPIRED,
+        element: <SessionExpiredPage />,
       },
 
       // Catch-all 404

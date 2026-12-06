@@ -15,6 +15,7 @@ export interface PersistedAuthSession {
 }
 
 const SESSION_KEY = "mdms.auth.session";
+const LAST_ACTIVITY_KEY = "mdms.auth.lastActivityMs";
 
 function isValidPersistedSession(value: unknown): value is PersistedAuthSession {
   if (!value || typeof value !== "object") return false;
@@ -88,15 +89,44 @@ export function replaceStoredSession(session: PersistedAuthSession): void {
   setStoredSession(session, rememberMe);
 }
 
+export function getLastActivityAtMs(): number | null {
+  if (typeof window === "undefined") return null;
+  for (const storage of [window.sessionStorage, window.localStorage]) {
+    try {
+      const raw = storage.getItem(LAST_ACTIVITY_KEY);
+      if (raw) {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+  return null;
+}
+
+export function setLastActivityAtMs(timestampMs: number = Date.now()): void {
+  if (typeof window === "undefined") return;
+  try {
+    const useLocal = window.localStorage.getItem(SESSION_KEY) !== null;
+    const target = useLocal ? window.localStorage : window.sessionStorage;
+    target.setItem(LAST_ACTIVITY_KEY, String(timestampMs));
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 export function clearStoredSession(): void {
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.removeItem(SESSION_KEY);
+    window.sessionStorage.removeItem(LAST_ACTIVITY_KEY);
   } catch {
     // Ignore storage errors.
   }
   try {
     window.localStorage.removeItem(SESSION_KEY);
+    window.localStorage.removeItem(LAST_ACTIVITY_KEY);
   } catch {
     // Ignore storage errors.
   }

@@ -8,6 +8,7 @@ import { Input } from "../../../shared/components/ui/input";
 import { Label } from "../../../shared/components/ui/label";
 import { PasswordInput } from "../../../shared/components/ui/password-input";
 import { BrandMark } from "../../../shared/layout/BrandMark";
+import { useUiTranslator } from "../../../shared/i18n/phrases";
 import { ThemeToggle } from "../../../shared/theme";
 import { isApiError } from "../../../shared/types/api";
 import { useAuth } from "../context/useAuth";
@@ -29,6 +30,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
+  const { tr } = useUiTranslator();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -105,12 +107,12 @@ export default function LoginPage() {
             <BrandMark className="size-8" />
             <span className="text-xl font-semibold tracking-[-0.025em] text-foreground">MDMS</span>
           </div>
-          <span className="eyebrow">Meter Data Management System</span>
+          <span className="eyebrow">{tr("Meter Data Management System")}</span>
           <h1 className="mt-2.5 text-[24px] font-semibold leading-tight tracking-[-0.035em] text-foreground sm:text-[26px]">
-            Sign in to your account
+            {tr("Sign in to your account")}
           </h1>
           <p className="mt-1.5 text-[13.5px] text-muted-foreground">
-            Enter your electricity utility credentials below
+            {tr("Enter your electricity utility credentials below")}
           </p>
         </div>
 
@@ -127,7 +129,7 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="login-email">Email address</Label>
+              <Label htmlFor="login-email">{tr("Email address")}</Label>
               <Input
                 id="login-email"
                 type="email"
@@ -154,12 +156,12 @@ export default function LoginPage() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="login-password">Password</Label>
+                <Label htmlFor="login-password">{tr("Password")}</Label>
                 <Link
                   to={ROUTES.FORGOT_PASSWORD}
                   className="rounded-sm text-xs font-medium text-primary transition-soft hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Forgot password?
+                  {tr("Forgot password?")}
                 </Link>
               </div>
               <PasswordInput
@@ -196,7 +198,7 @@ export default function LoginPage() {
                 htmlFor="remember-me"
                 className="cursor-pointer select-none text-[13px] font-medium text-muted-foreground transition-soft hover:text-foreground"
               >
-                Remember me on this device
+                {tr("Remember me on this device")}
               </label>
             </div>
 
@@ -204,10 +206,10 @@ export default function LoginPage() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
-                  Signing In...
+                  {tr("Signing In...")}
                 </>
               ) : (
-                "Sign In"
+                tr("Sign In")
               )}
             </Button>
           </form>

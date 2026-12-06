@@ -37,3 +37,32 @@ export async function getEnterpriseSettings(): Promise<EnterpriseSettingsData | 
     updatedAt: "",
   };
 }
+
+export async function updateEnterpriseSettings(
+  settings: EnterpriseSettingsData,
+): Promise<EnterpriseSettingsData> {
+  const { data } = await apiClient.put<EnterpriseSettingDto>("/api/enterprisesettings", {
+    dataRetentionPeriod: settings.dataRetentionPeriod,
+    autoLogoutTimer: settings.autoLogoutTimer,
+    auditLogRetention: settings.auditLogRetention,
+    timeZone: settings.timeZone,
+    defaultLanguage: settings.defaultLanguage,
+    currency: settings.currency,
+    emailNotifications: settings.emailNotifications,
+    smsNotifications: settings.smsNotifications,
+  });
+
+  return {
+    id: String(data.settingId),
+    settingId: data.settingId,
+    dataRetentionPeriod: data.dataRetentionPeriod ?? settings.dataRetentionPeriod,
+    autoLogoutTimer: data.autoLogoutTimer ?? settings.autoLogoutTimer,
+    auditLogRetention: data.auditLogRetention ?? settings.auditLogRetention,
+    timeZone: data.timeZone ?? settings.timeZone,
+    defaultLanguage: data.defaultLanguage ?? settings.defaultLanguage,
+    currency: data.currency ?? settings.currency,
+    emailNotifications: data.emailNotifications ?? settings.emailNotifications,
+    smsNotifications: data.smsnotifications ?? settings.smsNotifications,
+    updatedAt: "",
+  };
+}

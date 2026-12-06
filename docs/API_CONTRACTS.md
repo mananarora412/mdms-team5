@@ -474,6 +474,9 @@ function ExampleHeaderStatus() {
 | `PUT /api/profile` | `AuthenticatedUser` | `UpdateProfileRequest` (`fullName`, `email`, `phone?`) | `UserProfileDto` (`200 OK`) | Updates own name, email, and phone only; ignores/prevents role, zone, or status changes. Synchronizes domain `Email` and Identity `Email`/`NormalizedEmail`/`UserName` atomically; returns `409 duplicate_email` on conflict. |
 | `POST /api/profile/change-password` | `AuthenticatedUser` | `ChangePasswordRequest` (`currentPassword`, `newPassword`, `confirmPassword?`) | `ChangePasswordResponse` (`message`, `accessToken`, `tokenType`, `expiresAtUtc`, `expiresInSeconds`, `user`) | Verifies current password (`400 invalid_current_password`), enforces Identity password policy (`400 password_policy_violation`), rotates `SecurityStamp` (immediately invalidating all previously issued JWTs with `401`), and returns a fresh token. |
 | `POST /api/auth/change-password` | `AuthenticatedUser` | `ChangePasswordRequest` | `ChangePasswordResponse` | Alias of `/api/profile/change-password`. |
+| `POST /api/auth/activity` | `AuthenticatedUser` | — | `SessionActivityResponse` (`lastActivityAtUtc`, `autoLogoutMinutes`) | Records explicit user activity (`Users.LastActivityAtUtc`) for backend inactivity-timeout enforcement (`session_expired` 401 when exceeded). |
+| `GET /api/profile/preferences` | `AuthenticatedUser` | — | `UserUiPreferencesDto` (`userId`, `preferredTheme`, `preferredLanguage`, `effectiveLanguage`, `enterpriseDefaultLanguage`, `autoLogoutMinutes`, `updatedAt`) | Returns current user's persisted UI preferences (`light`/`dark`, `EN`/`HI`/`KN`) with Enterprise default fallback. |
+| `PUT /api/profile/preferences` | `AuthenticatedUser` | `UpdateUserUiPreferencesRequest` (`preferredTheme?`, `preferredLanguage?`) | `UserUiPreferencesDto` (`200 OK`) | Validates and persists theme (`light`/`dark`) and/or language (`EN`/`HI`/`KN`) for the authenticated user without overwriting email/SMS notification settings. |
 
 ### M10 | Settings (`ZoneSettingsController` & `EnterpriseSettingsController`)
 - **`PUT /api/zonesettings/zone/{zoneId}`** (`AdminOrZoneAdmin`; `ZoneAdmin` own zone only, cross-zone → `403 Forbidden`) → `200 OK` (`ZoneSettingDto`).
@@ -561,6 +564,11 @@ function ExampleHeaderStatus() {
 - **Authorization:** `AdminOrZoneAdmin` (`EnterpriseAdmin` all zones or optional `zoneId`; `ZoneAdmin` own zone only, `403` on foreign `zoneId`; `Consumer` → `403`).
 - **Query:** `year?` (`2000..2100`, defaults to current IST year), `zoneId?` (`>= 1`).
 - **Response (`200 OK` `MeterLifecycleAnalyticsDto`):** `year`, `zoneId`, `totalMeters`, `activeMeters`, `deactivatedMeters`, `pendingMeters`, `hasData`, `availableYears[]`, `breakdown[]` (`status`, `count`, `percentage`), `semanticsNote`.
+
+### Extra | Enterprise Consumption Heatmap (`AnalyticsController` — `GET /api/analytics/enterprise/heatmap`)
+- **Authorization:** `EnterpriseAdminOnly` (`ZoneAdmin` / `Consumer` → `403`).
+- **Query:** `period?` (`Month` or `Year`, defaults to `Month`).
+- **Response (`200 OK` `EnterpriseHeatmapDto`):** `period`, `year`, `month`, `periodLabel`, `asOfDate`, `unit` (`kWh`), `minConsumptionKwh`, `maxConsumptionKwh`, `hasData`, `columns[]` (`key`, `label`, `fullLabel`, `isFuture`), `rows[]` (`zoneId`, `zoneName`, `status`, `totalConsumptionKwh`, `cells[]` with `columnKey`, `consumptionKwh`, `state`: `data | zero | missing | future`).
 - **Snapshot & Schema Limitation Semantics:**
   - Evaluates meters with `InstalledDate <= Dec 31, year` (or `Owner.CreatedAt` when `InstalledDate` is null).
   - Reconstructs status as of `Dec 31` (IST) from successful `AuditLogs` (`Meter.Create`, `Meter.Activate`, `Meter.Deactivate`), handling deactivation and subsequent reactivation across years.

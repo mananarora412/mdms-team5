@@ -10,6 +10,10 @@ public partial class UserNotificationPreference
 
     public bool Smsnotifications { get; set; }
 
+    public string? PreferredTheme { get; set; }
+
+    public string? PreferredLanguage { get; set; }
+
     public DateTime? UpdatedAt { get; set; }
 
     public virtual User User { get; set; } = null!;

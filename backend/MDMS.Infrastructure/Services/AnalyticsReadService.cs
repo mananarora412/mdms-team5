@@ -1,3 +1,4 @@
+using System.Globalization;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Constants;
@@ -862,5 +863,172 @@ public sealed class AnalyticsReadService(
             "Meter.Deactivate" => "Active",
             _ => fallbackStatus
         };
+    }
+
+    public async Task<EnterpriseHeatmapDto> GetEnterpriseConsumptionHeatmapAsync(
+        string period,
+        CancellationToken cancellationToken = default)
+    {
+        var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (!currentUser.IsEnterpriseAdmin)
+        {
+            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+        }
+
+        var isYear = string.Equals(period?.Trim(), "Year", StringComparison.OrdinalIgnoreCase);
+        var normalizedPeriod = isYear ? "Year" : "Month";
+
+        var latestReadingUtc = await context.MeterReadings
+            .AsNoTracking()
+            .Where(r => r.Consumption != null)
+            .MaxAsync(r => (DateTime?)r.ReadingTime, cancellationToken);
+
+        var todayIst = latestReadingUtc.HasValue
+            ? ReportingTimeHelper.ToIstDate(latestReadingUtc.Value)
+            : ReportingTimeHelper.ToIstDate(DateTime.UtcNow);
+        var periodStartDate = isYear
+            ? new DateOnly(todayIst.Year, 1, 1)
+            : new DateOnly(todayIst.Year, todayIst.Month, 1);
+        var startUtc = ReportingTimeHelper.IstDayStartUtc(periodStartDate);
+        var endUtc = ReportingTimeHelper.IstDayEndExclusiveUtc(todayIst);
+
+        var zones = await context.Zones
+            .AsNoTracking()
+            .OrderBy(z => z.ZoneName)
+            .ThenBy(z => z.ZoneId)
+            .Select(z => new { z.ZoneId, z.ZoneName, z.Status })
+            .ToListAsync(cancellationToken);
+
+        var rawReadings = await context.MeterReadings
+            .AsNoTracking()
+            .Where(r => r.ReadingTime >= startUtc && r.ReadingTime < endUtc && r.Consumption != null)
+            .Select(r => new
+            {
+                r.Meter.ZoneId,
+                r.MeterId,
+                r.ReadingTime,
+                Consumption = r.Consumption!.Value,
+                r.Notes
+            })
+            .ToListAsync(cancellationToken);
+
+        var zoneBucketTotals = new Dictionary<(int ZoneId, string ColumnKey), decimal>();
+        foreach (var zoneGroup in rawReadings.GroupBy(r => r.ZoneId))
+        {
+            var deduped = ReportingTimeHelper.DeduplicateHourlyAndDailyRollups(
+                zoneGroup.Select(r => new ReportingTimeHelper.ConsumptionSample(
+                    r.MeterId,
+                    r.ReadingTime,
+                    r.Consumption,
+                    r.Notes)));
+
+            foreach (var sample in deduped)
+            {
+                var istDate = ReportingTimeHelper.ToIstDate(sample.ReadingTime);
+                var colKey = isYear
+                    ? istDate.Month.ToString("00", CultureInfo.InvariantCulture)
+                    : istDate.Day.ToString("00", CultureInfo.InvariantCulture);
+
+                var key = (zoneGroup.Key, colKey);
+                zoneBucketTotals[key] = zoneBucketTotals.TryGetValue(key, out var existing)
+                    ? existing + sample.Consumption
+                    : sample.Consumption;
+            }
+        }
+
+        var columns = new List<EnterpriseHeatmapColumnDto>();
+        if (isYear)
+        {
+            for (var month = 1; month <= 12; month++)
+            {
+                var firstOfMonth = new DateOnly(todayIst.Year, month, 1);
+                var key = month.ToString("00", CultureInfo.InvariantCulture);
+                columns.Add(new EnterpriseHeatmapColumnDto(
+                    Key: key,
+                    Label: firstOfMonth.ToString("MMM", CultureInfo.InvariantCulture),
+                    FullLabel: firstOfMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture),
+                    IsFuture: month > todayIst.Month));
+            }
+        }
+        else
+        {
+            var daysInMonth = DateTime.DaysInMonth(todayIst.Year, todayIst.Month);
+            for (var day = 1; day <= daysInMonth; day++)
+            {
+                var date = new DateOnly(todayIst.Year, todayIst.Month, day);
+                var key = day.ToString("00", CultureInfo.InvariantCulture);
+                columns.Add(new EnterpriseHeatmapColumnDto(
+                    Key: key,
+                    Label: day.ToString(CultureInfo.InvariantCulture),
+                    FullLabel: date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture),
+                    IsFuture: date > todayIst));
+            }
+        }
+
+        var rows = new List<EnterpriseHeatmapRowDto>(zones.Count);
+        decimal? minObserved = null;
+        decimal maxObserved = 0m;
+        var hasData = false;
+
+        foreach (var zone in zones)
+        {
+            var cells = new List<EnterpriseHeatmapCellDto>(columns.Count);
+            decimal zoneTotal = 0m;
+
+            foreach (var col in columns)
+            {
+                if (col.IsFuture)
+                {
+                    cells.Add(new EnterpriseHeatmapCellDto(col.Key, null, "future"));
+                    continue;
+                }
+
+                if (zoneBucketTotals.TryGetValue((zone.ZoneId, col.Key), out var rawTotal))
+                {
+                    var rounded = ReportingTimeHelper.Round2(rawTotal);
+                    zoneTotal += rounded;
+                    hasData = true;
+                    minObserved = minObserved.HasValue ? Math.Min(minObserved.Value, rounded) : rounded;
+                    maxObserved = Math.Max(maxObserved, rounded);
+                    cells.Add(new EnterpriseHeatmapCellDto(
+                        col.Key,
+                        rounded,
+                        rounded <= 0m ? "zero" : "data"));
+                }
+                else
+                {
+                    cells.Add(new EnterpriseHeatmapCellDto(col.Key, null, "missing"));
+                }
+            }
+
+            rows.Add(new EnterpriseHeatmapRowDto(
+                ZoneId: zone.ZoneId,
+                ZoneName: zone.ZoneName,
+                Status: zone.Status,
+                TotalConsumptionKwh: ReportingTimeHelper.Round2(zoneTotal),
+                Cells: cells));
+        }
+
+        var orderedRows = rows
+            .OrderByDescending(r => r.TotalConsumptionKwh)
+            .ThenBy(r => r.ZoneName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var periodLabel = isYear
+            ? todayIst.Year.ToString(CultureInfo.InvariantCulture)
+            : todayIst.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+
+        return new EnterpriseHeatmapDto(
+            Period: normalizedPeriod,
+            Year: todayIst.Year,
+            Month: isYear ? null : todayIst.Month,
+            PeriodLabel: periodLabel,
+            AsOfDate: todayIst,
+            Unit: ConsumptionUnit,
+            MinConsumptionKwh: minObserved ?? 0m,
+            MaxConsumptionKwh: maxObserved,
+            HasData: hasData,
+            Columns: columns,
+            Rows: orderedRows);
     }
 }

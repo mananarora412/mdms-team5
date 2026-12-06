@@ -1,3 +1,4 @@
+@using MDMS.Web.Services.Localization
 @model LoginViewModel
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{
@@ -23,9 +24,9 @@
             </svg>
             <span class="auth-brand-name">MDMS</span>
         </div>
-        <span class="eyebrow">Meter Data Management System</span>
-        <h1 id="login-heading" class="auth-title">Sign in to your account</h1>
-        <p class="auth-subtitle">Enter your electricity utility credentials below</p>
+        <span class="eyebrow">@MdmsUiText.T("Meter Data Management System")</span>
+        <h1 id="login-heading" class="auth-title">@MdmsUiText.T("Sign in to your account")</h1>
+        <p class="auth-subtitle">@MdmsUiText.T("Enter your electricity utility credentials below")</p>
     </div>
 
     <div class="panel auth-panel">
@@ -37,7 +38,7 @@
             }
             <div class="auth-field">
                 <label class="auth-label" asp-for="Email">
-                    Email address <span class="required-mark" aria-hidden="true">*</span>
+                    @MdmsUiText.T("Email address") <span class="required-mark" aria-hidden="true">*</span>
                 </label>
                 <input asp-for="Email"
                        id="login-email"
@@ -57,9 +58,9 @@
             <div class="auth-field">
                 <div class="auth-label-row">
                     <label class="auth-label" asp-for="Password">
-                        Password <span class="required-mark" aria-hidden="true">*</span>
+                        @MdmsUiText.T("Password") <span class="required-mark" aria-hidden="true">*</span>
                     </label>
-                    <a href="/forgot-password" class="auth-forgot-link">Forgot password?</a>
+                    <a href="/forgot-password" class="auth-forgot-link">@MdmsUiText.T("Forgot password?")</a>
                 </div>
                 <div class="password-field-wrap">
                     <input asp-for="Password"
@@ -96,10 +97,10 @@
                        id="remember-me"
                        type="checkbox"
                        class="auth-checkbox" />
-                <label for="remember-me" class="auth-remember-label">Remember me for 30 days</label>
+                <label for="remember-me" class="auth-remember-label">@MdmsUiText.T("Remember me for 30 days")</label>
             </div>
 
-            <button type="submit" class="button button-primary auth-submit-btn">Sign In</button>
+            <button type="submit" class="button button-primary auth-submit-btn">@MdmsUiText.T("Sign In")</button>
         </form>
 
         @if (HostEnvironment.IsDevelopment())

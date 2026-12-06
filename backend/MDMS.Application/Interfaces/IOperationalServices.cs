@@ -52,6 +52,13 @@ public interface INotificationOperationsService
         int userId,
         UpdateNotificationPreferenceRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<MutationResult<UserUiPreferencesDto>> GetCurrentUserUiPreferencesAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<MutationResult<UserUiPreferencesDto>> UpdateCurrentUserUiPreferencesAsync(
+        UpdateUserUiPreferencesRequest request,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IAlertWriteService

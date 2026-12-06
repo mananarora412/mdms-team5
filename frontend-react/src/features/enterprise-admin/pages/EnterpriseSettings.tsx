@@ -16,8 +16,10 @@ import {
   Switch,
   toast,
 } from "../../../shared/components";
+import { useAuth } from "../../auth/context/useAuth";
 import {
   getEnterpriseSettings,
+  updateEnterpriseSettings,
 } from "../services/enterpriseSettingsService";
 import type { EnterpriseSettingsData, SettingsErrors } from "../types/EnterpriseSettings";
 
@@ -39,8 +41,10 @@ const defaultSettings: EnterpriseSettingsData = {
 };
 
 export default function EnterpriseSettings() {
+  const { refreshSession } = useAuth();
   const [settings, setSettings] =
     useState<EnterpriseSettingsData>(defaultSettings);
+  const [saving, setSaving] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState<SettingsErrors>({});
@@ -121,14 +125,25 @@ export default function EnterpriseSettings() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSave = (event: FormEvent) => {
+  const handleSave = async (event: FormEvent) => {
     event.preventDefault();
     if (!validate()) {
       toast.error("Please fix the highlighted validation errors.");
       return;
     }
 
-    toast.info("Settings are valid. Changes are not saved because backend write integration is pending.");
+    try {
+      setSaving(true);
+      const updated = await updateEnterpriseSettings(settings);
+      setSettings(updated);
+      await refreshSession();
+      toast.success("Enterprise settings updated.");
+    } catch (err) {
+      console.error("Failed to save enterprise settings:", err);
+      toast.error("Unable to save enterprise settings. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (loading) {
@@ -411,13 +426,10 @@ export default function EnterpriseSettings() {
         </div>
       </ChartCard>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          Changes are not saved until Enterprise settings write APIs are available.
-        </p>
-        <Button type="submit">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <Button type="submit" disabled={saving}>
           <Save className="mr-1.5 size-3.5" />
-          Validate Settings
+          {saving ? "Saving..." : "Save Settings"}
         </Button>
       </div>
     </form>

@@ -23,6 +23,15 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
     public Task<ApiReadResult<UserNotificationPreferenceApiResponse>> UpdateMyNotificationPreferencesAsync(UpdateNotificationPreferenceApiRequest request, CancellationToken cancellationToken = default)
         => SendJsonAsync<UpdateNotificationPreferenceApiRequest, UserNotificationPreferenceApiResponse>(HttpMethod.Put, "api/notifications/preferences", request, cancellationToken);
 
+    public Task<ApiReadResult<SessionActivityApiResponse>> RecordSessionActivityAsync(CancellationToken cancellationToken = default)
+        => SendJsonAsync<object, SessionActivityApiResponse>(HttpMethod.Post, "api/auth/activity", new { }, cancellationToken);
+
+    public Task<ApiReadResult<UserUiPreferencesApiResponse>> GetMyUiPreferencesAsync(CancellationToken cancellationToken = default)
+        => GetAsync<UserUiPreferencesApiResponse>("api/profile/preferences", cancellationToken);
+
+    public Task<ApiReadResult<UserUiPreferencesApiResponse>> UpdateMyUiPreferencesAsync(UpdateUserUiPreferencesApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateUserUiPreferencesApiRequest, UserUiPreferencesApiResponse>(HttpMethod.Put, "api/profile/preferences", request, cancellationToken);
+
     public Task<ApiReadResult<ZoneMutationApiResponse>> CreateZoneAsync(CreateZoneApiRequest request, CancellationToken cancellationToken = default)
         => SendJsonAsync<ZoneMutationApiResponse>(HttpMethod.Post, "api/zones", request, cancellationToken);
     public Task<ApiReadResult<EnterpriseMapSummaryApiResponse>> GetEnterpriseMapSummaryAsync(CancellationToken cancellationToken = default)
@@ -165,6 +174,17 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             .BuildUri("api/reports/zone-comparison");
 
         return GetAsync<ZoneComparisonReportApiResponse>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<EnterpriseHeatmapApiResponse>> GetEnterpriseConsumptionHeatmapAsync(
+        string period = "Month",
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .Add("period", period)
+            .BuildUri("api/analytics/enterprise/heatmap");
+
+        return GetAsync<EnterpriseHeatmapApiResponse>(uri, cancellationToken);
     }
 
     public Task<ApiReadResult<ApiFileDownload>> ExportZoneComparisonReportAsync(

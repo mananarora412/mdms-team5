@@ -1,5 +1,10 @@
 import { Bell, Check, CheckCheck, ChevronDown, Globe, LogOut, Menu, RefreshCw, UserCog } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { getStoredAccessToken } from "../../features/auth/services/authStorage";
+import { updateMyPreferences } from "../../features/auth/services/preferencesService";
+import { normalizeLanguageCode, setClientLanguage } from "../i18n/i18n";
 
 import {
   DropdownMenu,
@@ -85,9 +90,19 @@ export function Header({
   onNavigate,
   onLogout,
 }: HeaderProps) {
-  const [language, setLanguage] = useState<LanguageCode>("EN");
+  const { t, i18n } = useTranslation();
+  const language: LanguageCode = normalizeLanguageCode(i18n.language);
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
+
+  const handleLanguageChange = (code: LanguageCode) => {
+    setClientLanguage(code);
+    if (getStoredAccessToken()) {
+      void updateMyPreferences({ preferredLanguage: code }).catch(() => {
+        // Non-blocking: UI updates immediately.
+      });
+    }
+  };
   const meta = ROLE_META[role];
   const person = user ?? meta.defaultProfile;
   const unreadCount =
@@ -99,7 +114,7 @@ export function Header({
       <button
         type="button"
         onClick={onMenuOpen}
-        aria-label="Open navigation"
+        aria-label={t("header.openNavigation")}
         className="grid size-8 cursor-pointer place-items-center rounded-full text-muted-foreground transition-soft hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
       >
         <Menu className="size-4" />
@@ -125,7 +140,7 @@ export function Header({
       <div className="ml-auto flex items-center gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label="Select language"
+            aria-label={t("header.selectLanguage")}
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-[12px] font-medium text-muted-foreground shadow-card outline-none transition-soft hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Globe className="size-3.5" strokeWidth={1.8} />
@@ -134,19 +149,19 @@ export function Header({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
-            className="w-40 rounded-xl border-border bg-popover p-1.5 shadow-pop"
+            className="w-44 rounded-xl border-border bg-popover p-1.5 shadow-pop"
           >
             <DropdownMenuLabel className="px-2 py-1 text-[11px] font-medium text-muted-foreground">
-              Language
+              {t("header.language")}
             </DropdownMenuLabel>
             <DropdownMenuSeparator className="bg-border" />
             {LANGUAGE_OPTIONS.map((option) => (
               <DropdownMenuItem
                 key={option.code}
-                onSelect={() => setLanguage(option.code)}
+                onSelect={() => handleLanguageChange(option.code)}
                 className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-[13px] focus:bg-surface-hover"
               >
-                <span>{option.label}</span>
+                <span>{t(`header.languages.${option.code}`, { defaultValue: option.label })}</span>
                 {language === option.code && (
                   <Check className="size-3.5 text-primary" strokeWidth={2} />
                 )}
@@ -177,10 +192,10 @@ export function Header({
             className="w-80 rounded-xl border-border bg-popover p-1.5 shadow-pop"
           >
             <DropdownMenuLabel className="flex items-center justify-between gap-2 px-2 py-1.5 text-xs font-semibold">
-              <span>Notifications</span>
+              <span>{t("header.notifications")}</span>
               <span className="flex items-center gap-2">
                 <span className="num text-[11px] font-normal text-muted-foreground">
-                  {unreadCount} unread
+                  {t("header.unreadCount", { count: unreadCount })}
                 </span>
                 {unreadCount > 0 && onMarkAllNotificationsRead && (
                   <button
@@ -197,7 +212,7 @@ export function Header({
                     className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-surface-hover disabled:opacity-50"
                   >
                     <CheckCheck className="size-3" />
-                    {markingAll ? "Marking..." : "Mark all read"}
+                    {markingAll ? t("header.marking") : t("header.markAllRead")}
                   </button>
                 )}
               </span>
@@ -205,7 +220,7 @@ export function Header({
             <DropdownMenuSeparator className="bg-border" />
             {notificationsLoading && notifications.length === 0 ? (
               <div className="px-3 py-4 text-center text-xs text-muted-foreground">
-                Loading notifications...
+                {t("header.loadingNotifications")}
               </div>
             ) : notificationsError && notifications.length === 0 ? (
               <div className="flex items-center justify-between gap-2 px-2.5 py-2.5 text-xs text-destructive">
@@ -217,13 +232,13 @@ export function Header({
                     className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-surface-hover"
                   >
                     <RefreshCw className="size-3" />
-                    Retry
+                    {t("common.retry")}
                   </button>
                 )}
               </div>
             ) : notifications.length === 0 ? (
               <div className="px-3 py-4 text-center text-xs text-muted-foreground">
-                You&apos;re all caught up — no notifications yet.
+                {t("header.noNotifications")}
               </div>
             ) : (
               <div className="max-h-80 overflow-y-auto">
@@ -290,14 +305,14 @@ export function Header({
               onSelect={() => onNavigate?.(alertsPath)}
               className="cursor-pointer justify-center rounded-lg py-1.5 text-xs font-medium text-primary focus:bg-surface-hover"
             >
-              {role === "end-user" ? "View all notifications" : "View operational alerts"}
+              {role === "end-user" ? t("header.viewAllNotifications") : t("header.viewOperationalAlerts")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label="User menu"
+            aria-label={t("header.userMenu")}
             className="flex cursor-pointer items-center gap-2.5 rounded-full py-0.5 pl-0.5 pr-0.5 outline-none transition-soft hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-ring md:pr-2.5"
           >
             <span className="grid size-7 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-secondary-foreground ring-1 ring-border">
@@ -315,7 +330,7 @@ export function Header({
             className="w-56 rounded-xl border-border bg-popover p-1.5 shadow-pop"
           >
             <DropdownMenuLabel className="px-2 text-xs font-normal text-muted-foreground">
-              Signed in as {person.name}
+              {t("header.signedInAs", { name: person.name })}
             </DropdownMenuLabel>
             <DropdownMenuSeparator className="bg-border" />
             <DropdownMenuItem
@@ -323,7 +338,7 @@ export function Header({
               className="cursor-pointer gap-2 rounded-lg text-[13px] focus:bg-surface-hover"
             >
               <UserCog className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
-              Profile and Settings
+              {t("header.profileAndSettings")}
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-border" />
             <DropdownMenuItem
@@ -337,7 +352,7 @@ export function Header({
               className="cursor-pointer gap-2 rounded-lg text-[13px] focus:bg-surface-hover"
             >
               <LogOut className="size-3.5 text-muted-foreground" strokeWidth={1.8} />
-              Logout
+              {t("header.logout")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

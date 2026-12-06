@@ -23,6 +23,29 @@ export interface AuthUserDto {
   zoneId: EntityId | null;
   zoneName: string | null;
   status: AccountStatus | string;
+  autoLogoutMinutes?: number | null;
+  preferredTheme?: "light" | "dark" | null;
+  preferredLanguage?: "EN" | "HI" | "KN" | null;
+}
+
+export interface SessionActivityResponse {
+  lastActivityAtUtc: string;
+  autoLogoutMinutes: number | null;
+}
+
+export interface UserUiPreferencesDto {
+  userId: EntityId;
+  preferredTheme: "light" | "dark" | null;
+  preferredLanguage: "EN" | "HI" | "KN" | null;
+  effectiveLanguage: "EN" | "HI" | "KN";
+  enterpriseDefaultLanguage: string | null;
+  autoLogoutMinutes: number | null;
+  updatedAt: string | null;
+}
+
+export interface UpdateUserUiPreferencesRequest {
+  preferredTheme?: "light" | "dark" | null;
+  preferredLanguage?: "EN" | "HI" | "KN" | null;
 }
 
 export interface LoginRequest {

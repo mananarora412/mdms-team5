@@ -60,3 +60,34 @@ public sealed record MeterStatusCountDto(
     string Status,
     int Count,
     decimal Percentage);
+
+public sealed record EnterpriseHeatmapDto(
+    string Period,
+    int Year,
+    int? Month,
+    string PeriodLabel,
+    DateOnly AsOfDate,
+    string Unit,
+    decimal MinConsumptionKwh,
+    decimal MaxConsumptionKwh,
+    bool HasData,
+    IReadOnlyList<EnterpriseHeatmapColumnDto> Columns,
+    IReadOnlyList<EnterpriseHeatmapRowDto> Rows);
+
+public sealed record EnterpriseHeatmapColumnDto(
+    string Key,
+    string Label,
+    string FullLabel,
+    bool IsFuture);
+
+public sealed record EnterpriseHeatmapRowDto(
+    int ZoneId,
+    string ZoneName,
+    string Status,
+    decimal TotalConsumptionKwh,
+    IReadOnlyList<EnterpriseHeatmapCellDto> Cells);
+
+public sealed record EnterpriseHeatmapCellDto(
+    string ColumnKey,
+    decimal? ConsumptionKwh,
+    string State);

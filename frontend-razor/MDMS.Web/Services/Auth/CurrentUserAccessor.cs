@@ -45,6 +45,21 @@ public sealed class CurrentUserAccessor(IHttpContextAccessor httpContextAccessor
 
     public string? Status => Principal?.FindFirstValue(MdmsClaimTypes.Status);
 
+    public int? AutoLogoutMinutes
+    {
+        get
+        {
+            var raw = Principal?.FindFirstValue(MdmsClaimTypes.AutoLogoutMinutes);
+            return int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var mins) && mins > 0
+                ? mins
+                : null;
+        }
+    }
+
+    public string? PreferredTheme => Principal?.FindFirstValue(MdmsClaimTypes.PreferredTheme);
+
+    public string? PreferredLanguage => Principal?.FindFirstValue(MdmsClaimTypes.PreferredLanguage);
+
     public AuthUserApiResponse? GetCurrentUser()
     {
         if (!IsAuthenticated || UserId is not int userId || Role is not string role)
@@ -59,7 +74,10 @@ public sealed class CurrentUserAccessor(IHttpContextAccessor httpContextAccessor
             role,
             ZoneId,
             ZoneName,
-            Status ?? "Active");
+            Status ?? "Active",
+            AutoLogoutMinutes,
+            PreferredTheme,
+            PreferredLanguage);
     }
 
     public UserApiResponse? ToUserApiResponse()

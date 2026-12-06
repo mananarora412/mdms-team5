@@ -23,4 +23,8 @@ public interface IAnalyticsReadService
         int? year,
         int? zoneId,
         CancellationToken cancellationToken = default);
+
+    Task<EnterpriseHeatmapDto> GetEnterpriseConsumptionHeatmapAsync(
+        string period,
+        CancellationToken cancellationToken = default);
 }

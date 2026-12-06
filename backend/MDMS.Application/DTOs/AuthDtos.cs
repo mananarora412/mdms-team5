@@ -17,7 +17,14 @@ public sealed record AuthUserDto(
     string Role,
     int? ZoneId,
     string? ZoneName,
-    string Status);
+    string Status,
+    int? AutoLogoutMinutes = null,
+    string? PreferredTheme = null,
+    string? PreferredLanguage = null);
+
+public sealed record SessionActivityResponse(
+    DateTime LastActivityAtUtc,
+    int? AutoLogoutMinutes);
 
 public sealed record LoginResponse(
     string AccessToken,
