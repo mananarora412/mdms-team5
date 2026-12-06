@@ -1,9 +1,7 @@
-import type { UserRole } from "../../../shared/layout/navConfig";
 import { apiClient } from "../../../services/http";
 import {
   ApiError,
   toPagedQueryParams,
-  type AuthUserDto,
   type EntityId,
   type PagedQuery,
   type PagedResult,
@@ -16,7 +14,6 @@ import type {
   BillDetail,
   ConsumptionAnalytics,
   ConsumptionRange,
-  Customer,
   DownloadedFile,
   EndUserDashboard,
   MarkAllNotificationsReadResponse,
@@ -36,26 +33,6 @@ export function notifyNotificationsUpdated(unreadCount?: number): void {
       detail: { unreadCount },
     }),
   );
-}
-
-/**
- * Temporary compatibility helper for ProfilePage (owned by A06) using `/api/auth/me`
- * until A06 migrates ProfilePage to dedicated profile endpoints.
- */
-export async function getUserProfile(role?: UserRole): Promise<Customer> {
-  void role;
-  const { data } = await apiClient.get<AuthUserDto>("/api/auth/me");
-  return {
-    userId: data.userId,
-    zoneId: data.zoneId,
-    fullName: data.fullName,
-    email: data.email,
-    phone: "",
-    role: data.role,
-    status: data.status,
-    emailNotifications: true,
-    smsNotifications: false,
-  };
 }
 
 export async function getEndUserDashboard(userId: EntityId): Promise<EndUserDashboard> {

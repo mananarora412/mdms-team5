@@ -5,6 +5,11 @@ public sealed record CreateZoneApiRequest(string ZoneName, string? Location = nu
 public sealed record UpdateZoneApiRequest(string ZoneName, string? Location = null, string? Pincode = null, string? Description = null, decimal? Latitude = null, decimal? Longitude = null, int? AdminUserId = null);
 public sealed record UpdateStatusApiRequest(string Status, string? Reason = null);
 public sealed record UpdateUserApiRequest(string FullName, string? Phone = null, string? Role = null, int? ZoneId = null, DateTime? ExpectedUpdatedAt = null);
+public sealed record UpdateProfileApiRequest(string FullName, string Email, string? Phone = null);
+public sealed record ChangePasswordApiRequest(string CurrentPassword, string NewPassword, string? ConfirmPassword = null);
+public sealed record UpdateNotificationPreferenceApiRequest(bool EmailNotifications, bool SmsNotifications);
+public sealed record UserProfileApiResponse(int UserId, string FullName, string Email, string? Phone, string Role, int? ZoneId, string? ZoneName, string Status, DateTime? CreatedAt, DateTime? UpdatedAt);
+public sealed record ChangePasswordApiResponse(string Message, string AccessToken, string TokenType, DateTime ExpiresAtUtc, int ExpiresInSeconds, AuthUserApiResponse User);
 public sealed record UpdateMeterApiRequest(string MeterNumber, int OwnerUserId, int ZoneId, string? Address = null, DateOnly? InstalledDate = null, string? TariffCategory = null, decimal? LastReading = null);
 public sealed record ZoneMutationApiResponse(ZoneApiResponse Zone, string? AdminEmailDeliveryStatus, string? AdminEmailDeliveryMessage, int AffectedMeterCount);
 public sealed record UserMutationApiResponse(UserApiResponse User, string? EmailDeliveryStatus = null, string? EmailDeliveryMessage = null, int AffectedMeterCount = 0);

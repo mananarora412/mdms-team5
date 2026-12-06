@@ -3,6 +3,8 @@ using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
 using MDMS.Web.ViewModels;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,182 +20,195 @@ public sealed class ProfileController(
 
     [HttpGet("/profile")]
     [HttpGet("/Profile/Index")]
-    public async Task<IActionResult> Index(
-        string? tab = null,
-        CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Index(string? tab = null, CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Profile & Settings";
+        if (currentUserAccessor.UserId is null) return Challenge();
+
         var activeTab = NormalizeTab(tab);
-
-        if (currentUserAccessor.UserId is not int userId)
-        {
-            return Challenge();
-        }
-
-        var (identity, prefsResult, loadError) = await LoadIdentityAndPreferencesAsync(userId, cancellationToken);
-        if (identity is null)
+        var (profile, preferences, error) = await LoadProfileAsync(cancellationToken);
+        if (profile is null)
         {
             return View(new SharedProfileViewModel
             {
                 ActiveTab = activeTab,
-                ErrorMessage = loadError ?? "The requested profile could not be loaded.",
+                ErrorMessage = error ?? "Your profile could not be loaded.",
             });
         }
 
         return View(BuildViewModel(
-            identity,
+            profile,
             activeTab,
-            prefsResult,
+            preferences,
             profileForm: new ProfileDetailsFormModel
             {
-                FullName = identity.FullName,
-                Email = identity.Email,
-                Phone = identity.Phone ?? string.Empty,
-            }));
+                FullName = profile.FullName,
+                Email = profile.Email,
+                Phone = profile.Phone ?? string.Empty,
+            },
+            successMessage: TempData["ProfileSuccess"] as string));
     }
 
-    [HttpPost("/profile/validate-profile")]
+    [HttpPost("/profile/save")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ValidateProfile(
+    public async Task<IActionResult> SaveProfile(
         [Bind(Prefix = "ProfileForm")] ProfileDetailsFormModel profileForm,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Profile & Settings";
-
-        if (currentUserAccessor.UserId is not int userId)
-        {
-            return Challenge();
-        }
+        if (currentUserAccessor.UserId is null) return Challenge();
 
         profileForm.FullName = profileForm.FullName?.Trim() ?? string.Empty;
         profileForm.Email = profileForm.Email?.Trim() ?? string.Empty;
         profileForm.Phone = profileForm.Phone?.Trim() ?? string.Empty;
-
         ModelState.Clear();
         TryValidateModel(profileForm, nameof(SharedProfileViewModel.ProfileForm));
 
-        var (identity, prefsResult, loadError) = await LoadIdentityAndPreferencesAsync(userId, cancellationToken);
-        if (identity is null)
+        var (profile, preferences, loadError) = await LoadProfileAsync(cancellationToken);
+        if (profile is null) return ProfileLoadError("profile", loadError);
+        if (!ModelState.IsValid)
         {
-            return View("Index", new SharedProfileViewModel
-            {
-                ActiveTab = "profile",
-                ErrorMessage = loadError ?? "The requested profile could not be loaded.",
-            });
+            return View("Index", BuildViewModel(profile, "profile", preferences, profileForm: profileForm));
         }
 
-        var successMessage = ModelState.IsValid
-            ? "Profile details validated. Changes are not saved in Phase 1."
-            : null;
+        var result = await apiClient.UpdateMyProfileAsync(
+            new UpdateProfileApiRequest(profileForm.FullName, profileForm.Email, profileForm.Phone),
+            cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            ApplyApiErrorsToModelState(result, "ProfileForm");
+            return View("Index", BuildViewModel(
+                profile,
+                "profile",
+                preferences,
+                profileForm: profileForm,
+                actionErrorMessage: result.ErrorMessage));
+        }
 
-        return View("Index", BuildViewModel(
-            identity,
-            "profile",
-            prefsResult,
-            profileForm: profileForm,
-            validationSuccessMessage: successMessage));
+        TempData["ProfileSuccess"] = "Profile details saved.";
+        return RedirectToAction(nameof(Index), new { tab = "profile" });
     }
 
-    [HttpPost("/profile/validate-security")]
+    [HttpPost("/profile/change-password")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ValidateSecurity(
+    public async Task<IActionResult> ChangePassword(
         [Bind(Prefix = "SecurityForm")] ProfileSecurityFormModel securityForm,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Profile & Settings";
+        if (currentUserAccessor.UserId is null) return Challenge();
 
-        if (currentUserAccessor.UserId is not int userId)
+        ModelState.Clear();
+        TryValidateModel(securityForm, nameof(SharedProfileViewModel.SecurityForm));
+
+        var (profile, preferences, loadError) = await LoadProfileAsync(cancellationToken);
+        if (profile is null) return ProfileLoadError("security", loadError);
+        if (!ModelState.IsValid)
         {
-            return Challenge();
+            ClearPasswordFields(securityForm);
+            return View("Index", BuildViewModel(profile, "security", preferences, securityForm: securityForm));
         }
 
-        var isValid = ModelState.IsValid;
-        var (identity, prefsResult, loadError) = await LoadIdentityAndPreferencesAsync(userId, cancellationToken);
-        if (identity is null)
+        var result = await apiClient.ChangeMyPasswordAsync(
+            new ChangePasswordApiRequest(
+                securityForm.CurrentPassword,
+                securityForm.NewPassword,
+                securityForm.ConfirmPassword),
+            cancellationToken);
+        ClearPasswordFields(securityForm);
+        if (!result.IsSuccess || result.Value is null)
         {
-            return View("Index", new SharedProfileViewModel
-            {
-                ActiveTab = "security",
-                ErrorMessage = loadError ?? "The requested profile could not be loaded.",
-            });
+            ApplyApiErrorsToModelState(result, "SecurityForm");
+            return View("Index", BuildViewModel(
+                profile,
+                "security",
+                preferences,
+                securityForm: securityForm,
+                actionErrorMessage: result.ErrorMessage));
         }
 
-        var successMessage = isValid
-            ? "Password fields validated. Password changes are not saved in Phase 1."
-            : null;
+        var existingTicket = await HttpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        var rememberMe = existingTicket.Properties?.IsPersistent ?? false;
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            MdmsAuthTicketHelper.BuildPrincipal(result.Value.User),
+            MdmsAuthTicketHelper.BuildProperties(result.Value.AccessToken, result.Value.ExpiresAtUtc, rememberMe));
 
-        return View("Index", BuildViewModel(
-            identity,
-            "security",
-            prefsResult,
-            securityForm: new ProfileSecurityFormModel(),
-            validationSuccessMessage: successMessage));
+        TempData["ProfileSuccess"] = result.Value.Message;
+        return RedirectToAction(nameof(Index), new { tab = "security" });
     }
 
-    [HttpPost("/profile/validate-notifications")]
+    [HttpPost("/profile/save-notifications")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ValidateNotifications(
+    public async Task<IActionResult> SaveNotifications(
         [Bind(Prefix = "NotificationsForm")] ProfileNotificationsFormModel notificationsForm,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = "Profile & Settings";
+        if (currentUserAccessor.UserId is null) return Challenge();
 
-        if (currentUserAccessor.UserId is not int userId)
+        var (profile, preferences, loadError) = await LoadProfileAsync(cancellationToken);
+        if (profile is null) return ProfileLoadError("notifications", loadError);
+        if (!preferences.IsSuccess || preferences.Value is null)
         {
-            return Challenge();
+            return View("Index", BuildViewModel(
+                profile,
+                "notifications",
+                preferences,
+                notificationsForm: notificationsForm,
+                actionErrorMessage: preferences.ErrorMessage ?? "Your preferences could not be loaded, so they were not saved."));
         }
 
-        var (identity, prefsResult, loadError) = await LoadIdentityAndPreferencesAsync(userId, cancellationToken);
-        if (identity is null)
+        var result = await apiClient.UpdateMyNotificationPreferencesAsync(
+            new UpdateNotificationPreferenceApiRequest(
+                notificationsForm.EmailNotifications,
+                notificationsForm.SmsNotifications),
+            cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
         {
-            return View("Index", new SharedProfileViewModel
-            {
-                ActiveTab = "notifications",
-                ErrorMessage = loadError ?? "The requested profile could not be loaded.",
-            });
+            ApplyApiErrorsToModelState(result, "NotificationsForm");
+            return View("Index", BuildViewModel(
+                profile,
+                "notifications",
+                preferences,
+                notificationsForm: notificationsForm,
+                actionErrorMessage: result.ErrorMessage));
         }
 
-        var updatedLabel = FormatIstDateTime(prefsResult.Value?.UpdatedAt);
-        var preservedForm = new ProfileNotificationsFormModel
-        {
-            EmailNotifications = notificationsForm.EmailNotifications,
-            SmsNotifications = notificationsForm.SmsNotifications,
-            LastUpdatedLabel = updatedLabel,
-        };
-
-        return View("Index", BuildViewModel(
-            identity,
-            "notifications",
-            prefsResult,
-            notificationsForm: preservedForm,
-            validationSuccessMessage: "Notification preferences validated. Changes are not saved in Phase 1."));
+        TempData["ProfileSuccess"] = "Notification preferences saved.";
+        return RedirectToAction(nameof(Index), new { tab = "notifications" });
     }
 
-    private async Task<(UserApiResponse? Identity, ApiReadResult<UserNotificationPreferenceApiResponse> PrefsResult, string? ErrorMessage)>
-        LoadIdentityAndPreferencesAsync(int userId, CancellationToken cancellationToken)
+    private IActionResult ProfileLoadError(string tab, string? error)
+        => View("Index", new SharedProfileViewModel
+        {
+            ActiveTab = tab,
+            ErrorMessage = error ?? "Your profile could not be loaded.",
+        });
+
+    private async Task<(UserProfileApiResponse? Profile, ApiReadResult<UserNotificationPreferenceApiResponse> Preferences, string? Error)>
+        LoadProfileAsync(CancellationToken cancellationToken)
     {
-        var userTask = apiClient.GetUserAsync(userId, cancellationToken);
-        var prefsTask = apiClient.GetUserNotificationPreferencesAsync(userId, cancellationToken);
-        await Task.WhenAll(userTask, prefsTask);
-
-        var userResult = await userTask;
-        var prefsResult = await prefsTask;
-
-        return (userResult.Value, prefsResult, userResult.ErrorMessage);
+        var profileTask = apiClient.GetMyProfileAsync(cancellationToken);
+        var preferencesTask = apiClient.GetMyNotificationPreferencesAsync(cancellationToken);
+        await Task.WhenAll(profileTask, preferencesTask);
+        var profile = await profileTask;
+        var preferences = await preferencesTask;
+        return (profile.Value, preferences, profile.ErrorMessage);
     }
 
     private SharedProfileViewModel BuildViewModel(
-        UserApiResponse identity,
+        UserProfileApiResponse identity,
         string activeTab,
-        ApiReadResult<UserNotificationPreferenceApiResponse> prefsResult,
+        ApiReadResult<UserNotificationPreferenceApiResponse> preferences,
         ProfileDetailsFormModel? profileForm = null,
         ProfileSecurityFormModel? securityForm = null,
         ProfileNotificationsFormModel? notificationsForm = null,
-        string? validationSuccessMessage = null)
+        string? successMessage = null,
+        string? actionErrorMessage = null)
     {
         var authUser = currentUserAccessor.GetCurrentUser();
-        var navigation = RoleNavigationCatalog.Create(authUser, "profile")
-            ?? RoleNavigationCatalog.Create(identity, "profile");
+        var navigation = RoleNavigationCatalog.Create(authUser, "profile");
         ViewData["RoleNavigation"] = navigation;
 
         var (roleDescription, idLabel) = identity.Role switch
@@ -211,40 +226,24 @@ public sealed class ProfileController(
             MdmsRoles.Consumer => Url.Action("Dashboard", "EndUser") ?? "/user/dashboard",
             _ => "/",
         };
-
-        var tabs = new TabsViewModel(
-            "Profile settings sections",
-            [
-                new("profile", "Profile", BuildProfileUrl("profile"), activeTab == "profile"),
-                new("security", "Security", BuildProfileUrl("security"), activeTab == "security"),
-                new("notifications", "Notifications", BuildProfileUrl("notifications"), activeTab == "notifications"),
-            ]);
-
+        var tabs = new TabsViewModel("Profile settings sections",
+        [
+            new("profile", "Profile", BuildProfileUrl("profile"), activeTab == "profile"),
+            new("security", "Security", BuildProfileUrl("security"), activeTab == "security"),
+            new("notifications", "Notifications", BuildProfileUrl("notifications"), activeTab == "notifications"),
+        ]);
         var header = new PageHeaderViewModel(
-            Title: "Profile & settings",
-            Subtitle: "Review your account details, security and notification preferences.",
-            Eyebrow: $"{navigation?.RoleLabel ?? identity.Role} · Shared page",
-            ActionLabel: "Back to dashboard",
-            ActionUrl: backUrl);
-
-        var resolvedProfileForm = profileForm ?? new ProfileDetailsFormModel
-        {
-            FullName = identity.FullName,
-            Email = identity.Email,
-            Phone = identity.Phone ?? string.Empty,
-        };
-
-        var resolvedNotificationsForm = notificationsForm ?? new ProfileNotificationsFormModel
-        {
-            EmailNotifications = prefsResult.Value?.EmailNotifications ?? true,
-            SmsNotifications = prefsResult.Value?.SmsNotifications ?? false,
-            LastUpdatedLabel = FormatIstDateTime(prefsResult.Value?.UpdatedAt),
-        };
+            "Profile & settings",
+            "Review your account details, security and notification preferences.",
+            $"{navigation?.RoleLabel ?? identity.Role} · Shared page",
+            "Back to dashboard",
+            backUrl);
 
         return new SharedProfileViewModel
         {
             Identity = identity,
-            PreferencesErrorMessage = prefsResult.IsSuccess ? null : prefsResult.ErrorMessage,
+            PreferencesErrorMessage = preferences.IsSuccess ? null : preferences.ErrorMessage,
+            PreferencesAvailable = preferences.IsSuccess && preferences.Value is not null,
             ActiveTab = activeTab,
             RoleAccountDescription = roleDescription,
             RoleIdLabel = idLabel,
@@ -254,15 +253,61 @@ public sealed class ProfileController(
             BackToRoleUrl = backUrl,
             Header = header,
             Tabs = tabs,
-            ProfileForm = resolvedProfileForm,
+            ProfileForm = profileForm ?? new ProfileDetailsFormModel
+            {
+                FullName = identity.FullName,
+                Email = identity.Email,
+                Phone = identity.Phone ?? string.Empty,
+            },
             SecurityForm = securityForm ?? new ProfileSecurityFormModel(),
-            NotificationsForm = resolvedNotificationsForm,
-            ValidationSuccessMessage = validationSuccessMessage,
+            NotificationsForm = notificationsForm ?? new ProfileNotificationsFormModel
+            {
+                EmailNotifications = preferences.Value?.EmailNotifications ?? true,
+                SmsNotifications = preferences.Value?.SmsNotifications ?? false,
+                LastUpdatedLabel = FormatIstDateTime(preferences.Value?.UpdatedAt),
+            },
+            SuccessMessage = successMessage,
+            ActionErrorMessage = actionErrorMessage,
         };
     }
 
+    private void ApplyApiErrorsToModelState<T>(ApiReadResult<T> result, string prefix)
+    {
+        if (result.ValidationErrors is { Count: > 0 })
+        {
+            foreach (var (field, messages) in result.ValidationErrors)
+            {
+                var fieldName = field.Split('.').Last();
+                ModelState.AddModelError($"{prefix}.{fieldName}", messages.FirstOrDefault() ?? "Check this value.");
+            }
+        }
+        else if (result.ErrorCode == "duplicate_email")
+        {
+            ModelState.AddModelError("ProfileForm.Email", result.ErrorMessage ?? "This email address is already in use.");
+        }
+        else if (result.ErrorCode == "invalid_current_password")
+        {
+            ModelState.AddModelError("SecurityForm.CurrentPassword", result.ErrorMessage ?? "The current password is incorrect.");
+        }
+        else if (result.ErrorCode == "password_policy_violation")
+        {
+            ModelState.AddModelError("SecurityForm.NewPassword", result.ErrorMessage ?? "The new password does not meet the password policy.");
+        }
+        else if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
+        {
+            ModelState.AddModelError(string.Empty, result.ErrorMessage);
+        }
+    }
+
+    private static void ClearPasswordFields(ProfileSecurityFormModel form)
+    {
+        form.CurrentPassword = string.Empty;
+        form.NewPassword = string.Empty;
+        form.ConfirmPassword = string.Empty;
+    }
+
     private string BuildProfileUrl(string tab)
-        => Url.Action("Index", "Profile", new { tab }) ?? $"/profile?tab={tab}";
+        => Url.Action(nameof(Index), "Profile", new { tab }) ?? $"/profile?tab={tab}";
 
     private static string NormalizeTab(string? tab) =>
         tab?.Trim().ToLowerInvariant() switch
@@ -274,29 +319,20 @@ public sealed class ProfileController(
 
     private static string? FormatIstDateTime(DateTime? utcTime)
     {
-        if (utcTime is null)
-        {
-            return null;
-        }
-
+        if (utcTime is null) return null;
         var normalizedUtc = utcTime.Value.Kind == DateTimeKind.Utc
             ? utcTime.Value
             : DateTime.SpecifyKind(utcTime.Value, DateTimeKind.Utc);
-        var istTime = TimeZoneInfo.ConvertTimeFromUtc(normalizedUtc, IstTimeZone);
-        return istTime.ToString("dd MMM yyyy, hh:mm tt", IndianCulture);
+        return TimeZoneInfo.ConvertTimeFromUtc(normalizedUtc, IstTimeZone)
+            .ToString("dd MMM yyyy, hh:mm tt", IndianCulture);
     }
 
     private static TimeZoneInfo ResolveIstTimeZone()
     {
         foreach (var id in new[] { "Asia/Kolkata", "India Standard Time" })
         {
-            try
-            {
-                return TimeZoneInfo.FindSystemTimeZoneById(id);
-            }
-            catch (TimeZoneNotFoundException)
-            {
-            }
+            try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
+            catch (TimeZoneNotFoundException) { }
         }
 
         return TimeZoneInfo.CreateCustomTimeZone("IST", TimeSpan.FromHours(5.5), "India Standard Time", "India Standard Time");

@@ -8,6 +8,21 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    public Task<ApiReadResult<UserProfileApiResponse>> GetMyProfileAsync(CancellationToken cancellationToken = default)
+        => GetAsync<UserProfileApiResponse>("api/profile", cancellationToken);
+
+    public Task<ApiReadResult<UserProfileApiResponse>> UpdateMyProfileAsync(UpdateProfileApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateProfileApiRequest, UserProfileApiResponse>(HttpMethod.Put, "api/profile", request, cancellationToken);
+
+    public Task<ApiReadResult<ChangePasswordApiResponse>> ChangeMyPasswordAsync(ChangePasswordApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<ChangePasswordApiRequest, ChangePasswordApiResponse>(HttpMethod.Post, "api/profile/change-password", request, cancellationToken);
+
+    public Task<ApiReadResult<UserNotificationPreferenceApiResponse>> GetMyNotificationPreferencesAsync(CancellationToken cancellationToken = default)
+        => GetAsync<UserNotificationPreferenceApiResponse>("api/notifications/preferences", cancellationToken);
+
+    public Task<ApiReadResult<UserNotificationPreferenceApiResponse>> UpdateMyNotificationPreferencesAsync(UpdateNotificationPreferenceApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateNotificationPreferenceApiRequest, UserNotificationPreferenceApiResponse>(HttpMethod.Put, "api/notifications/preferences", request, cancellationToken);
+
     public Task<ApiReadResult<ZoneMutationApiResponse>> CreateZoneAsync(CreateZoneApiRequest request, CancellationToken cancellationToken = default)
         => SendJsonAsync<ZoneMutationApiResponse>(HttpMethod.Post, "api/zones", request, cancellationToken);
     public Task<ApiReadResult<EnterpriseMapSummaryApiResponse>> GetEnterpriseMapSummaryAsync(CancellationToken cancellationToken = default)

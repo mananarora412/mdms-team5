@@ -36,10 +36,16 @@ public static class MdmsAuthTicketHelper
     public static AuthenticationProperties BuildProperties(
         LoginApiResponse loginResponse,
         bool rememberMe)
+        => BuildProperties(loginResponse.AccessToken, loginResponse.ExpiresAtUtc, rememberMe);
+
+    public static AuthenticationProperties BuildProperties(
+        string accessToken,
+        DateTime expiresAtUtc,
+        bool rememberMe)
     {
-        var expiresAtUtc = loginResponse.ExpiresAtUtc.Kind == DateTimeKind.Utc
-            ? loginResponse.ExpiresAtUtc
-            : DateTime.SpecifyKind(loginResponse.ExpiresAtUtc, DateTimeKind.Utc);
+        expiresAtUtc = expiresAtUtc.Kind == DateTimeKind.Utc
+            ? expiresAtUtc
+            : DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
 
         var properties = new AuthenticationProperties
         {
@@ -53,7 +59,7 @@ public static class MdmsAuthTicketHelper
             new AuthenticationToken
             {
                 Name = "access_token",
-                Value = loginResponse.AccessToken,
+                Value = accessToken,
             },
             new AuthenticationToken
             {

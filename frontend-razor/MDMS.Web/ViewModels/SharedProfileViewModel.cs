@@ -5,11 +5,15 @@ namespace MDMS.Web.ViewModels;
 
 public sealed class SharedProfileViewModel
 {
-    public UserApiResponse? Identity { get; init; }
+    public UserProfileApiResponse? Identity { get; init; }
 
     public string? ErrorMessage { get; init; }
 
     public string? PreferencesErrorMessage { get; init; }
+
+    public bool PreferencesAvailable { get; init; }
+
+    public string? ActionErrorMessage { get; init; }
 
     public string ActiveTab { get; init; } = "profile";
 
@@ -34,7 +38,7 @@ public sealed class SharedProfileViewModel
 
     public ProfileNotificationsFormModel NotificationsForm { get; init; } = new();
 
-    public string? ValidationSuccessMessage { get; init; }
+    public string? SuccessMessage { get; init; }
 }
 
 public sealed class ProfileDetailsFormModel : IValidatableObject
