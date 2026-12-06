@@ -17,7 +17,7 @@ public sealed class CheckEmailViewModel
 
 public sealed class ResetPasswordViewModel
 {
-    public string Token { get; set; } = "sample-token";
+    public string Token { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "New password is required.")]
     [MinLength(8, ErrorMessage = "Password must be at least 8 characters long.")]

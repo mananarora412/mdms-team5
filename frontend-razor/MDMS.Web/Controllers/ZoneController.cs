@@ -245,8 +245,8 @@ public sealed class ZoneController(
                         new ErrorStateViewModel(
                             "Identity could not be loaded",
                             identityResult.ErrorMessage ?? "The backend returned no identity.",
-                            "Choose identity",
-                            Url.Action("Index", "Home"))),
+                            "Sign in",
+                            Url.Action("Login", "Account"))),
                     StatusCodes.Status400BadRequest);
             }
 
@@ -1159,8 +1159,8 @@ public sealed class ZoneController(
                         new ErrorStateViewModel(
                             "Identity could not be loaded",
                             identityResult.ErrorMessage ?? "The backend returned no identity.",
-                            "Choose identity",
-                            Url.Action("Index", "Home"))),
+                            "Sign in",
+                            Url.Action("Login", "Account"))),
                     StatusCodes.Status400BadRequest);
             }
 
