@@ -1,17 +1,34 @@
+using System.Globalization;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+builder.Services.Configure<RequestLocalizationOptions>(options =>
+{
+    var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("hi"), new CultureInfo("kn") };
+    options.DefaultRequestCulture = new RequestCulture("en");
+    options.SupportedCultures = supportedCultures;
+    options.SupportedUICultures = supportedCultures;
+    options.RequestCultureProviders.Clear();
+    options.RequestCultureProviders.Add(new CookieRequestCultureProvider
+    {
+        CookieName = "MDMS.Culture",
+    });
+});
 
 builder.Services.AddScoped<RoleNavigationNotificationFilter>();
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.AddService<RoleNavigationNotificationFilter>();
-});
+})
+    .AddViewLocalization();
 builder.Services.AddHttpContextAccessor();
 
 builder.Services
@@ -62,6 +79,17 @@ builder.Services
         options.Events = new CookieAuthenticationEvents
         {
             OnValidatePrincipal = MdmsAuthTicketHelper.ValidateCookiePrincipalAsync,
+            OnRedirectToLogin = context =>
+            {
+                if (context.HttpContext.Items.ContainsKey(MdmsBearerTokenHandler.SessionExpiredItemKey))
+                {
+                    context.Response.Redirect("/session-expired");
+                    return Task.CompletedTask;
+                }
+
+                context.Response.Redirect(context.RedirectUri);
+                return Task.CompletedTask;
+            }
         };
     });
 
@@ -99,6 +127,7 @@ if (!app.Environment.IsDevelopment())
 app.UseStaticFiles();
 app.UseStatusCodePagesWithReExecute("/status/{0}");
 app.UseRouting();
+app.UseRequestLocalization();
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -1,8 +1,9 @@
+@using MDMS.Web.Services.Localization
 @model PageHeaderViewModel
 <section class="page-heading">
-    @if (!string.IsNullOrWhiteSpace(Model.Eyebrow)) { <p class="eyebrow">@Model.Eyebrow</p> }
-    <div class="page-heading-row"><div><h1>@Model.Title</h1>@if (!string.IsNullOrWhiteSpace(Model.Subtitle)) { <p class="lead">@Model.Subtitle</p> }</div>
-        @if (!string.IsNullOrWhiteSpace(Model.ActionLabel) && !string.IsNullOrWhiteSpace(Model.ActionDialogTarget)) { <button class="button button-primary" type="button" data-dialog-target="@Model.ActionDialogTarget">@Model.ActionLabel</button> }
-        else if (!string.IsNullOrWhiteSpace(Model.ActionLabel) && !string.IsNullOrWhiteSpace(Model.ActionUrl)) { <a class="button button-secondary" href="@Model.ActionUrl">@Model.ActionLabel</a> }
+    @if (!string.IsNullOrWhiteSpace(Model.Eyebrow)) { <p class="eyebrow">@MdmsUiText.T(Model.Eyebrow)</p> }
+    <div class="page-heading-row"><div><h1>@MdmsUiText.T(Model.Title)</h1>@if (!string.IsNullOrWhiteSpace(Model.Subtitle)) { <p class="lead">@MdmsUiText.T(Model.Subtitle)</p> }</div>
+        @if (!string.IsNullOrWhiteSpace(Model.ActionLabel) && !string.IsNullOrWhiteSpace(Model.ActionDialogTarget)) { <button class="button button-primary" type="button" data-dialog-target="@Model.ActionDialogTarget">@MdmsUiText.T(Model.ActionLabel)</button> }
+        else if (!string.IsNullOrWhiteSpace(Model.ActionLabel) && !string.IsNullOrWhiteSpace(Model.ActionUrl)) { <a class="button button-secondary" href="@Model.ActionUrl">@MdmsUiText.T(Model.ActionLabel)</a> }
     </div>
 </section>

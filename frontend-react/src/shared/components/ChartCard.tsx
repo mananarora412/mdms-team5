@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { useUiTranslator } from "../i18n/phrases";
 import { cn } from "../utils/cn";
 
 export interface ChartCardProps {
@@ -23,6 +24,7 @@ export function ChartCard({
   className,
   bodyClassName,
 }: ChartCardProps) {
+  const { tr, trNode } = useUiTranslator();
   const resolvedActions = actions ?? controls;
 
   return (
@@ -30,10 +32,10 @@ export function ChartCard({
       <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
         <div className="min-w-0">
           <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
-            {title}
+            {tr(title)}
           </h2>
           {description && (
-            <p className="mt-0.5 text-[12.5px] text-muted-foreground">{description}</p>
+            <p className="mt-0.5 text-[12.5px] text-muted-foreground">{trNode(description)}</p>
           )}
         </div>
         {resolvedActions && (

@@ -7,6 +7,9 @@ public interface IMdmsApiClient
     Task<ApiReadResult<ChangePasswordApiResponse>> ChangeMyPasswordAsync(ChangePasswordApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<UserNotificationPreferenceApiResponse>> GetMyNotificationPreferencesAsync(CancellationToken cancellationToken = default);
     Task<ApiReadResult<UserNotificationPreferenceApiResponse>> UpdateMyNotificationPreferencesAsync(UpdateNotificationPreferenceApiRequest request, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<SessionActivityApiResponse>> RecordSessionActivityAsync(CancellationToken cancellationToken = default);
+    Task<ApiReadResult<UserUiPreferencesApiResponse>> GetMyUiPreferencesAsync(CancellationToken cancellationToken = default);
+    Task<ApiReadResult<UserUiPreferencesApiResponse>> UpdateMyUiPreferencesAsync(UpdateUserUiPreferencesApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<ZoneMutationApiResponse>> CreateZoneAsync(CreateZoneApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<EnterpriseMapSummaryApiResponse>> GetEnterpriseMapSummaryAsync(CancellationToken cancellationToken = default);
     Task<ApiReadResult<ZoneMutationApiResponse>> UpdateZoneAsync(int zoneId, UpdateZoneApiRequest request, CancellationToken cancellationToken = default);
@@ -79,6 +82,10 @@ public interface IMdmsApiClient
         string? timeRange = null,
         DateOnly? from = null,
         DateOnly? to = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<EnterpriseHeatmapApiResponse>> GetEnterpriseConsumptionHeatmapAsync(
+        string period = "Month",
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<ApiFileDownload>> ExportZoneComparisonReportAsync(

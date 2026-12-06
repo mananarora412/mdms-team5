@@ -84,6 +84,12 @@ internal static class MdmsEndpointDocumentationCatalog
             "Stateless logout endpoint. Clients must discard the JWT access token and clear local session state.",
             ResponseExample: Obj(("message", "Logged out. Discard the access token on the client; stateless JWT access tokens remain valid until expiry.")));
 
+        d[("Auth", "RecordActivity")] = new(
+            authTag,
+            "Record authenticated user activity",
+            "Updates the authenticated user's last-activity timestamp (`LastActivityAtUtc`) for backend inactivity-timeout enforcement.",
+            ResponseExample: Obj(("lastActivityAtUtc", "2026-12-07T00:30:00Z"), ("autoLogoutMinutes", 15)));
+
         d[("Auth", "ForgotPassword")] = new(
             authTag,
             "Request password reset link",
@@ -147,6 +153,24 @@ internal static class MdmsEndpointDocumentationCatalog
             "Change password via profile endpoint",
             "Alias for authenticated password change. Verifies `currentPassword`, updates password, and issues a fresh JWT access token.",
             RequestExample: Obj(("currentPassword", "CurrentPass@2026"), ("newPassword", "UpdatedPass@2026"), ("confirmPassword", "UpdatedPass@2026")));
+
+        d[("Profile", "GetPreferences")] = new(
+            profileTag,
+            "Get current user's UI preferences",
+            "Returns the authenticated user's saved theme (`light`/`dark`), saved language (`EN`/`HI`/`KN`), effective language (with Enterprise default fallback), and configured auto-logout timeout.",
+            ResponseExample: Obj(
+                ("userId", 2),
+                ("preferredTheme", "dark"),
+                ("preferredLanguage", "KN"),
+                ("effectiveLanguage", "KN"),
+                ("enterpriseDefaultLanguage", "English"),
+                ("autoLogoutMinutes", 15)));
+
+        d[("Profile", "UpdatePreferences")] = new(
+            profileTag,
+            "Update current user's UI preferences",
+            "Persists the authenticated user's theme (`light`/`dark`) and/or language (`EN`/`HI`/`KN`) preferences without overwriting email or SMS notification settings.",
+            RequestExample: Obj(("preferredTheme", "dark"), ("preferredLanguage", "KN")));
 
         // =====================================================================
         // 3. Dashboards (DashboardsController — 4)
@@ -743,6 +767,11 @@ internal static class MdmsEndpointDocumentationCatalog
             analyticsTag,
             "Get meter lifecycle analytics",
             "Returns monthly meter status trends for `year` (2000–2100), optionally scoped by `zoneId`. `ZoneAdmin` is restricted to their assigned zone.");
+
+        d[("Analytics", "GetEnterpriseConsumptionHeatmap")] = new(
+            analyticsTag,
+            "Get Enterprise zone consumption heatmap matrix",
+            "Returns a two-dimensional zone-by-period consumption matrix (`EnterpriseHeatmapDto`) for `period` (`Month` = days of current IST month, `Year` = months of current IST year), distinguishing `data`, `zero`, `missing`, and `future` cells. Restricted to `EnterpriseAdmin`.");
 
         // =====================================================================
         // 14. Reports and Downloads (ReportsController — 6)

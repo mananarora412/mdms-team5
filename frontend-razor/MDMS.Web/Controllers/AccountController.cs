@@ -4,6 +4,7 @@ using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.Web.Controllers;
@@ -11,6 +12,7 @@ namespace MDMS.Web.Controllers;
 [AllowAnonymous]
 public sealed class AccountController(
     IAuthApiClient authApiClient,
+    IMdmsApiClient mdmsApiClient,
     ICurrentUserAccessor currentUserAccessor) : Controller
 {
     [HttpGet("/login")]
@@ -71,6 +73,8 @@ public sealed class AccountController(
             principal,
             properties);
 
+        SetCultureCookie(user.PreferredLanguage);
+
         return RedirectAfterSignIn(user.Role, model.ReturnUrl);
     }
 
@@ -80,7 +84,63 @@ public sealed class AccountController(
     {
         await authApiClient.LogoutAsync(cancellationToken);
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        SetCultureCookie("EN");
         return RedirectToAction(nameof(Login));
+    }
+
+    [HttpPost("/session/activity")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RecordActivity(CancellationToken cancellationToken = default)
+    {
+        if (!currentUserAccessor.IsAuthenticated)
+        {
+            return Unauthorized(new { redirectUrl = "/session-expired" });
+        }
+
+        var result = await mdmsApiClient.RecordSessionActivityAsync(cancellationToken);
+        if (result.IsUnauthorized)
+        {
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            SetCultureCookie("EN");
+            return Unauthorized(new { redirectUrl = "/session-expired" });
+        }
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = result.ErrorMessage });
+        }
+
+        return Ok(result.Value);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("/session/expire")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ExpireSession()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        SetCultureCookie("EN");
+        return Ok(new { redirectUrl = "/session-expired" });
+    }
+
+    private void SetCultureCookie(string? preferredLanguage)
+    {
+        var trimmed = preferredLanguage?.Trim();
+        var culture = string.Equals(trimmed, "KN", StringComparison.OrdinalIgnoreCase)
+            ? "kn"
+            : string.Equals(trimmed, "HI", StringComparison.OrdinalIgnoreCase)
+                ? "hi"
+                : "en";
+        Response.Cookies.Append(
+            "MDMS.Culture",
+            CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(culture)),
+            new CookieOptions
+            {
+                HttpOnly = false,
+                IsEssential = true,
+                SameSite = SameSiteMode.Lax,
+                Path = "/",
+            });
     }
 
     [HttpGet("/forgot-password")]

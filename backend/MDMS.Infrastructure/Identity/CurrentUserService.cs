@@ -12,6 +12,7 @@ public enum CurrentUserValidationOutcome
     AccountNotFound,
     AccountInactive,
     SecurityStampMismatch,
+    SessionExpired,
     InvalidRoleAssignment,
     ZoneAssignmentMissing
 }
@@ -23,8 +24,11 @@ public sealed record CurrentUserResolutionResult(
 /// <summary>
 /// Scoped per-request current-user resolver and cache backed by PostgreSQL.
 /// </summary>
-public sealed class CurrentUserService(MdmsDbContext dbContext) : ICurrentUserService
+public sealed class CurrentUserService(
+    MdmsDbContext dbContext,
+    TimeProvider? timeProvider = null) : ICurrentUserService
 {
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private CurrentUserContext? _currentUser;
 
     public CurrentUserContext? CurrentUser => _currentUser;
@@ -54,7 +58,7 @@ public sealed class CurrentUserService(MdmsDbContext dbContext) : ICurrentUserSe
         var user = await dbContext.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.Id, u.Status, u.ZoneId, u.SecurityStamp })
+            .Select(u => new { u.Id, u.Status, u.ZoneId, u.SecurityStamp, u.LastActivityAtUtc })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (user is null)
@@ -76,6 +80,24 @@ public sealed class CurrentUserService(MdmsDbContext dbContext) : ICurrentUserSe
                     StringComparison.Ordinal))
             {
                 return new CurrentUserResolutionResult(CurrentUserValidationOutcome.SecurityStampMismatch, null);
+            }
+        }
+
+        if (user.LastActivityAtUtc.HasValue)
+        {
+            var autoLogoutMinutes = await dbContext.EnterpriseSettings
+                .AsNoTracking()
+                .OrderBy(e => e.SettingId)
+                .Select(e => e.AutoLogoutTimer)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (autoLogoutMinutes is > 0)
+            {
+                var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+                if (nowUtc - user.LastActivityAtUtc.Value > TimeSpan.FromMinutes(autoLogoutMinutes.Value))
+                {
+                    return new CurrentUserResolutionResult(CurrentUserValidationOutcome.SessionExpired, null);
+                }
             }
         }
 

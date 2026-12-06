@@ -314,6 +314,37 @@ public sealed record ZoneComparisonReportApiResponse(
     bool HasData,
     IReadOnlyList<ZoneComparisonItemApiResponse> Zones);
 
+public sealed record EnterpriseHeatmapApiResponse(
+    string Period,
+    int Year,
+    int? Month,
+    string PeriodLabel,
+    DateOnly AsOfDate,
+    string Unit,
+    decimal MinConsumptionKwh,
+    decimal MaxConsumptionKwh,
+    bool HasData,
+    IReadOnlyList<EnterpriseHeatmapColumnApiResponse> Columns,
+    IReadOnlyList<EnterpriseHeatmapRowApiResponse> Rows);
+
+public sealed record EnterpriseHeatmapColumnApiResponse(
+    string Key,
+    string Label,
+    string FullLabel,
+    bool IsFuture);
+
+public sealed record EnterpriseHeatmapRowApiResponse(
+    int ZoneId,
+    string ZoneName,
+    string Status,
+    decimal TotalConsumptionKwh,
+    IReadOnlyList<EnterpriseHeatmapCellApiResponse> Cells);
+
+public sealed record EnterpriseHeatmapCellApiResponse(
+    string ColumnKey,
+    decimal? ConsumptionKwh,
+    string State);
+
 public sealed record ZoneComparisonItemApiResponse(
     int ZoneId,
     string ZoneName,

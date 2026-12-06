@@ -272,6 +272,8 @@ public partial class MdmsDbContext : IdentityDbContext<User, IdentityRole<int>, 
             entity.Property(e => e.Smsnotifications)
                 .HasDefaultValue(false)
                 .HasColumnName("SMSNotifications");
+            entity.Property(e => e.PreferredTheme).HasMaxLength(20);
+            entity.Property(e => e.PreferredLanguage).HasMaxLength(10);
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
 
             entity.HasOne(d => d.User).WithOne(p => p.NotificationPreference)

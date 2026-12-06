@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 import { cn } from "../utils/cn";
 
 export interface SegmentedControlProps<T extends string> {
@@ -17,6 +19,7 @@ export function SegmentedControl<T extends string>({
   size = "sm",
   className,
 }: SegmentedControlProps<T>) {
+  const { t } = useTranslation();
   return (
     <div
       role="tablist"
@@ -43,7 +46,7 @@ export function SegmentedControl<T extends string>({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {option}
+            {t(`common.${option.toLowerCase()}`, { defaultValue: option })}
           </button>
         );
       })}

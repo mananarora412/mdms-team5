@@ -143,4 +143,23 @@ public class AnalyticsController(IAnalyticsReadService analyticsService) : Contr
         var result = await analyticsService.GetMeterLifecycleAnalyticsAsync(year, zoneId, cancellationToken);
         return result is null ? NotFound(new { message = "Zone not found" }) : Ok(result);
     }
+
+    [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
+    [HttpGet("enterprise/heatmap")]
+    [ProducesResponseType(typeof(EnterpriseHeatmapDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<EnterpriseHeatmapDto>> GetEnterpriseConsumptionHeatmap(
+        [FromQuery] string? period,
+        CancellationToken cancellationToken)
+    {
+        var effectivePeriod = string.IsNullOrWhiteSpace(period) ? "Month" : period.Trim();
+        if (!string.Equals(effectivePeriod, "Month", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(effectivePeriod, "Year", StringComparison.OrdinalIgnoreCase))
+        {
+            ModelState.AddModelError(nameof(period), "period must be one of: Month, Year.");
+            return ValidationProblem(ModelState);
+        }
+
+        return Ok(await analyticsService.GetEnterpriseConsumptionHeatmapAsync(effectivePeriod, cancellationToken));
+    }
 }

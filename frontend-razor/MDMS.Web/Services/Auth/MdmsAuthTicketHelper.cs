@@ -29,6 +29,21 @@ public static class MdmsAuthTicketHelper
             claims.Add(new Claim(MdmsClaimTypes.ZoneName, user.ZoneName));
         }
 
+        if (user.AutoLogoutMinutes is int autoLogoutMinutes && autoLogoutMinutes > 0)
+        {
+            claims.Add(new Claim(MdmsClaimTypes.AutoLogoutMinutes, autoLogoutMinutes.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(user.PreferredTheme))
+        {
+            claims.Add(new Claim(MdmsClaimTypes.PreferredTheme, user.PreferredTheme));
+        }
+
+        if (!string.IsNullOrWhiteSpace(user.PreferredLanguage))
+        {
+            claims.Add(new Claim(MdmsClaimTypes.PreferredLanguage, user.PreferredLanguage));
+        }
+
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         return new ClaimsPrincipal(identity);
     }
@@ -113,11 +128,20 @@ public static class MdmsAuthTicketHelper
         var currentZoneName = currentPrincipal?.FindFirstValue(MdmsClaimTypes.ZoneName);
         var currentName = currentPrincipal?.FindFirstValue(ClaimTypes.Name);
         var currentEmail = currentPrincipal?.FindFirstValue(ClaimTypes.Email);
+        var currentAutoLogout = currentPrincipal?.FindFirstValue(MdmsClaimTypes.AutoLogoutMinutes);
+        var currentTheme = currentPrincipal?.FindFirstValue(MdmsClaimTypes.PreferredTheme);
+        var currentLanguage = currentPrincipal?.FindFirstValue(MdmsClaimTypes.PreferredLanguage);
 
         var nextZoneId = currentUser.ZoneId?.ToString(CultureInfo.InvariantCulture);
+        var nextAutoLogout = currentUser.AutoLogoutMinutes is > 0
+            ? currentUser.AutoLogoutMinutes.Value.ToString(CultureInfo.InvariantCulture)
+            : null;
 
         if (!string.Equals(currentRole, currentUser.Role, StringComparison.Ordinal) ||
             !string.Equals(currentZoneId, nextZoneId, StringComparison.Ordinal) ||
+            !string.Equals(currentAutoLogout, nextAutoLogout, StringComparison.Ordinal) ||
+            !string.Equals(currentTheme, currentUser.PreferredTheme, StringComparison.Ordinal) ||
+            !string.Equals(currentLanguage, currentUser.PreferredLanguage, StringComparison.Ordinal) ||
             !string.Equals(currentZoneName, currentUser.ZoneName, StringComparison.Ordinal) ||
             !string.Equals(currentName, currentUser.FullName, StringComparison.Ordinal) ||
             !string.Equals(currentEmail, currentUser.Email, StringComparison.Ordinal))
@@ -129,6 +153,7 @@ public static class MdmsAuthTicketHelper
 
     private static async Task RejectSessionAsync(CookieValidatePrincipalContext context)
     {
+        context.HttpContext.Items[MdmsBearerTokenHandler.SessionExpiredItemKey] = true;
         context.RejectPrincipal();
         await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     }

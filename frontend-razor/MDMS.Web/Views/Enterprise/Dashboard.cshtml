@@ -1,6 +1,11 @@
 @model EnterpriseDashboardViewModel
+@using System.Globalization
 @using System.Text.Json
+@using MDMS.Web
+@using MDMS.Web.Services.Localization
+@using Microsoft.Extensions.Localization
 @inject IConfiguration Configuration
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     var chartJson = Model.ConsumptionChart?.Chart is not null
@@ -47,7 +52,7 @@ else
             <section class="panel chart-card" aria-labelledby="enterprise-consumption-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="enterprise-consumption-heading">Consumption by Zone</h2>
+                        <h2 id="enterprise-consumption-heading">@MdmsUiText.T("Consumption by Zone")</h2>
                         @if (!string.IsNullOrWhiteSpace(Model.ConsumptionSubtitle))
                         {
                             <p class="stat-hint">@Model.ConsumptionSubtitle</p>
@@ -74,11 +79,112 @@ else
                 }
             </section>
 
+            <section class="panel" aria-labelledby="enterprise-heatmap-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="enterprise-heatmap-heading">@L["Heatmap_Title"]</h2>
+                        <p class="stat-hint">@L["Heatmap_Subtitle"]@(Model.Heatmap is not null ? $" · {Model.Heatmap.PeriodLabel}" : "")</p>
+                    </div>
+                    <nav class="time-range" aria-label="Heat-map reporting period">
+                        @foreach (var link in Model.HeatmapPeriodLinks)
+                        {
+                            var localizedLabel = link.Label switch
+                            {
+                                "Month" => L["Common_Month"].Value,
+                                "Year" => L["Common_Year"].Value,
+                                _ => link.Label
+                            };
+                            <a class="range-button text-decoration-none @(link.IsSelected ? "is-selected" : "")" href="@link.Url" aria-current="@(link.IsSelected ? "page" : null)">@localizedLabel</a>
+                        }
+                    </nav>
+                </div>
+                @if (Model.HeatmapError is not null)
+                {
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Heat-map unavailable", Model.HeatmapError, L["Common_Retry"].Value, Url.Action("Dashboard", "Enterprise", new { timeRange = Model.SelectedTimeRange, heatmapRange = Model.SelectedHeatmapRange })))' />
+                }
+                else if (Model.Heatmap is null || !Model.Heatmap.HasData || Model.Heatmap.Rows.Count == 0 || Model.Heatmap.Columns.Count == 0)
+                {
+                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["Heatmap_NoData"].Value, L["Heatmap_NoDataDesc"].Value))' />
+                }
+                else
+                {
+                    var hm = Model.Heatmap;
+                    var colMinWidth = string.Equals(hm.Period, "Year", StringComparison.OrdinalIgnoreCase) ? "46px" : "26px";
+                    var gridTemplate = $"repeat({hm.Columns.Count}, minmax({colMinWidth}, 1fr))";
+                    <div class="heatmap-readout" data-heatmap-readout data-default-hint="@L["Heatmap_HoverHint"]">
+                        <span class="heatmap-readout-hint">@L["Heatmap_HoverHint"]</span>
+                    </div>
+                    <div class="heatmap-layout">
+                        <div class="heatmap-yaxis">
+                            <div class="heatmap-corner">Zone</div>
+                            @foreach (var row in hm.Rows)
+                            {
+                                <div class="heatmap-row-label" title="@($"{row.ZoneName} ({row.TotalConsumptionKwh:N2} {hm.Unit})")"><span>@row.ZoneName</span></div>
+                            }
+                        </div>
+                        <div class="heatmap-scroll">
+                            <div class="heatmap-matrix" role="grid" aria-label="@L["Heatmap_Title"]" style="grid-template-columns: @gridTemplate;">
+                                @foreach (var col in hm.Columns)
+                                {
+                                    <div class="heatmap-col-label @(col.IsFuture ? "is-future" : "")" title="@col.FullLabel">@col.Label</div>
+                                }
+                                @foreach (var row in hm.Rows)
+                                {
+                                    @for (var i = 0; i < row.Cells.Count; i++)
+                                    {
+                                        var cell = row.Cells[i];
+                                        var col = hm.Columns[i];
+                                        var valueLabel = cell.State switch
+                                        {
+                                            "future" => L["Heatmap_FuturePeriod"].Value,
+                                            "missing" => L["Heatmap_MissingData"].Value,
+                                            "zero" => $"0.00 {hm.Unit} ({L["Heatmap_ZeroConsumption"].Value})",
+                                            _ => $"{(cell.ConsumptionKwh ?? 0m).ToString("N2", CultureInfo.InvariantCulture)} {hm.Unit}"
+                                        };
+                                        var tooltip = $"{row.ZoneName} — {col.FullLabel}: {valueLabel}";
+                                        var cellClass = $"heatmap-cell is-{cell.State}";
+                                        var cellStyle = "";
+                                        if (cell.State == "data" && hm.MaxConsumptionKwh > 0m)
+                                        {
+                                            var ratio = Math.Clamp((double)(cell.ConsumptionKwh ?? 0m) / (double)hm.MaxConsumptionKwh, 0.08, 1.0);
+                                            var bgMix = (int)Math.Round(14 + ratio * 78);
+                                            var borderMix = (int)Math.Round(28 + ratio * 65);
+                                            cellStyle = $"background-color: color-mix(in srgb, var(--primary) {bgMix}%, var(--card)); border-color: color-mix(in srgb, var(--primary) {borderMix}%, var(--border));";
+                                        }
+                                        <button type="button"
+                                                class="@cellClass"
+                                                style="@cellStyle"
+                                                title="@tooltip"
+                                                aria-label="@tooltip"
+                                                data-heatmap-cell
+                                                data-hm-zone="@row.ZoneName"
+                                                data-hm-period="@col.FullLabel"
+                                                data-hm-value="@valueLabel"></button>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div class="heatmap-legend">
+                        <div class="heatmap-legend-scale">
+                            <span class="num">0 @hm.Unit</span>
+                            <span class="heatmap-legend-gradient" aria-hidden="true"></span>
+                            <span class="num">@hm.MaxConsumptionKwh.ToString("N2", CultureInfo.InvariantCulture) @hm.Unit</span>
+                        </div>
+                        <div class="heatmap-legend-states">
+                            <span class="heatmap-legend-item"><span class="heatmap-swatch is-zero" aria-hidden="true"></span>@L["Heatmap_ZeroConsumption"]</span>
+                            <span class="heatmap-legend-item"><span class="heatmap-swatch is-missing" aria-hidden="true"></span>@L["Heatmap_MissingData"]</span>
+                            <span class="heatmap-legend-item"><span class="heatmap-swatch is-future" aria-hidden="true"></span>@L["Heatmap_FuturePeriod"]</span>
+                        </div>
+                    </div>
+                }
+            </section>
+
             <section class="panel" aria-labelledby="enterprise-map-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="enterprise-map-heading">Zone Map</h2>
-                        <p class="stat-hint">Zone locations and current-month activity.</p>
+                        <h2 id="enterprise-map-heading">@MdmsUiText.T("Zone Map")</h2>
+                        <p class="stat-hint">@MdmsUiText.T("Zone locations and current-month activity.")</p>
                     </div>
                     @if (Model.MapSummary is not null)
                     {
@@ -104,12 +210,12 @@ else
             <section class="panel" aria-labelledby="recent-critical-alerts-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="recent-critical-alerts-heading">Recent Critical Alerts</h2>
-                        <p class="stat-hint">Latest critical severity alerts across all distribution zones.</p>
+                        <h2 id="recent-critical-alerts-heading">@MdmsUiText.T("Recent Critical Alerts")</h2>
+                        <p class="stat-hint">@MdmsUiText.T("Latest critical severity alerts across all distribution zones.")</p>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(Model.ViewAllAlertsUrl))
                     {
-                        <a class="text-link" href="@Model.ViewAllAlertsUrl">View All Alerts <span aria-hidden="true">→</span></a>
+                        <a class="text-link" href="@Model.ViewAllAlertsUrl">@MdmsUiText.T("View All Alerts") <span aria-hidden="true">→</span></a>
                     }
                 </div>
                 <partial name="Components/_DataTable" model="@Model.RecentAlertsTable" />
@@ -120,4 +226,38 @@ else
 
 @section Scripts {
     <script src="~/js/enterprise-zone-map.js" asp-append-version="true"></script>
+    <script>
+        (function () {
+            const readout = document.querySelector("[data-heatmap-readout]");
+            if (!readout) return;
+            const defaultHint = readout.getAttribute("data-default-hint") || "";
+            const reset = () => {
+                readout.innerHTML = "";
+                const span = document.createElement("span");
+                span.className = "heatmap-readout-hint";
+                span.textContent = defaultHint;
+                readout.appendChild(span);
+            };
+            const show = (cell) => {
+                const zone = cell.getAttribute("data-hm-zone") || "";
+                const period = cell.getAttribute("data-hm-period") || "";
+                const value = cell.getAttribute("data-hm-value") || "";
+                readout.innerHTML = "";
+                const left = document.createElement("span");
+                left.className = "heatmap-readout-label";
+                left.textContent = `${zone} · ${period}`;
+                const right = document.createElement("span");
+                right.className = "heatmap-readout-value num";
+                right.textContent = value;
+                readout.appendChild(left);
+                readout.appendChild(right);
+            };
+            document.querySelectorAll("[data-heatmap-cell]").forEach((cell) => {
+                cell.addEventListener("mouseenter", () => show(cell));
+                cell.addEventListener("focus", () => show(cell));
+                cell.addEventListener("mouseleave", reset);
+                cell.addEventListener("blur", reset);
+            });
+        })();
+    </script>
 }

@@ -1,38 +1,54 @@
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 
 namespace MDMS.Web.Controllers;
 
 [AllowAnonymous]
-public sealed class UtilityController : Controller
+public sealed class UtilityController(IStringLocalizer<SharedResource> localizer) : Controller
 {
     [HttpGet("/access-denied")]
     public IActionResult AccessDenied()
     {
-        ViewData["Title"] = "Access denied";
+        ViewData["Title"] = localizer["Utility_AccessDeniedTitle"].Value;
         return View("UtilityPage", BuildAccessDeniedModel());
+    }
+
+    [HttpGet("/session-expired")]
+    public IActionResult SessionExpired()
+    {
+        ViewData["Title"] = localizer["Utility_SessionExpiredTitle"].Value;
+        return View("UtilityPage", new UtilityPageViewModel(
+            Eyebrow: localizer["Utility_SessionExpiredEyebrow"].Value,
+            Title: localizer["Utility_SessionExpiredTitle"].Value,
+            Description: localizer["Utility_SessionExpiredDesc"].Value,
+            Icon: "clock",
+            IconTone: "warning",
+            EyebrowTone: "warning",
+            PrimaryActionLabel: localizer["Common_BackToLogin"].Value));
     }
 
     [HttpGet("/maintenance")]
     public IActionResult Maintenance()
     {
-        ViewData["Title"] = "Scheduled maintenance";
+        ViewData["Title"] = localizer["Utility_MaintenanceTitle"].Value;
         return View("UtilityPage", new UtilityPageViewModel(
-            Eyebrow: "System Notice",
-            Title: "Scheduled maintenance",
-            Description: "MDMS is currently undergoing routine maintenance and will be back online shortly. Thank you for your patience.",
+            Eyebrow: localizer["Utility_MaintenanceEyebrow"].Value,
+            Title: localizer["Utility_MaintenanceTitle"].Value,
+            Description: localizer["Utility_MaintenanceDesc"].Value,
             Icon: "wrench",
             IconTone: "warning",
             EyebrowTone: "warning",
-            ShowReloadButton: true));
+            ShowReloadButton: true,
+            PrimaryActionLabel: localizer["Common_BackToLogin"].Value));
     }
 
     [HttpGet("/not-found")]
     public IActionResult NotFoundPage()
     {
         Response.StatusCode = StatusCodes.Status404NotFound;
-        ViewData["Title"] = "Page not found";
+        ViewData["Title"] = localizer["Utility_NotFoundTitle"].Value;
         return View("UtilityPage", BuildNotFoundModel());
     }
 
@@ -80,20 +96,22 @@ public sealed class UtilityController : Controller
             ShowBackButton: true));
     }
 
-    private static UtilityPageViewModel BuildNotFoundModel() => new(
-        Eyebrow: "Error 404",
-        Title: "Page not found",
-        Description: "The page you are looking for doesn't exist or may have been moved.",
+    private UtilityPageViewModel BuildNotFoundModel() => new(
+        Eyebrow: localizer["Utility_NotFoundEyebrow"].Value,
+        Title: localizer["Utility_NotFoundTitle"].Value,
+        Description: localizer["Utility_NotFoundDesc"].Value,
         Icon: "alert-circle",
         IconTone: "neutral",
-        ShowBackButton: true);
+        ShowBackButton: true,
+        PrimaryActionLabel: localizer["Common_BackToLogin"].Value);
 
-    private static UtilityPageViewModel BuildAccessDeniedModel() => new(
-        Eyebrow: "Error 403",
-        Title: "Access denied",
-        Description: "You do not have permission to view this page. Contact your administrator if you need access.",
+    private UtilityPageViewModel BuildAccessDeniedModel() => new(
+        Eyebrow: localizer["Utility_AccessDeniedEyebrow"].Value,
+        Title: localizer["Utility_AccessDeniedTitle"].Value,
+        Description: localizer["Utility_AccessDeniedDesc"].Value,
         Icon: "shield-alert",
         IconTone: "destructive",
         EyebrowTone: "destructive",
-        ShowBackButton: true);
+        ShowBackButton: true,
+        PrimaryActionLabel: localizer["Common_BackToLogin"].Value);
 }

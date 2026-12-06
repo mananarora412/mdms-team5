@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Brand" xml:space="preserve"><value>MDMS</value></data>
+  <data name="Nav_MyAccount" xml:space="preserve"><value>मेरा खाता</value></data>
+  <data name="Nav_Operations" xml:space="preserve"><value>संचालन</value></data>
+  <data name="Nav_Administration" xml:space="preserve"><value>प्रशासन</value></data>
+  <data name="Nav_Dashboard" xml:space="preserve"><value>डैशबोर्ड</value></data>
+  <data name="Nav_BillsPayments" xml:space="preserve"><value>बिल और भुगतान</value></data>
+  <data name="Nav_MeterData" xml:space="preserve"><value>मीटर डेटा</value></data>
+  <data name="Nav_Alerts" xml:space="preserve"><value>अलर्ट</value></data>
+  <data name="Nav_MeterManagement" xml:space="preserve"><value>मीटर प्रबंधन</value></data>
+  <data name="Nav_UserManagement" xml:space="preserve"><value>उपयोगकर्ता प्रबंधन</value></data>
+  <data name="Nav_ReportsAnalytics" xml:space="preserve"><value>रिपोर्ट और विश्लेषण</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>सेटिंग्स</value></data>
+  <data name="Nav_ZoneManagement" xml:space="preserve"><value>ज़ोन प्रबंधन</value></data>
+  <data name="Nav_UserRoleManagement" xml:space="preserve"><value>उपयोगकर्ता और भूमिका प्रबंधन</value></data>
+  <data name="Nav_AuditLogs" xml:space="preserve"><value>ऑडिट लॉग</value></data>
+  <data name="Role_EndUser_Subtitle" xml:space="preserve"><value>ग्राहक पोर्टल</value></data>
+  <data name="Role_ZoneAdmin_Subtitle" xml:space="preserve"><value>ज़ोन प्रशासन</value></data>
+  <data name="Role_Enterprise_Subtitle" xml:space="preserve"><value>एंटरप्राइज़ प्रशासन</value></data>
+  <data name="Header_Language" xml:space="preserve"><value>भाषा</value></data>
+  <data name="Header_English" xml:space="preserve"><value>English</value></data>
+  <data name="Header_Hindi" xml:space="preserve"><value>हिन्दी (Hindi)</value></data>
+  <data name="Header_Kannada" xml:space="preserve"><value>ಕನ್ನಡ (Kannada)</value></data>
+  <data name="Header_Notifications" xml:space="preserve"><value>सूचनाएं</value></data>
+  <data name="Header_Unread" xml:space="preserve"><value>अपठित</value></data>
+  <data name="Header_MarkAllRead" xml:space="preserve"><value>सभी को पढ़ा हुआ चिह्नित करें</value></data>
+  <data name="Header_NoNotifications" xml:space="preserve"><value>कोई नई सूचना नहीं है।</value></data>
+  <data name="Header_ViewAllNotifications" xml:space="preserve"><value>सभी सूचनाएं देखें</value></data>
+  <data name="Header_ViewOperationalAlerts" xml:space="preserve"><value>परिचालन अलर्ट देखें</value></data>
+  <data name="Header_SignedInAs" xml:space="preserve"><value>साइन इन:</value></data>
+  <data name="Header_ProfileSettings" xml:space="preserve"><value>प्रोफ़ाइल और सेटिंग्स</value></data>
+  <data name="Header_Logout" xml:space="preserve"><value>लॉग आउट</value></data>
+  <data name="Common_Save" xml:space="preserve"><value>सहेजें</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>रद्द करें</value></data>
+  <data name="Common_Retry" xml:space="preserve"><value>पुनः प्रयास करें</value></data>
+  <data name="Common_GoBack" xml:space="preserve"><value>वापस जाएं</value></data>
+  <data name="Common_BackToLogin" xml:space="preserve"><value>लॉगिन पर वापस जाएं</value></data>
+  <data name="Common_Refresh" xml:space="preserve"><value>रीफ़्रेश करें</value></data>
+  <data name="Common_Month" xml:space="preserve"><value>महीना</value></data>
+  <data name="Common_Year" xml:space="preserve"><value>वर्ष</value></data>
+  <data name="Common_Week" xml:space="preserve"><value>सप्ताह</value></data>
+  <data name="Common_Day" xml:space="preserve"><value>दिन</value></data>
+  <data name="Status_Active" xml:space="preserve"><value>सक्रिय</value></data>
+  <data name="Status_Deactivated" xml:space="preserve"><value>निष्क्रिय</value></data>
+  <data name="Status_Pending" xml:space="preserve"><value>लंबित</value></data>
+  <data name="Status_Paid" xml:space="preserve"><value>भुगतान किया गया</value></data>
+  <data name="Status_Overdue" xml:space="preserve"><value>अतिदेय</value></data>
+  <data name="Status_Critical" xml:space="preserve"><value>गंभीर</value></data>
+  <data name="Status_Warning" xml:space="preserve"><value>चेतावनी</value></data>
+  <data name="Status_Open" xml:space="preserve"><value>खुला</value></data>
+  <data name="Status_Acknowledged" xml:space="preserve"><value>स्वीकृत</value></data>
+  <data name="Status_Resolved" xml:space="preserve"><value>समाधान हो गया</value></data>
+  <data name="Utility_SessionExpiredEyebrow" xml:space="preserve"><value>सत्र समाप्त</value></data>
+  <data name="Utility_SessionExpiredTitle" xml:space="preserve"><value>आपका सत्र समाप्त हो गया है</value></data>
+  <data name="Utility_SessionExpiredDesc" xml:space="preserve"><value>निष्क्रियता या सत्र समाप्त होने के कारण आपको साइन आउट कर दिया गया है। जारी रखने के लिए कृपया पुनः साइन इन करें।</value></data>
+  <data name="Utility_AccessDeniedEyebrow" xml:space="preserve"><value>त्रुटि 403</value></data>
+  <data name="Utility_AccessDeniedTitle" xml:space="preserve"><value>पहुंच अस्वीकृत</value></data>
+  <data name="Utility_AccessDeniedDesc" xml:space="preserve"><value>आपको यह पृष्ठ देखने की अनुमति नहीं है। यदि आपको पहुंच चाहिए तो अपने व्यवस्थापक से संपर्क करें।</value></data>
+  <data name="Utility_NotFoundEyebrow" xml:space="preserve"><value>त्रुटि 404</value></data>
+  <data name="Utility_NotFoundTitle" xml:space="preserve"><value>पृष्ठ नहीं मिला</value></data>
+  <data name="Utility_NotFoundDesc" xml:space="preserve"><value>आप जिस पृष्ठ को खोज रहे हैं वह मौजूद नहीं है या स्थानांतरित हो गया है।</value></data>
+  <data name="Utility_MaintenanceEyebrow" xml:space="preserve"><value>सिस्टम सूचना</value></data>
+  <data name="Utility_MaintenanceTitle" xml:space="preserve"><value>निर्धारित रखरखाव</value></data>
+  <data name="Utility_MaintenanceDesc" xml:space="preserve"><value>MDMS वर्तमान में नियमित रखरखाव से गुजर रहा है और शीघ्र ही वापस ऑनलाइन होगा।</value></data>
+  <data name="Heatmap_Title" xml:space="preserve"><value>खपत हीट-मैप</value></data>
+  <data name="Heatmap_Subtitle" xml:space="preserve"><value>चयनित अवधि के लिए ज़ोन-वार खपत तीव्रता।</value></data>
+  <data name="Heatmap_Lowest" xml:space="preserve"><value>न्यूनतम</value></data>
+  <data name="Heatmap_Highest" xml:space="preserve"><value>उच्चतम</value></data>
+  <data name="Heatmap_NoData" xml:space="preserve"><value>कोई खपत डेटा उपलब्ध नहीं है</value></data>
+  <data name="Heatmap_NoDataDesc" xml:space="preserve"><value>चयनित अवधि के लिए ज़ोन खपत रीडिंग उपलब्ध नहीं हैं।</value></data>
+  <data name="Heatmap_HoverHint" xml:space="preserve"><value>ज़ोन, दिनांक/माह और सटीक खपत देखने के लिए किसी भी सेल पर होवर करें।</value></data>
+  <data name="Heatmap_ZeroConsumption" xml:space="preserve"><value>शून्य खपत</value></data>
+  <data name="Heatmap_MissingData" xml:space="preserve"><value>कोई रीडिंग नहीं</value></data>
+  <data name="Heatmap_FuturePeriod" xml:space="preserve"><value>भविष्य की अवधि</value></data>
+</root>

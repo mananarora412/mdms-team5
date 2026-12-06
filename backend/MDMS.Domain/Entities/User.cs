@@ -20,6 +20,8 @@ public partial class User : IdentityUser<int>
 
     public string? DeactivationReason { get; set; }
 
+    public DateTime? LastActivityAtUtc { get; set; }
+
     public virtual User? DeactivatedByUser { get; set; }
 
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();

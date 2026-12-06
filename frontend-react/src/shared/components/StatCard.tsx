@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
+import { useUiTranslator } from "../i18n/phrases";
 import { cn } from "../utils/cn";
 
 export interface StatCardDelta {
@@ -47,6 +48,7 @@ export function StatCard({
   style,
   onClick,
 }: StatCardProps) {
+  const { tr, trNode } = useUiTranslator();
   const DeltaIcon = delta?.direction === "down" ? ArrowDownRight : ArrowUpRight;
   const resolvedCaption = caption ?? hint;
 
@@ -75,7 +77,7 @@ export function StatCard({
             </span>
           )}
           <span className="whitespace-nowrap text-[12.5px] font-medium text-muted-foreground">
-            {label}
+            {tr(label)}
           </span>
         </div>
         {meta}
@@ -88,7 +90,7 @@ export function StatCard({
               {value}
             </span>
             {unit && (
-              <span className="text-[13px] font-medium text-subtle-foreground">{unit}</span>
+              <span className="text-[13px] font-medium text-subtle-foreground">{tr(unit)}</span>
             )}
           </div>
           {delta && (
@@ -114,7 +116,7 @@ export function StatCard({
             </div>
           )}
           {resolvedCaption && (
-            <div className="mt-2.5 text-xs text-subtle-foreground">{resolvedCaption}</div>
+            <div className="mt-2.5 text-xs text-subtle-foreground">{trNode(resolvedCaption)}</div>
           )}
         </div>
         {visual && <div className="shrink-0">{visual}</div>}

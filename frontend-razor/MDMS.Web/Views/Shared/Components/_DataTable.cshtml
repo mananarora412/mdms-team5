@@ -1,10 +1,11 @@
+@using MDMS.Web.Services.Localization
 @model DataTableViewModel
 <section class="data-table-panel" aria-label="@Model.Caption">
     @if (!string.IsNullOrWhiteSpace(Model.SearchAction))
     {
         <form class="table-toolbar" method="get" action="@Model.SearchAction" role="search">
             @if (Model.HiddenInputs is not null) { foreach (var hidden in Model.HiddenInputs) { <input type="hidden" name="@hidden.Key" value="@hidden.Value" /> } }
-            <label class="visually-hidden" for="table-search">Search @Model.Caption</label><input class="form-control" id="table-search" name="search" value="@Model.SearchValue" placeholder="@Model.SearchPlaceholder" /><button class="button button-secondary" type="submit">Search</button>
+            <label class="visually-hidden" for="table-search">@MdmsUiText.T("Search") @Model.Caption</label><input class="form-control" id="table-search" name="search" value="@Model.SearchValue" placeholder="@MdmsUiText.T(Model.SearchPlaceholder)" /><button class="button button-secondary" type="submit">@MdmsUiText.T("Search")</button>
         </form>
     }
     @if (Model.IsLoading) { <partial name="Components/_Skeleton" model="new SkeletonViewModel(4, Math.Max(1, Model.Columns.Count))" /> }
@@ -16,9 +17,9 @@
             @foreach (var column in Model.Columns)
             {
                 var isSorted = !string.IsNullOrWhiteSpace(column.SortDirection);
-                <th scope="col">@if (column.Sortable && column.SortUrl is not null) { <a class="sort-link @(isSorted ? "is-sorted" : "")" href="@column.SortUrl">@column.Label <span class="sort-indicator" aria-hidden="true">@(column.SortDirection == "asc" ? "↑" : column.SortDirection == "desc" ? "↓" : "↕")</span></a> } else { @column.Label }</th>
+                <th scope="col">@if (column.Sortable && column.SortUrl is not null) { <a class="sort-link @(isSorted ? "is-sorted" : "")" href="@column.SortUrl">@MdmsUiText.T(column.Label) <span class="sort-indicator" aria-hidden="true">@(column.SortDirection == "asc" ? "↑" : column.SortDirection == "desc" ? "↓" : "↕")</span></a> } else { @MdmsUiText.T(column.Label) }</th>
             }
-            @if (Model.Rows.Any(row => row.Actions?.Count > 0)) { <th scope="col" class="actions-col"><span class="visually-hidden">Actions</span></th> }
+            @if (Model.Rows.Any(row => row.Actions?.Count > 0)) { <th scope="col" class="actions-col"><span class="visually-hidden">@MdmsUiText.T("Actions")</span></th> }
         </tr></thead><tbody>
             @foreach (var row in Model.Rows) { <tr>
                 @if (Model.Selectable) { <td><input type="checkbox" value="@row.Key" data-table-row-select aria-label="Select row @row.Key" /></td> }
@@ -44,14 +45,14 @@
                                     {
                                         <button type="button" role="menuitem" class="@itemClass" data-dialog-target="@action.DialogTarget" @if (action.DataAttributes is not null) { foreach (var attr in action.DataAttributes) { <text>data-@attr.Key="@attr.Value" </text> } }>
                                             @if (!string.IsNullOrWhiteSpace(action.Icon)) { <svg class="menu-item-icon" aria-hidden="true"><use href="#icon-@action.Icon"></use></svg> }
-                                            <span>@action.Label</span>
+                                            <span>@MdmsUiText.T(action.Label)</span>
                                         </button>
                                     }
                                     else
                                     {
                                         <a role="menuitem" class="@itemClass" href="@action.Url">
                                             @if (!string.IsNullOrWhiteSpace(action.Icon)) { <svg class="menu-item-icon" aria-hidden="true"><use href="#icon-@action.Icon"></use></svg> }
-                                            <span>@action.Label</span>
+                                            <span>@MdmsUiText.T(action.Label)</span>
                                         </a>
                                     }
                                 }

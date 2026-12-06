@@ -32,10 +32,15 @@ public sealed class EnterpriseController(
         => RedirectToAction(nameof(Dashboard));
 
     [HttpGet]
-    public async Task<IActionResult> Dashboard(string? timeRange = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Dashboard(
+        string? timeRange = null,
+        string? heatmapRange = null,
+        CancellationToken cancellationToken = default)
     {
         var selectedTimeRange = new[] { "Week", "Month", "Year" }
             .FirstOrDefault(range => string.Equals(range, timeRange?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "Month";
+        var selectedHeatmapRange = new[] { "Month", "Year" }
+            .FirstOrDefault(range => string.Equals(range, heatmapRange?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "Month";
         var identityResult = await LoadIdentityAsync(userId: null, "dashboard", cancellationToken);
         var header = new PageHeaderViewModel(
             "Enterprise Dashboard",
@@ -65,14 +70,21 @@ public sealed class EnterpriseController(
         var dashboard = dashboardResult.Value;
         var comparisonTask = apiClient.GetZoneComparisonReportAsync(selectedTimeRange, cancellationToken: cancellationToken);
         var mapTask = apiClient.GetEnterpriseMapSummaryAsync(cancellationToken);
-        await Task.WhenAll(comparisonTask, mapTask);
+        var heatmapTask = apiClient.GetEnterpriseConsumptionHeatmapAsync(selectedHeatmapRange, cancellationToken);
+        await Task.WhenAll(comparisonTask, mapTask, heatmapTask);
         var comparisonResult = comparisonTask.Result;
         var mapResult = mapTask.Result;
+        var heatmapResult = heatmapTask.Result;
         var periodLinks = new[] { "Week", "Month", "Year" }.Select(range => new PeriodLinkViewModel(
             range,
             range,
-            Url.Action(nameof(Dashboard), new { timeRange = range }) ?? "#",
+            Url.Action(nameof(Dashboard), new { timeRange = range, heatmapRange = selectedHeatmapRange }) ?? "#",
             string.Equals(range, selectedTimeRange, StringComparison.OrdinalIgnoreCase))).ToArray();
+        var heatmapPeriodLinks = new[] { "Month", "Year" }.Select(range => new PeriodLinkViewModel(
+            range,
+            range,
+            Url.Action(nameof(Dashboard), new { timeRange = selectedTimeRange, heatmapRange = range }) ?? "#",
+            string.Equals(range, selectedHeatmapRange, StringComparison.OrdinalIgnoreCase))).ToArray();
         var zonesUrl = Url.Action(nameof(Zones), new { userId = identityResult.Value.UserId });
         var metersUrl = Url.Action(nameof(Meters), new { userId = identityResult.Value.UserId });
         var alertsUrl = Url.Action(nameof(Alerts));
@@ -174,6 +186,10 @@ public sealed class EnterpriseController(
             ConsumptionSubtitle = consumptionSubtitle,
             RecentAlertsTable = alertsTable,
             ViewAllAlertsUrl = alertsUrl,
+            SelectedHeatmapRange = selectedHeatmapRange,
+            HeatmapPeriodLinks = heatmapPeriodLinks,
+            HeatmapError = heatmapResult.IsSuccess ? null : heatmapResult.ErrorMessage ?? "Zone consumption heat-map could not be loaded.",
+            Heatmap = heatmapResult.Value,
         });
     }
 

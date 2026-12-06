@@ -65,6 +65,28 @@ public sealed class AuthController(
         return Ok(result.Value);
     }
 
+    [Authorize]
+    [HttpPost("activity")]
+    [ProducesResponseType(typeof(SessionActivityResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<SessionActivityResponse>> RecordActivity(CancellationToken cancellationToken)
+    {
+        var sub = User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        if (!int.TryParse(sub, NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId) || userId <= 0)
+        {
+            return ToProblemResult(new AuthError(
+                StatusCodes.Status401Unauthorized,
+                "invalid_token",
+                "Authentication required.",
+                "The authentication token does not contain a valid user identifier."));
+        }
+
+        var result = await authService.RecordActivityAsync(userId, cancellationToken);
+        return result.Succeeded && result.Value is not null
+            ? Ok(result.Value)
+            : ToProblemResult(result.Error!);
+    }
+
     [AllowAnonymous]
     [HttpPost("logout")]
     [ProducesResponseType(typeof(LogoutResponse), StatusCodes.Status200OK)]

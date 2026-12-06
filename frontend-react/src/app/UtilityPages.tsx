@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { AlertCircle, ArrowLeft, Home, RefreshCw, ShieldAlert, Wrench } from "lucide-react";
+import { AlertCircle, ArrowLeft, Clock, Home, RefreshCw, ShieldAlert, Wrench } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Button } from "../shared/components/ui/button";
 import { BrandMark } from "../shared/layout/BrandMark";
 import { ThemeToggle } from "../shared/theme";
@@ -74,20 +75,21 @@ export function UtilityPageShell({
 export function NotFoundPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const homePath = user ? getRoleHomePath(user.role) : ROUTES.LOGIN;
-  const homeLabel = user ? "Go to Dashboard" : "Back to Login";
+  const homeLabel = user ? t("common.goToDashboard") : t("common.backToLogin");
 
   return (
     <UtilityPageShell
       icon={<AlertCircle className="size-6" />}
-      eyebrow="Error 404"
-      title="Page not found"
-      description="The page you are looking for doesn't exist or may have been moved."
+      eyebrow={t("utility.notFoundEyebrow")}
+      title={t("utility.notFoundTitle")}
+      description={t("utility.notFoundDesc")}
       actions={
         <>
           <Button variant="outline" size="sm" onClick={() => navigate(-1)} className="gap-1.5">
             <ArrowLeft className="size-3.5" />
-            Go Back
+            {t("common.goBack")}
           </Button>
           <Button size="sm" asChild className="gap-1.5">
             <Link to={homePath}>
@@ -102,14 +104,15 @@ export function NotFoundPage() {
 }
 
 export function MaintenancePage() {
+  const { t } = useTranslation();
   return (
     <UtilityPageShell
       icon={<Wrench className="size-6" />}
       iconTone="warning"
-      eyebrow="System Notice"
+      eyebrow={t("utility.maintenanceEyebrow")}
       eyebrowClassName="text-warning"
-      title="Scheduled maintenance"
-      description="MDMS is currently undergoing routine maintenance and will be back online shortly. Thank you for your patience."
+      title={t("utility.maintenanceTitle")}
+      description={t("utility.maintenanceDesc")}
       actions={
         <>
           <Button
@@ -119,12 +122,12 @@ export function MaintenancePage() {
             className="gap-1.5"
           >
             <RefreshCw className="size-3.5" />
-            Refresh
+            {t("common.refresh")}
           </Button>
           <Button size="sm" asChild className="gap-1.5">
             <Link to={ROUTES.LOGIN}>
               <Home className="size-3.5" />
-              Back to Login
+              {t("common.backToLogin")}
             </Link>
           </Button>
         </>
@@ -136,22 +139,23 @@ export function MaintenancePage() {
 export function AccessDeniedPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useTranslation();
   const homePath = user ? getRoleHomePath(user.role) : ROUTES.LOGIN;
-  const homeLabel = user ? "Go to Dashboard" : "Back to Login";
+  const homeLabel = user ? t("common.goToDashboard") : t("common.backToLogin");
 
   return (
     <UtilityPageShell
       icon={<ShieldAlert className="size-6" />}
       iconTone="destructive"
-      eyebrow="Error 403"
+      eyebrow={t("utility.accessDeniedEyebrow")}
       eyebrowClassName="text-destructive"
-      title="Access denied"
-      description="You do not have permission to view this page. Contact your administrator if you need access."
+      title={t("utility.accessDeniedTitle")}
+      description={t("utility.accessDeniedDesc")}
       actions={
         <>
           <Button variant="outline" size="sm" onClick={() => navigate(-1)} className="gap-1.5">
             <ArrowLeft className="size-3.5" />
-            Go Back
+            {t("common.goBack")}
           </Button>
           <Button size="sm" asChild className="gap-1.5">
             <Link to={homePath}>
@@ -160,6 +164,28 @@ export function AccessDeniedPage() {
             </Link>
           </Button>
         </>
+      }
+    />
+  );
+}
+
+export function SessionExpiredPage() {
+  const { t } = useTranslation();
+  return (
+    <UtilityPageShell
+      icon={<Clock className="size-6" />}
+      iconTone="warning"
+      eyebrow={t("utility.sessionExpiredEyebrow")}
+      eyebrowClassName="text-warning"
+      title={t("utility.sessionExpiredTitle")}
+      description={t("utility.sessionExpiredDesc")}
+      actions={
+        <Button size="sm" asChild className="gap-1.5">
+          <Link to={ROUTES.LOGIN}>
+            <Home className="size-3.5" />
+            {t("common.backToLogin")}
+          </Link>
+        </Button>
       }
     />
   );

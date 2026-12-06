@@ -19,4 +19,8 @@ public sealed class EnterpriseDashboardViewModel
     public string? ConsumptionSubtitle { get; init; }
     public DataTableViewModel RecentAlertsTable { get; init; } = new();
     public string? ViewAllAlertsUrl { get; init; }
+    public string SelectedHeatmapRange { get; init; } = "Month";
+    public IReadOnlyList<PeriodLinkViewModel> HeatmapPeriodLinks { get; init; } = [];
+    public string? HeatmapError { get; init; }
+    public EnterpriseHeatmapApiResponse? Heatmap { get; init; }
 }

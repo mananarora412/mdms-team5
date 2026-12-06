@@ -187,4 +187,15 @@ public sealed record UserNotificationPreferenceDto(
     string Email,
     bool EmailNotifications,
     bool SmsNotifications,
+    DateTime? UpdatedAt,
+    string? PreferredTheme = null,
+    string? PreferredLanguage = null);
+
+public sealed record UserUiPreferencesDto(
+    int UserId,
+    string? PreferredTheme,
+    string? PreferredLanguage,
+    string EffectiveLanguage,
+    string? EnterpriseDefaultLanguage,
+    int? AutoLogoutMinutes,
     DateTime? UpdatedAt);

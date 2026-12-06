@@ -25,4 +25,7 @@ public static class MdmsClaimTypes
     public const string ZoneId = "mdms:zone_id";
     public const string ZoneName = "mdms:zone_name";
     public const string Status = "mdms:status";
+    public const string AutoLogoutMinutes = "mdms:auto_logout_minutes";
+    public const string PreferredTheme = "mdms:preferred_theme";
+    public const string PreferredLanguage = "mdms:preferred_language";
 }

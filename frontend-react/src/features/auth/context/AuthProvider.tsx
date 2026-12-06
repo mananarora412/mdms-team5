@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { ROUTES } from "../../../app/routePaths";
 import { resetUnauthorizedState, setUnauthorizedHandler } from "../../../services/http";
+import { LANGUAGE_STORAGE_KEY, setClientLanguage } from "../../../shared/i18n/i18n";
+import { useTheme } from "../../../shared/theme";
 import { isApiError, type AuthUserDto, type LoginResponse } from "../../../shared/types/api";
 import * as authService from "../services/authService";
 import {
   clearStoredSession,
+  getLastActivityAtMs,
   getStoredSession,
   isSessionExpired,
   replaceStoredSession,
+  setLastActivityAtMs,
   setStoredSession,
 } from "../services/authStorage";
 import { AuthContext, type AuthContextValue, type LoginInput } from "./authContext";
@@ -20,7 +25,35 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUserDto | null>(null);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const { setTheme } = useTheme();
   const expiryTimerRef = useRef<number | null>(null);
+  const inactivityTimerRef = useRef<number | null>(null);
+  const lastActivitySyncRef = useRef<number>(0);
+
+  const applyUserPreferences = useCallback(
+    (authUser: AuthUserDto) => {
+      if (authUser.preferredTheme === "light" || authUser.preferredTheme === "dark") {
+        setTheme(authUser.preferredTheme);
+      }
+      setClientLanguage(
+        authUser.preferredLanguage === "KN"
+          ? "KN"
+          : authUser.preferredLanguage === "HI"
+            ? "HI"
+            : "EN",
+      );
+    },
+    [setTheme],
+  );
+
+  const resetUserScopedPreferences = useCallback(() => {
+    try {
+      window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+    setClientLanguage("EN");
+  }, []);
 
   const clearExpiryTimer = useCallback(() => {
     if (expiryTimerRef.current !== null) {
@@ -29,11 +62,27 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, []);
 
+  const clearInactivityTimer = useCallback(() => {
+    if (inactivityTimerRef.current !== null) {
+      window.clearTimeout(inactivityTimerRef.current);
+      inactivityTimerRef.current = null;
+    }
+  }, []);
+
   const clearClientSession = useCallback(() => {
     clearExpiryTimer();
+    clearInactivityTimer();
     clearStoredSession();
     setUser(null);
-  }, [clearExpiryTimer]);
+  }, [clearExpiryTimer, clearInactivityTimer]);
+
+  const expireSession = useCallback(() => {
+    clearClientSession();
+    setSessionError(null);
+    if (window.location.pathname !== ROUTES.SESSION_EXPIRED) {
+      window.location.replace(ROUTES.SESSION_EXPIRED);
+    }
+  }, [clearClientSession]);
 
   const scheduleExpiryTimer = useCallback(
     (expiresAtUtc: string) => {
@@ -64,6 +113,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       const currentUser = await authService.getMe();
       setUser(currentUser);
+      applyUserPreferences(currentUser);
       setSessionError(null);
       resetUnauthorizedState();
       scheduleExpiryTimer(stored.expiresAtUtc);
@@ -82,7 +132,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       );
       return null;
     }
-  }, [clearClientSession, scheduleExpiryTimer]);
+  }, [applyUserPreferences, clearClientSession, scheduleExpiryTimer]);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +155,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       .then((currentUser) => {
         if (!active) return;
         setUser(currentUser);
+        applyUserPreferences(currentUser);
         setSessionError(null);
         resetUnauthorizedState();
         scheduleExpiryTimer(stored.expiresAtUtc);
@@ -133,10 +184,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
       active = false;
       clearExpiryTimer();
     };
-  }, [clearClientSession, clearExpiryTimer, scheduleExpiryTimer]);
+  }, [applyUserPreferences, clearClientSession, clearExpiryTimer, scheduleExpiryTimer]);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => {
+    setUnauthorizedHandler((error) => {
+      if (error.errorCode === "session_expired") {
+        expireSession();
+        return;
+      }
       clearClientSession();
       setSessionError(null);
       toast.error("Your session expired or is no longer active. Please sign in again.");
@@ -144,7 +199,79 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return () => {
       setUnauthorizedHandler(null);
     };
-  }, [clearClientSession]);
+  }, [clearClientSession, expireSession]);
+
+  useEffect(() => {
+    const timeoutMinutes = user?.autoLogoutMinutes ?? 0;
+    if (!user || timeoutMinutes <= 0) {
+      clearInactivityTimer();
+      return;
+    }
+
+    const timeoutMs = timeoutMinutes * 60_000;
+    const activityEvents = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+
+    const scheduleInactivity = (remainingMs: number) => {
+      clearInactivityTimer();
+      const safeDelayMs = Math.min(Math.max(remainingMs, 0), 2_147_483_647);
+      inactivityTimerRef.current = window.setTimeout(() => {
+        expireSession();
+      }, safeDelayMs);
+    };
+
+    const existingLastActivity = getLastActivityAtMs();
+    if (existingLastActivity !== null) {
+      const elapsed = Date.now() - existingLastActivity;
+      if (elapsed >= timeoutMs) {
+        scheduleInactivity(0);
+        return;
+      }
+      scheduleInactivity(timeoutMs - elapsed);
+    } else {
+      const now = Date.now();
+      setLastActivityAtMs(now);
+      scheduleInactivity(timeoutMs);
+    }
+
+    const handleUserActivity = () => {
+      const now = Date.now();
+      const recorded = getLastActivityAtMs();
+      if (recorded !== null && now - recorded >= timeoutMs) {
+        expireSession();
+        return;
+      }
+      setLastActivityAtMs(now);
+      scheduleInactivity(timeoutMs);
+
+      if (now - lastActivitySyncRef.current >= 30_000) {
+        lastActivitySyncRef.current = now;
+        void authService.recordActivity().catch(() => {
+          // 401 session_expired is handled by the global interceptor.
+        });
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) return;
+      const recorded = getLastActivityAtMs();
+      if (recorded !== null && Date.now() - recorded >= timeoutMs) {
+        expireSession();
+      }
+    };
+
+    for (const evt of activityEvents) {
+      window.addEventListener(evt, handleUserActivity, { passive: true });
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      clearInactivityTimer();
+      for (const evt of activityEvents) {
+        window.removeEventListener(evt, handleUserActivity);
+      }
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [user, clearInactivityTimer, expireSession]);
 
   const login = useCallback(
     async ({ email, password, rememberMe = false }: LoginInput): Promise<AuthUserDto> => {
@@ -160,23 +287,27 @@ export function AuthProvider({ children }: AuthProviderProps) {
         },
         rememberMe,
       );
+      setLastActivityAtMs(Date.now());
+      lastActivitySyncRef.current = Date.now();
       resetUnauthorizedState();
       setUser(response.user);
+      applyUserPreferences(response.user);
       scheduleExpiryTimer(response.expiresAtUtc);
       return response.user;
     },
-    [clearClientSession, scheduleExpiryTimer],
+    [applyUserPreferences, clearClientSession, scheduleExpiryTimer],
   );
 
   const logout = useCallback(async () => {
     clearClientSession();
+    resetUserScopedPreferences();
     setSessionError(null);
     try {
       await authService.logout();
     } catch {
       // Stateless logout: local token/session cleanup is authoritative even if offline.
     }
-  }, [clearClientSession]);
+  }, [clearClientSession, resetUserScopedPreferences]);
 
   const replaceSession = useCallback((session: Pick<LoginResponse, "accessToken" | "expiresAtUtc" | "user">) => {
     replaceStoredSession({ accessToken: session.accessToken, expiresAtUtc: session.expiresAtUtc });

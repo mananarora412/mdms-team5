@@ -1,4 +1,5 @@
+@using MDMS.Web.Services.Localization
 @model ErrorStateViewModel
-<section class="notice notice-error" role="alert"><strong>@Model.Title</strong><p>@Model.Message</p>
-    @if (!string.IsNullOrWhiteSpace(Model.RetryLabel) && !string.IsNullOrWhiteSpace(Model.RetryUrl)) { <a class="text-link" href="@Model.RetryUrl">@Model.RetryLabel</a> }
+<section class="notice notice-error" role="alert"><strong>@MdmsUiText.T(Model.Title)</strong><p>@MdmsUiText.T(Model.Message)</p>
+    @if (!string.IsNullOrWhiteSpace(Model.RetryLabel) && !string.IsNullOrWhiteSpace(Model.RetryUrl)) { <a class="text-link" href="@Model.RetryUrl">@MdmsUiText.T(Model.RetryLabel)</a> }
 </section>

@@ -16,8 +16,38 @@
         if (savedTheme) setTheme(savedTheme);
     } catch { /* Default to light theme if browser storage is unavailable. */ }
 
+    const getAntiforgeryToken = () =>
+        document.querySelector("meta[name='mdms-antiforgery']")?.getAttribute("content") ?? "";
+
+    const authenticatedUserId = document.body?.dataset?.mdmsUserId || "";
+
+    const persistUiPreference = async (payload) => {
+        if (!authenticatedUserId) return false;
+        const token = getAntiforgeryToken();
+        if (!token) return false;
+        try {
+            const response = await fetch("/profile/preferences", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "RequestVerificationToken": token,
+                },
+                body: JSON.stringify(payload),
+            });
+            if (response.status === 401) {
+                window.location.replace("/session-expired");
+                return false;
+            }
+            return response.ok;
+        } catch {
+            return false;
+        }
+    };
+
     document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
-        setTheme(root.dataset.mdmsTheme === "dark" ? "light" : "dark");
+        const nextTheme = root.dataset.mdmsTheme === "dark" ? "light" : "dark";
+        setTheme(nextTheme);
+        void persistUiPreference({ preferredTheme: nextTheme });
     });
 
     const shell = document.querySelector(".app-frame");
@@ -139,7 +169,7 @@
     document.addEventListener("scroll", () => closeActiveRowMenu(false), true);
 
     document.querySelectorAll("[data-language-option]").forEach((option) => {
-        option.addEventListener("click", () => {
+        option.addEventListener("click", async () => {
             const selectedCode = option.dataset.languageOption;
             const selectedLabel = option.dataset.languageLabel;
             const current = document.querySelector("[data-current-language]");
@@ -152,6 +182,14 @@
                 menu?.querySelector("summary")?.setAttribute("aria-label", `Select language, ${selectedLabel} selected`);
                 menu?.removeAttribute("open");
                 menu?.querySelector("summary")?.focus();
+            }
+            if (selectedCode && authenticatedUserId) {
+                const ok = await persistUiPreference({ preferredLanguage: selectedCode });
+                if (ok) {
+                    window.location.reload();
+                } else {
+                    window.mdmsToast?.("Could not save language preference.");
+                }
             }
         });
     });
@@ -449,4 +487,110 @@
             window.mdmsToast?.("Could not update notification status.");
         }
     });
+
+    const autoLogoutMinutes = Number(document.body?.dataset?.mdmsAutoLogoutMinutes || "0");
+    if (authenticatedUserId && Number.isFinite(autoLogoutMinutes) && autoLogoutMinutes > 0) {
+        const timeoutMs = autoLogoutMinutes * 60000;
+        const activityKey = `mdms.razor.lastActivity.${authenticatedUserId}`;
+        let inactivityTimer = null;
+        let lastSyncMs = 0;
+
+        const readLastActivity = () => {
+            try {
+                const raw = localStorage.getItem(activityKey);
+                const parsed = raw ? Number(raw) : NaN;
+                return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+            } catch {
+                return null;
+            }
+        };
+
+        const writeLastActivity = (ts) => {
+            try { localStorage.setItem(activityKey, String(ts)); } catch { }
+        };
+
+        const clearLastActivity = () => {
+            try { localStorage.removeItem(activityKey); } catch { }
+        };
+
+        const expireNow = async () => {
+            if (inactivityTimer !== null) {
+                window.clearTimeout(inactivityTimer);
+                inactivityTimer = null;
+            }
+            clearLastActivity();
+            const token = getAntiforgeryToken();
+            try {
+                await fetch("/session/expire", {
+                    method: "POST",
+                    headers: token ? { "RequestVerificationToken": token } : {},
+                });
+            } catch { }
+            window.location.replace("/session-expired");
+        };
+
+        const scheduleTimer = (remainingMs) => {
+            if (inactivityTimer !== null) {
+                window.clearTimeout(inactivityTimer);
+            }
+            const safeDelay = Math.min(Math.max(remainingMs, 0), 2147483647);
+            inactivityTimer = window.setTimeout(() => { void expireNow(); }, safeDelay);
+        };
+
+        const initialLast = readLastActivity();
+        if (initialLast !== null && Date.now() - initialLast >= timeoutMs) {
+            void expireNow();
+        } else {
+            const now = Date.now();
+            if (initialLast === null) writeLastActivity(now);
+            scheduleTimer(initialLast !== null ? timeoutMs - (now - initialLast) : timeoutMs);
+        }
+
+        const onUserActivity = () => {
+            const now = Date.now();
+            const recorded = readLastActivity();
+            if (recorded !== null && now - recorded >= timeoutMs) {
+                void expireNow();
+                return;
+            }
+            writeLastActivity(now);
+            scheduleTimer(timeoutMs);
+            if (now - lastSyncMs >= 30000) {
+                lastSyncMs = now;
+                const token = getAntiforgeryToken();
+                if (token) {
+                    void fetch("/session/activity", {
+                        method: "POST",
+                        headers: { "RequestVerificationToken": token },
+                    }).then((res) => {
+                        if (res.status === 401) {
+                            void expireNow();
+                        }
+                    }).catch(() => { });
+                }
+            }
+        };
+
+        const onVisibility = () => {
+            if (document.hidden) return;
+            const recorded = readLastActivity();
+            if (recorded !== null && Date.now() - recorded >= timeoutMs) {
+                void expireNow();
+            }
+        };
+
+        const activityEvents = ["pointerdown", "keydown", "scroll", "touchstart"];
+        activityEvents.forEach((evt) => window.addEventListener(evt, onUserActivity, { passive: true }));
+        document.addEventListener("visibilitychange", onVisibility);
+
+        document.querySelector("[data-logout-form]")?.addEventListener("submit", () => {
+            clearLastActivity();
+        });
+
+        window.addEventListener("beforeunload", () => {
+            if (inactivityTimer !== null) window.clearTimeout(inactivityTimer);
+            activityEvents.forEach((evt) => window.removeEventListener(evt, onUserActivity));
+            document.removeEventListener("visibilitychange", onVisibility);
+        });
+    }
 })();

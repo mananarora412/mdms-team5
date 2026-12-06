@@ -16,6 +16,7 @@ import {
   Switch,
   toast,
 } from "../../../shared/components";
+import { useAuth } from "../../auth/context/useAuth";
 import {
   getEnterpriseSettings,
   updateEnterpriseSettings,
@@ -41,8 +42,10 @@ const defaultSettings: EnterpriseSettingsData = {
 };
 
 export default function EnterpriseSettings() {
+  const { refreshSession } = useAuth();
   const [settings, setSettings] =
     useState<EnterpriseSettingsData>(defaultSettings);
+  const [saving, setSaving] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -138,6 +141,7 @@ export default function EnterpriseSettings() {
         smsNotifications: settings.smsNotifications,
       });
       setSettings({ ...defaultSettings, ...updated });
+      await refreshSession();
       toast.success("Enterprise settings saved.");
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Could not save enterprise settings.";
@@ -452,11 +456,10 @@ export default function EnterpriseSettings() {
         </div>
       </ChartCard>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">Settings are saved as organisation defaults. The auto-logout value is stored; enforcement is not part of this task.</p>
-        <Button type="submit" disabled={saving || loading}>
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <Button type="submit" disabled={saving}>
           <Save className="mr-1.5 size-3.5" />
-          {saving ? "Saving…" : "Save settings"}
+          {saving ? "Saving..." : "Save Settings"}
         </Button>
       </div>
     </form>

@@ -19,7 +19,15 @@ import {
   type TimeRange,
 } from "../../../shared/components";
 
-import { getEnterpriseDashboardData } from "../services/enterpriseDashboardService";
+import {
+  getEnterpriseConsumptionHeatmap,
+  getEnterpriseDashboardData,
+  type EnterpriseHeatmapDto,
+} from "../services/enterpriseDashboardService";
+import {
+  EnterpriseConsumptionHeatmap,
+  type HeatmapPeriod,
+} from "../components/EnterpriseConsumptionHeatmap";
 import { EnterpriseConsumptionTooltip } from "../components/EnterpriseConsumptionTooltip";
 import { EnterpriseZoneMap } from "../components/EnterpriseZoneMap";
 
@@ -44,6 +52,10 @@ export default function EnterpriseDashboard() {
   const [dashboard, setDashboard] = useState<EnterpriseDashboardPageDto | null>(null);
   const [activeZoneIdx, setActiveZoneIdx] = useState<number | null>(null);
   const [period, setPeriod] = useState<TimeRange>("Month");
+  const [heatmapPeriod, setHeatmapPeriod] = useState<HeatmapPeriod>("Month");
+  const [heatmapData, setHeatmapData] = useState<EnterpriseHeatmapDto | null>(null);
+  const [heatmapLoading, setHeatmapLoading] = useState(true);
+  const [heatmapError, setHeatmapError] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +77,34 @@ export default function EnterpriseDashboard() {
 
     fetchDashboardData();
   }, [period]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchHeatmap = async () => {
+      try {
+        setHeatmapLoading(true);
+        setHeatmapError(null);
+        const data = await getEnterpriseConsumptionHeatmap(heatmapPeriod);
+        if (active) {
+          setHeatmapData(data);
+        }
+      } catch (err) {
+        console.error("Failed to load zone consumption heat-map:", err);
+        if (active) {
+          setHeatmapError("Unable to load zone consumption heat-map data.");
+        }
+      } finally {
+        if (active) {
+          setHeatmapLoading(false);
+        }
+      }
+    };
+
+    void fetchHeatmap();
+    return () => {
+      active = false;
+    };
+  }, [heatmapPeriod]);
 
   const zoneChartData = useMemo(
     () => (dashboard?.zoneComparison.zones ?? []).map((zone) => ({
@@ -310,6 +350,14 @@ export default function EnterpriseDashboard() {
           />
         )}
       </ChartCard>
+
+      <EnterpriseConsumptionHeatmap
+        period={heatmapPeriod}
+        onPeriodChange={setHeatmapPeriod}
+        heatmap={heatmapData}
+        loading={heatmapLoading}
+        error={heatmapError}
+      />
 
       <EnterpriseZoneMap
         zones={dashboard?.zoneMap?.zones ?? []}

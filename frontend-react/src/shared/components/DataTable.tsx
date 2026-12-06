@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { isValidElement, useMemo, useState, type ReactNode } from "react";
 
+import { useUiTranslator } from "../i18n/phrases";
 import { cn } from "../utils/cn";
 import { EmptyState } from "./EmptyState";
 import { Button } from "./ui/button";
@@ -140,6 +141,7 @@ export function DataTable<T>({
   loadingRowCount = 5,
   empty,
 }: DataTableProps<T>) {
+  const { tr, trNode } = useUiTranslator();
   // Uncontrolled internal sorting when external is not provided
   const [internalSort, setInternalSort] = useState<{
     key: string;
@@ -289,7 +291,7 @@ export function DataTable<T>({
                   type="text"
                   value={searchValue ?? ""}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder={searchPlaceholder}
+                  placeholder={tr(searchPlaceholder)}
                   className="h-8 pl-8 pr-7 text-xs bg-surface"
                 />
                 {searchValue && (
@@ -404,13 +406,13 @@ export function DataTable<T>({
                         )}
                         aria-label={`Sort by ${typeof c.header === "string" ? c.header : c.key}`}
                       >
-                        <span>{c.header}</span>
+                        <span>{trNode(c.header)}</span>
                         <Icon
                           className={cn("size-3", !active && "opacity-50")}
                         />
                       </button>
                     ) : (
-                      c.header
+                      trNode(c.header)
                     )}
                   </th>
                 );
@@ -580,7 +582,7 @@ export function DataTable<T>({
                                           </span>
                                         )
                                       )}
-                                      {action.label}
+                                      {trNode(action.label)}
                                     </DropdownMenuItem>
                                   </div>
                                 );

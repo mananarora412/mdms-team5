@@ -12,6 +12,7 @@ import {
   type MdmsRole,
   type PasswordActionResponse,
   type ResetPasswordRequest,
+  type SessionActivityResponse,
 } from "../../../shared/types/api";
 
 export async function login(request: LoginRequest): Promise<LoginResponse> {
@@ -29,6 +30,11 @@ export async function getMe(): Promise<AuthUserDto> {
 
 export async function logout(): Promise<LogoutResponse> {
   const { data } = await apiClient.post<LogoutResponse>("/api/auth/logout");
+  return data;
+}
+
+export async function recordActivity(): Promise<SessionActivityResponse> {
+  const { data } = await apiClient.post<SessionActivityResponse>("/api/auth/activity");
   return data;
 }
 
@@ -92,7 +98,7 @@ export function isSafeInternalPath(path: string | null | undefined): path is str
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(path)) {
     return false;
   }
-  if (path === ROUTES.LOGIN || path === ROUTES.ACCESS_DENIED) {
+  if (path === ROUTES.LOGIN || path === ROUTES.ACCESS_DENIED || path === ROUTES.SESSION_EXPIRED) {
     return false;
   }
   return true;

@@ -13,4 +13,6 @@ public interface IAuthService
     Task<AuthResult<PasswordActionResponse>> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default);
 
     Task<AuthResult<PasswordActionResponse>> SetupPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default);
+
+    Task<AuthResult<SessionActivityResponse>> RecordActivityAsync(int userId, CancellationToken cancellationToken = default);
 }

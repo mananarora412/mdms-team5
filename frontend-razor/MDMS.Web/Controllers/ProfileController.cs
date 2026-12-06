@@ -6,6 +6,7 @@ using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MDMS.Web.Controllers;
@@ -177,6 +178,51 @@ public sealed class ProfileController(
 
         TempData["ProfileSuccess"] = "Notification preferences saved.";
         return RedirectToAction(nameof(Index), new { tab = "notifications" });
+    }
+
+    [HttpPost("/profile/preferences")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdatePreferences(
+        [FromBody] UpdateUserUiPreferencesApiRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is null)
+        {
+            return Unauthorized(new { redirectUrl = "/session-expired" });
+        }
+
+        var result = await apiClient.UpdateMyUiPreferencesAsync(request, cancellationToken);
+        if (result.IsUnauthorized)
+        {
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return Unauthorized(new { redirectUrl = "/session-expired" });
+        }
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return BadRequest(new { message = result.ErrorMessage ?? "Could not save preferences." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.PreferredLanguage))
+        {
+            var culture = string.Equals(result.Value.EffectiveLanguage, "KN", StringComparison.OrdinalIgnoreCase)
+                ? "kn"
+                : string.Equals(result.Value.EffectiveLanguage, "HI", StringComparison.OrdinalIgnoreCase)
+                    ? "hi"
+                    : "en";
+            Response.Cookies.Append(
+                "MDMS.Culture",
+                CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(culture)),
+                new CookieOptions
+                {
+                    HttpOnly = false,
+                    IsEssential = true,
+                    SameSite = SameSiteMode.Lax,
+                    Path = "/",
+                });
+        }
+
+        return Ok(result.Value);
     }
 
     private IActionResult ProfileLoadError(string tab, string? error)

@@ -1,2 +1,3 @@
+@using MDMS.Web.Services.Localization
 @model StatusBadgeViewModel
-<span class="status-badge status-@Model.Variant">@Model.Label</span>
+<span class="status-badge status-@Model.Variant">@MdmsUiText.T(Model.Label)</span>

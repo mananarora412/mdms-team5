@@ -11,7 +11,27 @@ public sealed record AuthUserApiResponse(
     string Role,
     int? ZoneId,
     string? ZoneName,
-    string Status);
+    string Status,
+    int? AutoLogoutMinutes = null,
+    string? PreferredTheme = null,
+    string? PreferredLanguage = null);
+
+public sealed record SessionActivityApiResponse(
+    DateTime LastActivityAtUtc,
+    int? AutoLogoutMinutes);
+
+public sealed record UserUiPreferencesApiResponse(
+    int UserId,
+    string? PreferredTheme,
+    string? PreferredLanguage,
+    string EffectiveLanguage,
+    string? EnterpriseDefaultLanguage,
+    int? AutoLogoutMinutes,
+    DateTime? UpdatedAt);
+
+public sealed record UpdateUserUiPreferencesApiRequest(
+    string? PreferredTheme = null,
+    string? PreferredLanguage = null);
 
 public sealed record LoginApiResponse(
     string AccessToken,
