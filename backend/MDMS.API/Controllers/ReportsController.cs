@@ -245,6 +245,7 @@ public class ReportsController(
         [FromQuery] DateOnly? from,
         [FromQuery] DateOnly? to,
         [FromQuery] string? format,
+        [FromQuery] int? zoneId,
         CancellationToken cancellationToken)
     {
         var effectiveRange = string.IsNullOrWhiteSpace(timeRange) ? "Month" : timeRange.Trim();
@@ -252,6 +253,8 @@ public class ReportsController(
             ModelState.AddModelError(nameof(timeRange), "timeRange must be one of: Week, Month, Year.");
 
         ValidateDateRange(from, to);
+        if (zoneId is <= 0)
+            ModelState.AddModelError(nameof(zoneId), "zoneId must be a positive integer.");
 
         var effectiveFormat = NormalizeExportFormat(format);
         if (effectiveFormat is null)
@@ -261,7 +264,7 @@ public class ReportsController(
             return ValidationProblem(ModelState);
 
         var file = await exportService.ExportZoneComparisonAsync(
-            effectiveRange, from, to, effectiveFormat!, cancellationToken);
+            effectiveRange, from, to, effectiveFormat!, zoneId, cancellationToken);
         return File(file.Content, file.ContentType, file.FileName);
     }
 

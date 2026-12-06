@@ -789,9 +789,10 @@ internal static class MdmsEndpointDocumentationCatalog
         d[("Reports", "ExportZoneComparisonReport")] = new(
             reportsTag,
             "Export enterprise zone comparison report (CSV or PDF)",
-            "Downloads the enterprise zone comparison report in `format=csv` (`text/csv`) or `format=pdf` (`application/pdf`). `timeRange`: `Week`, `Month`, `Year`.",
+            "Downloads the enterprise zone comparison report in `format=csv` (`text/csv`) or `format=pdf` (`application/pdf`). `timeRange`: `Week`, `Month`, `Year`. Optional `zoneId` limits rows and summary totals to that zone.",
             ParameterDescriptions: Params(
                 ("timeRange", "Preset range: `Week`, `Month`, or `Year`."),
+                ("zoneId", "Optional positive zone ID to export only that zone and its totals."),
                 ("format", "Export format: `csv` or `pdf` (defaults to `csv`).")),
             BinaryMimeTypes: CsvAndPdfMimeTypes,
             BinaryDescription: "Enterprise zone comparison export (`text/csv` or `application/pdf`).",

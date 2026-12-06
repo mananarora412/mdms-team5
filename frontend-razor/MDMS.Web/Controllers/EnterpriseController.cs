@@ -32,8 +32,10 @@ public sealed class EnterpriseController(
         => RedirectToAction(nameof(Dashboard));
 
     [HttpGet]
-    public async Task<IActionResult> Dashboard(CancellationToken cancellationToken)
+    public async Task<IActionResult> Dashboard(string? timeRange = null, CancellationToken cancellationToken = default)
     {
+        var selectedTimeRange = new[] { "Week", "Month", "Year" }
+            .FirstOrDefault(range => string.Equals(range, timeRange?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "Month";
         var identityResult = await LoadIdentityAsync(userId: null, "dashboard", cancellationToken);
         var header = new PageHeaderViewModel(
             "Enterprise Dashboard",
@@ -61,6 +63,12 @@ public sealed class EnterpriseController(
         }
 
         var dashboard = dashboardResult.Value;
+        var comparisonResult = await apiClient.GetZoneComparisonReportAsync(selectedTimeRange, cancellationToken: cancellationToken);
+        var periodLinks = new[] { "Week", "Month", "Year" }.Select(range => new PeriodLinkViewModel(
+            range,
+            range,
+            Url.Action(nameof(Dashboard), new { timeRange = range }) ?? "#",
+            string.Equals(range, selectedTimeRange, StringComparison.OrdinalIgnoreCase))).ToArray();
         var zonesUrl = Url.Action(nameof(Zones), new { userId = identityResult.Value.UserId });
         var metersUrl = Url.Action(nameof(Meters), new { userId = identityResult.Value.UserId });
         var alertsUrl = Url.Action(nameof(Alerts), new { userId = identityResult.Value.UserId });
@@ -84,34 +92,39 @@ public sealed class EnterpriseController(
                 alertsUrl),
         };
 
-        var zoneAverages = dashboard.ZoneConsumptionAverages ?? [];
-        var hasChartData = dashboard.HasConsumptionData && zoneAverages.Any(z => z.HasData);
-        var consumptionSubtitle = string.IsNullOrWhiteSpace(dashboard.CurrentPeriodLabel)
-            ? $"Network average: {dashboard.NetworkAveragePerMeterKwh.ToString("N2", CultureInfo.InvariantCulture)} {dashboard.Unit}/meter"
-            : $"{dashboard.CurrentPeriodLabel} · Network avg: {dashboard.NetworkAveragePerMeterKwh.ToString("N2", CultureInfo.InvariantCulture)} {dashboard.Unit}/meter";
+        var comparison = comparisonResult.Value;
+        var zoneComparisons = comparison?.Zones ?? [];
+        var hasChartData = comparisonResult.IsSuccess && comparison is { HasData: true } && zoneComparisons.Any(z => z.HasData);
+        var periodDisplay = comparison is null ? selectedTimeRange : $"{comparison.From:dd MMM yyyy} – {comparison.To:dd MMM yyyy}";
+        var consumptionSubtitle = $"Current vs previous {selectedTimeRange.ToLowerInvariant()} period · {periodDisplay}";
 
         ChartCardViewModel? consumptionChart = null;
         if (hasChartData)
         {
-            var labels = zoneAverages.Select(z => z.ZoneName).ToArray();
-            var values = zoneAverages.Select(z => z.HasData ? z.AverageConsumptionPerMeterKwh : 0m).ToArray();
+            var labels = zoneComparisons.Select(z => z.ZoneName).ToArray();
+            var currentValues = zoneComparisons.Select(z => z.HasData ? z.CurrentTotalKwh : 0m).ToArray();
+            var previousValues = zoneComparisons.Select(z => z.HasData ? z.PreviousTotalKwh : 0m).ToArray();
             consumptionChart = new ChartCardViewModel(
                 CanvasId: "enterprise-zone-consumption-chart",
-                Title: "Average Consumption per Zone",
+                Title: "Consumption by Zone",
                 Subtitle: consumptionSubtitle,
-                AccessibleDescription: $"Bar chart of average electricity consumption per meter across {zoneAverages.Count} zones in {dashboard.Unit}.",
+                AccessibleDescription: $"Bar chart comparing current and previous period consumption across {zoneComparisons.Count} zones in {comparison!.Unit}.",
                 Chart: new ChartConfigViewModel(
                     Type: "bar",
                     Labels: labels,
                     Datasets:
                     [
                         new ChartDatasetViewModel(
-                            Label: $"Avg consumption ({dashboard.Unit}/meter)",
-                            Data: values,
-                            ColorIndex: 0)
+                            Label: "Current period",
+                            Data: currentValues,
+                            ColorIndex: 1),
+                        new ChartDatasetViewModel(
+                            Label: "Previous period",
+                            Data: previousValues,
+                            ColorIndex: 4)
                     ],
-                    Unit: dashboard.Unit,
-                    ShowLegend: false));
+                    Unit: comparison.Unit,
+                    ShowLegend: true));
         }
 
         var recentAlerts = dashboard.RecentCriticalAlerts ?? [];
@@ -146,6 +159,9 @@ public sealed class EnterpriseController(
         {
             Identity = identityResult.Value,
             Header = header,
+            SelectedTimeRange = selectedTimeRange,
+            PeriodLinks = periodLinks,
+            ChartError = comparisonResult.IsSuccess ? null : comparisonResult.ErrorMessage ?? "Consumption comparison could not be loaded.",
             KpiCards = kpiCards,
             ConsumptionChart = consumptionChart,
             HasConsumptionData = hasChartData,
@@ -1191,6 +1207,23 @@ public sealed class EnterpriseController(
     }
 
     [HttpGet]
+    public async Task<IActionResult> ExportZoneComparisonReport(
+        string? timeRange = "Month",
+        int? zoneId = null,
+        string format = "csv",
+        CancellationToken cancellationToken = default)
+    {
+        var result = await apiClient.ExportZoneComparisonReportAsync(timeRange, format: format, zoneId: zoneId, cancellationToken: cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["EnterpriseErrorMessage"] = result.ErrorMessage ?? "The Enterprise comparison report could not be exported.";
+            return RedirectToAction(nameof(Reports), new { timeRange, zoneId });
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Reports(
         int userId = 0,
         string? timeRange = "Month",
@@ -1721,12 +1754,49 @@ public sealed class EnterpriseController(
     }
 
     [HttpGet]
+    public async Task<IActionResult> ExportAuditLogs(
+        string? search = null,
+        int? filterUserId = null,
+        string? status = null,
+        string? actionFilter = null,
+        string? resourceFilter = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        string format = "csv",
+        CancellationToken cancellationToken = default)
+    {
+        var result = await apiClient.ExportAuditLogsAsync(new AuditLogPagedApiQuery
+        {
+            Search = search,
+            UserId = filterUserId,
+            Status = status,
+            Action = actionFilter,
+            Resource = resourceFilter,
+            From = from,
+            To = to,
+            SortBy = sortBy,
+            SortDir = sortDir,
+        }, format, cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["EnterpriseErrorMessage"] = result.ErrorMessage ?? "Audit logs could not be exported.";
+            return RedirectToAction(nameof(AuditLogs), new { search, filterUserId, status, actionFilter, resourceFilter, from, to, sortBy, sortDir });
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> AuditLogs(
         int userId = 0,
         string? search = null,
         int? filterUserId = null,
         string? status = null,
         string? actionFilter = null,
+        string? resourceFilter = null,
         DateOnly? from = null,
         DateOnly? to = null,
         string? sortBy = null,
@@ -1768,6 +1838,7 @@ public sealed class EnterpriseController(
         var effectiveFilterUserId = filterUserId is > 0 ? filterUserId : null;
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
         var normalizedAction = string.IsNullOrWhiteSpace(actionFilter) ? null : actionFilter.Trim();
+        var normalizedResource = string.IsNullOrWhiteSpace(resourceFilter) ? null : resourceFilter.Trim();
         var normalizedPage = NormalizePage(page);
         var normalizedPageSize = NormalizePageSize(pageSize);
 
@@ -1789,6 +1860,7 @@ public sealed class EnterpriseController(
             || effectiveFilterUserId.HasValue
             || normalizedStatus is not null
             || normalizedAction is not null
+            || normalizedResource is not null
             || from.HasValue
             || to.HasValue
             || normalizedPageSize != 10
@@ -1822,6 +1894,7 @@ public sealed class EnterpriseController(
                     UserId = effectiveFilterUserId,
                     Status = normalizedStatus,
                     Action = normalizedAction,
+                    Resource = normalizedResource,
                     From = from,
                     To = to,
                     SortBy = effectiveSortBy,
@@ -1837,6 +1910,7 @@ public sealed class EnterpriseController(
                     search = normalizedSearch,
                     filterUserId = effectiveFilterUserId,
                     status = normalizedStatus,
+                    resourceFilter = normalizedResource,
                     actionFilter = normalizedAction,
                     from = fromText,
                     to = toText,
@@ -1865,6 +1939,7 @@ public sealed class EnterpriseController(
                 effectiveFilterUserId,
                 normalizedStatus,
                 normalizedAction,
+                normalizedResource,
                 fromText,
                 toText,
                 effectiveSortBy,
@@ -1881,9 +1956,9 @@ public sealed class EnterpriseController(
 
         var usersTask = apiClient.GetUsersAsync(cancellationToken);
         var successCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Success", Page = 1, PageSize = 1 }, cancellationToken);
+        var rejectedCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Rejected", Page = 1, PageSize = 1 }, cancellationToken);
         var failedCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Failed", Page = 1, PageSize = 1 }, cancellationToken);
-        var deniedCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Denied", Page = 1, PageSize = 1 }, cancellationToken);
-        var warningCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Warning", Page = 1, PageSize = 1 }, cancellationToken);
+        var ignoredCountTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Status = "Ignored", Page = 1, PageSize = 1 }, cancellationToken);
         var totalSummaryTask = apiClient.GetAuditLogsPagedAsync(new AuditLogPagedApiQuery { Page = 1, PageSize = 1 }, cancellationToken);
 
         Task<ApiReadResult<PagedApiResponse<AuditLogListItemApiResponse>>>? logsTask = null;
@@ -1898,6 +1973,7 @@ public sealed class EnterpriseController(
                     UserId = effectiveFilterUserId,
                     Status = normalizedStatus,
                     Action = normalizedAction,
+                    Resource = normalizedResource,
                     From = from,
                     To = to,
                     SortBy = effectiveSortBy,
@@ -1905,11 +1981,11 @@ public sealed class EnterpriseController(
                 },
                 cancellationToken);
 
-            await Task.WhenAll(usersTask, successCountTask, failedCountTask, deniedCountTask, warningCountTask, totalSummaryTask, logsTask);
+            await Task.WhenAll(usersTask, successCountTask, rejectedCountTask, failedCountTask, ignoredCountTask, totalSummaryTask, logsTask);
         }
         else
         {
-            await Task.WhenAll(usersTask, successCountTask, failedCountTask, deniedCountTask, warningCountTask, totalSummaryTask);
+            await Task.WhenAll(usersTask, successCountTask, rejectedCountTask, failedCountTask, ignoredCountTask, totalSummaryTask);
         }
 
         var usersResult = usersTask.Result;
@@ -1932,40 +2008,10 @@ public sealed class EnterpriseController(
         [
             new("", "All statuses", normalizedStatus is null),
             new("Success", "Success", string.Equals(normalizedStatus, "Success", StringComparison.OrdinalIgnoreCase)),
+            new("Rejected", "Rejected", string.Equals(normalizedStatus, "Rejected", StringComparison.OrdinalIgnoreCase)),
             new("Failed", "Failed", string.Equals(normalizedStatus, "Failed", StringComparison.OrdinalIgnoreCase)),
-            new("Denied", "Denied", string.Equals(normalizedStatus, "Denied", StringComparison.OrdinalIgnoreCase)),
-            new("Warning", "Warning", string.Equals(normalizedStatus, "Warning", StringComparison.OrdinalIgnoreCase)),
+            new("Ignored", "Ignored", string.Equals(normalizedStatus, "Ignored", StringComparison.OrdinalIgnoreCase)),
         ];
-
-        string[] knownActions =
-        [
-            "Viewed meter telemetry",
-            "Generated monthly billing batch",
-            "Signed into MDMS portal",
-            "Updated notification preferences",
-            "Reviewed zone consumption report",
-            "Acknowledged peak load alert",
-            "Inspected consumer account",
-            "Invalid credential attempt",
-            "Cross-zone meter edit blocked",
-            "Threshold configuration warning",
-        ];
-
-        var actionOptions = new List<SelectOptionViewModel>
-        {
-            new("", "All actions", normalizedAction is null),
-        };
-        foreach (var act in knownActions)
-        {
-            actionOptions.Add(new SelectOptionViewModel(
-                act,
-                act,
-                string.Equals(normalizedAction, act, StringComparison.OrdinalIgnoreCase)));
-        }
-        if (normalizedAction is not null && !knownActions.Any(a => string.Equals(a, normalizedAction, StringComparison.OrdinalIgnoreCase)))
-        {
-            actionOptions.Add(new SelectOptionViewModel(normalizedAction, normalizedAction, true));
-        }
 
         var hasSummaryCounts = totalSummaryTask.Result.IsSuccess
             && totalSummaryTask.Result.Value is not null
@@ -1973,10 +2019,10 @@ public sealed class EnterpriseController(
             && successCountTask.Result.Value is not null
             && failedCountTask.Result.IsSuccess
             && failedCountTask.Result.Value is not null
-            && deniedCountTask.Result.IsSuccess
-            && deniedCountTask.Result.Value is not null
-            && warningCountTask.Result.IsSuccess
-            && warningCountTask.Result.Value is not null;
+            && rejectedCountTask.Result.IsSuccess
+            && rejectedCountTask.Result.Value is not null
+            && ignoredCountTask.Result.IsSuccess
+            && ignoredCountTask.Result.Value is not null;
 
         IReadOnlyList<StatCardViewModel> summaryCards = [];
         IReadOnlyList<AuditStatusSummaryViewModel> statusBreakdown = [];
@@ -1985,15 +2031,16 @@ public sealed class EnterpriseController(
             var totalAll = totalSummaryTask.Result.Value!.TotalCount;
             var successCount = successCountTask.Result.Value!.TotalCount;
             var failedCount = failedCountTask.Result.Value!.TotalCount;
-            var deniedCount = deniedCountTask.Result.Value!.TotalCount;
-            var warningCount = warningCountTask.Result.Value!.TotalCount;
+            var rejectedCount = rejectedCountTask.Result.Value!.TotalCount;
+            var ignoredCount = ignoredCountTask.Result.Value!.TotalCount;
 
             summaryCards =
             [
                 new("Total Activities", totalAll.ToString("N0", CultureInfo.InvariantCulture), "Recorded audit events"),
                 new("Successful", successCount.ToString("N0", CultureInfo.InvariantCulture), "Successfully completed"),
                 new("Failed", failedCount.ToString("N0", CultureInfo.InvariantCulture), "Failed operations"),
-                new("Denied", deniedCount.ToString("N0", CultureInfo.InvariantCulture), $"{warningCount.ToString("N0", CultureInfo.InvariantCulture)} warning events"),
+                new("Rejected", rejectedCount.ToString("N0", CultureInfo.InvariantCulture), "Rejected operations"),
+                new("Ignored", ignoredCount.ToString("N0", CultureInfo.InvariantCulture), "Ignored events"),
             ];
 
             decimal Pct(int count) => totalAll > 0 ? Math.Round(count * 100m / totalAll, 1, MidpointRounding.AwayFromZero) : 0m;
@@ -2001,8 +2048,8 @@ public sealed class EnterpriseController(
             [
                 new("Success", successCount, Pct(successCount), "audit-tone-success"),
                 new("Failed", failedCount, Pct(failedCount), "audit-tone-danger"),
-                new("Denied", deniedCount, Pct(deniedCount), "audit-tone-info"),
-                new("Warning", warningCount, Pct(warningCount), "audit-tone-warning"),
+                new("Rejected", rejectedCount, Pct(rejectedCount), "audit-tone-danger"),
+                new("Ignored", ignoredCount, Pct(ignoredCount), "audit-tone-info"),
             ];
         }
 
@@ -2017,6 +2064,7 @@ public sealed class EnterpriseController(
                 FilterUserId = effectiveFilterUserId,
                 Status = normalizedStatus,
                 ActionFilter = normalizedAction,
+                Resource = normalizedResource,
                 From = fromText,
                 To = toText,
                 SortBy = sortBy,
@@ -2029,7 +2077,6 @@ public sealed class EnterpriseController(
                 StatusBreakdown = statusBreakdown,
                 UserOptions = userOptions,
                 StatusOptions = statusOptions,
-                ActionOptions = actionOptions,
                 PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
             });
         }
@@ -2046,6 +2093,7 @@ public sealed class EnterpriseController(
                 FilterUserId = effectiveFilterUserId,
                 Status = normalizedStatus,
                 ActionFilter = normalizedAction,
+                Resource = normalizedResource,
                 From = fromText,
                 To = toText,
                 SortBy = sortBy,
@@ -2058,7 +2106,6 @@ public sealed class EnterpriseController(
                 StatusBreakdown = statusBreakdown,
                 UserOptions = userOptions,
                 StatusOptions = statusOptions,
-                ActionOptions = actionOptions,
                 PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
             });
         }
@@ -2071,6 +2118,7 @@ public sealed class EnterpriseController(
             effectiveFilterUserId,
             normalizedStatus,
             normalizedAction,
+            normalizedResource,
             fromText,
             toText,
             effectiveSortBy,
@@ -2085,6 +2133,7 @@ public sealed class EnterpriseController(
             FilterUserId = effectiveFilterUserId,
             Status = normalizedStatus,
             ActionFilter = normalizedAction,
+            Resource = normalizedResource,
             From = fromText,
             To = toText,
             SortBy = effectiveSortBy,
@@ -2099,7 +2148,6 @@ public sealed class EnterpriseController(
             AuditLogsTable = table,
             UserOptions = userOptions,
             StatusOptions = statusOptions,
-            ActionOptions = actionOptions,
             PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
         });
     }
@@ -2111,6 +2159,7 @@ public sealed class EnterpriseController(
         int? effectiveFilterUserId,
         string? normalizedStatus,
         string? normalizedAction,
+        string? normalizedResource,
         string? fromText,
         string? toText,
         string effectiveSortBy,
@@ -2124,6 +2173,7 @@ public sealed class EnterpriseController(
             filterUserId = effectiveFilterUserId,
             status = normalizedStatus,
             actionFilter = normalizedAction,
+            resourceFilter = normalizedResource,
             from = fromText,
             to = toText,
             sortBy = col,
@@ -2139,6 +2189,7 @@ public sealed class EnterpriseController(
             filterUserId = effectiveFilterUserId,
             status = normalizedStatus,
             actionFilter = normalizedAction,
+            resourceFilter = normalizedResource,
             from = fromText,
             to = toText,
             sortBy = effectiveSortBy,

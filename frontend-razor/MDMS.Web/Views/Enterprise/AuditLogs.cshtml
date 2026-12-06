@@ -94,6 +94,10 @@
 }
 else
 {
+    @if (TempData["EnterpriseErrorMessage"] is string auditErrorMessage)
+    {
+        <div class="alert alert-danger mb-4" role="alert">@auditErrorMessage</div>
+    }
     <partial name="Components/_PageHeader" model="@Model.Header" />
 
     <div class="d-grid gap-4">
@@ -229,12 +233,11 @@ else
                 </div>
                 <div class="filter-field filter-field-select">
                     <label class="filter-label" for="audit-action">Action</label>
-                    <select class="form-select" id="audit-action" name="actionFilter">
-                        @foreach (var option in Model.ActionOptions)
-                        {
-                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
-                        }
-                    </select>
+                    <input class="form-control" id="audit-action" name="actionFilter" value="@Model.ActionFilter" placeholder="Exact action" maxlength="100" />
+                </div>
+                <div class="filter-field filter-field-search">
+                    <label class="filter-label" for="audit-resource">Resource</label>
+                    <input class="form-control" id="audit-resource" name="resourceFilter" value="@Model.Resource" placeholder="Filter resource" maxlength="150" />
                 </div>
                 <div class="filter-field filter-field-date">
                     <label class="filter-label" for="audit-from">From (IST)</label>
@@ -258,6 +261,11 @@ else
                     <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!auditShowReset)">Reset</a>
                 </div>
             </form>
+
+            <div class="d-flex flex-wrap justify-content-end gap-2 mb-3" aria-label="Audit log exports">
+                <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs" asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId" asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter" asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To" asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="csv">Export CSV</a>
+                <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs" asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId" asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter" asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To" asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="pdf">Export PDF</a>
+            </div>
 
             <div class="async-table-region" data-async-table-region aria-busy="false">
                 <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">

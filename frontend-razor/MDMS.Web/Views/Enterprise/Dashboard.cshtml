@@ -1,6 +1,10 @@
 @model EnterpriseDashboardViewModel
+@using System.Text.Json
 @{
     ViewData["Title"] = Model.Header.Title;
+    var chartJson = Model.ConsumptionChart?.Chart is not null
+        ? JsonSerializer.Serialize(Model.ConsumptionChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        : null;
 }
 
 @if (Model.IdentityError is not null || Model.Identity is null)
@@ -22,7 +26,7 @@ else
             "Enterprise dashboard could not be loaded",
             Model.DashboardError,
             "Retry",
-            Url.Action("Dashboard", "Enterprise", new { userId = Model.Identity.UserId }));
+            Url.Action("Dashboard", "Enterprise", new { timeRange = Model.SelectedTimeRange }));
         <partial name="Components/_ErrorState" model="@dashboardError" />
     }
     else
@@ -35,25 +39,35 @@ else
                 }
             </section>
 
-            @if (Model.HasConsumptionData && Model.ConsumptionChart is not null)
-            {
-                <partial name="Components/_ChartCard" model="@Model.ConsumptionChart" />
-            }
-            else
-            {
-                <section class="panel" aria-labelledby="zone-consumption-empty-heading">
-                    <div class="panel-heading">
-                        <div>
-                            <h2 id="zone-consumption-empty-heading">Average Consumption per Zone</h2>
-                            @if (!string.IsNullOrWhiteSpace(Model.ConsumptionSubtitle))
-                            {
-                                <p class="stat-hint">@Model.ConsumptionSubtitle</p>
-                            }
-                        </div>
+            <section class="panel chart-card" aria-labelledby="enterprise-consumption-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="enterprise-consumption-heading">Consumption by Zone</h2>
+                        @if (!string.IsNullOrWhiteSpace(Model.ConsumptionSubtitle))
+                        {
+                            <p class="stat-hint">@Model.ConsumptionSubtitle</p>
+                        }
                     </div>
-                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No consumption data available", "Zone consumption readings are not available for the current reporting period."))" />
-                </section>
-            }
+                    <nav class="time-range" aria-label="Dashboard reporting period">
+                        @foreach (var link in Model.PeriodLinks)
+                        {
+                            <a class="range-button text-decoration-none @(link.IsSelected ? "is-selected" : "")" href="@link.Url" aria-current="@(link.IsSelected ? "page" : null)">@link.Label</a>
+                        }
+                    </nav>
+                </div>
+                @if (Model.ChartError is not null)
+                {
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumption chart unavailable", Model.ChartError, "Retry", Url.Action("Dashboard", "Enterprise", new { timeRange = Model.SelectedTimeRange })))' />
+                }
+                else if (Model.HasConsumptionData && chartJson is not null && Model.ConsumptionChart is not null)
+                {
+                    <div class="chart-placeholder"><canvas id="@Model.ConsumptionChart.CanvasId" role="img" aria-label="@(Model.ConsumptionChart.AccessibleDescription ?? Model.ConsumptionChart.Title)" data-mdms-chart="@chartJson"></canvas></div>
+                }
+                else
+                {
+                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No consumption data available", "Zone consumption readings are not available for the selected reporting period."))" />
+                }
+            </section>
 
             <section class="panel" aria-labelledby="recent-critical-alerts-heading">
                 <div class="panel-heading">

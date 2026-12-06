@@ -20,6 +20,7 @@ public sealed class EnterpriseAuditLogsViewModel
     public int? FilterUserId { get; init; }
     public string? Status { get; init; }
     public string? ActionFilter { get; init; }
+    public string? Resource { get; init; }
     public string? From { get; init; }
     public string? To { get; init; }
     public string? SortBy { get; init; }
@@ -45,6 +46,5 @@ public sealed class EnterpriseAuditLogsViewModel
     public DataTableViewModel AuditLogsTable { get; init; } = new();
     public IReadOnlyList<SelectOptionViewModel> UserOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> StatusOptions { get; init; } = [];
-    public IReadOnlyList<SelectOptionViewModel> ActionOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> PageSizeOptions { get; init; } = [];
 }

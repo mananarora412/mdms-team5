@@ -1,5 +1,6 @@
 import { apiClient } from "../../../services/http";
 import type { PagedResult } from "../../../shared/types/api";
+import { downloadAuthenticatedFile, triggerBrowserDownload } from "../../zone/utils/csvDownload";
 
 export interface AuditLogListItemDto {
   logId: number;
@@ -17,6 +18,9 @@ export interface EnterpriseAuditQuery {
   page: number;
   pageSize: number;
   search?: string;
+  userId?: number;
+  action?: string;
+  resource?: string;
   status?: string;
   from?: string;
   to?: string;
@@ -26,14 +30,14 @@ export interface EnterpriseAuditQuery {
 
 export async function getEnterpriseAuditLogsData(query: EnterpriseAuditQuery) {
   const pageParams = { ...query };
-  const countParams = { ...query, page: 1, pageSize: 1, search: undefined, from: undefined, to: undefined };
-  const [page, total, success, failed, denied, warning] = await Promise.all([
+  const countParams = { ...query, page: 1, pageSize: 1, search: undefined, status: undefined };
+  const [page, total, success, rejected, failed, ignored] = await Promise.all([
     apiClient.get<PagedResult<AuditLogListItemDto>>("/api/auditlogs/paged", { params: pageParams }),
     apiClient.get<PagedResult<AuditLogListItemDto>>("/api/auditlogs/paged", { params: { ...countParams, status: undefined } }),
     apiClient.get<PagedResult<AuditLogListItemDto>>("/api/auditlogs/paged", { params: { ...countParams, status: "Success" } }),
+    apiClient.get<PagedResult<AuditLogListItemDto>>("/api/auditlogs/paged", { params: { ...countParams, status: "Rejected" } }),
     apiClient.get<PagedResult<AuditLogListItemDto>>("/api/auditlogs/paged", { params: { ...countParams, status: "Failed" } }),
-    apiClient.get<PagedResult<AuditLogListItemDto>>("/api/auditlogs/paged", { params: { ...countParams, status: "Denied" } }),
-    apiClient.get<PagedResult<AuditLogListItemDto>>("/api/auditlogs/paged", { params: { ...countParams, status: "Warning" } }),
+    apiClient.get<PagedResult<AuditLogListItemDto>>("/api/auditlogs/paged", { params: { ...countParams, status: "Ignored" } }),
   ]);
 
   return {
@@ -41,9 +45,21 @@ export async function getEnterpriseAuditLogsData(query: EnterpriseAuditQuery) {
     counts: {
       total: total.data.totalCount,
       success: success.data.totalCount,
+      rejected: rejected.data.totalCount,
       failed: failed.data.totalCount,
-      denied: denied.data.totalCount,
-      warning: warning.data.totalCount,
+      ignored: ignored.data.totalCount,
     },
   };
+}
+
+export async function exportEnterpriseAuditLogs(query: EnterpriseAuditQuery, format: "csv" | "pdf") {
+  const filters: Omit<EnterpriseAuditQuery, "page" | "pageSize"> = query;
+  const file = await downloadAuthenticatedFile(
+    "/api/auditlogs/export",
+    `audit-logs-export.${format}`,
+    { ...filters, format },
+    `Could not export audit logs as ${format.toUpperCase()}.`,
+    format === "pdf" ? "application/pdf" : "text/csv",
+  );
+  triggerBrowserDownload(file);
 }

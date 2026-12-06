@@ -152,6 +152,27 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         return GetAsync<ZoneComparisonReportApiResponse>(uri, cancellationToken);
     }
 
+    public Task<ApiReadResult<ApiFileDownload>> ExportZoneComparisonReportAsync(
+        string? timeRange = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string format = "csv",
+        int? zoneId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedFormat = string.Equals(format?.Trim(), "pdf", StringComparison.OrdinalIgnoreCase) ? "pdf" : "csv";
+        var uri = new ApiQueryBuilder()
+            .Add("timeRange", timeRange)
+            .Add("from", from)
+            .Add("to", to)
+            .Add("zoneId", zoneId)
+            .Add("format", normalizedFormat)
+            .BuildUri("api/reports/zone-comparison/export");
+
+        var contentType = normalizedFormat == "pdf" ? "application/pdf" : "text/csv; charset=utf-8";
+        return DownloadFileAsync(uri, contentType, $"zone-comparison-{timeRange ?? "month"}.{normalizedFormat}", cancellationToken);
+    }
+
     public Task<ApiReadResult<ZoneUsageReportApiResponse>> GetZoneUsageReportAsync(
         int zoneId,
         DateOnly? from = null,
@@ -432,11 +453,34 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             .Add("userId", query?.UserId)
             .Add("status", query?.Status)
             .Add("action", query?.Action)
+            .Add("resource", query?.Resource)
             .Add("from", query?.From)
             .Add("to", query?.To)
             .BuildUri("api/auditlogs/paged");
 
         return GetAsync<PagedApiResponse<AuditLogListItemApiResponse>>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<ApiFileDownload>> ExportAuditLogsAsync(
+        AuditLogPagedApiQuery? query = null,
+        string format = "csv",
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedFormat = string.Equals(format?.Trim(), "pdf", StringComparison.OrdinalIgnoreCase) ? "pdf" : "csv";
+        var uri = new ApiQueryBuilder()
+            .Add("userId", query?.UserId)
+            .Add("status", query?.Status)
+            .Add("action", query?.Action)
+            .Add("resource", query?.Resource)
+            .Add("from", query?.From)
+            .Add("to", query?.To)
+            .Add("search", query?.Search)
+            .Add("sortBy", query?.SortBy)
+            .Add("sortDir", query?.SortDir)
+            .Add("format", normalizedFormat)
+            .BuildUri("api/auditlogs/export");
+        var contentType = normalizedFormat == "pdf" ? "application/pdf" : "text/csv; charset=utf-8";
+        return DownloadFileAsync(uri, contentType, $"audit-logs-export.{normalizedFormat}", cancellationToken);
     }
 
     public Task<ApiReadResult<IReadOnlyList<ZoneSettingDetailApiResponse>>> GetZoneSettingsDetailsAsync(

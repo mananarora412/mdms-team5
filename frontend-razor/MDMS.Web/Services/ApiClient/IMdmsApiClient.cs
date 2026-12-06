@@ -76,6 +76,19 @@ public interface IMdmsApiClient
         DateOnly? to = null,
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<ApiFileDownload>> ExportZoneComparisonReportAsync(
+        string? timeRange = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string format = "csv",
+        int? zoneId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ApiFileDownload>> ExportAuditLogsAsync(
+        AuditLogPagedApiQuery? query = null,
+        string format = "csv",
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<ZoneUsageReportApiResponse>> GetZoneUsageReportAsync(
         int zoneId,
         DateOnly? from = null,

@@ -27,6 +27,7 @@ public interface IDocumentExportService
         DateOnly? from,
         DateOnly? to,
         string format,
+        int? zoneId = null,
         CancellationToken cancellationToken = default);
 
     Task<ExportFileDto?> ExportBillPdfAsync(

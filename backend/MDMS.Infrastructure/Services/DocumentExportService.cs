@@ -212,9 +212,25 @@ public sealed class DocumentExportService(
         DateOnly? from,
         DateOnly? to,
         string format,
+        int? zoneId = null,
         CancellationToken cancellationToken = default)
     {
         var report = await reportReadService.GetZoneComparisonReportAsync(timeRange, from, to, cancellationToken);
+        if (zoneId.HasValue)
+        {
+            var selectedZone = report.Zones.FirstOrDefault(zone => zone.ZoneId == zoneId.Value);
+            IReadOnlyList<ZoneComparisonItemDto> selectedZones = selectedZone is null
+                ? Array.Empty<ZoneComparisonItemDto>()
+                : new[] { selectedZone };
+            report = report with
+            {
+                Zones = selectedZones,
+                TotalCurrentKwh = selectedZone?.CurrentTotalKwh ?? 0m,
+                TotalPreviousKwh = selectedZone?.PreviousTotalKwh ?? 0m,
+                NetworkAveragePerMeterKwh = selectedZone?.CurrentAvgPerMeterKwh ?? 0m,
+                HasData = selectedZone?.HasData ?? false
+            };
+        }
 
         var headers = new[]
         {
