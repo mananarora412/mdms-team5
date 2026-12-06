@@ -12,7 +12,13 @@ public sealed record NavigationGroupViewModel(
     string Section,
     IReadOnlyList<NavigationItemViewModel> Items);
 
-public sealed record NotificationItemViewModel(string Title, string Meta, string Tone);
+public sealed record NotificationItemViewModel(
+    string Title,
+    string Meta,
+    string Tone,
+    int NotificationId = 0,
+    bool IsRead = false,
+    string? Message = null);
 
 public sealed record RoleNavigationViewModel(
     int UserId,

@@ -16,6 +16,17 @@ interface AlertListItemDto {
   createdAt: string | null;
 }
 
+interface AlertDto {
+  alertId: number;
+  zoneId: number;
+  meterId: number | null;
+  title: string;
+  description: string | null;
+  severity: string;
+  status: string;
+  createdAt: string | null;
+}
+
 function toAlert(dto: AlertListItemDto): ZoneAlert {
   return {
     id: String(dto.alertId),
@@ -57,5 +68,49 @@ export async function getZoneAlertsPage(query: ZoneAlertsQuery): Promise<ZoneAle
     rows: page.data.items.map(toAlert),
     totalRecords: page.data.totalCount,
     totalZoneAlerts: total.data.totalCount,
+  };
+}
+
+export async function acknowledgeZoneAlert(
+  alertId: number,
+  notes?: string,
+): Promise<ZoneAlert> {
+  const trimmedNotes = notes?.trim();
+  const { data } = await apiClient.patch<AlertDto>(
+    `/api/alerts/${alertId}/acknowledge`,
+    trimmedNotes ? { status: "Acknowledged", notes: trimmedNotes } : {},
+  );
+  return {
+    id: String(data.alertId),
+    alertId: data.alertId,
+    zoneId: data.zoneId,
+    meterId: data.meterId ?? 0,
+    title: data.title,
+    description: data.description ?? "",
+    severity: data.severity,
+    status: data.status,
+    createdAt: data.createdAt ?? "",
+  };
+}
+
+export async function resolveZoneAlert(
+  alertId: number,
+  notes?: string,
+): Promise<ZoneAlert> {
+  const trimmedNotes = notes?.trim();
+  const { data } = await apiClient.patch<AlertDto>(
+    `/api/alerts/${alertId}/resolve`,
+    trimmedNotes ? { status: "Resolved", notes: trimmedNotes } : {},
+  );
+  return {
+    id: String(data.alertId),
+    alertId: data.alertId,
+    zoneId: data.zoneId,
+    meterId: data.meterId ?? 0,
+    title: data.title,
+    description: data.description ?? "",
+    severity: data.severity,
+    status: data.status,
+    createdAt: data.createdAt ?? "",
   };
 }

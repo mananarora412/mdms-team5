@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { Sheet, SheetContent, SheetTitle } from "../components/ui/sheet";
+import type { HeaderNotification } from "../services/notificationsService";
 import { Header } from "./Header";
 import { ROLE_META, type RoleProfile, type UserRole } from "./navConfig";
 import { Sidebar } from "./Sidebar";
@@ -9,6 +10,12 @@ export interface AppLayoutProps {
   role: UserRole;
   currentPath?: string;
   unreadNotificationCount?: number;
+  notifications?: HeaderNotification[];
+  notificationsLoading?: boolean;
+  notificationsError?: string | null;
+  onMarkNotificationRead?: (notificationId: number) => void | Promise<void>;
+  onMarkAllNotificationsRead?: () => void | Promise<void>;
+  onRefreshNotifications?: () => void;
   onNavigate?: (path: string) => void;
   onLogout?: () => void;
   user?: RoleProfile;
@@ -19,6 +26,12 @@ export function AppLayout({
   role,
   currentPath,
   unreadNotificationCount,
+  notifications,
+  notificationsLoading,
+  notificationsError,
+  onMarkNotificationRead,
+  onMarkAllNotificationsRead,
+  onRefreshNotifications,
   onNavigate,
   onLogout,
   user,
@@ -51,6 +64,12 @@ export function AppLayout({
           role={role}
           user={user}
           unreadNotificationCount={unreadNotificationCount}
+          notifications={notifications}
+          notificationsLoading={notificationsLoading}
+          notificationsError={notificationsError}
+          onMarkNotificationRead={onMarkNotificationRead}
+          onMarkAllNotificationsRead={onMarkAllNotificationsRead}
+          onRefreshNotifications={onRefreshNotifications}
           onMenuOpen={() => setMobileOpen(true)}
           onNavigate={onNavigate}
           onLogout={onLogout}

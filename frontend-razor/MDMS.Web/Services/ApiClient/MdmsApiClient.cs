@@ -667,6 +667,50 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             request,
             cancellationToken);
 
+    public Task<ApiReadResult<IReadOnlyList<NotificationApiResponse>>> GetLatestNotificationsAsync(
+        int limit = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .Add("limit", Math.Clamp(limit, 1, 50))
+            .BuildUri("api/notifications/latest");
+
+        return GetListAsync<NotificationApiResponse>(
+            uri,
+            "The backend returned no notifications.",
+            cancellationToken);
+    }
+
+    public Task<ApiReadResult<ZoneSettingApiResponse>> UpdateZoneSettingAsync(
+        int zoneId,
+        UpdateZoneSettingApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateZoneSettingApiRequest, ZoneSettingApiResponse>(
+            HttpMethod.Put,
+            $"api/zonesettings/zone/{zoneId}",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<AlertApiResponse>> AcknowledgeAlertAsync(
+        int alertId,
+        UpdateAlertStatusApiRequest? request = null,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateAlertStatusApiRequest, AlertApiResponse>(
+            HttpMethod.Patch,
+            $"api/alerts/{alertId}/acknowledge",
+            request ?? new UpdateAlertStatusApiRequest("Acknowledged"),
+            cancellationToken);
+
+    public Task<ApiReadResult<AlertApiResponse>> ResolveAlertAsync(
+        int alertId,
+        UpdateAlertStatusApiRequest? request = null,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateAlertStatusApiRequest, AlertApiResponse>(
+            HttpMethod.Patch,
+            $"api/alerts/{alertId}/resolve",
+            request ?? new UpdateAlertStatusApiRequest("Resolved"),
+            cancellationToken);
+
     private async Task<ApiReadResult<TResponse>> PostCsvFileAsync<TResponse>(
         string relativeUri,
         Stream fileStream,

@@ -204,6 +204,10 @@ public interface IMdmsApiClient
         int billId,
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<IReadOnlyList<NotificationApiResponse>>> GetLatestNotificationsAsync(
+        int limit = 10,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<UnreadCountApiResponse>> GetUnreadNotificationCountAsync(
         CancellationToken cancellationToken = default);
 
@@ -212,6 +216,21 @@ public interface IMdmsApiClient
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<MarkAllNotificationsReadApiResponse>> MarkAllNotificationsReadAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ZoneSettingApiResponse>> UpdateZoneSettingAsync(
+        int zoneId,
+        UpdateZoneSettingApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<AlertApiResponse>> AcknowledgeAlertAsync(
+        int alertId,
+        UpdateAlertStatusApiRequest? request = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<AlertApiResponse>> ResolveAlertAsync(
+        int alertId,
+        UpdateAlertStatusApiRequest? request = null,
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<UserMutationApiResponse>> CreateUserAsync(

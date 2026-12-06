@@ -80,7 +80,7 @@ export const ROLE_NAVIGATION: Record<UserRole, NavGroup[]> = {
         { label: "Dashboard", icon: LayoutGrid, to: "/user/dashboard" },
         { label: "Bills & Payments", icon: FileText, to: "/user/bills" },
         { label: "Meter Data", icon: Gauge, to: "/user/meter-data" },
-        { label: "Alerts", icon: Bell, to: "/user/alerts", badge: "2" },
+        { label: "Alerts", icon: Bell, to: "/user/alerts" },
       ],
     },
   ],
@@ -97,7 +97,7 @@ export const ROLE_NAVIGATION: Record<UserRole, NavGroup[]> = {
       section: "Administration",
       items: [
         { label: "Reports & Analytics", icon: BarChart3, to: "/zone/reports" },
-        { label: "Alerts", icon: ShieldAlert, to: "/zone/alerts", badge: "5" },
+        { label: "Alerts", icon: ShieldAlert, to: "/zone/alerts" },
         { label: "Settings", icon: Settings, to: "/zone/settings" },
       ],
     },
@@ -116,34 +116,11 @@ export const ROLE_NAVIGATION: Record<UserRole, NavGroup[]> = {
       items: [
         { label: "User & Role Management", icon: Users, to: "/enterprise/users" },
         { label: "Reports & Analytics", icon: BarChart3, to: "/enterprise/reports" },
-        { label: "Alerts", icon: ShieldAlert, to: "/enterprise/alerts", badge: "23" },
+        { label: "Alerts", icon: ShieldAlert, to: "/enterprise/alerts" },
         { label: "Audit Logs", icon: ScrollText, to: "/enterprise/audit-logs" },
         { label: "Settings", icon: Settings, to: "/enterprise/settings" },
       ],
     },
-  ],
-};
-
-export interface StaticNotification {
-  title: string;
-  meta: string;
-  tone: string;
-}
-
-export const STATIC_NOTIFICATIONS: Record<UserRole, StaticNotification[]> = {
-  "end-user": [
-    { title: "November bill generated (₹2,486)", meta: "Billing · today", tone: "bg-primary" },
-    { title: "Planned maintenance, 28 Nov 10:00–13:00", meta: "Mangalore Zone · yesterday", tone: "bg-warning" },
-  ],
-  "zone-admin": [
-    { title: "High consumption alert on MNG-1042", meta: "Mangalore · 14 min ago", tone: "bg-destructive" },
-    { title: "Inactive meter MNG-0881 (>24 h)", meta: "Mangalore · 1 h ago", tone: "bg-warning" },
-    { title: "Monthly zone readings compiled", meta: "Mangalore · 3 h ago", tone: "bg-success" },
-  ],
-  enterprise: [
-    { title: "Critical alert in Mangalore zone", meta: "Mangalore · 12 min ago", tone: "bg-destructive" },
-    { title: "Abnormal reading frequency in Surathkal", meta: "Surathkal · 26 min ago", tone: "bg-destructive" },
-    { title: "Monthly billing cycle ready", meta: "All zones · 1 h ago", tone: "bg-success" },
   ],
 };
 

@@ -369,4 +369,84 @@
         if (activeSelect && event.target instanceof Element && activeSelect.popover.contains(event.target)) return;
         closeActiveSelect(false);
     }, true);
+
+    function syncHeaderNotificationCount(unreadCount) {
+        const count = Math.max(0, Number(unreadCount) || 0);
+        const trigger = document.querySelector("[data-notification-trigger]");
+        const badge = document.querySelector("[data-notification-count]");
+        const label = document.querySelector("[data-notification-unread-label]");
+        const readAllForm = document.querySelector("[data-notification-read-all]");
+        const sidebarBadge = document.querySelector("[data-sidebar-alerts-badge]");
+
+        if (trigger) {
+            trigger.setAttribute("aria-label", `Notifications (${count} unread)`);
+        }
+        if (badge) {
+            badge.textContent = String(count);
+            badge.hidden = count === 0;
+        }
+        if (label) {
+            label.textContent = `${count} unread`;
+        }
+        if (readAllForm) {
+            readAllForm.hidden = count === 0;
+        }
+        if (sidebarBadge) {
+            sidebarBadge.textContent = count > 0 ? String(count) : "";
+            sidebarBadge.hidden = count === 0;
+        }
+    }
+
+    document.addEventListener("submit", async (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        const isReadOne = form.hasAttribute("data-notification-read-form");
+        const isReadAll = form.hasAttribute("data-notification-read-all");
+        if (!isReadOne && !isReadAll) return;
+
+        event.preventDefault();
+        const submitBtn = form.querySelector("button[type='submit']");
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+            const response = await fetch(form.action, {
+                method: "POST",
+                body: new FormData(form),
+                headers: {
+                    "X-MDMS-Notification-Partial": "1",
+                    "Accept": "application/json"
+                }
+            });
+            if (!response.ok) {
+                form.submit();
+                return;
+            }
+            const payload = await response.json();
+            syncHeaderNotificationCount(payload.unreadCount);
+
+            if (isReadOne) {
+                const row = form.closest("[data-notification-id]");
+                row?.classList.remove("is-unread");
+                row?.classList.add("is-read");
+                const dot = row?.querySelector(".notification-dot");
+                if (dot) {
+                    dot.className = "notification-dot tone-muted";
+                }
+                form.remove();
+            } else {
+                document.querySelectorAll("[data-notification-id]").forEach((row) => {
+                    row.classList.remove("is-unread");
+                    row.classList.add("is-read");
+                    const dot = row.querySelector(".notification-dot");
+                    if (dot) {
+                        dot.className = "notification-dot tone-muted";
+                    }
+                    row.querySelector("[data-notification-read-form]")?.remove();
+                });
+            }
+        } catch {
+            if (submitBtn) submitBtn.disabled = false;
+            window.mdmsToast?.("Could not update notification status.");
+        }
+    });
 })();
