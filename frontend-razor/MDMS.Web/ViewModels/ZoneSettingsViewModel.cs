@@ -6,19 +6,19 @@ namespace MDMS.Web.ViewModels;
 public sealed class ZoneSettingsPreviewFormInput
 {
     [Required(ErrorMessage = "High consumption threshold is required.")]
-    [Range(0.1, 10000, ErrorMessage = "High consumption threshold must be between 0.1 and 10,000 kWh.")]
+    [Range(0.01, 1000000, ErrorMessage = "High consumption threshold must be between 0.01 and 1,000,000 kWh.")]
     public decimal? HighConsumptionThreshold { get; set; }
 
     [Required(ErrorMessage = "Low consumption threshold is required.")]
-    [Range(0, 10000, ErrorMessage = "Low consumption threshold must be between 0 and 10,000 kWh.")]
+    [Range(0, 1000000, ErrorMessage = "Low consumption threshold must be between 0 and 1,000,000 kWh.")]
     public decimal? LowConsumptionThreshold { get; set; }
 
     [Required(ErrorMessage = "Abnormal reading frequency is required.")]
-    [Range(1, 100, ErrorMessage = "Abnormal reading frequency must be between 1 and 100 readings/hour.")]
+    [Range(1, 1440, ErrorMessage = "Abnormal reading frequency must be between 1 and 1,440 readings/hour.")]
     public int? AbnormalReadingFrequency { get; set; }
 
     [Required(ErrorMessage = "Inactive-meter duration is required.")]
-    [Range(1, 10080, ErrorMessage = "Inactive-meter duration must be between 1 and 10,080 minutes.")]
+    [Range(1, 3650, ErrorMessage = "Inactive-meter duration must be between 1 and 3,650.")]
     public int? InactiveMeterDuration { get; set; }
 
     public bool EmailNotifications { get; set; }
@@ -37,6 +37,7 @@ public sealed class ZoneSettingsViewModel
     public string ResetUrl { get; init; } = "#";
     public ZoneSettingsPreviewFormInput FormInput { get; init; } = new();
     public IReadOnlyDictionary<string, string> FormErrors { get; init; } = new Dictionary<string, string>();
-    public string? PreviewNotice { get; init; }
+    public string? StatusMessage { get; init; }
+    public string? SaveErrorMessage { get; init; }
     public string? ValidationErrorSummary { get; init; }
 }

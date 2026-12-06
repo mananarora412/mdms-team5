@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Bell, CheckCircle2, RotateCcw, Save, SlidersHorizontal } from "lucide-react";
+import { AlertCircle, Bell, RotateCcw, Save, SlidersHorizontal } from "lucide-react";
 import {
   Button,
   EmptyState,
@@ -11,8 +11,9 @@ import {
   toast,
 } from "../../../shared/components";
 import { useZone } from "../context/zoneContext";
-import { getZoneSettings } from "../services/zoneSettingsService";
+import { getZoneSettings, updateZoneSettings } from "../services/zoneSettingsService";
 import type { ZoneSettings } from "../types/zone";
+import { extractFormApiError } from "../utils/apiErrorHelpers";
 
 interface ZoneSettingsFormValues {
   highConsumptionThreshold: string;
@@ -84,7 +85,7 @@ function validateSettingsForm(
   const highResult = parseNumericField(
     values.highConsumptionThreshold,
     "High consumption threshold",
-    { min: 0.1, max: 10000 },
+    { min: 0.01, max: 1000000 },
   );
   if (highResult.error) {
     errors.highConsumptionThreshold = highResult.error;
@@ -93,7 +94,7 @@ function validateSettingsForm(
   const lowResult = parseNumericField(
     values.lowConsumptionThreshold,
     "Low consumption threshold",
-    { min: 0, max: 10000 },
+    { min: 0, max: 1000000 },
   );
   if (lowResult.error) {
     errors.lowConsumptionThreshold = lowResult.error;
@@ -114,7 +115,7 @@ function validateSettingsForm(
   const frequencyResult = parseNumericField(
     values.abnormalReadingFrequency,
     "Abnormal reading frequency",
-    { min: 1, max: 100, integer: true },
+    { min: 1, max: 1440, integer: true },
   );
   if (frequencyResult.error) {
     errors.abnormalReadingFrequency = frequencyResult.error;
@@ -123,7 +124,7 @@ function validateSettingsForm(
   const inactiveResult = parseNumericField(
     values.inactiveMeterDuration,
     "Inactive-meter duration",
-    { min: 1, max: 10080, integer: true },
+    { min: 1, max: 3650, integer: true },
   );
   if (inactiveResult.error) {
     errors.inactiveMeterDuration = inactiveResult.error;
@@ -147,6 +148,13 @@ function formatUpdatedAt(isoTimestamp?: string): string | null {
   return UPDATED_AT_FORMATTER.format(parsed);
 }
 
+const SETTINGS_FIELD_MAP: Record<string, ThresholdField> = {
+  highconsumptionthreshold: "highConsumptionThreshold",
+  lowconsumptionthreshold: "lowConsumptionThreshold",
+  abnormalreadingfrequency: "abnormalReadingFrequency",
+  inactivemeterduration: "inactiveMeterDuration",
+};
+
 export default function ZoneSettingsPage() {
   const {
     zoneId,
@@ -160,7 +168,8 @@ export default function ZoneSettingsPage() {
   const [formValues, setFormValues] =
     useState<ZoneSettingsFormValues>(EMPTY_FORM_VALUES);
   const [errors, setErrors] = useState<ZoneSettingsErrors>({});
-  const [validationNotice, setValidationNotice] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [settledKey, setSettledKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -179,7 +188,7 @@ export default function ZoneSettingsPage() {
         setSavedSettings(record);
         setFormValues(record ? toFormValues(record) : EMPTY_FORM_VALUES);
         setErrors({});
-        setValidationNotice(null);
+        setSaveError(null);
         setSettledKey(fetchKey);
       })
       .catch((err: unknown) => {
@@ -213,7 +222,7 @@ export default function ZoneSettingsPage() {
   const handleThresholdChange = useCallback(
     (field: ThresholdField, value: string) => {
       setFormValues((prev) => ({ ...prev, [field]: value }));
-      setValidationNotice(null);
+      setSaveError(null);
       setErrors((prev) => {
         if (!prev[field]) return prev;
         const next = { ...prev };
@@ -227,7 +236,7 @@ export default function ZoneSettingsPage() {
   const handleToggleChange = useCallback(
     (field: "emailNotifications" | "smsNotifications", checked: boolean) => {
       setFormValues((prev) => ({ ...prev, [field]: checked }));
-      setValidationNotice(null);
+      setSaveError(null);
     },
     [],
   );
@@ -236,27 +245,55 @@ export default function ZoneSettingsPage() {
     if (!savedSettings) return;
     setFormValues(toFormValues(savedSettings));
     setErrors({});
-    setValidationNotice(null);
+    setSaveError(null);
   }, [savedSettings]);
 
   const handleSubmit = useCallback(
-    (event: FormEvent<HTMLFormElement>) => {
+    async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
+      if (!zoneId || isSaving) return;
+
       const nextErrors = validateSettingsForm(formValues);
       setErrors(nextErrors);
+      setSaveError(null);
 
       if (Object.keys(nextErrors).length > 0) {
-        setValidationNotice(null);
         toast.error("Please fix the highlighted threshold validation errors.");
         return;
       }
 
-      const message =
-        "Settings are valid. Changes are not saved because backend write integration is pending.";
-      setValidationNotice(message);
-      toast.info(message);
+      setIsSaving(true);
+      try {
+        const updated = await updateZoneSettings(zoneId, {
+          highConsumptionThreshold: Number(formValues.highConsumptionThreshold),
+          lowConsumptionThreshold: Number(formValues.lowConsumptionThreshold),
+          abnormalReadingFrequency: Number(formValues.abnormalReadingFrequency),
+          inactiveMeterDuration: Number(formValues.inactiveMeterDuration),
+          emailNotifications: formValues.emailNotifications,
+          smsNotifications: formValues.smsNotifications,
+        });
+        setSavedSettings(updated);
+        setFormValues(toFormValues(updated));
+        setErrors({});
+        toast.success("Zone settings saved.");
+      } catch (err: unknown) {
+        const parsed = extractFormApiError(
+          err,
+          SETTINGS_FIELD_MAP,
+          "Failed to update zone settings.",
+        );
+        if (Object.keys(parsed.fieldErrors).length > 0) {
+          setErrors(parsed.fieldErrors as ZoneSettingsErrors);
+        }
+        setSaveError(parsed.formError);
+        toast.error(
+          parsed.formError ?? "Please review the highlighted threshold fields.",
+        );
+      } finally {
+        setIsSaving(false);
+      }
     },
-    [formValues],
+    [zoneId, isSaving, formValues],
   );
 
   const combinedError = zoneError ?? error;
@@ -349,8 +386,8 @@ export default function ZoneSettingsPage() {
                   id="highConsumptionThreshold"
                   type="number"
                   step="any"
-                  min={0.1}
-                  max={10000}
+                  min={0.01}
+                  max={1000000}
                   value={formValues.highConsumptionThreshold}
                   onChange={(e) =>
                     handleThresholdChange(
@@ -386,7 +423,7 @@ export default function ZoneSettingsPage() {
                   type="number"
                   step="any"
                   min={0}
-                  max={10000}
+                  max={1000000}
                   value={formValues.lowConsumptionThreshold}
                   onChange={(e) =>
                     handleThresholdChange(
@@ -422,7 +459,7 @@ export default function ZoneSettingsPage() {
                   type="number"
                   step={1}
                   min={1}
-                  max={100}
+                  max={1440}
                   value={formValues.abnormalReadingFrequency}
                   onChange={(e) =>
                     handleThresholdChange(
@@ -458,7 +495,7 @@ export default function ZoneSettingsPage() {
                   type="number"
                   step={1}
                   min={1}
-                  max={10080}
+                  max={3650}
                   value={formValues.inactiveMeterDuration}
                   onChange={(e) =>
                     handleThresholdChange(
@@ -475,7 +512,7 @@ export default function ZoneSettingsPage() {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Whole-number duration without telemetry before a meter is flagged as inactive.
+                    Whole-number duration (1 – 3,650) before flagging a meter as inactive.
                   </p>
                 )}
               </div>
@@ -538,17 +575,17 @@ export default function ZoneSettingsPage() {
             </div>
           </section>
 
-          {validationNotice && (
-            <div className="panel flex items-center gap-3 border-info/30 bg-info-soft/40 p-4 text-xs text-foreground">
-              <CheckCircle2 className="size-4 shrink-0 text-info" />
-              <span>{validationNotice}</span>
+          {saveError && (
+            <div className="panel flex items-center gap-3 border-destructive/30 bg-destructive-soft/40 p-4 text-xs text-foreground" role="alert">
+              <AlertCircle className="size-4 shrink-0 text-destructive" />
+              <span>{saveError}</span>
             </div>
           )}
 
           {/* Form Actions */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
-              Changes are not saved until Zone settings write APIs are available.
+              Changes apply to operational alert rules and defaults for your assigned zone.
             </p>
             <div className="flex items-center gap-2.5">
               <Button
@@ -556,14 +593,14 @@ export default function ZoneSettingsPage() {
                 variant="outline"
                 size="sm"
                 onClick={handleReset}
-                disabled={!isDirty}
+                disabled={!isDirty || isSaving}
               >
                 <RotateCcw className="mr-1.5 size-3.5" />
                 Reset
               </Button>
-              <Button type="submit" size="sm">
+              <Button type="submit" size="sm" disabled={!isDirty || isSaving}>
                 <Save className="mr-1.5 size-3.5" />
-                Validate Changes
+                {isSaving ? "Saving Settings..." : "Save Settings"}
               </Button>
             </div>
           </div>

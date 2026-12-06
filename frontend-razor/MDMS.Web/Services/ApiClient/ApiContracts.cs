@@ -670,3 +670,26 @@ public sealed record BulkMeterDeactivationApiResponse(
     int SkippedCount,
     int FailedCount,
     IReadOnlyList<BulkMeterOutcomeApiResponse> Outcomes);
+
+public sealed record ZoneSettingApiResponse(
+    int SettingId,
+    int ZoneId,
+    decimal? HighConsumptionThreshold,
+    decimal? LowConsumptionThreshold,
+    int? AbnormalReadingFrequency,
+    int? InactiveMeterDuration,
+    bool? EmailNotifications,
+    bool? SmsNotifications,
+    DateTime? UpdatedAt = null);
+
+public sealed record UpdateZoneSettingApiRequest(
+    decimal? HighConsumptionThreshold = null,
+    decimal? LowConsumptionThreshold = null,
+    int? AbnormalReadingFrequency = null,
+    int? InactiveMeterDuration = null,
+    bool? EmailNotifications = null,
+    bool? SmsNotifications = null);
+
+public sealed record UpdateAlertStatusApiRequest(
+    string Status,
+    string? Notes = null);

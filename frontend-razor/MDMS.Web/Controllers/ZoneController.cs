@@ -2314,19 +2314,69 @@ public sealed class ZoneController(
 
             foreach (var a in paged.Items)
             {
-                var rowActions = a.MeterId.HasValue
-                    ? new[]
-                    {
-                        new DataTableActionViewModel(
-                            "View Meter",
-                            Url.Action(nameof(MeterDetails), new
-                            {
-                                id = a.MeterId.Value,
-                                returnUrl = Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }),
-                            }) ?? "#",
-                            Icon: "eye"),
-                    }
-                    : null;
+                var currentListUrl = Url.Action(nameof(Alerts), new
+                {
+                    severity = normalizedSeverity,
+                    status = normalizedStatus,
+                    sortBy = normalizedSortBy,
+                    sortDir = normalizedSortDir,
+                    page = normalizedPage,
+                    pageSize = normalizedPageSize,
+                }) ?? resetUrl;
+
+                var rowActions = new List<DataTableActionViewModel>();
+                if (string.Equals(a.Status, "Open", StringComparison.OrdinalIgnoreCase))
+                {
+                    rowActions.Add(new DataTableActionViewModel(
+                        "Acknowledge",
+                        "#",
+                        Icon: "check",
+                        DialogTarget: "zone-alert-action-modal",
+                        DataAttributes: new Dictionary<string, string>
+                        {
+                            ["alert-id"] = a.AlertId.ToString(CultureInfo.InvariantCulture),
+                            ["alert-title"] = a.Title,
+                            ["alert-action"] = "Acknowledged",
+                        }));
+                    rowActions.Add(new DataTableActionViewModel(
+                        "Resolve",
+                        "#",
+                        Icon: "check",
+                        DialogTarget: "zone-alert-action-modal",
+                        DataAttributes: new Dictionary<string, string>
+                        {
+                            ["alert-id"] = a.AlertId.ToString(CultureInfo.InvariantCulture),
+                            ["alert-title"] = a.Title,
+                            ["alert-action"] = "Resolved",
+                        }));
+                }
+                else if (string.Equals(a.Status, "Acknowledged", StringComparison.OrdinalIgnoreCase))
+                {
+                    rowActions.Add(new DataTableActionViewModel(
+                        "Resolve",
+                        "#",
+                        Icon: "check",
+                        DialogTarget: "zone-alert-action-modal",
+                        DataAttributes: new Dictionary<string, string>
+                        {
+                            ["alert-id"] = a.AlertId.ToString(CultureInfo.InvariantCulture),
+                            ["alert-title"] = a.Title,
+                            ["alert-action"] = "Resolved",
+                        }));
+                }
+
+                if (a.MeterId.HasValue)
+                {
+                    rowActions.Add(new DataTableActionViewModel(
+                        "View Meter",
+                        Url.Action(nameof(MeterDetails), new
+                        {
+                            id = a.MeterId.Value,
+                            returnUrl = currentListUrl,
+                        }) ?? "#",
+                        Icon: "eye",
+                        SeparatorBefore: rowActions.Count > 0));
+                }
 
                 rows.Add(new DataTableRowViewModel(
                     a.AlertId.ToString(CultureInfo.InvariantCulture),
@@ -2338,7 +2388,7 @@ public sealed class ZoneController(
                         ["status"] = new(a.Status, a.Status),
                         ["createdAt"] = new(FormatIstTimestamp(a.CreatedAt)),
                     },
-                    rowActions));
+                    rowActions.Count > 0 ? rowActions : null));
             }
 
             pagination = BuildPagination(paged, p => Url.Action(nameof(Alerts), new
@@ -2413,7 +2463,54 @@ public sealed class ZoneController(
             SeverityOptions = severityOptions,
             StatusOptions = statusOptions,
             PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
+            StatusMessage = TempData["ZoneAlertsStatus"] as string,
+            ErrorMessage = TempData["ZoneAlertsError"] as string,
         });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateAlertStatus(
+        int alertId,
+        string targetStatus,
+        string? notes = null,
+        string? severity = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("alerts");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is not int)
+        {
+            TempData["ZoneAlertsError"] = identityResult.ErrorMessage ?? "Zone context unavailable for updating alerts.";
+            return RedirectToAction(nameof(Alerts), new { severity, status, sortBy, sortDir, page, pageSize });
+        }
+
+        var trimmedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        if (trimmedNotes is { Length: > 300 })
+        {
+            TempData["ZoneAlertsError"] = "Notes cannot exceed 300 characters.";
+            return RedirectToAction(nameof(Alerts), new { severity, status, sortBy, sortDir, page, pageSize });
+        }
+
+        var request = new UpdateAlertStatusApiRequest(targetStatus, trimmedNotes);
+        var result = string.Equals(targetStatus, "Acknowledged", StringComparison.OrdinalIgnoreCase)
+            ? await apiClient.AcknowledgeAlertAsync(alertId, request, cancellationToken)
+            : await apiClient.ResolveAlertAsync(alertId, request, cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneAlertsError"] = result.ErrorMessage ?? "Unable to update alert status.";
+        }
+        else
+        {
+            TempData["ZoneAlertsStatus"] = $"Alert #{result.Value.AlertId} marked as {result.Value.Status}.";
+        }
+
+        return RedirectToAction(nameof(Alerts), new { severity, status, sortBy, sortDir, page, pageSize });
     }
 
     [HttpGet]
@@ -2478,12 +2575,13 @@ public sealed class ZoneController(
                 EmailNotifications = s.EmailNotifications ?? true,
                 SmsNotifications = s.SmsNotifications ?? false,
             },
+            StatusMessage = TempData["ZoneSettingsStatus"] as string,
         });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ValidateSettingsPreview(
+    public async Task<IActionResult> SaveSettings(
         [Bind(Prefix = "FormInput")] ZoneSettingsPreviewFormInput formInput,
         CancellationToken cancellationToken = default)
     {
@@ -2543,18 +2641,46 @@ public sealed class ZoneController(
             });
         }
 
-        var notice = $"Validation succeeded for {zoneName} zone settings (High: {formInput.HighConsumptionThreshold:N1} kWh, Low: {formInput.LowConsumptionThreshold:N1} kWh, Frequency: {formInput.AbnormalReadingFrequency}/hr, Inactive: {formInput.InactiveMeterDuration} min). Phase 1 preview only — no changes were saved.";
+        var request = new UpdateZoneSettingApiRequest(
+            formInput.HighConsumptionThreshold,
+            formInput.LowConsumptionThreshold,
+            formInput.AbnormalReadingFrequency,
+            formInput.InactiveMeterDuration,
+            formInput.EmailNotifications,
+            formInput.SmsNotifications);
 
-        return View("Settings", new ZoneSettingsViewModel
+        var saveResult = await apiClient.UpdateZoneSettingAsync(zoneId, request, cancellationToken);
+        if (!saveResult.IsSuccess || saveResult.Value is null)
         {
-            Identity = identity,
-            Header = new PageHeaderViewModel("Zone Settings", $"Alert thresholds and notification preferences for {zoneName} Zone.", "Zone Administration"),
-            ZoneName = zoneName,
-            ZoneStatus = zoneStatus,
-            ResetUrl = resetUrl,
-            FormInput = formInput,
-            PreviewNotice = notice,
-        });
+            var fieldMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["highConsumptionThreshold"] = "HighConsumptionThreshold",
+                ["lowConsumptionThreshold"] = "LowConsumptionThreshold",
+                ["abnormalReadingFrequency"] = "AbnormalReadingFrequency",
+                ["inactiveMeterDuration"] = "InactiveMeterDuration",
+            };
+            var (mappedErrors, bannerError) = MapApiMutationErrors(
+                saveResult,
+                fieldMap,
+                new Dictionary<string, string>(),
+                "Zone settings could not be saved.");
+
+            return View("Settings", new ZoneSettingsViewModel
+            {
+                Identity = identity,
+                Header = new PageHeaderViewModel("Zone Settings", $"Alert thresholds and notification preferences for {zoneName} Zone.", "Zone Administration"),
+                ZoneName = zoneName,
+                ZoneStatus = zoneStatus,
+                ResetUrl = resetUrl,
+                FormInput = formInput,
+                FormErrors = mappedErrors,
+                SaveErrorMessage = bannerError,
+                ValidationErrorSummary = mappedErrors.Count > 0 ? "Please correct the highlighted threshold fields below." : null,
+            });
+        }
+
+        TempData["ZoneSettingsStatus"] = $"Settings saved for {zoneName} Zone.";
+        return RedirectToAction(nameof(Settings));
     }
 
     private async Task<ZoneMetersViewModel> BuildMetersViewModelAsync(

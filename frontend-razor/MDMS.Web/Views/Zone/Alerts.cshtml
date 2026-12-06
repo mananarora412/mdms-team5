@@ -25,6 +25,22 @@ else
 {
     <partial name="Components/_PageHeader" model="@Model.Header" />
 
+    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+    {
+        <div class="notice notice-success mb-4" role="status" aria-live="polite">
+            <strong>Updated</strong>
+            <p class="mb-0">@Model.StatusMessage</p>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="notice notice-error mb-4" role="alert">
+            <strong>Alert update failed</strong>
+            <p class="mb-0">@Model.ErrorMessage</p>
+        </div>
+    }
+
     var alertsShowReset = Model.HasActiveFilters || Model.PageSize != 10;
     ErrorStateViewModel? alertsRegionError = Model.AlertsError is not null
         ? new ErrorStateViewModel(
@@ -111,4 +127,79 @@ else
             </div>
         </div>
     </section>
+
+    <dialog class="mdms-dialog" id="zone-alert-action-modal" aria-labelledby="zone-alert-action-title">
+        <form class="mdms-dialog-form" method="post" asp-controller="Zone" asp-action="UpdateAlertStatus">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="alertId" id="zone-alert-action-id" value="" />
+            <input type="hidden" name="targetStatus" id="zone-alert-action-status" value="" />
+            <input type="hidden" name="severity" value="@Model.Severity" />
+            <input type="hidden" name="status" value="@Model.Status" />
+            <input type="hidden" name="sortBy" value="@Model.SortBy" />
+            <input type="hidden" name="sortDir" value="@Model.SortDir" />
+            <input type="hidden" name="page" value="@Model.Page" />
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+
+            <div class="mdms-dialog-header">
+                <h2 id="zone-alert-action-title">Update Alert Status</h2>
+                <button class="icon-button" type="button" data-close-alert-modal aria-label="Close dialog">×</button>
+            </div>
+            <div class="mdms-dialog-body">
+                <p class="supporting-copy mt-0 mb-3" id="zone-alert-action-summary"></p>
+                <div class="form-field mb-0">
+                    <label for="zone-alert-action-notes">Operator notes (optional)</label>
+                    <textarea class="form-control"
+                              id="zone-alert-action-notes"
+                              name="notes"
+                              rows="3"
+                              maxlength="300"
+                              placeholder="Add investigation or resolution notes (max 300 characters)..."></textarea>
+                </div>
+            </div>
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-alert-modal>Cancel</button>
+                <button class="button button-primary" type="submit" id="zone-alert-action-submit">Confirm</button>
+            </div>
+        </form>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const modal = document.getElementById("zone-alert-action-modal");
+            const titleEl = document.getElementById("zone-alert-action-title");
+            const summaryEl = document.getElementById("zone-alert-action-summary");
+            const idInput = document.getElementById("zone-alert-action-id");
+            const statusInput = document.getElementById("zone-alert-action-status");
+            const notesInput = document.getElementById("zone-alert-action-notes");
+            const submitBtn = document.getElementById("zone-alert-action-submit");
+
+            modal?.querySelectorAll("[data-close-alert-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => modal.close());
+            });
+
+            document.addEventListener("click", (event) => {
+                if (!(event.target instanceof Element)) return;
+                const trigger = event.target.closest("[data-dialog-target='zone-alert-action-modal']");
+                if (!trigger || !modal) return;
+
+                const alertId = trigger.getAttribute("data-alert-id") || "";
+                const alertTitle = trigger.getAttribute("data-alert-title") || "";
+                const targetStatus = trigger.getAttribute("data-alert-action") || "Resolved";
+                const isAck = targetStatus === "Acknowledged";
+
+                if (idInput) idInput.value = alertId;
+                if (statusInput) statusInput.value = targetStatus;
+                if (notesInput) notesInput.value = "";
+                if (titleEl) titleEl.textContent = isAck ? "Acknowledge Alert" : "Resolve Alert";
+                if (summaryEl) {
+                    summaryEl.textContent = `Update Alert #${alertId} (${alertTitle}) to ${targetStatus}.`;
+                }
+                if (submitBtn) {
+                    submitBtn.textContent = isAck ? "Confirm Acknowledge" : "Confirm Resolve";
+                }
+            });
+        })();
+    </script>
 }

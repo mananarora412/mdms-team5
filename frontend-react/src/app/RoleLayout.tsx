@@ -1,13 +1,18 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/context/useAuth";
-import {
-  getUnreadNotificationCount,
-  NOTIFICATIONS_UPDATED_EVENT,
-} from "../features/end-user/services/endUserService";
+import { toast } from "../shared/components";
 import { Loader } from "../shared/components/Loader";
 import { AppLayout } from "../shared/layout/AppLayout";
 import type { RoleProfile, UserRole } from "../shared/layout/navConfig";
+import {
+  getLatestNotifications,
+  getUnreadNotificationCount,
+  markAllNotificationsAsRead,
+  markNotificationAsRead,
+  NOTIFICATIONS_UPDATED_EVENT,
+  type HeaderNotification,
+} from "../shared/services/notificationsService";
 import type { AuthUserDto } from "../shared/types/api";
 import { ROUTES } from "./routePaths";
 
@@ -44,41 +49,87 @@ export function RoleLayout({ role }: RoleLayoutProps) {
 
   const resolvedRole: UserRole = authRole ?? role ?? "end-user";
   const profile: RoleProfile | undefined = user ? toRoleProfile(user) : undefined;
-  const [unreadCount, setUnreadCount] = useState<number | undefined>(undefined);
+
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
+  const [settledNotifKey, setSettledNotifKey] = useState<string | null>(null);
+  const [notificationsError, setNotificationsError] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState<number>(0);
+
+  const notifKey = user ? `${user.userId}:${refreshTick}` : "guest";
+  const notificationsLoading = Boolean(user) && settledNotifKey !== notifKey;
 
   useEffect(() => {
-    if (resolvedRole !== "end-user" || !user) {
-      return;
-    }
-
+    if (!user) return;
     let cancelled = false;
-    getUnreadNotificationCount()
-      .then((count) => {
-        if (!cancelled) setUnreadCount(count);
-      })
-      .catch(() => {
-        // Keep undefined if unavailable
-      });
 
-    const handleUpdated = (event: Event) => {
-      const detail = (event as CustomEvent<{ unreadCount?: number }>).detail;
-      if (typeof detail?.unreadCount === "number") {
-        setUnreadCount(detail.unreadCount);
-      } else {
-        getUnreadNotificationCount()
-          .then((count) => {
-            if (!cancelled) setUnreadCount(count);
-          })
-          .catch(() => {});
-      }
+    const fetchHeaderNotifications = () => {
+      Promise.all([getUnreadNotificationCount(), getLatestNotifications(10)])
+        .then(([count, latest]) => {
+          if (cancelled) return;
+          setUnreadCount(count);
+          setNotifications(latest);
+          setNotificationsError(null);
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setNotificationsError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load notifications.",
+          );
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setSettledNotifKey(notifKey);
+          }
+        });
     };
 
-    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated);
+    fetchHeaderNotifications();
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, fetchHeaderNotifications);
     return () => {
       cancelled = true;
-      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleUpdated);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, fetchHeaderNotifications);
     };
-  }, [resolvedRole, user]);
+  }, [user, notifKey]);
+
+  const handleMarkNotificationRead = useCallback(
+    async (notificationId: number) => {
+      try {
+        const result = await markNotificationAsRead(notificationId);
+        setUnreadCount(result.unreadCount);
+        setNotifications((prev) =>
+          prev.map((item) =>
+            item.notificationId === notificationId
+              ? { ...item, isRead: true }
+              : item,
+          ),
+        );
+      } catch (err: unknown) {
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : "Could not mark notification as read.",
+        );
+      }
+    },
+    [setUnreadCount, setNotifications],
+  );
+
+  const handleMarkAllNotificationsRead = useCallback(async () => {
+    try {
+      const result = await markAllNotificationsAsRead();
+      setUnreadCount(result.unreadCount);
+      setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Could not mark all notifications as read.",
+      );
+    }
+  }, [setUnreadCount, setNotifications]);
 
   const handleNavigate = (path: string) => {
     navigate(path);
@@ -94,7 +145,13 @@ export function RoleLayout({ role }: RoleLayoutProps) {
     <AppLayout
       role={resolvedRole}
       currentPath={location.pathname}
-      unreadNotificationCount={resolvedRole === "end-user" && user ? unreadCount : undefined}
+      unreadNotificationCount={user ? unreadCount : undefined}
+      notifications={notifications}
+      notificationsLoading={notificationsLoading}
+      notificationsError={notificationsError}
+      onMarkNotificationRead={handleMarkNotificationRead}
+      onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+      onRefreshNotifications={() => setRefreshTick((t) => t + 1)}
       onNavigate={handleNavigate}
       onLogout={handleLogout}
       user={profile}

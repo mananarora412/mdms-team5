@@ -1,12 +1,17 @@
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
+using MDMS.Web.Services.Navigation;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<RoleNavigationNotificationFilter>();
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.AddService<RoleNavigationNotificationFilter>();
+});
 builder.Services.AddHttpContextAccessor();
 
 builder.Services

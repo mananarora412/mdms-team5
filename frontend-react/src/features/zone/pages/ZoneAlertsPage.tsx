@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ShieldAlert, X } from "lucide-react";
+import { Check, CheckCheck, ShieldAlert, X } from "lucide-react";
 import {
   Button,
   DataTable,
   EmptyState,
+  Label,
+  Modal,
   PageHeader,
   Select,
   SelectContent,
@@ -12,11 +14,16 @@ import {
   SelectTrigger,
   SelectValue,
   StatusBadge,
+  toast,
   type BadgeTone,
   type Column,
 } from "../../../shared/components";
 import { useZone } from "../context/zoneContext";
-import { getZoneAlertsPage } from "../services/zoneAlertService";
+import {
+  acknowledgeZoneAlert,
+  getZoneAlertsPage,
+  resolveZoneAlert,
+} from "../services/zoneAlertService";
 import type {
   AlertSeverityFilter,
   AlertSortColumn,
@@ -24,6 +31,7 @@ import type {
   AlertStatusFilter,
 } from "../types/alert";
 import type { ZoneAlert } from "../types/zone";
+import { getApiErrorMessage } from "../utils/apiErrorHelpers";
 
 const PAGE_SIZE = 10;
 
@@ -85,6 +93,13 @@ export default function ZoneAlertsPage() {
   const [settledQueryKey, setSettledQueryKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [pendingAction, setPendingAction] = useState<{
+    alert: ZoneAlert;
+    targetStatus: "Acknowledged" | "Resolved";
+  } | null>(null);
+  const [actionNotes, setActionNotes] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isMutating, setIsMutating] = useState(false);
 
   // Filter, sort, and pagination state persisted in URL query params (most recent first by default).
   const rawSeverity = searchParams.get("severity");
@@ -223,6 +238,61 @@ export default function ZoneAlertsPage() {
     [updateTableParams],
   );
 
+  const openActionModal = useCallback(
+    (alert: ZoneAlert, targetStatus: "Acknowledged" | "Resolved") => {
+      setPendingAction({ alert, targetStatus });
+      setActionNotes("");
+      setActionError(null);
+    },
+    [setPendingAction, setActionNotes, setActionError],
+  );
+
+  const handleConfirmAlertAction = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!pendingAction || isMutating) return;
+
+      const trimmedNotes = actionNotes.trim();
+      if (trimmedNotes.length > 300) {
+        setActionError("Notes cannot exceed 300 characters.");
+        return;
+      }
+
+      setIsMutating(true);
+      setActionError(null);
+      try {
+        const { alert, targetStatus } = pendingAction;
+        if (targetStatus === "Acknowledged") {
+          await acknowledgeZoneAlert(alert.alertId, trimmedNotes || undefined);
+          toast.success(`Alert #${alert.alertId} acknowledged.`);
+        } else {
+          await resolveZoneAlert(alert.alertId, trimmedNotes || undefined);
+          toast.success(`Alert #${alert.alertId} resolved.`);
+        }
+        setPendingAction(null);
+        setReloadTick((t) => t + 1);
+      } catch (err: unknown) {
+        const message = getApiErrorMessage(
+          err,
+          "Unable to update alert status.",
+        );
+        setActionError(message);
+        toast.error(message);
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [
+      pendingAction,
+      isMutating,
+      actionNotes,
+      setActionError,
+      setIsMutating,
+      setPendingAction,
+      setReloadTick,
+    ],
+  );
+
   const columns = useMemo<Column<ZoneAlert>[]>(
     () => [
       {
@@ -296,8 +366,49 @@ export default function ZoneAlertsPage() {
           </span>
         ),
       },
+      {
+        key: "actions",
+        header: "Actions",
+        align: "right",
+        width: "215px",
+        cell: (row) => {
+          const isOpen = row.status === "Open";
+          const isAcknowledged = row.status === "Acknowledged";
+          if (!isOpen && !isAcknowledged) {
+            return (
+              <span className="text-xs text-muted-foreground">Completed</span>
+            );
+          }
+          return (
+            <div className="flex items-center justify-end gap-1.5">
+              {isOpen && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => openActionModal(row, "Acknowledged")}
+                >
+                  <Check className="mr-1 size-3.5" />
+                  Acknowledge
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant={isOpen ? "secondary" : "outline"}
+                size="sm"
+                className="h-7 px-2.5 text-xs"
+                onClick={() => openActionModal(row, "Resolved")}
+              >
+                <CheckCheck className="mr-1 size-3.5" />
+                Resolve
+              </Button>
+            </div>
+          );
+        },
+      },
     ],
-    [],
+    [openActionModal],
   );
 
   const hasActiveFilters =
@@ -421,6 +532,75 @@ export default function ZoneAlertsPage() {
         loading={loading}
         empty={emptyStateNode}
       />
+
+      <Modal
+        open={Boolean(pendingAction)}
+        onOpenChange={(open) => {
+          if (!open && !isMutating) {
+            setPendingAction(null);
+            setActionError(null);
+          }
+        }}
+        title={
+          pendingAction?.targetStatus === "Acknowledged"
+            ? "Acknowledge Alert"
+            : "Resolve Alert"
+        }
+        description={
+          pendingAction
+            ? `Update Alert #${pendingAction.alert.alertId} (${pendingAction.alert.title}) to ${pendingAction.targetStatus}.`
+            : undefined
+        }
+      >
+        <form onSubmit={handleConfirmAlertAction} className="space-y-4">
+          {actionError && (
+            <div
+              className="rounded-lg border border-destructive/30 bg-destructive-soft/40 px-3 py-2 text-xs text-destructive"
+              role="alert"
+            >
+              {actionError}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="zone-alert-action-notes">
+              Operator notes (optional)
+            </Label>
+            <textarea
+              id="zone-alert-action-notes"
+              rows={3}
+              maxLength={300}
+              value={actionNotes}
+              onChange={(event) => setActionNotes(event.target.value)}
+              disabled={isMutating}
+              placeholder="Add investigation findings or resolution notes (max 300 characters)..."
+              className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              {actionNotes.length}/300 characters
+            </p>
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isMutating}
+              onClick={() => setPendingAction(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={isMutating}>
+              {isMutating
+                ? "Updating..."
+                : pendingAction?.targetStatus === "Acknowledged"
+                  ? "Confirm Acknowledge"
+                  : "Confirm Resolve"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

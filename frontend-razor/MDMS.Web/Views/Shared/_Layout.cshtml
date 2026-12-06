@@ -12,6 +12,8 @@
     var alertsItem = roleNavigation?.Items.FirstOrDefault(item => item.Key == "alerts");
     var alertsController = alertsItem?.Controller ?? homeController;
     var alertsAction = alertsItem?.Action ?? homeAction;
+    var currentReturnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    var isConsumerRole = string.Equals(roleNavigation?.Role, MdmsRoles.Consumer, StringComparison.Ordinal);
     var initials = roleNavigation is null
         ? "M"
         : string.Concat(roleNavigation.UserName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[0].ToString().ToUpperInvariant()));
@@ -88,7 +90,14 @@
                                            asp-controller="@itemController" asp-action="@itemAction">
                                             <svg class="sidebar-icon" aria-hidden="true"><use href="#icon-@item.Icon"></use></svg>
                                             <span class="sidebar-link-label">@item.Label</span>
-                                            @if (item.Badge is not null) { <span class="sidebar-badge">@item.Badge</span> }
+                                            @if (item.Key == "alerts")
+                                            {
+                                                <span class="sidebar-badge" data-sidebar-alerts-badge hidden="@(item.Badge is null)">@item.Badge</span>
+                                            }
+                                            else if (item.Badge is not null)
+                                            {
+                                                <span class="sidebar-badge">@item.Badge</span>
+                                            }
                                         </a>
                                     </li>
                                 }
@@ -118,16 +127,61 @@
                             <button class="theme-switch" type="button" role="switch" aria-label="Toggle dark theme" aria-checked="false" data-theme-toggle>
                                 <span class="theme-thumb"></span><span class="theme-icon theme-icon-sun"><svg><use href="#icon-sun"></use></svg></span><span class="theme-icon theme-icon-moon"><svg><use href="#icon-moon"></use></svg></span>
                             </button>
-                            <details class="header-menu notification-menu">
-                                <summary class="notification-trigger" aria-label="Notifications (@roleNavigation.UnreadCount unread)"><svg class="header-icon"><use href="#icon-bell"></use></svg><span class="notification-count">@roleNavigation.UnreadCount</span></summary>
+                            <details class="header-menu notification-menu" data-notification-menu>
+                                <summary class="notification-trigger" aria-label="Notifications (@roleNavigation.UnreadCount unread)" data-notification-trigger>
+                                    <svg class="header-icon"><use href="#icon-bell"></use></svg>
+                                    <span class="notification-count" data-notification-count hidden="@(roleNavigation.UnreadCount == 0)">@roleNavigation.UnreadCount</span>
+                                </summary>
                                 <div class="header-popover notification-popover">
-                                    <div class="notification-heading"><strong>Notifications</strong><span>@roleNavigation.UnreadCount unread</span></div>
-                                    @foreach (var notification in roleNavigation.Notifications)
-                                    {
-                                        <a class="notification-item" asp-controller="@alertsController" asp-action="@alertsAction">
-                                            <span class="notification-dot tone-@notification.Tone"></span><span><strong>@notification.Title</strong><small>@notification.Meta</small></span>
+                                    <div class="notification-heading">
+                                        <strong>Notifications</strong>
+                                        <span class="notification-heading-actions">
+                                            <span data-notification-unread-label>@roleNavigation.UnreadCount unread</span>
+                                            <form asp-controller="Notifications" asp-action="MarkAllRead" method="post" class="m-0" data-notification-read-all hidden="@(roleNavigation.UnreadCount == 0)">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="returnUrl" value="@currentReturnUrl" />
+                                                <button type="submit" class="notification-mark-all-btn">Mark all read</button>
+                                            </form>
+                                        </span>
+                                    </div>
+                                    <div class="notification-list" data-notification-list>
+                                        @if (roleNavigation.Notifications.Count == 0)
+                                        {
+                                            <div class="notification-empty">You&apos;re all caught up — no notifications yet.</div>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var notification in roleNavigation.Notifications)
+                                            {
+                                                <div class="notification-item @(notification.IsRead ? "is-read" : "is-unread")" data-notification-id="@notification.NotificationId">
+                                                    <span class="notification-dot tone-@notification.Tone"></span>
+                                                    <div class="notification-item-body">
+                                                        <strong>@notification.Title</strong>
+                                                        @if (!string.IsNullOrWhiteSpace(notification.Message))
+                                                        {
+                                                            <p class="notification-message">@notification.Message</p>
+                                                        }
+                                                        <div class="notification-item-meta">
+                                                            <small>@notification.Meta</small>
+                                                            @if (!notification.IsRead && notification.NotificationId > 0)
+                                                            {
+                                                                <form asp-controller="Notifications" asp-action="MarkRead" asp-route-id="@notification.NotificationId" method="post" class="m-0" data-notification-read-form>
+                                                                    @Html.AntiForgeryToken()
+                                                                    <input type="hidden" name="returnUrl" value="@currentReturnUrl" />
+                                                                    <button type="submit" class="notification-mark-btn">Mark read</button>
+                                                                </form>
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                    <div class="notification-footer">
+                                        <a asp-controller="@alertsController" asp-action="@alertsAction">
+                                            @(isConsumerRole ? "View all notifications" : "View operational alerts")
                                         </a>
-                                    }
+                                    </div>
                                 </div>
                             </details>
                             <details class="header-menu user-menu">

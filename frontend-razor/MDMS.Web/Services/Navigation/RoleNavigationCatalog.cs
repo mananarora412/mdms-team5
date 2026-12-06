@@ -1,3 +1,4 @@
+using System.Globalization;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.ViewModels;
@@ -6,6 +7,8 @@ namespace MDMS.Web.Services.Navigation;
 
 public static class RoleNavigationCatalog
 {
+    private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
+
     private static readonly IReadOnlyList<NavigationGroupViewModel> EndUserGroups =
     [
         new("My account",
@@ -13,7 +16,7 @@ public static class RoleNavigationCatalog
             new("dashboard", "Dashboard", "grid", Controller: "EndUser", Action: "Dashboard"),
             new("bills", "Bills & Payments", "file", Controller: "EndUser", Action: "Bills"),
             new("meter-data", "Meter Data", "gauge", Controller: "EndUser", Action: "MeterData"),
-            new("alerts", "Alerts", "bell", "2", Controller: "EndUser", Action: "Alerts"),
+            new("alerts", "Alerts", "bell", Controller: "EndUser", Action: "Alerts"),
         ]),
     ];
 
@@ -28,7 +31,7 @@ public static class RoleNavigationCatalog
         new("Administration",
         [
             new("reports", "Reports & Analytics", "chart", Controller: "Zone", Action: "Reports"),
-            new("alerts", "Alerts", "shield", "5", Controller: "Zone", Action: "Alerts"),
+            new("alerts", "Alerts", "shield", Controller: "Zone", Action: "Alerts"),
             new("settings", "Settings", "settings", Controller: "Zone", Action: "Settings"),
         ]),
     ];
@@ -45,30 +48,10 @@ public static class RoleNavigationCatalog
         [
             new("users", "User & Role Management", "users", Controller: "Enterprise", Action: "Users"),
             new("reports", "Reports & Analytics", "chart", Controller: "Enterprise", Action: "Reports"),
-            new("alerts", "Alerts", "shield", "23", Controller: "Enterprise", Action: "Alerts"),
+            new("alerts", "Alerts", "shield", Controller: "Enterprise", Action: "Alerts"),
             new("audit-logs", "Audit Logs", "scroll", Controller: "Enterprise", Action: "AuditLogs"),
             new("settings", "Settings", "settings", Controller: "Enterprise", Action: "Settings"),
         ]),
-    ];
-
-    private static readonly IReadOnlyList<NotificationItemViewModel> EndUserNotifications =
-    [
-        new("November bill generated (₹2,486)", "Billing · today", "primary"),
-        new("Planned maintenance, 28 Nov 10:00–13:00", "Mangalore Zone · yesterday", "warning"),
-    ];
-
-    private static readonly IReadOnlyList<NotificationItemViewModel> ZoneAdminNotifications =
-    [
-        new("High consumption alert on MNG-1042", "Mangalore · 14 min ago", "danger"),
-        new("Inactive meter MNG-0881 (>24 h)", "Mangalore · 1 h ago", "warning"),
-        new("Monthly zone readings compiled", "Mangalore · 3 h ago", "success"),
-    ];
-
-    private static readonly IReadOnlyList<NotificationItemViewModel> EnterpriseNotifications =
-    [
-        new("Critical alert in Mangalore zone", "Mangalore · 12 min ago", "danger"),
-        new("Abnormal reading frequency in Surathkal", "Surathkal · 26 min ago", "danger"),
-        new("Monthly billing cycle ready", "All zones · 1 h ago", "success"),
     ];
 
     public static RoleNavigationViewModel? Create(
@@ -93,12 +76,12 @@ public static class RoleNavigationCatalog
         string? zoneName,
         string? activeKey)
     {
-        (string RoleLabel, string RoleSubtitle, IReadOnlyList<NavigationGroupViewModel> Groups, IReadOnlyList<NotificationItemViewModel> Notifications) roleData = role switch
+        (string RoleLabel, string RoleSubtitle, IReadOnlyList<NavigationGroupViewModel> Groups) roleData = role switch
         {
-            MdmsRoles.Consumer => ("End-user", "Customer Portal", EndUserGroups, EndUserNotifications),
-            MdmsRoles.ZoneAdmin => ("Zone Admin", "Zone Administration", ZoneAdminGroups, ZoneAdminNotifications),
-            MdmsRoles.EnterpriseAdmin => ("Enterprise", "Enterprise Administration", EnterpriseGroups, EnterpriseNotifications),
-            _ => (role, role, Array.Empty<NavigationGroupViewModel>(), Array.Empty<NotificationItemViewModel>()),
+            MdmsRoles.Consumer => ("End-user", "Customer Portal", EndUserGroups),
+            MdmsRoles.ZoneAdmin => ("Zone Admin", "Zone Administration", ZoneAdminGroups),
+            MdmsRoles.EnterpriseAdmin => ("Enterprise", "Enterprise Administration", EnterpriseGroups),
+            _ => (role, role, Array.Empty<NavigationGroupViewModel>()),
         };
 
         var items = roleData.Groups.SelectMany(group => group.Items).ToArray();
@@ -122,13 +105,19 @@ public static class RoleNavigationCatalog
             roleData.Groups,
             items,
             selectedKey,
-            roleData.Notifications,
-            roleData.Notifications.Count);
+            Array.Empty<NotificationItemViewModel>(),
+            0);
     }
 
     public static RoleNavigationViewModel? WithUnreadCount(
         RoleNavigationViewModel? navigation,
         int unreadCount)
+        => WithNotifications(navigation, unreadCount, notifications: null);
+
+    public static RoleNavigationViewModel? WithNotifications(
+        RoleNavigationViewModel? navigation,
+        int unreadCount,
+        IReadOnlyList<NotificationApiResponse>? notifications)
     {
         if (navigation is null)
         {
@@ -136,7 +125,7 @@ public static class RoleNavigationCatalog
         }
 
         var normalizedCount = Math.Max(0, unreadCount);
-        var badgeText = normalizedCount > 0 ? normalizedCount.ToString() : null;
+        var badgeText = normalizedCount > 0 ? normalizedCount.ToString(CultureInfo.InvariantCulture) : null;
         var updatedGroups = navigation.Groups
             .Select(group => new NavigationGroupViewModel(
                 group.Section,
@@ -146,11 +135,81 @@ public static class RoleNavigationCatalog
             .ToArray();
         var updatedItems = updatedGroups.SelectMany(group => group.Items).ToArray();
 
+        var mappedNotifications = notifications is null
+            ? navigation.Notifications
+            : notifications.Select(ToNotificationItem).ToArray();
+
         return navigation with
         {
             Groups = updatedGroups,
             Items = updatedItems,
+            Notifications = mappedNotifications,
             UnreadCount = normalizedCount,
         };
+    }
+
+    public static NotificationItemViewModel ToNotificationItem(NotificationApiResponse dto)
+    {
+        var tone = dto.IsRead
+            ? "muted"
+            : ResolveTone(dto.Type);
+        var timeText = FormatIstTime(dto.CreatedAt);
+        var metaParts = new List<string>(2);
+        if (!string.IsNullOrWhiteSpace(dto.Type))
+        {
+            metaParts.Add(dto.Type.Trim());
+        }
+        if (!string.IsNullOrWhiteSpace(timeText))
+        {
+            metaParts.Add(timeText);
+        }
+
+        return new NotificationItemViewModel(
+            dto.Title,
+            metaParts.Count > 0 ? string.Join(" · ", metaParts) : "Notification",
+            tone,
+            dto.NotificationId,
+            dto.IsRead,
+            string.IsNullOrWhiteSpace(dto.Message) ? null : dto.Message);
+    }
+
+    private static string ResolveTone(string? type)
+    {
+        var normalized = type?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (normalized.Contains("critical") || normalized.Contains("alert") || normalized.Contains("danger"))
+        {
+            return "danger";
+        }
+        if (normalized.Contains("warn") || normalized.Contains("inactive"))
+        {
+            return "warning";
+        }
+        if (normalized.Contains("success") || normalized.Contains("paid") || normalized.Contains("resolved"))
+        {
+            return "success";
+        }
+        return "primary";
+    }
+
+    private static string? FormatIstTime(DateTime? utcTimestamp)
+    {
+        if (utcTimestamp is null) return null;
+        var utc = utcTimestamp.Value.Kind == DateTimeKind.Utc
+            ? utcTimestamp.Value
+            : DateTime.SpecifyKind(utcTimestamp.Value, DateTimeKind.Utc);
+        var ist = TimeZoneInfo.ConvertTimeFromUtc(utc, IstTimeZone);
+        return ist.ToString("dd MMM HH:mm", CultureInfo.InvariantCulture);
+    }
+
+    private static TimeZoneInfo ResolveIstTimeZone()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
+        }
     }
 }
