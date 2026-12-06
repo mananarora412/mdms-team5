@@ -47,12 +47,42 @@ export interface EnterpriseDashboardDto {
   }>;
 }
 
-export type EnterpriseDashboardPageDto = EnterpriseDashboardDto & { zoneComparison: ZoneComparisonReportDto };
+export interface EnterpriseMapZoneDto {
+  zoneId: number;
+  zoneName: string;
+  location: string | null;
+  status: string;
+  latitude: number | null;
+  longitude: number | null;
+  userCount: number;
+  customerCount: number;
+  meterCount: number;
+  activeMeterCount: number;
+  currentMonthConsumptionKwh: number;
+  criticalAlertCount: number;
+  hasConsumptionData: boolean;
+}
+
+export interface EnterpriseMapSummaryDto {
+  asOfDate: string | null;
+  currentPeriodLabel: string | null;
+  unit: string;
+  zones: EnterpriseMapZoneDto[];
+}
+
+export type EnterpriseDashboardPageDto = EnterpriseDashboardDto & {
+  zoneComparison: ZoneComparisonReportDto;
+  zoneMap: EnterpriseMapSummaryDto | null;
+  zoneMapError: string | null;
+};
 
 export async function getEnterpriseDashboardData(timeRange: string): Promise<EnterpriseDashboardPageDto> {
-  const [dashboard, zoneComparison] = await Promise.all([
+  const [dashboard, zoneComparison, zoneMap] = await Promise.all([
     apiClient.get<EnterpriseDashboardDto>("/api/dashboards/enterprise"),
     apiClient.get<ZoneComparisonReportDto>("/api/reports/zone-comparison", { params: { timeRange } }),
+    apiClient.get<EnterpriseMapSummaryDto>("/api/dashboards/enterprise/map")
+      .then((response) => ({ data: response.data, error: null }))
+      .catch(() => ({ data: null, error: "The zone map summary could not be loaded. Retry by refreshing the dashboard." })),
   ]);
-  return { ...dashboard.data, zoneComparison: zoneComparison.data };
+  return { ...dashboard.data, zoneComparison: zoneComparison.data, zoneMap: zoneMap.data, zoneMapError: zoneMap.error };
 }

@@ -8,6 +8,8 @@ public sealed class EnterpriseDashboardViewModel
     public string? IdentityError { get; init; }
     public string? DashboardError { get; init; }
     public string? ChartError { get; init; }
+    public string? MapError { get; init; }
+    public EnterpriseMapSummaryApiResponse? MapSummary { get; init; }
     public string SelectedTimeRange { get; init; } = "Month";
     public IReadOnlyList<PeriodLinkViewModel> PeriodLinks { get; init; } = [];
     public PageHeaderViewModel Header { get; init; } = new("Enterprise Dashboard");

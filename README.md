@@ -79,6 +79,12 @@ Seeded development accounts (use the password you configured in `Seed:DefaultPas
 
 ## Running the applications
 
+### Enterprise zone map keys
+
+- **React:** To use Google Maps, set `VITE_GOOGLE_MAPS_API_KEY` in the ignored `frontend-react/.env.local` file and restart Vite. A Maps Demo Key can be used for local prototyping without billing. If no usable Google key is present, React shows the zone markers on an OpenStreetMap/Leaflet fallback; Google Maps is still required to meet the React brief's provider requirement.
+- **Razor:** Optionally set `GoogleMaps:ApiKey` in local User Secrets (run `dotnet user-secrets init --project frontend-razor/MDMS.Web/MDMS.Web.csproj`, then `dotnet user-secrets set "GoogleMaps:ApiKey" "<restricted-browser-key>" --project frontend-razor/MDMS.Web/MDMS.Web.csproj`) or set the environment variable `GoogleMaps__ApiKey`. If no key is configured or Google Maps fails to load, Razor uses Leaflet with OpenStreetMap tiles and attribution.
+- Both maps use the authenticated `GET /api/dashboards/enterprise/map` response. Zones without valid coordinates are listed without fabricated markers.
+
 ### 1. Shared Backend (`backend/MDMS.API/`)
 
 ```bash
