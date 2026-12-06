@@ -39,6 +39,18 @@ else
     else
     {
         var meter = Model.Meter;
+        var currentDetailsUrl = Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl });
+        var exportMeterCsvUrl = Url.Action("ExportMeterUsageReport", "Zone", new { meterId = meter.MeterId, format = "csv", returnUrl = currentDetailsUrl });
+        var exportMeterPdfUrl = Url.Action("ExportMeterUsageReport", "Zone", new { meterId = meter.MeterId, format = "pdf", returnUrl = currentDetailsUrl });
+
+        @if (!string.IsNullOrWhiteSpace(Model.ExportErrorMessage))
+        {
+            <div class="notice notice-error mb-4" role="alert">
+                <strong>Export failed</strong>
+                <p class="mb-0">@Model.ExportErrorMessage</p>
+            </div>
+        }
+
         <div class="d-grid gap-4">
             <section class="panel" aria-labelledby="meter-overview-heading">
                 <div class="panel-heading">
@@ -46,7 +58,11 @@ else
                         <h2 id="meter-overview-heading">Meter Overview</h2>
                         <p class="stat-hint">Device metadata, owner details, and latest reading in @meter.ZoneName Zone.</p>
                     </div>
-                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(meter.Status))" />
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a class="button button-secondary" href="@exportMeterCsvUrl">Export CSV</a>
+                        <a class="button button-secondary" href="@exportMeterPdfUrl">Export PDF</a>
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(meter.Status))" />
+                    </div>
                 </div>
 
                 <dl class="identity-card my-0">

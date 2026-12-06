@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { FileBarChart, RefreshCw } from "lucide-react";
+import { Download, FileBarChart, FileSpreadsheet, Gauge, RefreshCw, Zap } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import {
   Button,
@@ -15,13 +15,23 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
+  StatCard,
   toast,
   type Column,
 } from "../../../shared/components";
 import { useZone } from "../context/zoneContext";
+import { ZoneMeterLifecycleChart } from "../components/ZoneMeterLifecycleChart";
 import { ZoneUsageTrendChart } from "../components/ZoneUsageTrendChart";
-import { getZoneReportBounds, getZoneReportData } from "../services/zoneReportsService";
+import {
+  exportMeterUsageReport,
+  exportZoneUsageReport,
+  getZoneMeterLifecycle,
+  getZoneReportBounds,
+  getZoneReportData,
+} from "../services/zoneReportsService";
 import type {
+  MeterLifecycleAnalytics,
+  ReportExportFormat,
   ZoneReportBounds,
   ZoneReportData,
   ZoneReportMeterSummary,
@@ -60,11 +70,21 @@ export default function ZoneReportsPage() {
   const [meterInput, setMeterInput] = useState("all");
   const [filterError, setFilterError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [lifecycleData, setLifecycleData] = useState<MeterLifecycleAnalytics | null>(null);
+  const [settledLifecycleKey, setSettledLifecycleKey] = useState<string | null>(null);
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
 
   const from = searchParams.get("from") ?? "";
   const to = searchParams.get("to") ?? "";
   const meterIdParam = searchParams.get("meterId") ?? "all";
   const meterId = meterIdParam === "all" ? "all" : Number(meterIdParam);
+  const yearParam = searchParams.get("year");
+  const parsedYear = yearParam ? Number(yearParam) : NaN;
+  const selectedYear =
+    Number.isInteger(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100
+      ? parsedYear
+      : null;
   const page = validPage(searchParams.get("page"));
   const search = searchParams.get("search") ?? "";
   const sortParam = searchParams.get("sortBy");
@@ -72,8 +92,10 @@ export default function ZoneReportsPage() {
   const sortDirection = searchParams.get("sortDir") === "asc" ? "asc" : "desc";
   const boundsKey = `${zoneId}:${reloadTick}`;
   const reportKey = `${zoneId}:${from}:${to}:${meterIdParam}:${page}:${search}:${sortColumn}:${sortDirection}:${reloadTick}`;
+  const lifecycleKey = `${zoneId}:${selectedYear ?? "latest"}:${reloadTick}`;
   const boundsLoading = Boolean(zoneId) && settledBoundsKey !== boundsKey;
   const loading = Boolean(zoneId) && Boolean(from && to) && settledReportKey !== reportKey;
+  const lifecycleLoading = Boolean(zoneId) && settledLifecycleKey !== lifecycleKey;
 
   useEffect(() => {
     searchParamsRef.current = searchParams;
@@ -145,10 +167,86 @@ export default function ZoneReportsPage() {
     return () => { active = false; };
   }, [zoneId, from, to, meterId, page, search, sortColumn, sortDirection, reloadTick, reportKey]);
 
+  useEffect(() => {
+    if (!zoneId) return;
+    let active = true;
+    getZoneMeterLifecycle(zoneId, selectedYear ?? undefined)
+      .then((result) => {
+        if (!active) return;
+        setLifecycleData(result);
+        setLifecycleError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLifecycleData(null);
+        setLifecycleError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load meter lifecycle distribution.",
+        );
+      })
+      .finally(() => {
+        if (active) setSettledLifecycleKey(lifecycleKey);
+      });
+    return () => {
+      active = false;
+    };
+  }, [zoneId, selectedYear, reloadTick, lifecycleKey]);
+
   const validateRange = (start: string, end: string) => {
     if (!start || !end) return "Both start date and end date are required.";
     if (start > end) return "Start date cannot be later than end date.";
     return null;
+  };
+
+  const handleZoneExport = async (format: ReportExportFormat) => {
+    if (!zoneId || !from || !to) return;
+    const key = `zone-${format}`;
+    setExportingKey(key);
+    try {
+      await exportZoneUsageReport({
+        zoneId,
+        startDate: from,
+        endDate: to,
+        meterId,
+        search,
+        sortColumn,
+        sortDirection,
+        format,
+      });
+      toast.success(`Zone usage report exported as ${format.toUpperCase()}.`);
+    } catch (error: unknown) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : `Failed to export ${format.toUpperCase()} report.`,
+      );
+    } finally {
+      setExportingKey(null);
+    }
+  };
+
+  const handleMeterExport = async (format: ReportExportFormat) => {
+    if (meterId === "all" || !Number.isInteger(meterId) || meterId <= 0) return;
+    const key = `meter-${format}`;
+    setExportingKey(key);
+    try {
+      await exportMeterUsageReport({
+        meterId,
+        startDate: from || undefined,
+        endDate: to || undefined,
+        format,
+      });
+      toast.success(`Meter usage report exported as ${format.toUpperCase()}.`);
+    } catch (error: unknown) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : `Failed to export meter ${format.toUpperCase()} report.`,
+      );
+    } finally {
+      setExportingKey(null);
+    }
   };
 
   const submitFilters = (event: FormEvent) => {
@@ -174,6 +272,8 @@ export default function ZoneReportsPage() {
   const selectedMeter = bounds?.meters.find((meter) => meter.meterId === Number(meterIdParam));
   const combinedError = zoneError ?? boundsError ?? reportError;
   const isBusy = isZoneLoading || boundsLoading || loading;
+  const canExportZone = Boolean(zoneId && from && to && !isBusy && !combinedError);
+  const hasSelectedMeter = typeof meterId === "number" && Number.isInteger(meterId) && meterId > 0;
 
   return (
     <div className="space-y-6">
@@ -181,6 +281,49 @@ export default function ZoneReportsPage() {
         eyebrow={zone ? `${zone.zoneName} Zone · ${zone.pincode}` : "Zone Administration"}
         title="Reports & Analytics"
         subtitle="Review API-calculated consumption trends and meter summaries for your zone."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!canExportZone || exportingKey !== null}
+              onClick={() => handleZoneExport("csv")}
+            >
+              <FileSpreadsheet className="mr-1.5 size-3.5" />
+              {exportingKey === "zone-csv" ? "Exporting CSV..." : "Export CSV"}
+            </Button>
+            <Button
+              size="sm"
+              disabled={!canExportZone || exportingKey !== null}
+              onClick={() => handleZoneExport("pdf")}
+            >
+              <Download className="mr-1.5 size-3.5" />
+              {exportingKey === "zone-pdf" ? "Exporting PDF..." : "Export PDF"}
+            </Button>
+            {hasSelectedMeter && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!from || !to || exportingKey !== null}
+                  onClick={() => handleMeterExport("csv")}
+                >
+                  <Download className="mr-1.5 size-3.5" />
+                  {exportingKey === "meter-csv" ? "Meter CSV..." : "Meter CSV"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!from || !to || exportingKey !== null}
+                  onClick={() => handleMeterExport("pdf")}
+                >
+                  <Download className="mr-1.5 size-3.5" />
+                  {exportingKey === "meter-pdf" ? "Meter PDF..." : "Meter PDF"}
+                </Button>
+              </>
+            )}
+          </div>
+        }
       />
 
       {combinedError && <div className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
@@ -198,9 +341,58 @@ export default function ZoneReportsPage() {
         {filterError && <p className="mt-3 text-xs text-destructive">{filterError}</p>}
       </form>
 
-      <ChartCard title="Energy usage trend" description={`${selectedMeter?.meterNumber ?? `All meters in ${zone?.zoneName ?? "current"} zone`} · ${data?.from ?? from} to ${data?.to ?? to}`} footer={data && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Source: secured zone usage report · {data.readingCount} readings</span><span className="num font-medium text-foreground">Total: {data.totalConsumptionKwh.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {data.unit}</span></div>}>
-        {isBusy ? <Skeleton className="h-[300px] w-full rounded-xl" /> : <ZoneUsageTrendChart data={data?.buckets ?? []} granularity="daily" />}
-      </ChartCard>
+      {isBusy ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Skeleton className="h-[112px] rounded-2xl" />
+          <Skeleton className="h-[112px] rounded-2xl" />
+          <Skeleton className="h-[112px] rounded-2xl" />
+          <Skeleton className="h-[112px] rounded-2xl" />
+        </div>
+      ) : data ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Total Consumption"
+            value={data.totalConsumptionKwh.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            unit={data.unit}
+            icon={Zap}
+            caption={`${data.from} to ${data.to}`}
+          />
+          <StatCard
+            label="Average Daily Usage"
+            value={data.averageDailyConsumptionKwh.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            unit={`${data.unit}/day`}
+            icon={FileBarChart}
+            caption={selectedMeter?.meterNumber ?? `${zone?.zoneName ?? "Zone"} aggregate`}
+          />
+          <StatCard
+            label="Active Meters"
+            value={data.activeMeterCount.toLocaleString()}
+            icon={Gauge}
+            caption={`${data.meterCount.toLocaleString()} meters in report`}
+          />
+          <StatCard
+            label="Readings Included"
+            value={data.readingCount.toLocaleString()}
+            icon={FileBarChart}
+            caption={`${data.totalCount.toLocaleString()} meter summary rows`}
+          />
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <ChartCard title="Energy usage trend" description={`${selectedMeter?.meterNumber ?? `All meters in ${zone?.zoneName ?? "current"} zone`} · ${data?.from ?? from} to ${data?.to ?? to}`} footer={data && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Source: secured zone usage report · {data.readingCount} readings</span><span className="num font-medium text-foreground">Total: {data.totalConsumptionKwh.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {data.unit}</span></div>}>
+          {isBusy ? <Skeleton className="h-[300px] w-full rounded-xl" /> : <ZoneUsageTrendChart data={data?.buckets ?? []} granularity="daily" />}
+        </ChartCard>
+
+        <ZoneMeterLifecycleChart
+          analytics={lifecycleData}
+          selectedYear={selectedYear}
+          loading={lifecycleLoading}
+          error={lifecycleError}
+          onYearChange={(year) => updateParams({ year: String(year) })}
+          onRetry={() => setReloadTick((tick) => tick + 1)}
+        />
+      </div>
 
       <section className="space-y-3" aria-label="Meter consumption summary">
         <div><h2 className="text-sm font-semibold text-foreground">Meter consumption summary</h2><p className="text-xs text-muted-foreground">Server-paged consumption totals for the selected report period.</p></div>

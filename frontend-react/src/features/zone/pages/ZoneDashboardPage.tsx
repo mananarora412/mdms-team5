@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { FileBarChart, Gauge, Plus, ShieldAlert, Zap } from "lucide-react";
 import {
   Button,
   ChartCard,
+  EmptyState,
   PageHeader,
   Skeleton,
   StatCard,
@@ -11,17 +12,34 @@ import {
 } from "../../../shared/components";
 import { ROUTES } from "../../../app/routePaths";
 import { useZone } from "../context/zoneContext";
-import { getZoneDashboardData } from "../services/zoneDashboardService";
+import {
+  getZoneConsumptionAnalytics,
+  getZoneDashboardData,
+} from "../services/zoneDashboardService";
 import type {
+  ZoneConsumptionSeriesResult,
   ZoneDashboardData,
   ZoneDashboardRange,
 } from "../types/dashboard";
 import { ZoneConsumptionChart } from "../components/ZoneConsumptionChart";
 
-const RANGE_OPTIONS: readonly ZoneDashboardRange[] = ["Week", "Month"] as const;
+const RANGE_OPTIONS: readonly ZoneDashboardRange[] = [
+  "Day",
+  "Week",
+  "Month",
+  "Year",
+] as const;
+
+function parseRange(value: string | null): ZoneDashboardRange {
+  const matched = RANGE_OPTIONS.find(
+    (option) => option.toLowerCase() === value?.trim().toLowerCase(),
+  );
+  return matched ?? "Week";
+}
 
 export default function ZoneDashboardPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     zoneId,
     zone,
@@ -30,19 +48,39 @@ export default function ZoneDashboardPage() {
     refresh: refreshZone,
   } = useZone();
 
-  const [range, setRange] = useState<ZoneDashboardRange>("Week");
+  const range = parseRange(searchParams.get("range"));
   const [data, setData] = useState<ZoneDashboardData | null>(null);
   const [settledKey, setSettledKey] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
+  const [seriesResult, setSeriesResult] =
+    useState<ZoneConsumptionSeriesResult | null>(null);
+  const [settledSeriesKey, setSettledSeriesKey] = useState<string | null>(null);
+  const [seriesError, setSeriesError] = useState<string | null>(null);
+
   const fetchKey = `${zoneId}-${reloadTick}`;
+  const seriesFetchKey = `${zoneId}-${range}-${reloadTick}`;
 
   const loadDashboard = useCallback(() => {
     if (!zoneId) return;
     setError(null);
+    setSeriesError(null);
     setReloadTick((t) => t + 1);
-  }, [zoneId]);
+  }, [zoneId, setError, setSeriesError, setReloadTick]);
+
+  const handleRangeChange = useCallback(
+    (nextRange: ZoneDashboardRange) => {
+      const next = new URLSearchParams(searchParams);
+      if (nextRange === "Week") {
+        next.delete("range");
+      } else {
+        next.set("range", nextRange);
+      }
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
 
   useEffect(() => {
     if (!zoneId) return;
@@ -71,22 +109,49 @@ export default function ZoneDashboardPage() {
     };
   }, [zoneId, fetchKey]);
 
+  useEffect(() => {
+    if (!zoneId) return;
+    let active = true;
+    getZoneConsumptionAnalytics(zoneId, range)
+      .then((result) => {
+        if (!active) return;
+        setSeriesError(null);
+        setSeriesResult(result);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setSeriesResult(null);
+        setSeriesError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load zone consumption series.",
+        );
+      })
+      .finally(() => {
+        if (!active) return;
+        setSettledSeriesKey(seriesFetchKey);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [zoneId, range, seriesFetchKey]);
+
   const combinedError = zoneError ?? error;
   const loading = isZoneLoading || (Boolean(zoneId) && settledKey !== fetchKey);
+  const seriesLoading = Boolean(zoneId) && settledSeriesKey !== seriesFetchKey;
 
-  const chartData =
-    range === "Week"
-      ? (data?.weeklySeries ?? [])
-      : (data?.monthlySeries ?? []);
-
-  const chartDescription =
-    range === "Week"
-      ? data?.weeklyRangeLabel
-        ? `Daily zone consumption (${data.weeklyRangeLabel}) vs previous week.`
-        : "Daily zone consumption vs previous week."
-      : data?.monthlyRangeLabel
-        ? `Weekly zone consumption (${data.monthlyRangeLabel}) vs previous month.`
-        : "Weekly zone consumption vs previous month.";
+  const chartData = seriesResult?.points ?? [];
+  const hasChartData = Boolean(seriesResult?.hasData && chartData.length > 0);
+  const rangeDescriptor: Record<ZoneDashboardRange, string> = {
+    Day: "Daily zone consumption vs prior day",
+    Week: "Daily zone consumption vs previous week",
+    Month: "Weekly zone consumption vs previous month",
+    Year: "Monthly zone consumption vs previous year",
+  };
+  const chartDescription = seriesResult?.periodLabel
+    ? `${rangeDescriptor[range]} (${seriesResult.periodLabel}).`
+    : `${rangeDescriptor[range]}.`;
 
   const deltaPercent = data?.metrics.usageDeltaPercent ?? null;
   const formattedDelta =
@@ -217,21 +282,48 @@ export default function ZoneDashboardPage() {
               <TimeRangeToggle<ZoneDashboardRange>
                 options={RANGE_OPTIONS}
                 value={range}
-                onChange={setRange}
+                onChange={handleRangeChange}
                 label="Zone consumption time range"
               />
             }
             footer={
               <p className="text-xs text-muted-foreground">
-                Zone-scoped <span className="font-mono text-[11px]">consumptionSeries</span> for{" "}
-                {zone?.zoneName ?? "assigned"} zone
+                Zone-scoped{" "}
+                <span className="font-mono text-[11px]">
+                  {range.toLowerCase()}
+                </span>{" "}
+                consumption aggregate for {zone?.zoneName ?? "assigned"} zone
                 {data.latestDate ? ` through ${data.latestDate}` : ""}.
                 {hasPartialBucket &&
                   " Includes partial readings for the current period."}
               </p>
             }
           >
-            <ZoneConsumptionChart data={chartData} />
+            {seriesLoading ? (
+              <Skeleton className="h-[300px] w-full rounded-xl" />
+            ) : seriesError ? (
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive-soft/40 p-4">
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    Consumption chart unavailable
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {seriesError}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={loadDashboard}>
+                  Retry
+                </Button>
+              </div>
+            ) : hasChartData ? (
+              <ZoneConsumptionChart data={chartData} />
+            ) : (
+              <EmptyState
+                icon={Zap}
+                title={`No consumption data for ${range}`}
+                description="No zone consumption readings were recorded for the selected time range."
+              />
+            )}
           </ChartCard>
         </>
       ) : null}

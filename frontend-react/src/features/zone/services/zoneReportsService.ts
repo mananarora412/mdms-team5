@@ -1,6 +1,8 @@
 import { apiClient } from "../../../services/http";
 import type { PagedResult } from "../../../shared/types/api";
 import type {
+  MeterLifecycleAnalytics,
+  ReportExportFormat,
   ZoneReportBounds,
   ZoneReportBucket,
   ZoneReportData,
@@ -8,6 +10,10 @@ import type {
   ZoneReportMeterSummary,
 } from "../types/reports";
 import type { ZoneMeter } from "../types/zone";
+import {
+  downloadAuthenticatedFile,
+  triggerBrowserDownload,
+} from "../utils/csvDownload";
 
 interface MeterListItemDto {
   meterId: number;
@@ -178,4 +184,89 @@ export function formatReportPeriodRange(
   return Number.isNaN(date.getTime())
     ? bucket.periodStart
     : DATE_FORMATTER.format(date);
+}
+
+/** Loads year-scoped active/deactivated/pending meter lifecycle counts for a zone. */
+export async function getZoneMeterLifecycle(
+  zoneId: number,
+  year?: number,
+): Promise<MeterLifecycleAnalytics> {
+  const params: Record<string, number> = { zoneId };
+  if (typeof year === "number" && Number.isInteger(year) && year >= 2000) {
+    params.year = year;
+  }
+
+  const { data } = await apiClient.get<MeterLifecycleAnalytics>(
+    "/api/analytics/meter-status",
+    { params },
+  );
+  return data;
+}
+
+/** Downloads zone consumption report CSV or PDF preserving active filters and sorting. */
+export async function exportZoneUsageReport(options: {
+  zoneId: number;
+  startDate: string;
+  endDate: string;
+  meterId: number | "all";
+  search?: string;
+  sortColumn?: string | null;
+  sortDirection?: "asc" | "desc" | null;
+  format: ReportExportFormat;
+}): Promise<void> {
+  const params: Record<string, string | number> = {
+    zoneId: options.zoneId,
+    from: options.startDate,
+    to: options.endDate,
+    format: options.format,
+  };
+  if (options.meterId !== "all") params.meterId = options.meterId;
+  if (options.search?.trim()) params.search = options.search.trim();
+  if (options.sortColumn && options.sortDirection) {
+    params.sortBy = options.sortColumn;
+    params.sortDir = options.sortDirection;
+  }
+
+  const fallbackName = `zone-${options.zoneId}-usage-report.${options.format}`;
+  const file = await downloadAuthenticatedFile(
+    "/api/reports/zone-usage/export",
+    fallbackName,
+    params,
+    `Could not export zone report (${options.format.toUpperCase()}).`,
+    options.format === "pdf" ? "application/pdf" : "text/csv",
+  );
+  triggerBrowserDownload(file);
+}
+
+/** Downloads meter-specific usage report CSV or PDF preserving optional filters. */
+export async function exportMeterUsageReport(options: {
+  meterId: number;
+  startDate?: string;
+  endDate?: string;
+  search?: string;
+  sortColumn?: string | null;
+  sortDirection?: "asc" | "desc" | null;
+  format: ReportExportFormat;
+}): Promise<void> {
+  const params: Record<string, string | number> = {
+    meterId: options.meterId,
+    format: options.format,
+  };
+  if (options.startDate) params.from = options.startDate;
+  if (options.endDate) params.to = options.endDate;
+  if (options.search?.trim()) params.search = options.search.trim();
+  if (options.sortColumn && options.sortDirection) {
+    params.sortBy = options.sortColumn;
+    params.sortDir = options.sortDirection;
+  }
+
+  const fallbackName = `meter-${options.meterId}-usage-report.${options.format}`;
+  const file = await downloadAuthenticatedFile(
+    "/api/reports/meter-usage/export",
+    fallbackName,
+    params,
+    `Could not export meter report (${options.format.toUpperCase()}).`,
+    options.format === "pdf" ? "application/pdf" : "text/csv",
+  );
+  triggerBrowserDownload(file);
 }

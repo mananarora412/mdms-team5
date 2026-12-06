@@ -1,4 +1,12 @@
-export type ZoneDashboardRange = "Week" | "Month";
+export type ZoneDashboardRange = "Day" | "Week" | "Month" | "Year";
+
+export interface ZoneConsumptionSeriesResult {
+  points: ZoneConsumptionPoint[];
+  periodLabel: string | null;
+  unit: string;
+  granularity: string;
+  hasData: boolean;
+}
 
 export interface ZoneConsumptionPoint {
   bucketIndex: number;

@@ -239,6 +239,23 @@ public sealed record UserStatusCountApiResponse(
     int Count,
     decimal Percentage);
 
+public sealed record MeterLifecycleAnalyticsApiResponse(
+    int Year,
+    int? ZoneId,
+    int TotalMeters,
+    int ActiveMeters,
+    int DeactivatedMeters,
+    int PendingMeters,
+    bool HasData,
+    IReadOnlyList<int> AvailableYears,
+    IReadOnlyList<MeterStatusCountApiResponse> Breakdown,
+    string SemanticsNote);
+
+public sealed record MeterStatusCountApiResponse(
+    string Status,
+    int Count,
+    decimal Percentage);
+
 public sealed record ZoneUsageReportApiResponse(
     int ZoneId,
     string ZoneName,

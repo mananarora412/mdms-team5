@@ -5,10 +5,12 @@ import {
   type ValidationProblemDetails,
 } from "../../../shared/types/api";
 
-export interface DownloadedCsvFile {
+export interface DownloadedFile {
   blob: Blob;
   fileName: string;
 }
+
+export type DownloadedCsvFile = DownloadedFile;
 
 function parseContentDispositionFileName(
   headerValue: unknown,
@@ -68,12 +70,13 @@ async function parseBlobError(
   }
 }
 
-export async function downloadAuthenticatedCsv(
+export async function downloadAuthenticatedFile(
   url: string,
   fallbackFileName: string,
   params?: Record<string, string | number>,
-  fallbackErrorMessage = "Could not download the CSV file.",
-): Promise<DownloadedCsvFile> {
+  fallbackErrorMessage = "Could not download the requested file.",
+  defaultContentType = "application/octet-stream",
+): Promise<DownloadedFile> {
   const response = await apiClient.get<Blob>(url, {
     params,
     responseType: "blob",
@@ -82,7 +85,7 @@ export async function downloadAuthenticatedCsv(
   const contentType =
     (response.headers["content-type"] as string | undefined) ||
     response.data.type ||
-    "text/csv";
+    defaultContentType;
 
   if (contentType.includes("json") || contentType.includes("problem")) {
     throw await parseBlobError(
@@ -103,7 +106,22 @@ export async function downloadAuthenticatedCsv(
   };
 }
 
-export function triggerCsvBrowserDownload(file: DownloadedCsvFile): void {
+export async function downloadAuthenticatedCsv(
+  url: string,
+  fallbackFileName: string,
+  params?: Record<string, string | number>,
+  fallbackErrorMessage = "Could not download the CSV file.",
+): Promise<DownloadedCsvFile> {
+  return downloadAuthenticatedFile(
+    url,
+    fallbackFileName,
+    params,
+    fallbackErrorMessage,
+    "text/csv",
+  );
+}
+
+export function triggerBrowserDownload(file: DownloadedFile): void {
   const objectUrl = URL.createObjectURL(file.blob);
   const anchor = document.createElement("a");
   anchor.href = objectUrl;
@@ -114,3 +132,5 @@ export function triggerCsvBrowserDownload(file: DownloadedCsvFile): void {
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
+
+export const triggerCsvBrowserDownload = triggerBrowserDownload;

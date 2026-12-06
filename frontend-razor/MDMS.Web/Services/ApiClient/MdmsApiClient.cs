@@ -124,6 +124,19 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         return GetAsync<UserStatusAnalyticsApiResponse>(uri, cancellationToken);
     }
 
+    public Task<ApiReadResult<MeterLifecycleAnalyticsApiResponse>> GetMeterLifecycleAnalyticsAsync(
+        int? year = null,
+        int? zoneId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .Add("year", year)
+            .Add("zoneId", zoneId)
+            .BuildUri("api/analytics/meter-status");
+
+        return GetAsync<MeterLifecycleAnalyticsApiResponse>(uri, cancellationToken);
+    }
+
     public Task<ApiReadResult<ZoneComparisonReportApiResponse>> GetZoneComparisonReportAsync(
         string? timeRange = null,
         DateOnly? from = null,
@@ -162,6 +175,70 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             .BuildUri("api/reports/zone-usage");
 
         return GetAsync<ZoneUsageReportApiResponse>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<ApiFileDownload>> ExportZoneUsageReportAsync(
+        int zoneId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int? meterId = null,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        string format = "csv",
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedFormat = string.Equals(format?.Trim(), "pdf", StringComparison.OrdinalIgnoreCase)
+            ? "pdf"
+            : "csv";
+
+        var uri = new ApiQueryBuilder()
+            .Add("zoneId", zoneId)
+            .Add("from", from)
+            .Add("to", to)
+            .Add("meterId", meterId)
+            .Add("search", search)
+            .Add("sortBy", sortBy)
+            .Add("sortDir", sortDir)
+            .Add("format", normalizedFormat)
+            .BuildUri("api/reports/zone-usage/export");
+
+        var contentType = normalizedFormat == "pdf"
+            ? "application/pdf"
+            : "text/csv; charset=utf-8";
+
+        return DownloadFileAsync(uri, contentType, $"zone-usage-report.{normalizedFormat}", cancellationToken);
+    }
+
+    public Task<ApiReadResult<ApiFileDownload>> ExportMeterUsageReportAsync(
+        int meterId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        string format = "csv",
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedFormat = string.Equals(format?.Trim(), "pdf", StringComparison.OrdinalIgnoreCase)
+            ? "pdf"
+            : "csv";
+
+        var uri = new ApiQueryBuilder()
+            .Add("meterId", meterId)
+            .Add("from", from)
+            .Add("to", to)
+            .Add("search", search)
+            .Add("sortBy", sortBy)
+            .Add("sortDir", sortDir)
+            .Add("format", normalizedFormat)
+            .BuildUri("api/reports/meter-usage/export");
+
+        var contentType = normalizedFormat == "pdf"
+            ? "application/pdf"
+            : "text/csv; charset=utf-8";
+
+        return DownloadFileAsync(uri, contentType, $"meter-{meterId}-usage-report.{normalizedFormat}", cancellationToken);
     }
 
     public Task<ApiReadResult<IReadOnlyList<AlertApiResponse>>> GetAlertsAsync(
