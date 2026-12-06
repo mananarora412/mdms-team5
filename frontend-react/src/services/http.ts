@@ -7,7 +7,6 @@ import {
 } from "../shared/types/api";
 
 const DEFAULT_API_BASE_URL = "http://localhost:5175";
-const DEFAULT_LEGACY_JSON_SERVER_URL = "http://localhost:3000";
 
 function normalizeBaseUrl(rawUrl: string | undefined, fallback: string): string {
   const value = (rawUrl ?? "").trim() || fallback;
@@ -17,11 +16,6 @@ function normalizeBaseUrl(rawUrl: string | undefined, fallback: string): string 
 export const API_BASE_URL = normalizeBaseUrl(
   import.meta.env.VITE_API_BASE_URL,
   DEFAULT_API_BASE_URL,
-);
-
-export const LEGACY_JSON_SERVER_URL = normalizeBaseUrl(
-  import.meta.env.VITE_LEGACY_JSON_SERVER_URL,
-  DEFAULT_LEGACY_JSON_SERVER_URL,
 );
 
 type UnauthorizedHandler = (error: ApiError) => void;
@@ -210,18 +204,3 @@ apiClient.interceptors.response.use(
     return Promise.reject(apiError);
   },
 );
-
-/**
- * @deprecated Temporary Phase 1 JSON Server client (`http://localhost:3000`).
- * Never attaches MDMS JWTs. Unmigrated Phase 1 feature services use this until A01/S04–S08
- * migrate them to `apiClient` (`/api/*`). Do not use for new Phase 2 code.
- */
-export const legacyJsonServerClient = axios.create({
-  baseURL: LEGACY_JSON_SERVER_URL,
-  timeout: 10000,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
-
-export default legacyJsonServerClient;

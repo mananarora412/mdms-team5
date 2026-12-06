@@ -9,7 +9,6 @@
     var mapDataJson = Model.MapSummary is null
         ? "{}"
         : JsonSerializer.Serialize(new { Model.MapSummary.Unit, Model.MapSummary.CurrentPeriodLabel, Zones = Model.MapSummary.Zones }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
-    var zonesWithoutCoordinates = Model.MapSummary?.Zones.Where(zone => !zone.Latitude.HasValue || !zone.Longitude.HasValue || zone.Latitude is < -90 or > 90 || zone.Longitude is < -180 or > 180).Select(zone => zone.ZoneName).ToArray() ?? [];
     var googleMapsApiKey = Configuration["GoogleMaps:ApiKey"];
 }
 
@@ -99,10 +98,6 @@ else
                     <script type="application/json" id="enterprise-zone-map-data">@Html.Raw(mapDataJson)</script>
                     <div id="enterprise-zone-map" class="enterprise-zone-map" data-google-maps-key="@googleMapsApiKey" role="region" aria-label="Enterprise zone map"></div>
                     <p id="enterprise-zone-map-status" class="stat-hint mt-2" role="status" aria-live="polite">Loading map…</p>
-                    @if (zonesWithoutCoordinates.Length > 0)
-                    {
-                        <p class="stat-hint mt-2">Coordinates unavailable for: @string.Join(", ", zonesWithoutCoordinates).</p>
-                    }
                 }
             </section>
 

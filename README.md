@@ -7,7 +7,7 @@ MDMS is a monorepo containing the React frontend, the ASP.NET Core MVC (Razor Vi
 ```text
 MDMS/
 ├── backend/                  # Shared ASP.NET Core Web API (MDMS.Domain, MDMS.Application, MDMS.Infrastructure, MDMS.API)
-├── frontend-react/           # Vite + React + TypeScript frontend (Phase 1 baseline uses JSON Server; Phase 2 migrates to shared API)
+├── frontend-react/           # Vite + React + TypeScript frontend (shared authenticated API)
 ├── frontend-razor/           # ASP.NET Core MVC + Razor Views frontend (MDMS.Web)
 ├── docs/                     # Shared requirements, design system, data model, execution plans
 ├── references/               # Reference components and original backend source (read-only)
@@ -27,7 +27,6 @@ MDMS/
 | Application | URL | Notes |
 |---|---|---|
 | React Frontend (`frontend-react/`) | `http://localhost:5173` | Vite dev server |
-| JSON Server (`frontend-react/`) | `http://localhost:3000` | Mock REST API (`db.json`) |
 | Razor Frontend (`frontend-razor/MDMS.Web/`) | `http://localhost:5180` (HTTP), `https://localhost:7180` (HTTPS) | ASP.NET Core MVC |
 | Shared Backend API (`backend/MDMS.API/`) | `http://localhost:5175` (HTTP), `https://localhost:7218` (HTTPS) | PostgreSQL + Npgsql |
 
@@ -140,21 +139,19 @@ The MVC frontend (`frontend-razor/MDMS.Web/`) has no direct database connection 
 
 - **Cookie authentication & session behavior (M06+):** Signing in at `/login` (`AccountController`) posts credentials to `POST /api/auth/login` and stores the returned JWT (`access_token`, `expires_at`) inside the encrypted `HttpOnly` `MDMS.Auth` cookie (`SameSite=Lax`, `SecurePolicy=Always` outside Development, `SlidingExpiration=false`, `ExpiresUtc` pinned to backend `ExpiresAtUtc`). `OnValidatePrincipal` verifies session status via `GET /api/auth/me`, and `POST /logout` (antiforgery-protected) calls `POST /api/auth/logout` best-effort and clears the local cookie.
 - **Auth testing:** Start `MDMS.API` (`http://localhost:5175`) with `Jwt:SigningKey` configured, then start `MDMS.Web` (`http://localhost:5180`). Visit `/login`, sign in with any seeded account above, verify role dashboard redirect (`/Enterprise/Dashboard`, `/Zone/Dashboard`, `/user/dashboard`), verify `/Enterprise/Dashboard` rejects `Consumer`/`ZoneAdmin` with `/access-denied`, and verify unauthenticated requests redirect to `/login`.
-- **Remaining Phase 1 / M08 dependencies:** Forgot-password, reset-password, and account-setup completion await backend **M08** endpoints; full feature CRUD/table migration continues under `A01`–`A07` and `S04`–`S08`. See [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) and [docs/requirements/MDMS_Phase_2_Execution_Plan.md](docs/requirements/MDMS_Phase_2_Execution_Plan.md).
+- **Remaining M08 dependencies:** Forgot-password, reset-password, and account-setup completion await backend **M08** endpoints. See [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) and [docs/requirements/MDMS_Phase_2_Execution_Plan.md](docs/requirements/MDMS_Phase_2_Execution_Plan.md).
 
-### 3. React Frontend & JSON Server (`frontend-react/`)
+### 3. React Frontend (`frontend-react/`)
 
 In Phase 2 (`M05+`), `frontend-react/` authenticates against the shared `.NET` API (`VITE_API_BASE_URL=http://localhost:5175`, configured in [frontend-react/.env.example](frontend-react/.env.example)) using `apiClient` (`src/services/http.ts`) and `AuthProvider`.
 
 - **Session persistence & security trade-off:** Access tokens (`{ accessToken, expiresAtUtc }`, no passwords or sensitive profile fields) are stored in `sessionStorage` by default, or `localStorage` when "Remember me" is checked, and validated via `GET /api/auth/me` on refresh. Because Web Storage is accessible to same-origin JavaScript, it is exposed to XSS if a script-injection flaw exists; MDMS mitigates this with short-lived JWTs (60 min), strict `GET /api/auth/me` validation, and avoiding `dangerouslySetInnerHTML`.
-- **Remaining Phase 1 / M08 dependencies:** Unmigrated feature services temporarily use `legacyJsonServerClient` (`http://localhost:3000`, never sends JWTs) until `A01` and `S04`–`S08` migrate them to `apiClient`. Forgot-password, reset-password, and account-setup flows await backend **M08** endpoints.
+- **Remaining M08 dependencies:** Forgot-password, reset-password, and account-setup flows await backend **M08** endpoints. All migrated feature reads and writes use the shared API; there is no JSON Server fallback.
 
 ```bash
 cd frontend-react
 npm install
 npm run dev      # Vite dev server on http://localhost:5173 (connects to backend on http://localhost:5175)
-# Optional for unmigrated Phase 1 feature screens until A01/S04-S08 complete:
-# npm run server # JSON Server on http://localhost:3000
 ```
 
 Other React verification scripts (run inside `frontend-react/`):
@@ -162,14 +159,12 @@ Other React verification scripts (run inside `frontend-react/`):
 ```bash
 npm run build                        # Type-check and production build
 npm run lint                         # ESLint check
-node scripts/generate-data.mjs       # Regenerate db.json seed data
-node scripts/validate-data.mjs       # Validate db.json seed data
 ```
 
 ## Current integration status & Phase 2 transition
 
-- **Phase 1 baseline (`phase1-baseline`)**: Backend runs PostgreSQL + Npgsql with 2 applied EF Core migrations (`InitialCreate`, `CompletePhase1Schema`), idempotent `MdmsDbSeeder`, 14 read controllers (54 GET endpoints, including `/paged`, dashboards, analytics, and reports). Razor has Enterprise, Zone, and account/utility views; React runs against JSON Server (`db.json`).
-- **Phase 2 target architecture (active)**: ASP.NET Core Identity + JWT Bearer API security, role/zone/customer authorization, CRUD/write endpoints, CSV import/export, PDF/CSV reports, dynamic analytics, Enterprise map, and persisted notifications across both frontends without JSON Server or demo identity fallbacks.
+- **Phase 1 baseline (`phase1-baseline`)**: Historical snapshot preserved by the Git tag. Its mock-data setup is not part of the active application.
+- **Phase 2 (active)**: Both frontends use ASP.NET Core Identity + JWT Bearer API security, role/zone/customer authorization, management workflows, CSV/PDF reports, dynamic analytics, the Enterprise map, and persisted notifications without JSON Server or demo identity fallbacks.
 - **Key Phase 2 references**:
   - [docs/PHASE_2_BASELINE.md](docs/PHASE_2_BASELINE.md) — Verified baseline state, checks, and immediate blockers
   - [docs/requirements/MDMS_Phase_2_Execution_Plan.md](docs/requirements/MDMS_Phase_2_Execution_Plan.md) — Task ownership, dependencies, and gates
