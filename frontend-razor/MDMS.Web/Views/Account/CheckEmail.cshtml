@@ -16,29 +16,17 @@
         <p class="auth-panel-subtitle">
             @if (!string.IsNullOrWhiteSpace(Model.Email))
             {
-                <text>We have prepared password reset instructions for <strong class="auth-highlight-text">@Model.Email</strong>.</text>
+                <text>If <strong class="auth-highlight-text">@Model.Email</strong> matches an active account, password reset instructions have been sent.</text>
             }
             else
             {
-                <text>We have prepared password reset instructions for your registered email address.</text>
+                <text>If your email matches an active account, password reset instructions have been sent.</text>
             }
         </p>
 
-        <p class="auth-preview-note">
-            Phase 1 preview: no email is actually sent.
-        </p>
-
         <div class="auth-center-actions">
-            <button type="button"
-                    class="button button-secondary auth-submit-btn"
-                    disabled
-                    aria-disabled="true"
-                    title="Email resend is inactive in Phase 1">
-                Resend email (inactive in preview)
-            </button>
-
-            <a href="/reset-password/sample-token" class="auth-preview-link">
-                Proceed to Reset Password screen (Preview link) →
+            <a href="/forgot-password" class="button button-secondary auth-submit-btn">
+                Try another email
             </a>
         </div>
 

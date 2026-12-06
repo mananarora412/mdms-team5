@@ -14,8 +14,8 @@
     var errorModel = new ErrorStateViewModel(
         "Dashboard could not be loaded",
         Model.ErrorMessage,
-        "Choose demo identity",
-        Url.Action("Index", "Home"));
+        "Retry",
+        Url.Action("Dashboard", "EndUser"));
     <partial name="Components/_ErrorState" model="@errorModel" />
 }
 else if (Model.IsDashboardEmpty)
@@ -23,8 +23,8 @@ else if (Model.IsDashboardEmpty)
     var emptyModel = new EmptyStateViewModel(
         "No dashboard data available",
         "This consumer account does not have any meters, bills, or readings yet.",
-        "Choose another identity",
-        Url.Action("Index", "Home"));
+        "Sign in",
+        Url.Action("Login", "Account"));
     <partial name="Components/_EmptyState" model="@emptyModel" />
 }
 else

@@ -10,8 +10,8 @@
     var identityError = new ErrorStateViewModel(
         "Identity could not be loaded",
         Model.IdentityError ?? "The backend returned no identity.",
-        "Choose identity",
-        Url.Action("Index", "Home"));
+        "Sign in",
+        Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else if (Model.ZoneScopeError is not null)
@@ -19,8 +19,8 @@ else if (Model.ZoneScopeError is not null)
     var scopeError = new ErrorStateViewModel(
         "Zone context unavailable",
         Model.ZoneScopeError,
-        "Choose identity",
-        Url.Action("Index", "Home"));
+        "Sign in",
+        Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@scopeError" />
 }
 else
