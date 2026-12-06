@@ -1,5 +1,4 @@
 import { apiClient } from "../../../services/http";
-import type { PagedResult } from "../../../shared/types/api";
 import type { EnterpriseSettingsData } from "../types/EnterpriseSettings";
 
 interface EnterpriseSettingDto {
@@ -11,18 +10,22 @@ interface EnterpriseSettingDto {
   defaultLanguage: string | null;
   currency: string | null;
   emailNotifications: boolean | null;
-  smsnotifications: boolean | null;
+  smsnotifications?: boolean | null;
+  smsNotifications?: boolean | null;
 }
 
-/** Reads enterprise configuration through the authenticated Enterprise Admin API. */
-export async function getEnterpriseSettings(): Promise<EnterpriseSettingsData | null> {
-  const { data } = await apiClient.get<PagedResult<EnterpriseSettingDto>>(
-    "/api/enterprisesettings/paged",
-    { params: { page: 1, pageSize: 1 } },
-  );
-  const setting = data.items[0];
-  if (!setting) return null;
+export interface UpdateEnterpriseSettingsRequest {
+  dataRetentionPeriod: number;
+  autoLogoutTimer: number;
+  auditLogRetention: number;
+  timeZone: string;
+  defaultLanguage: string;
+  currency: string;
+  emailNotifications: boolean;
+  smsNotifications: boolean;
+}
 
+function toSettings(setting: EnterpriseSettingDto): EnterpriseSettingsData {
   return {
     id: String(setting.settingId),
     settingId: setting.settingId,
@@ -33,7 +36,21 @@ export async function getEnterpriseSettings(): Promise<EnterpriseSettingsData | 
     defaultLanguage: setting.defaultLanguage ?? "English",
     currency: setting.currency ?? "INR",
     emailNotifications: setting.emailNotifications ?? false,
-    smsNotifications: setting.smsnotifications ?? false,
+    smsNotifications: setting.smsNotifications ?? setting.smsnotifications ?? false,
     updatedAt: "",
   };
+}
+
+/** Loads the single organization-wide settings record for the authenticated Enterprise Admin. */
+export async function getEnterpriseSettings(): Promise<EnterpriseSettingsData> {
+  const { data } = await apiClient.get<EnterpriseSettingDto>("/api/enterprisesettings/current");
+  return toSettings(data);
+}
+
+/** Persists organization-wide settings through the Enterprise Admin-only endpoint. */
+export async function updateEnterpriseSettings(
+  request: UpdateEnterpriseSettingsRequest,
+): Promise<EnterpriseSettingsData> {
+  const { data } = await apiClient.put<EnterpriseSettingDto>("/api/enterprisesettings", request);
+  return toSettings(data);
 }

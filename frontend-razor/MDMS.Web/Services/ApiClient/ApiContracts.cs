@@ -80,6 +80,16 @@ public sealed record EnterpriseSettingApiResponse(
     bool? EmailNotifications,
     bool? SmsNotifications);
 
+public sealed record UpdateEnterpriseSettingApiRequest(
+    int? DataRetentionPeriod,
+    int? AutoLogoutTimer,
+    int? AuditLogRetention,
+    string? TimeZone,
+    string? DefaultLanguage,
+    string? Currency,
+    bool? EmailNotifications,
+    bool? SmsNotifications);
+
 public sealed record EnterpriseDashboardApiResponse(
     int TotalZones,
     int ActiveZones,
