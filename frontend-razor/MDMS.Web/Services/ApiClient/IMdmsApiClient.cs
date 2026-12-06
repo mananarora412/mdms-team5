@@ -65,6 +65,11 @@ public interface IMdmsApiClient
         string? role = null,
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<MeterLifecycleAnalyticsApiResponse>> GetMeterLifecycleAnalyticsAsync(
+        int? year = null,
+        int? zoneId = null,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<ZoneComparisonReportApiResponse>> GetZoneComparisonReportAsync(
         string? timeRange = null,
         DateOnly? from = null,
@@ -80,6 +85,27 @@ public interface IMdmsApiClient
         int pageSize = 10,
         string? sortBy = null,
         string? sortDir = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ApiFileDownload>> ExportZoneUsageReportAsync(
+        int zoneId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int? meterId = null,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        string format = "csv",
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ApiFileDownload>> ExportMeterUsageReportAsync(
+        int meterId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        string format = "csv",
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<IReadOnlyList<AlertApiResponse>>> GetAlertsAsync(

@@ -2,15 +2,11 @@
 @model ZoneDashboardViewModel
 @{
     ViewData["Title"] = Model.Header.Title;
-    var isMonth = string.Equals(Model.SelectedRange, "Month", StringComparison.OrdinalIgnoreCase);
-    var activeChart = isMonth ? Model.MonthlyChart : Model.WeeklyChart;
-    var hasActiveData = isMonth ? Model.HasMonthlyData : Model.HasWeeklyData;
-    var weeklyChartJson = Model.HasWeeklyData && Model.WeeklyChart?.Chart is not null
-        ? JsonSerializer.Serialize(Model.WeeklyChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+    var activeChartJson = Model.HasChartData && Model.ActiveChart?.Chart is not null
+        ? JsonSerializer.Serialize(Model.ActiveChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
         : null;
-    var monthlyChartJson = Model.HasMonthlyData && Model.MonthlyChart?.Chart is not null
-        ? JsonSerializer.Serialize(Model.MonthlyChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
-        : null;
+    var canvasId = Model.ActiveChart?.CanvasId ?? "zone-dashboard-consumption-chart";
+    var chartSubtitle = Model.ActiveChart?.Subtitle ?? "Zone-level consumption series for the selected period.";
 }
 
 @if (Model.IdentityError is not null || Model.Identity is null)
@@ -66,30 +62,32 @@ else
                 }
             </section>
 
-            @if (hasActiveData && activeChart is not null)
-            {
-                <div id="zone-dashboard-chart-wrap"
-                     data-weekly-subtitle="@Model.WeeklyChart?.Subtitle"
-                     data-monthly-subtitle="@Model.MonthlyChart?.Subtitle"
-                     data-weekly-footer="@Model.WeeklyFooter"
-                     data-monthly-footer="@Model.MonthlyFooter">
-                    <partial name="Components/_ChartCard" model="@activeChart" />
-                    <p class="stat-hint mt-2 mb-0" id="zone-dashboard-chart-footer">@(isMonth ? Model.MonthlyFooter : Model.WeeklyFooter)</p>
-                </div>
-            }
-            else
-            {
-                <section class="panel" aria-labelledby="zone-consumption-empty-heading">
-                    <div class="panel-heading">
-                        <div>
-                            <h2 id="zone-consumption-empty-heading">Zone Consumption</h2>
-                            <p class="stat-hint">Zone-level consumption series for the selected period.</p>
-                        </div>
-                        <partial name="Components/_TimeRangeToggle" model='@(new TimeRangeToggleViewModel("zone-dashboard-range", Model.SelectedRange, new[] { "Week", "Month" }))' />
+            <section class="panel chart-card" id="zone-dashboard-section" aria-labelledby="zone-consumption-heading" data-canvas-id="@canvasId">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="zone-consumption-heading">Zone Consumption</h2>
+                        <p class="stat-hint" id="zone-dashboard-subtitle">@chartSubtitle</p>
                     </div>
-                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No consumption data available", "Zone consumption series records could not be found for the selected period."))' />
-                </section>
-            }
+                    <partial name="Components/_TimeRangeToggle" model='@(new TimeRangeToggleViewModel("zone-dashboard-range", Model.SelectedRange, new[] { "Day", "Week", "Month", "Year" }))' />
+                </div>
+                <div id="zone-dashboard-body">
+                    @if (Model.ChartError is not null)
+                    {
+                        <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumption chart unavailable", Model.ChartError, "Retry", Url.Action("Dashboard", "Zone", new { range = Model.SelectedRange })))' />
+                    }
+                    else if (activeChartJson is not null)
+                    {
+                        <div class="chart-placeholder">
+                            <canvas id="@canvasId" role="img" aria-label="@(Model.ActiveChart?.AccessibleDescription ?? "Zone consumption chart")" data-mdms-chart="@activeChartJson"></canvas>
+                        </div>
+                    }
+                    else
+                    {
+                        <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel($"No consumption data for {Model.SelectedRange}", "No zone consumption readings were recorded for the selected time range."))' />
+                    }
+                </div>
+                <p class="stat-hint mt-2 mb-0" id="zone-dashboard-chart-footer">@Model.ChartFooter</p>
+            </section>
         </div>
     }
 }
@@ -97,47 +95,93 @@ else
 @section Scripts {
     <script>
         (() => {
-            const weeklyJson = @Html.Raw(weeklyChartJson is null ? "null" : JsonSerializer.Serialize(weeklyChartJson));
-            const monthlyJson = @Html.Raw(monthlyChartJson is null ? "null" : JsonSerializer.Serialize(monthlyChartJson));
-            const wrap = document.getElementById("zone-dashboard-chart-wrap");
-            const canvas = document.getElementById("zone-dashboard-consumption-chart");
+            const section = document.getElementById("zone-dashboard-section");
+            const body = document.getElementById("zone-dashboard-body");
+            const subtitle = document.getElementById("zone-dashboard-subtitle");
             const footer = document.getElementById("zone-dashboard-chart-footer");
-            const subtitle = wrap?.querySelector(".panel-heading .stat-hint");
+            let activeController = null;
 
-            document.addEventListener("mdms:timerangechange", (event) => {
+            function renderNotice(title, message, isError) {
+                if (!body) return;
+                const canvasId = section?.dataset.canvasId;
+                if (canvasId && window.mdmsCharts) {
+                    window.mdmsCharts.destroy(canvasId);
+                }
+                const box = document.createElement("div");
+                box.className = isError ? "notice notice-error" : "notice";
+                const heading = document.createElement("strong");
+                heading.textContent = title;
+                const text = document.createElement("p");
+                text.className = "mb-0";
+                text.textContent = message;
+                box.append(heading, text);
+                body.replaceChildren(box);
+            }
+
+            document.addEventListener("mdms:timerangechange", async (event) => {
                 const detail = event.detail;
-                if (!detail || detail.name !== "zone-dashboard-range") return;
+                if (!detail || detail.name !== "zone-dashboard-range" || !section || !body) return;
 
-                const nextRange = detail.range === "Month" ? "Month" : "Week";
                 const url = new URL(window.location.href);
-                url.searchParams.set("range", nextRange);
-                window.history.replaceState({}, "", url.toString());
+                url.searchParams.set("range", detail.range);
 
-                const nextJson = nextRange === "Month" ? monthlyJson : weeklyJson;
-                if (!canvas || !nextJson) {
-                    window.location.assign(url.toString());
-                    return;
+                if (activeController) {
+                    activeController.abort();
                 }
+                activeController = new AbortController();
 
-                canvas.dataset.mdmsChart = nextJson;
-                if (subtitle) {
-                    subtitle.textContent = nextRange === "Month"
-                        ? (wrap?.dataset.monthlySubtitle || "")
-                        : (wrap?.dataset.weeklySubtitle || "");
-                }
-                if (footer) {
-                    footer.textContent = nextRange === "Month"
-                        ? (wrap?.dataset.monthlyFooter || "")
-                        : (wrap?.dataset.weeklyFooter || "");
-                }
-                if (window.mdmsCharts && typeof window.mdmsCharts.update === "function") {
-                    try {
-                        window.mdmsCharts.update(canvas, JSON.parse(nextJson));
-                    } catch {
-                        window.location.assign(url.toString());
+                try {
+                    const response = await fetch(url.toString(), {
+                        headers: {
+                            "X-MDMS-Chart-Partial": "1",
+                            "Accept": "application/json"
+                        },
+                        signal: activeController.signal
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
                     }
-                } else {
-                    window.location.assign(url.toString());
+
+                    const payload = await response.json();
+                    window.history.replaceState({}, "", url.toString());
+
+                    if (subtitle && payload.subtitle) {
+                        subtitle.textContent = payload.subtitle;
+                    }
+                    if (footer && payload.footer) {
+                        footer.textContent = payload.footer;
+                    }
+
+                    if (payload.error) {
+                        renderNotice("Consumption chart unavailable", payload.error, true);
+                        return;
+                    }
+
+                    if (!payload.hasData || !payload.chart) {
+                        renderNotice(`No consumption data for ${detail.range}`, "No zone consumption readings were recorded for the selected time range.", false);
+                        return;
+                    }
+
+                    const canvasId = section.dataset.canvasId || "zone-dashboard-consumption-chart";
+                    let canvas = document.getElementById(canvasId);
+
+                    if (!canvas) {
+                        const placeholder = document.createElement("div");
+                        placeholder.className = "chart-placeholder";
+                        canvas = document.createElement("canvas");
+                        canvas.id = canvasId;
+                        canvas.setAttribute("role", "img");
+                        canvas.setAttribute("aria-label", `Zone consumption ${detail.range.toLowerCase()} comparison chart`);
+                        placeholder.append(canvas);
+                        body.replaceChildren(placeholder);
+                        window.mdmsCharts?.init(canvas, payload.chart);
+                    } else {
+                        window.mdmsCharts?.update(canvas, payload.chart);
+                    }
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
+                    renderNotice("Consumption chart unavailable", "Unable to refresh chart data right now.", true);
                 }
             });
         })();

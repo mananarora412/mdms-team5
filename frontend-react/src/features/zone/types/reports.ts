@@ -1,6 +1,26 @@
 import type { ZoneMeter } from "./zone";
 
 export type ReportGranularity = "daily";
+export type ReportExportFormat = "csv" | "pdf";
+
+export interface MeterLifecycleStatusCount {
+  status: string;
+  count: number;
+  percentage: number;
+}
+
+export interface MeterLifecycleAnalytics {
+  year: number;
+  zoneId: number | null;
+  totalMeters: number;
+  activeMeters: number;
+  deactivatedMeters: number;
+  pendingMeters: number;
+  hasData: boolean;
+  availableYears: number[];
+  breakdown: MeterLifecycleStatusCount[];
+  semanticsNote: string;
+}
 
 export interface ZoneReportBounds {
   minDate: string;

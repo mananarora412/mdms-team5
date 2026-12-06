@@ -16,7 +16,8 @@ public sealed class ZoneController(
 {
     private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
     private const string AsyncTablePartialHeader = "X-MDMS-Table-Partial";
-    private static readonly string[] DashboardRanges = ["Week", "Month"];
+    private const string ChartPartialHeader = "X-MDMS-Chart-Partial";
+    private static readonly string[] DashboardRanges = ["Day", "Week", "Month", "Year"];
     private static readonly string[] MeterDetailRanges = ["Day", "Week", "Month", "Year"];
     private static readonly string[] AllowedStatuses = ["Active", "Pending", "Deactivated"];
     private static readonly string[] AllowedTariffs = ["Residential", "Commercial", "Industrial"];
@@ -44,6 +45,7 @@ public sealed class ZoneController(
         string? range = "Week",
         CancellationToken cancellationToken = default)
     {
+        var isChartPartial = string.Equals(Request.Headers[ChartPartialHeader], "1", StringComparison.Ordinal);
         var identityResult = LoadIdentity("dashboard");
         var selectedRange = NormalizeRange(range, DashboardRanges, "Week");
         var header = new PageHeaderViewModel(
@@ -53,6 +55,11 @@ public sealed class ZoneController(
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
+            if (isChartPartial)
+            {
+                return Json(new { hasData = false, error = identityResult.ErrorMessage ?? "The backend returned no identity." });
+            }
+
             return View(new ZoneDashboardViewModel
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
@@ -64,16 +71,69 @@ public sealed class ZoneController(
         var identity = identityResult.Value;
         if (identity.ZoneId is not int zoneId)
         {
+            var zoneErr = "The selected Zone Admin identity is not assigned to a development zone.";
+            if (isChartPartial)
+            {
+                return Json(new { hasData = false, error = zoneErr });
+            }
+
             return View(new ZoneDashboardViewModel
             {
                 Identity = identity,
-                DashboardError = "The selected Zone Admin identity is not assigned to a development zone.",
+                DashboardError = zoneErr,
                 Header = header,
                 SelectedRange = selectedRange,
             });
         }
 
-        var dashboardResult = await apiClient.GetZoneDashboardAsync(zoneId, cancellationToken);
+        if (isChartPartial)
+        {
+            Response.Headers.Append("Vary", ChartPartialHeader);
+            Response.Headers.CacheControl = "no-store";
+            var zoneName = currentUserAccessor.GetCurrentUser()?.ZoneName ?? "assigned";
+
+            var partialSeriesResult = await apiClient.GetConsumptionAnalyticsAsync(
+                "zone",
+                scopeId: zoneId,
+                timeRange: selectedRange,
+                cancellationToken: cancellationToken);
+
+            if (!partialSeriesResult.IsSuccess || partialSeriesResult.Value is null)
+            {
+                return Json(new
+                {
+                    hasData = false,
+                    subtitle = BuildZoneDashboardRangeSubtitle(selectedRange, null),
+                    footer = $"Zone-scoped {selectedRange.ToLowerInvariant()} consumption aggregate for {zoneName} zone.",
+                    error = partialSeriesResult.ErrorMessage ?? "Consumption series could not be loaded.",
+                });
+            }
+
+            var partialPoints = partialSeriesResult.Value.Points ?? [];
+            var partialHasData = partialSeriesResult.Value.HasData && partialPoints.Any(p => p.CurrentKwh > 0 || p.PreviousKwh > 0);
+            var partialChart = partialHasData ? BuildAnalyticsChartConfig(partialSeriesResult.Value, partialPoints) : null;
+            var partialPeriodLabel = $"{partialSeriesResult.Value.From:dd MMM yyyy} – {partialSeriesResult.Value.To:dd MMM yyyy}";
+
+            return Json(new
+            {
+                hasData = partialHasData,
+                subtitle = BuildZoneDashboardRangeSubtitle(selectedRange, partialPeriodLabel),
+                footer = $"Zone-scoped {selectedRange.ToLowerInvariant()} consumption aggregate for {zoneName} zone.",
+                error = (string?)null,
+                chart = partialChart,
+            });
+        }
+
+        var dashboardTask = apiClient.GetZoneDashboardAsync(zoneId, cancellationToken);
+        var seriesTask = apiClient.GetConsumptionAnalyticsAsync(
+            "zone",
+            scopeId: zoneId,
+            timeRange: selectedRange,
+            cancellationToken: cancellationToken);
+
+        await Task.WhenAll(dashboardTask, seriesTask);
+
+        var dashboardResult = dashboardTask.Result;
         if (!dashboardResult.IsSuccess || dashboardResult.Value is null)
         {
             return View(new ZoneDashboardViewModel
@@ -119,26 +179,28 @@ public sealed class ZoneController(
                 alertsUrl),
         };
 
-        var weeklySeries = d.WeeklyConsumptionSeries ?? [];
-        var monthlySeries = d.MonthlyConsumptionSeries ?? [];
-        var hasWeeklyData = weeklySeries.Any(p => p.HasData);
-        var hasMonthlyData = monthlySeries.Any(p => p.HasData);
+        var seriesResult = seriesTask.Result;
+        ChartCardViewModel? activeChart = null;
+        string? chartError = null;
+        var hasChartData = false;
 
-        var weeklyChart = BuildDashboardChartCard(
-            "Zone Consumption",
-            "Daily zone consumption vs previous week.",
-            "zone-dashboard-consumption-chart",
-            weeklySeries,
-            d.Unit,
-            "Week");
-
-        var monthlyChart = BuildDashboardChartCard(
-            "Zone Consumption",
-            "Weekly zone consumption vs previous month.",
-            "zone-dashboard-consumption-chart",
-            monthlySeries,
-            d.Unit,
-            "Month");
+        if (!seriesResult.IsSuccess || seriesResult.Value is null)
+        {
+            chartError = seriesResult.ErrorMessage ?? "Consumption series could not be loaded.";
+        }
+        else
+        {
+            var points = seriesResult.Value.Points ?? [];
+            var periodLabel = $"{seriesResult.Value.From:dd MMM yyyy} – {seriesResult.Value.To:dd MMM yyyy}";
+            hasChartData = seriesResult.Value.HasData && points.Any(p => p.CurrentKwh > 0 || p.PreviousKwh > 0);
+            activeChart = new ChartCardViewModel(
+                "zone-dashboard-consumption-chart",
+                "Zone Consumption",
+                BuildZoneDashboardRangeSubtitle(selectedRange, periodLabel),
+                $"Zone consumption {selectedRange.ToLowerInvariant()} comparison chart in {seriesResult.Value.Unit}",
+                new TimeRangeToggleViewModel("zone-dashboard-range", selectedRange, DashboardRanges),
+                hasChartData ? BuildAnalyticsChartConfig(seriesResult.Value, points) : null);
+        }
 
         var latestDateNote = d.LatestReadingDate.HasValue
             ? $" through {d.LatestReadingDate.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)}"
@@ -150,12 +212,10 @@ public sealed class ZoneController(
             Header = zoneHeader,
             KpiCards = kpiCards,
             SelectedRange = selectedRange,
-            WeeklyChart = weeklyChart,
-            MonthlyChart = monthlyChart,
-            HasWeeklyData = hasWeeklyData,
-            HasMonthlyData = hasMonthlyData,
-            WeeklyFooter = $"Zone-scoped weekly consumption series for {d.ZoneName} zone{latestDateNote}.",
-            MonthlyFooter = $"Zone-scoped monthly consumption series for {d.ZoneName} zone{latestDateNote}.",
+            ActiveChart = activeChart,
+            HasChartData = hasChartData,
+            ChartError = chartError,
+            ChartFooter = $"Zone-scoped {selectedRange.ToLowerInvariant()} consumption aggregate for {d.ZoneName} zone{latestDateNote}.",
             AddMeterUrl = addMeterUrl,
             GenerateReportUrl = generateReportUrl,
         });
@@ -876,7 +936,7 @@ public sealed class ZoneController(
 
             var chartOnlyPoints = chartOnlyResult.Value.Points ?? [];
             var chartOnlyHasData = chartOnlyResult.Value.HasData && chartOnlyPoints.Any(p => p.HasData);
-            var chartOnlyConfig = chartOnlyHasData ? BuildMeterUsageChartConfig(chartOnlyResult.Value, chartOnlyPoints) : null;
+            var chartOnlyConfig = chartOnlyHasData ? BuildAnalyticsChartConfig(chartOnlyResult.Value, chartOnlyPoints) : null;
             return Json(new
             {
                 hasData = chartOnlyHasData,
@@ -990,7 +1050,7 @@ public sealed class ZoneController(
                     $"{selectedRange} consumption trend in {chartResult.Value.Unit}.",
                     $"Line chart showing {selectedRange.ToLowerInvariant()} consumption for meter {meter.MeterNumber}",
                     new TimeRangeToggleViewModel("meter-usage-range", selectedRange, MeterDetailRanges),
-                    BuildMeterUsageChartConfig(chartResult.Value, points));
+                    BuildAnalyticsChartConfig(chartResult.Value, points));
             }
         }
 
@@ -1030,7 +1090,51 @@ public sealed class ZoneController(
             Page = normalizedPage,
             PageSize = normalizedPageSize,
             ReturnUrl = backUrl,
+            ExportErrorMessage = TempData["ZoneMeterDetailsError"] as string,
         });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportMeterUsageReport(
+        int meterId,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        string format = "csv",
+        string? returnUrl = null,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("meters");
+        var fallbackRedirect = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+            ? returnUrl
+            : (Url.Action(nameof(MeterDetails), new { id = meterId }) ?? "/Zone/Meters");
+
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is not int)
+        {
+            TempData["ZoneMeterDetailsError"] = identityResult.ErrorMessage ?? "Zone context is unavailable for export.";
+            return Redirect(fallbackRedirect);
+        }
+
+        var result = await apiClient.ExportMeterUsageReportAsync(
+            meterId,
+            from,
+            to,
+            search,
+            sortBy,
+            sortDir,
+            format,
+            cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneMeterDetailsError"] = result.ErrorMessage ?? "Unable to export meter report.";
+            TempData["ZoneReportsError"] = result.ErrorMessage ?? "Unable to export meter report.";
+            return Redirect(fallbackRedirect);
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
     [HttpGet]
@@ -1689,6 +1793,7 @@ public sealed class ZoneController(
         DateOnly? from = null,
         DateOnly? to = null,
         int? meterId = null,
+        int? year = null,
         string? sortBy = null,
         string? sortDir = null,
         int page = 1,
@@ -1697,12 +1802,11 @@ public sealed class ZoneController(
     {
         var isPartial = IsAsyncTablePartialRequest();
         var identityResult = LoadIdentity("reports");
+        var selectedYear = year is >= 2000 and <= 2100 ? year.Value : DateTime.UtcNow.Year;
         var header = new PageHeaderViewModel(
             "Reports & Analytics",
-            "Analyze zone energy consumption trends, filter by date range or meter, and preview summary reports.",
-            "Zone Administration",
-            "Generate Report (Preview)",
-            ActionDialogTarget: "zone-report-preview-modal");
+            "Analyze zone energy consumption trends, meter lifecycle distribution, and export CSV or PDF reports.",
+            "Zone Administration");
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
@@ -1717,6 +1821,7 @@ public sealed class ZoneController(
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
                 Header = header,
+                SelectedYear = selectedYear,
             });
         }
 
@@ -1736,6 +1841,7 @@ public sealed class ZoneController(
                 Identity = identity,
                 ZoneScopeError = zoneErr,
                 Header = header,
+                SelectedYear = selectedYear,
             });
         }
 
@@ -1756,6 +1862,7 @@ public sealed class ZoneController(
         }
 
         var metersTask = isPartial ? null : apiClient.GetMetersByZoneAsync(zoneId, cancellationToken);
+        var lifecycleTask = isPartial ? null : apiClient.GetMeterLifecycleAnalyticsAsync(year, zoneId, cancellationToken);
         Task<ApiReadResult<ZoneUsageReportApiResponse>>? reportTask = validationError is not null
             ? null
             : apiClient.GetZoneUsageReportAsync(
@@ -1769,17 +1876,13 @@ public sealed class ZoneController(
                 normalizedSortDir,
                 cancellationToken);
 
-        if (metersTask is not null && reportTask is not null)
+        var pendingTasks = new List<Task>(3);
+        if (metersTask is not null) pendingTasks.Add(metersTask);
+        if (lifecycleTask is not null) pendingTasks.Add(lifecycleTask);
+        if (reportTask is not null) pendingTasks.Add(reportTask);
+        if (pendingTasks.Count > 0)
         {
-            await Task.WhenAll(metersTask, reportTask);
-        }
-        else if (metersTask is not null)
-        {
-            await metersTask;
-        }
-        else if (reportTask is not null)
-        {
-            await reportTask;
+            await Task.WhenAll(pendingTasks);
         }
 
         var zoneMeters = (metersTask?.Result.Value ?? []).OrderBy(m => m.MeterNumber).ToArray();
@@ -1799,6 +1902,9 @@ public sealed class ZoneController(
             ? (zoneMeters.FirstOrDefault(m => m.MeterId == meterId.Value)?.MeterNumber ?? $"Meter #{meterId.Value}")
             : "All meters in zone";
 
+        var (lifecycleChart, lifecycleError, effectiveYear, yearOptions, lifecycleSemantics) =
+            BuildMeterLifecycleSection(lifecycleTask?.Result, selectedYear);
+
         if (validationError is not null)
         {
             if (isPartial)
@@ -1813,9 +1919,11 @@ public sealed class ZoneController(
                 Identity = identity,
                 Header = header,
                 ValidationError = validationError,
+                ExportErrorMessage = TempData["ZoneReportsError"] as string,
                 From = from,
                 To = to,
                 MeterId = meterId,
+                SelectedYear = effectiveYear,
                 SortBy = normalizedSortBy,
                 SortDir = normalizedSortDir,
                 Page = normalizedPage,
@@ -1823,8 +1931,12 @@ public sealed class ZoneController(
                 HasActiveFilters = from.HasValue || to.HasValue || meterId.HasValue,
                 ResetUrl = resetUrl,
                 MeterOptions = meterOptions,
+                YearOptions = yearOptions,
                 PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
                 SelectedMeterLabel = selectedMeterLabel,
+                LifecycleDonutChart = lifecycleChart,
+                LifecycleError = lifecycleError,
+                LifecycleSemanticsNote = lifecycleSemantics,
             });
         }
 
@@ -1836,7 +1948,7 @@ public sealed class ZoneController(
             {
                 return AsyncTablePartial(new AsyncTableRegionViewModel(
                     null,
-                    new ErrorStateViewModel("Report summary unavailable", errMsg, "Retry", Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }))));
+                    new ErrorStateViewModel("Report summary unavailable", errMsg, "Retry", Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, year = effectiveYear, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }))));
             }
 
             return View(new ZoneReportsViewModel
@@ -1844,9 +1956,11 @@ public sealed class ZoneController(
                 Identity = identity,
                 Header = header,
                 ReportError = errMsg,
+                ExportErrorMessage = TempData["ZoneReportsError"] as string,
                 From = from,
                 To = to,
                 MeterId = meterId,
+                SelectedYear = effectiveYear,
                 SortBy = normalizedSortBy,
                 SortDir = normalizedSortDir,
                 Page = normalizedPage,
@@ -1854,18 +1968,27 @@ public sealed class ZoneController(
                 HasActiveFilters = from.HasValue || to.HasValue || meterId.HasValue,
                 ResetUrl = resetUrl,
                 MeterOptions = meterOptions,
+                YearOptions = yearOptions,
                 PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
                 SelectedMeterLabel = selectedMeterLabel,
+                LifecycleDonutChart = lifecycleChart,
+                LifecycleError = lifecycleError,
+                LifecycleSemanticsNote = lifecycleSemantics,
             });
         }
 
         var report = reportResult.Value;
         var activeSort = normalizedSortBy ?? "totalConsumptionKwh";
+        var effectiveFrom = from ?? report.From;
+        var effectiveTo = to ?? report.To;
+        var fromParam = effectiveFrom.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var toParam = effectiveTo.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var currentReportUrl = Url.Action(nameof(Reports), new
         {
             from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             meterId,
+            year = effectiveYear,
             sortBy = activeSort,
             sortDir = normalizedSortDir,
             page = normalizedPage,
@@ -1874,12 +1997,12 @@ public sealed class ZoneController(
 
         var summaryColumns = new List<DataTableColumnViewModel>
         {
-            BuildSortableColumn("meterNumber", "Meter ID", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "meterNumber", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("ownerName", "Owner", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "ownerName", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("status", "Status", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "status", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("totalConsumptionKwh", "Total Usage", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "totalConsumptionKwh", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("averageDailyKwh", "Avg / Day", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "averageDailyKwh", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("readingCount", "Readings", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, sortBy = "readingCount", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("meterNumber", "Meter ID", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, year = effectiveYear, sortBy = "meterNumber", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("ownerName", "Owner", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, year = effectiveYear, sortBy = "ownerName", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("status", "Status", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, year = effectiveYear, sortBy = "status", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("totalConsumptionKwh", "Total Usage", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, year = effectiveYear, sortBy = "totalConsumptionKwh", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("averageDailyKwh", "Avg / Day", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, year = effectiveYear, sortBy = "averageDailyKwh", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("readingCount", "Readings", activeSort, normalizedSortDir, dir => Url.Action(nameof(Reports), new { from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), meterId, year = effectiveYear, sortBy = "readingCount", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
         };
 
         var summaryRows = report.MeterSummaries.Items.Select(r => new DataTableRowViewModel(
@@ -1909,6 +2032,7 @@ public sealed class ZoneController(
                 from = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 to = to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 meterId,
+                year = effectiveYear,
                 sortBy = activeSort,
                 sortDir = normalizedSortDir,
                 page = p,
@@ -1965,13 +2089,59 @@ public sealed class ZoneController(
             new("Readings Included", report.ReadingCount.ToString("N0", CultureInfo.InvariantCulture), selectedMeterLabel),
         };
 
+        var exportCsvUrl = Url.Action(nameof(ExportZoneUsageReport), new
+        {
+            from = fromParam,
+            to = toParam,
+            meterId,
+            sortBy = activeSort,
+            sortDir = normalizedSortDir,
+            format = "csv",
+            returnUrl = currentReportUrl,
+        }) ?? "#";
+
+        var exportPdfUrl = Url.Action(nameof(ExportZoneUsageReport), new
+        {
+            from = fromParam,
+            to = toParam,
+            meterId,
+            sortBy = activeSort,
+            sortDir = normalizedSortDir,
+            format = "pdf",
+            returnUrl = currentReportUrl,
+        }) ?? "#";
+
+        string? meterExportCsvUrl = meterId.HasValue
+            ? Url.Action(nameof(ExportMeterUsageReport), new
+            {
+                meterId = meterId.Value,
+                from = fromParam,
+                to = toParam,
+                format = "csv",
+                returnUrl = currentReportUrl,
+            })
+            : null;
+
+        string? meterExportPdfUrl = meterId.HasValue
+            ? Url.Action(nameof(ExportMeterUsageReport), new
+            {
+                meterId = meterId.Value,
+                from = fromParam,
+                to = toParam,
+                format = "pdf",
+                returnUrl = currentReportUrl,
+            })
+            : null;
+
         return View(new ZoneReportsViewModel
         {
             Identity = identity,
             Header = header,
-            From = from ?? report.From,
-            To = to ?? report.To,
+            ExportErrorMessage = TempData["ZoneReportsError"] as string,
+            From = effectiveFrom,
+            To = effectiveTo,
             MeterId = meterId,
+            SelectedYear = effectiveYear,
             SortBy = activeSort,
             SortDir = normalizedSortDir,
             Page = normalizedPage,
@@ -1979,10 +2149,18 @@ public sealed class ZoneController(
             HasActiveFilters = from.HasValue || to.HasValue || meterId.HasValue,
             ResetUrl = resetUrl,
             MeterOptions = meterOptions,
+            YearOptions = yearOptions,
             PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
             SummaryCards = summaryCards,
             TrendChart = trendChart,
             HasChartData = hasChartData,
+            LifecycleDonutChart = lifecycleChart,
+            LifecycleError = lifecycleError,
+            LifecycleSemanticsNote = lifecycleSemantics,
+            ExportCsvUrl = exportCsvUrl,
+            ExportPdfUrl = exportPdfUrl,
+            MeterExportCsvUrl = meterExportCsvUrl,
+            MeterExportPdfUrl = meterExportPdfUrl,
             SummaryTable = summaryTable,
             TotalCount = report.MeterSummaries.TotalCount,
             PeriodSummaryLabel = periodLabel,
@@ -1991,6 +2169,49 @@ public sealed class ZoneController(
             AverageDailyDisplay = avgDailyDisplay,
             ReadingCount = report.ReadingCount,
         });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportZoneUsageReport(
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int? meterId = null,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        string format = "csv",
+        string? returnUrl = null,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("reports");
+        var fallbackRedirect = !string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl)
+            ? returnUrl
+            : (Url.Action(nameof(Reports)) ?? "/Zone/Reports");
+
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is not int zoneId)
+        {
+            TempData["ZoneReportsError"] = identityResult.ErrorMessage ?? "Zone context is unavailable for export.";
+            return Redirect(fallbackRedirect);
+        }
+
+        var result = await apiClient.ExportZoneUsageReportAsync(
+            zoneId,
+            from,
+            to,
+            meterId,
+            search,
+            sortBy,
+            sortDir,
+            format,
+            cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneReportsError"] = result.ErrorMessage ?? "Unable to export zone usage report.";
+            return Redirect(fallbackRedirect);
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
     [HttpGet]
@@ -2819,7 +3040,7 @@ public sealed class ZoneController(
         };
     }
 
-    private static ChartConfigViewModel BuildMeterUsageChartConfig(
+    private static ChartConfigViewModel BuildAnalyticsChartConfig(
         ChartSeriesApiResponse series,
         IReadOnlyList<ChartPointApiResponse> points)
         => new(
@@ -2839,36 +3060,99 @@ public sealed class ZoneController(
             ],
             series.Unit);
 
-    private static ChartCardViewModel BuildDashboardChartCard(
-        string title,
-        string subtitle,
-        string canvasId,
-        IReadOnlyList<ZoneDashboardChartPointApiResponse> series,
-        string unit,
-        string selectedRange)
+    private static string BuildZoneDashboardRangeSubtitle(string range, string? periodLabel)
     {
-        return new ChartCardViewModel(
-            canvasId,
-            title,
-            subtitle,
-            $"Zone consumption {selectedRange.ToLowerInvariant()} comparison chart in {unit}",
-            new TimeRangeToggleViewModel("zone-dashboard-range", selectedRange, DashboardRanges),
-            new ChartConfigViewModel(
-                "line",
-                series.Select(p => p.Label).ToArray(),
-                [
-                    new ChartDatasetViewModel(
-                        $"Current ({unit})",
-                        series.Select(p => p.CurrentKwh).ToArray(),
-                        ColorToken: "--chart-1",
-                        Fill: true),
-                    new ChartDatasetViewModel(
-                        $"Previous ({unit})",
-                        series.Select(p => p.PreviousKwh).ToArray(),
-                        ColorToken: "--chart-4",
-                        Fill: false),
-                ],
-                unit));
+        var baseDescription = range switch
+        {
+            "Day" => "Daily zone consumption vs prior day",
+            "Month" => "Weekly zone consumption vs previous month",
+            "Year" => "Monthly zone consumption vs previous year",
+            _ => "Daily zone consumption vs previous week",
+        };
+        return string.IsNullOrWhiteSpace(periodLabel)
+            ? $"{baseDescription}."
+            : $"{baseDescription} ({periodLabel}).";
+    }
+
+    private static (
+        ChartCardViewModel? Chart,
+        string? Error,
+        int EffectiveYear,
+        IReadOnlyList<SelectOptionViewModel> YearOptions,
+        string? SemanticsNote) BuildMeterLifecycleSection(
+        ApiReadResult<MeterLifecycleAnalyticsApiResponse>? lifecycleResult,
+        int fallbackYear)
+    {
+        if (lifecycleResult is null)
+        {
+            return (
+                null,
+                null,
+                fallbackYear,
+                [new SelectOptionViewModel(fallbackYear.ToString(CultureInfo.InvariantCulture), fallbackYear.ToString(CultureInfo.InvariantCulture), true)],
+                null);
+        }
+
+        if (!lifecycleResult.IsSuccess || lifecycleResult.Value is null)
+        {
+            return (
+                null,
+                lifecycleResult.ErrorMessage ?? "Meter lifecycle analytics could not be loaded.",
+                fallbackYear,
+                [new SelectOptionViewModel(fallbackYear.ToString(CultureInfo.InvariantCulture), fallbackYear.ToString(CultureInfo.InvariantCulture), true)],
+                null);
+        }
+
+        var analytics = lifecycleResult.Value;
+        var years = analytics.AvailableYears is { Count: > 0 }
+            ? analytics.AvailableYears
+            : [analytics.Year];
+        var yearOptions = years
+            .Select(y => new SelectOptionViewModel(
+                y.ToString(CultureInfo.InvariantCulture),
+                y.ToString(CultureInfo.InvariantCulture),
+                y == analytics.Year))
+            .ToArray();
+
+        if (!analytics.HasData || analytics.TotalMeters == 0)
+        {
+            return (null, null, analytics.Year, yearOptions, analytics.SemanticsNote);
+        }
+
+        var segments = new List<(string Label, int Count, string ColorToken)>
+        {
+            ("Active", analytics.ActiveMeters, "--chart-2"),
+            ("Deactivated", analytics.DeactivatedMeters, "--chart-5"),
+        };
+        if (analytics.PendingMeters > 0)
+        {
+            segments.Add(("Pending", analytics.PendingMeters, "--chart-3"));
+        }
+
+        var activeSegments = segments.Where(s => s.Count > 0).ToArray();
+        var breakdownParts = activeSegments.Select(s => $"{s.Count:N0} {s.Label.ToLowerInvariant()}").ToArray();
+
+        var chart = activeSegments.Length > 0
+            ? new ChartCardViewModel(
+                CanvasId: "zone-meter-lifecycle-donut",
+                Title: $"Meter Lifecycle Distribution ({analytics.Year})",
+                Subtitle: $"{analytics.TotalMeters:N0} meters tracked in {analytics.Year} · {string.Join(" · ", breakdownParts)}",
+                AccessibleDescription: $"Doughnut chart of active and deactivated meters in zone for {analytics.Year}.",
+                Chart: new ChartConfigViewModel(
+                    Type: "doughnut",
+                    Labels: activeSegments.Select(s => s.Label).ToArray(),
+                    Datasets:
+                    [
+                        new ChartDatasetViewModel(
+                            "Meters",
+                            activeSegments.Select(s => (decimal)s.Count).ToArray(),
+                            PointColorTokens: activeSegments.Select(s => s.ColorToken).ToArray()),
+                    ],
+                    Unit: "meters",
+                    ShowLegend: true))
+            : null;
+
+        return (chart, null, analytics.Year, yearOptions, analytics.SemanticsNote);
     }
 
     private static string BuildUsageHint(ZoneDashboardApiResponse d)

@@ -1,7 +1,9 @@
 import { apiClient } from "../../../services/http";
 import type {
   ZoneConsumptionPoint,
+  ZoneConsumptionSeriesResult,
   ZoneDashboardData,
+  ZoneDashboardRange,
 } from "../types/dashboard";
 
 interface ZoneDashboardDto {
@@ -97,5 +99,56 @@ export async function getZoneDashboardData(
       ? `${monthlySeries[0].label} – ${monthlySeries[monthlySeries.length - 1].label}`
       : null,
     latestDate: data.latestReadingDate,
+  };
+}
+
+interface AnalyticsChartSeriesDto {
+  unit: string;
+  granularity: string;
+  from: string;
+  to: string;
+  hasData: boolean;
+  points: Array<{
+    label: string;
+    periodStart: string;
+    periodEnd: string;
+    currentKwh: number;
+    previousKwh: number;
+    hasData: boolean;
+  }>;
+}
+
+/** Loads server-aggregated zone consumption series for Day, Week, Month, or Year. */
+export async function getZoneConsumptionAnalytics(
+  zoneId: number,
+  timeRange: ZoneDashboardRange,
+): Promise<ZoneConsumptionSeriesResult> {
+  const { data } = await apiClient.get<AnalyticsChartSeriesDto>(
+    "/api/analytics/consumption",
+    {
+      params: {
+        scope: "zone",
+        scopeId: zoneId,
+        timeRange,
+      },
+    },
+  );
+
+  const points: ZoneConsumptionPoint[] = (data.points ?? []).map((point, index) => ({
+    bucketIndex: index + 1,
+    label: point.label,
+    periodStart: point.periodStart,
+    periodEnd: point.periodEnd,
+    currentKwh: point.currentKwh,
+    previousKwh: point.previousKwh,
+    isPartial: false,
+  }));
+
+  return {
+    points,
+    periodLabel: data.from && data.to ? `${data.from} – ${data.to}` : null,
+    unit: data.unit || "kWh",
+    granularity: data.granularity,
+    hasData: data.hasData && points.some((p) => p.currentKwh > 0 || p.previousKwh > 0),
   };
 }

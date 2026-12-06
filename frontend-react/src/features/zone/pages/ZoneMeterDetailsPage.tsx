@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Gauge, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet, Gauge, ShieldAlert } from "lucide-react";
 import {
   Button,
   ChartCard,
@@ -10,11 +10,13 @@ import {
   Skeleton,
   StatusBadge,
   TimeRangeToggle,
+  toast,
   type Column,
 } from "../../../shared/components";
 import { ROUTES } from "../../../app/routePaths";
 import { useZone } from "../context/zoneContext";
 import { MeterUsageChart } from "../components/MeterUsageChart";
+import { exportMeterUsageReport } from "../services/zoneReportsService";
 import {
   getMeterConsumptionSeries,
   getMeterRecentReadingsPage,
@@ -90,6 +92,9 @@ export default function ZoneMeterDetailsPage() {
     parsedMeterId > 0;
 
   const [reloadTick, setReloadTick] = useState(0);
+  const [exportingFormat, setExportingFormat] = useState<"csv" | "pdf" | null>(
+    null,
+  );
 
   // 1. Metadata & owner state
   const [metadata, setMetadata] = useState<MeterDetailsMetadata | null>(null);
@@ -349,6 +354,23 @@ export default function ZoneMeterDetailsPage() {
   const hasPartialBucket = series.some((point) => point.isPartial);
   const isDeactivated = meter?.status === "Deactivated";
 
+  const handleExportMeterReport = async (format: "csv" | "pdf") => {
+    if (!authorizedMeterId) return;
+    setExportingFormat(format);
+    try {
+      await exportMeterUsageReport({ meterId: authorizedMeterId, format });
+      toast.success(`Meter report exported as ${format.toUpperCase()}.`);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : `Failed to export meter ${format.toUpperCase()} report.`,
+      );
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -363,7 +385,33 @@ export default function ZoneMeterDetailsPage() {
             ? `${meter.tariffCategory} smart meter assigned to ${owner?.fullName ?? `Customer #${meter.ownerUserId}`}.`
             : "Inspect smart meter telemetry, ownership, and reading history."
         }
-        actions={backButton}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {meter && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exportingFormat !== null}
+                  onClick={() => handleExportMeterReport("csv")}
+                >
+                  <FileSpreadsheet className="mr-1.5 size-3.5" />
+                  {exportingFormat === "csv" ? "Exporting..." : "Export CSV"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exportingFormat !== null}
+                  onClick={() => handleExportMeterReport("pdf")}
+                >
+                  <Download className="mr-1.5 size-3.5" />
+                  {exportingFormat === "pdf" ? "Exporting..." : "Export PDF"}
+                </Button>
+              </>
+            )}
+            {backButton}
+          </div>
+        }
       />
 
       {(zoneError || (metadataError && !isAccessBlocked)) && (

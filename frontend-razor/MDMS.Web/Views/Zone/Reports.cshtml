@@ -1,9 +1,13 @@
 @using System.Globalization
+@using System.Text.Json
 @model ZoneReportsViewModel
 @{
     ViewData["Title"] = Model.Header.Title;
     var fromVal = Model.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
     var toVal = Model.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+    var donutJson = Model.LifecycleDonutChart?.Chart is not null
+        ? JsonSerializer.Serialize(Model.LifecycleDonutChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        : null;
 }
 
 @if (Model.IdentityError is not null || Model.Identity is null)
@@ -28,16 +32,37 @@ else
 {
     <partial name="Components/_PageHeader" model="@Model.Header" />
 
+    @if (!string.IsNullOrWhiteSpace(Model.ExportErrorMessage))
+    {
+        <div class="notice notice-error mb-4" role="alert">
+            <strong>Export failed</strong>
+            <p class="mb-0">@Model.ExportErrorMessage</p>
+        </div>
+    }
+
     <div class="d-grid gap-4">
         <section class="panel" aria-labelledby="zone-reports-filter-heading">
             <div class="panel-heading">
                 <div>
                     <h2 id="zone-reports-filter-heading">Report Filters</h2>
-                    <p class="stat-hint">Filter zone consumption by date range and meter.</p>
+                    <p class="stat-hint">Filter zone consumption by date range and meter, or export filtered CSV/PDF reports.</p>
                 </div>
+                @if (Model.ValidationError is null && Model.ReportError is null)
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="button button-secondary" href="@Model.ExportCsvUrl">Export CSV</a>
+                        <a class="button button-primary" href="@Model.ExportPdfUrl">Export PDF</a>
+                        @if (!string.IsNullOrWhiteSpace(Model.MeterExportCsvUrl) && !string.IsNullOrWhiteSpace(Model.MeterExportPdfUrl))
+                        {
+                            <a class="button button-secondary" href="@Model.MeterExportCsvUrl">Meter CSV</a>
+                            <a class="button button-secondary" href="@Model.MeterExportPdfUrl">Meter PDF</a>
+                        }
+                    </div>
+                }
             </div>
 
             <form method="get" asp-controller="Zone" asp-action="Reports" class="filter-toolbar" role="search">
+                <input type="hidden" name="year" value="@Model.SelectedYear" />
                 @if (!string.IsNullOrWhiteSpace(Model.SortBy))
                 {
                     <input type="hidden" name="sortBy" value="@Model.SortBy" />
@@ -91,7 +116,7 @@ else
                     "Zone usage report unavailable",
                     Model.ReportError,
                     "Retry",
-                    Url.Action("Reports", "Zone", new { from = fromVal, to = toVal, meterId = Model.MeterId, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }));
+                    Url.Action("Reports", "Zone", new { from = fromVal, to = toVal, meterId = Model.MeterId, year = Model.SelectedYear, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }));
                 <partial name="Components/_ErrorState" model="@reportError" />
             }
             else
@@ -119,115 +144,138 @@ else
                         <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No trend data available", "No energy usage series records match the selected date range and meter."))' />
                     </section>
                 }
-
-                var showReset = Model.HasActiveFilters || Model.PageSize != 10;
-                var badgeText = $"{Model.TotalCount} meters";
-                var regionModel = new AsyncTableRegionViewModel(
-                    Model.SummaryTable,
-                    null,
-                    badgeText,
-                    showReset,
-                    Model.ResetUrl);
-
-                <section class="panel"
-                         aria-labelledby="zone-reports-table-heading"
-                         data-mdms-async-table
-                         data-async-table-id="zone-reports-summary"
-                         data-async-table-url="@Url.Action("Reports", "Zone")">
-                    <div class="panel-heading">
-                        <div>
-                            <h2 id="zone-reports-table-heading">Meter Usage Summary</h2>
-                            <p class="stat-hint">Reconciled consumption totals per meter for @Model.PeriodSummaryLabel.</p>
-                        </div>
-                        <div data-async-table-badge>
-                            <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(badgeText))" />
-                        </div>
-                    </div>
-
-                    <form method="get" asp-controller="Zone" asp-action="Reports" class="filter-toolbar" data-async-table-form>
-                        @if (!string.IsNullOrWhiteSpace(fromVal))
-                        {
-                            <input type="hidden" name="from" value="@fromVal" />
-                        }
-                        @if (!string.IsNullOrWhiteSpace(toVal))
-                        {
-                            <input type="hidden" name="to" value="@toVal" />
-                        }
-                        @if (Model.MeterId.HasValue)
-                        {
-                            <input type="hidden" name="meterId" value="@Model.MeterId" />
-                        }
-                        @if (!string.IsNullOrWhiteSpace(Model.SortBy))
-                        {
-                            <input type="hidden" name="sortBy" value="@Model.SortBy" />
-                        }
-                        @if (!string.IsNullOrWhiteSpace(Model.SortDir))
-                        {
-                            <input type="hidden" name="sortDir" value="@Model.SortDir" />
-                        }
-                        <div class="filter-field filter-field-rows">
-                            <label class="filter-label" for="reports-pagesize">Rows</label>
-                            <select class="form-select" id="reports-pagesize" name="pageSize" data-async-table-pagesize>
-                                @foreach (var option in Model.PageSizeOptions)
-                                {
-                                    <option value="@option.Value" selected="@option.Selected">@option.Label</option>
-                                }
-                            </select>
-                        </div>
-                    </form>
-
-                    <div class="async-table-region" data-async-table-region aria-busy="false">
-                        <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
-                            <partial name="Components/_Loader" />
-                            <span>Refreshing summary…</span>
-                        </div>
-                        <div class="async-table-content" data-async-table-content>
-                            <partial name="Components/_AsyncTableRegion" model="@regionModel" />
-                        </div>
-                    </div>
-                </section>
             }
         }
+
+        <section class="panel chart-card" aria-labelledby="zone-meter-lifecycle-heading">
+            <div class="panel-heading">
+                <div>
+                    <h2 id="zone-meter-lifecycle-heading">@(Model.LifecycleDonutChart?.Title ?? $"Meter Lifecycle Distribution ({Model.SelectedYear})")</h2>
+                    <p class="stat-hint">@(Model.LifecycleDonutChart?.Subtitle ?? $"Active vs deactivated meters in {Model.SelectedYear}.")</p>
+                </div>
+                <form method="get" asp-controller="Zone" asp-action="Reports" class="d-flex align-items-center gap-2">
+                    @if (!string.IsNullOrWhiteSpace(fromVal))
+                    {
+                        <input type="hidden" name="from" value="@fromVal" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(toVal))
+                    {
+                        <input type="hidden" name="to" value="@toVal" />
+                    }
+                    @if (Model.MeterId.HasValue)
+                    {
+                        <input type="hidden" name="meterId" value="@Model.MeterId" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+                    {
+                        <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                    }
+                    <input type="hidden" name="page" value="@Model.Page" />
+                    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                    <label class="filter-label" for="zone-lifecycle-year">Year</label>
+                    <select class="form-select" id="zone-lifecycle-year" name="year" onchange="this.form.submit()">
+                        @foreach (var option in Model.YearOptions)
+                        {
+                            <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                        }
+                    </select>
+                </form>
+            </div>
+
+            @if (Model.LifecycleError is not null)
+            {
+                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Meter lifecycle analytics unavailable", Model.LifecycleError, "Retry", Url.Action("Reports", "Zone", new { from = fromVal, to = toVal, meterId = Model.MeterId, year = Model.SelectedYear })))' />
+            }
+            else if (donutJson is not null && Model.LifecycleDonutChart is not null)
+            {
+                <div class="chart-placeholder">
+                    <canvas id="@Model.LifecycleDonutChart.CanvasId" role="img" aria-label="@(Model.LifecycleDonutChart.AccessibleDescription ?? Model.LifecycleDonutChart.Title)" data-mdms-chart="@donutJson"></canvas>
+                </div>
+            }
+            else
+            {
+                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel($"No meter lifecycle data for {Model.SelectedYear}", "No meters were installed in your zone by the end of the selected year."))' />
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Model.LifecycleSemanticsNote))
+            {
+                <p class="stat-hint mt-2 mb-0">@Model.LifecycleSemanticsNote</p>
+            }
+        </section>
+
+        @if (Model.ValidationError is null && Model.ReportError is null)
+        {
+            var showReset = Model.HasActiveFilters || Model.PageSize != 10;
+            var badgeText = $"{Model.TotalCount} meters";
+            var regionModel = new AsyncTableRegionViewModel(
+                Model.SummaryTable,
+                null,
+                badgeText,
+                showReset,
+                Model.ResetUrl);
+
+            <section class="panel"
+                     aria-labelledby="zone-reports-table-heading"
+                     data-mdms-async-table
+                     data-async-table-id="zone-reports-summary"
+                     data-async-table-url="@Url.Action("Reports", "Zone")">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="zone-reports-table-heading">Meter Usage Summary</h2>
+                        <p class="stat-hint">Reconciled consumption totals per meter for @Model.PeriodSummaryLabel.</p>
+                    </div>
+                    <div data-async-table-badge>
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(badgeText))" />
+                    </div>
+                </div>
+
+                <form method="get" asp-controller="Zone" asp-action="Reports" class="filter-toolbar" data-async-table-form>
+                    <input type="hidden" name="year" value="@Model.SelectedYear" />
+                    @if (!string.IsNullOrWhiteSpace(fromVal))
+                    {
+                        <input type="hidden" name="from" value="@fromVal" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(toVal))
+                    {
+                        <input type="hidden" name="to" value="@toVal" />
+                    }
+                    @if (Model.MeterId.HasValue)
+                    {
+                        <input type="hidden" name="meterId" value="@Model.MeterId" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.SortBy))
+                    {
+                        <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.SortDir))
+                    {
+                        <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                    }
+                    <div class="filter-field filter-field-rows">
+                        <label class="filter-label" for="reports-pagesize">Rows</label>
+                        <select class="form-select" id="reports-pagesize" name="pageSize" data-async-table-pagesize>
+                            @foreach (var option in Model.PageSizeOptions)
+                            {
+                                <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                            }
+                        </select>
+                    </div>
+                </form>
+
+                <div class="async-table-region" data-async-table-region aria-busy="false">
+                    <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
+                        <partial name="Components/_Loader" />
+                        <span>Refreshing summary…</span>
+                    </div>
+                    <div class="async-table-content" data-async-table-content>
+                        <partial name="Components/_AsyncTableRegion" model="@regionModel" />
+                    </div>
+                </div>
+            </section>
+        }
     </div>
-
-    <dialog class="mdms-dialog" id="zone-report-preview-modal" aria-labelledby="zone-report-preview-title">
-        <div class="mdms-dialog-form">
-            <div class="mdms-dialog-header">
-                <h2 id="zone-report-preview-title">Zone Usage Report (Phase 1 Preview)</h2>
-                <button class="icon-button" type="button" data-close-report-preview aria-label="Close dialog">×</button>
-            </div>
-            <div class="mdms-dialog-body">
-                <p class="supporting-copy mt-0 mb-3">Phase 1 read-only preview: CSV/PDF export and persisted report generation are not enabled in this phase.</p>
-                <dl class="identity-card my-0">
-                    <dt>Reporting Period</dt><dd>@(string.IsNullOrWhiteSpace(Model.PeriodSummaryLabel) ? "—" : Model.PeriodSummaryLabel)</dd>
-                    <dt>Meter Scope</dt><dd>@Model.SelectedMeterLabel</dd>
-                    <dt>Total Consumption</dt><dd>@Model.TotalConsumptionDisplay</dd>
-                    <dt>Average Daily Usage</dt><dd>@Model.AverageDailyDisplay</dd>
-                    <dt>Readings Included</dt><dd>@Model.ReadingCount.ToString("N0", CultureInfo.InvariantCulture)</dd>
-                    <dt>Meters in Summary</dt><dd>@Model.TotalCount.ToString("N0", CultureInfo.InvariantCulture)</dd>
-                </dl>
-            </div>
-            <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-report-preview>Close</button>
-                <button class="button button-primary" type="button" id="zone-report-preview-confirm">Acknowledge Preview</button>
-            </div>
-        </div>
-    </dialog>
-}
-
-@section Scripts {
-    <script>
-        (() => {
-            const previewModal = document.getElementById("zone-report-preview-modal");
-            previewModal?.querySelectorAll("[data-close-report-preview]").forEach((btn) => {
-                btn.addEventListener("click", () => previewModal.close());
-            });
-            document.getElementById("zone-report-preview-confirm")?.addEventListener("click", () => {
-                previewModal?.close();
-                if (typeof window.mdmsToast === "function") {
-                    window.mdmsToast("Phase 1 preview — report export is disabled in this phase.");
-                }
-            });
-        })();
-    </script>
 }

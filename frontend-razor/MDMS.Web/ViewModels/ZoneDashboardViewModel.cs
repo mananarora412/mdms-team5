@@ -10,12 +10,10 @@ public sealed class ZoneDashboardViewModel
     public PageHeaderViewModel Header { get; init; } = new("Zone Dashboard");
     public IReadOnlyList<StatCardViewModel> KpiCards { get; init; } = [];
     public string SelectedRange { get; init; } = "Week";
-    public ChartCardViewModel? WeeklyChart { get; init; }
-    public ChartCardViewModel? MonthlyChart { get; init; }
-    public bool HasWeeklyData { get; init; }
-    public bool HasMonthlyData { get; init; }
-    public string? WeeklyFooter { get; init; }
-    public string? MonthlyFooter { get; init; }
+    public ChartCardViewModel? ActiveChart { get; init; }
+    public bool HasChartData { get; init; }
+    public string? ChartError { get; init; }
+    public string? ChartFooter { get; init; }
     public string GenerateReportUrl { get; init; } = "#";
     public string AddMeterUrl { get; init; } = "#";
 }
