@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { resetUnauthorizedState, setUnauthorizedHandler } from "../../../services/http";
-import { isApiError, type AuthUserDto } from "../../../shared/types/api";
+import { isApiError, type AuthUserDto, type LoginResponse } from "../../../shared/types/api";
 import * as authService from "../services/authService";
 import {
   clearStoredSession,
   getStoredSession,
   isSessionExpired,
+  replaceStoredSession,
   setStoredSession,
 } from "../services/authStorage";
 import { AuthContext, type AuthContextValue, type LoginInput } from "./authContext";
@@ -177,6 +178,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [clearClientSession]);
 
+  const replaceSession = useCallback((session: Pick<LoginResponse, "accessToken" | "expiresAtUtc" | "user">) => {
+    replaceStoredSession({ accessToken: session.accessToken, expiresAtUtc: session.expiresAtUtc });
+    setUser(session.user);
+    setSessionError(null);
+    resetUnauthorizedState();
+    scheduleExpiryTimer(session.expiresAtUtc);
+  }, [scheduleExpiryTimer]);
+
   const clearSessionError = useCallback(() => {
     setSessionError(null);
   }, []);
@@ -193,9 +202,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       login,
       logout,
       refreshSession,
+      replaceSession,
       clearSessionError,
     };
-  }, [user, isInitializing, sessionError, login, logout, refreshSession, clearSessionError]);
+  }, [user, isInitializing, sessionError, login, logout, refreshSession, replaceSession, clearSessionError]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

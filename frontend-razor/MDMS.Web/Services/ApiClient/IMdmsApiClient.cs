@@ -2,6 +2,11 @@ namespace MDMS.Web.Services.ApiClient;
 
 public interface IMdmsApiClient
 {
+    Task<ApiReadResult<UserProfileApiResponse>> GetMyProfileAsync(CancellationToken cancellationToken = default);
+    Task<ApiReadResult<UserProfileApiResponse>> UpdateMyProfileAsync(UpdateProfileApiRequest request, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<ChangePasswordApiResponse>> ChangeMyPasswordAsync(ChangePasswordApiRequest request, CancellationToken cancellationToken = default);
+    Task<ApiReadResult<UserNotificationPreferenceApiResponse>> GetMyNotificationPreferencesAsync(CancellationToken cancellationToken = default);
+    Task<ApiReadResult<UserNotificationPreferenceApiResponse>> UpdateMyNotificationPreferencesAsync(UpdateNotificationPreferenceApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<ZoneMutationApiResponse>> CreateZoneAsync(CreateZoneApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<EnterpriseMapSummaryApiResponse>> GetEnterpriseMapSummaryAsync(CancellationToken cancellationToken = default);
     Task<ApiReadResult<ZoneMutationApiResponse>> UpdateZoneAsync(int zoneId, UpdateZoneApiRequest request, CancellationToken cancellationToken = default);

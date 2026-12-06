@@ -77,6 +77,17 @@ export function setStoredSession(session: PersistedAuthSession, rememberMe: bool
   }
 }
 
+export function replaceStoredSession(session: PersistedAuthSession): void {
+  if (typeof window === "undefined") return;
+  let rememberMe = false;
+  try {
+    rememberMe = window.localStorage.getItem(SESSION_KEY) !== null;
+  } catch {
+    // Keep the replacement session usable even when persistent storage is restricted.
+  }
+  setStoredSession(session, rememberMe);
+}
+
 export function clearStoredSession(): void {
   if (typeof window === "undefined") return;
   try {

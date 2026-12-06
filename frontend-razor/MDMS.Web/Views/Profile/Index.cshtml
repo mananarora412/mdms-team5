@@ -25,10 +25,10 @@
     @if (Model.ErrorMessage is not null || Model.Identity is null)
     {
         var errorModel = new ErrorStateViewModel(
-            "Profile preview",
-            Model.ErrorMessage ?? "Choose a demo identity to view its shared profile details.",
-            "Choose demo identity",
-            Url.Action("Index", "Home"));
+            "Profile unavailable",
+            Model.ErrorMessage ?? "Your account profile could not be loaded.",
+            "Retry",
+            Url.Action("Index", "Profile"));
         <partial name="Components/_ErrorState" model="@errorModel" />
     }
     else
@@ -38,23 +38,27 @@
             <partial name="Components/_Tabs" model="Model.Tabs" />
         }
 
-        @if (!string.IsNullOrWhiteSpace(Model.ValidationSuccessMessage))
+        @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
         {
-            <div class="notice profile-success-notice" role="status" data-validation-toast="@Model.ValidationSuccessMessage">
-                <strong>Validation passed (Phase 1 preview)</strong>
-                <p>@Model.ValidationSuccessMessage</p>
+            <div class="notice profile-success-notice" role="status">
+                <strong>Saved</strong>
+                <p>@Model.SuccessMessage</p>
             </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.ActionErrorMessage))
+        {
+            <div class="notice notice-error" role="alert"><p>@Model.ActionErrorMessage</p></div>
         }
 
         @if (Model.ActiveTab == "profile")
         {
             <form asp-controller="Profile"
-                  asp-action="ValidateProfile"
+                  asp-action="SaveProfile"
                   method="post"
                   id="profile-details-form"
                   class="panel profile-panel"
                   novalidate>
-                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
 
                 <div class="profile-panel-head">
                     <div>
@@ -111,20 +115,19 @@
                 </div>
 
                 <div class="profile-form-footer">
-                    <span class="supporting-copy">Preview validation only · database records are not modified</span>
-                    <button type="submit" class="button button-primary">Validate profile</button>
+                    <span class="supporting-copy">Changes apply only to your account.</span>
+                    <button type="submit" class="button button-primary">Save changes</button>
                 </div>
             </form>
         }
         else if (Model.ActiveTab == "security")
         {
             <form asp-controller="Profile"
-                  asp-action="ValidateSecurity"
+                  asp-action="ChangePassword"
                   method="post"
                   id="profile-security-form"
                   class="panel profile-panel"
                   novalidate>
-                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
 
                 <div class="profile-panel-head">
                     <div>
@@ -198,19 +201,18 @@
                 </div>
 
                 <div class="profile-form-footer">
-                    <span class="supporting-copy">Preview validation only · password is not changed in Phase 1</span>
-                    <button type="submit" class="button button-primary">Validate password</button>
+                    <span class="supporting-copy">Your current password is verified before saving the new one.</span>
+                    <button type="submit" class="button button-primary">Change password</button>
                 </div>
             </form>
         }
         else
         {
             <form asp-controller="Profile"
-                  asp-action="ValidateNotifications"
+                  asp-action="SaveNotifications"
                   method="post"
                   id="profile-notifications-form"
                   class="panel profile-panel">
-                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
 
                 <div class="profile-panel-head">
                     <div>
@@ -226,7 +228,7 @@
                 @if (Model.PreferencesErrorMessage is not null)
                 {
                     <div class="notice notice-error" role="alert">
-                        <strong>Preferences could not be loaded from API</strong>
+                    <strong>Preferences could not be loaded</strong>
                         <p>@Model.PreferencesErrorMessage</p>
                     </div>
                 }
@@ -259,7 +261,8 @@
 
                 <div class="profile-form-footer">
                     <span class="supporting-copy">Loaded from API · preference updates are preview only</span>
-                    <button type="submit" class="button button-primary">Validate preferences</button>
+                    <span class="supporting-copy">SMS delivery depends on configured messaging support.</span>
+                    <button type="submit" class="button button-primary" disabled="@(!Model.PreferencesAvailable)">Save preferences</button>
                 </div>
             </form>
         }

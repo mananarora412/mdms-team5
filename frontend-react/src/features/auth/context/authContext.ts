@@ -17,6 +17,7 @@ export interface AuthContextValue {
   login: (input: LoginInput) => Promise<AuthUserDto>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<AuthUserDto | null>;
+  replaceSession: (session: { accessToken: string; expiresAtUtc: string; user: AuthUserDto }) => void;
   clearSessionError: () => void;
 }
 
