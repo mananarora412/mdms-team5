@@ -15,19 +15,20 @@ import {
   Skeleton,
   StatCard,
   StatusBadge,
+  TimeRangeToggle,
+  type TimeRange,
 } from "../../../shared/components";
 
 import { getEnterpriseDashboardData } from "../services/enterpriseDashboardService";
 import { EnterpriseConsumptionTooltip } from "../components/EnterpriseConsumptionTooltip";
 
-import type { EnterpriseDashboardDto } from "../services/enterpriseDashboardService";
+import type { EnterpriseDashboardPageDto } from "../services/enterpriseDashboardService";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
   LabelList,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -39,8 +40,9 @@ import {
 
 
 export default function EnterpriseDashboard() {
-  const [dashboard, setDashboard] = useState<EnterpriseDashboardDto | null>(null);
+  const [dashboard, setDashboard] = useState<EnterpriseDashboardPageDto | null>(null);
   const [activeZoneIdx, setActiveZoneIdx] = useState<number | null>(null);
+  const [period, setPeriod] = useState<TimeRange>("Month");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,8 +51,9 @@ export default function EnterpriseDashboard() {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
+        setError(null);
 
-        setDashboard(await getEnterpriseDashboardData());
+        setDashboard(await getEnterpriseDashboardData(period));
       } catch (err) {
         console.error("Failed to load Enterprise Dashboard:", err);
         setError("Unable to load dashboard data. Please check the API server.");
@@ -60,21 +63,20 @@ export default function EnterpriseDashboard() {
     };
 
     fetchDashboardData();
-  }, []);
+  }, [period]);
 
   const zoneChartData = useMemo(
-    () => (dashboard?.zoneConsumptionAverages ?? []).map((zone) => ({
+    () => (dashboard?.zoneComparison.zones ?? []).map((zone) => ({
       zoneId: zone.zoneId,
       zone: zone.zoneName,
       meterCount: zone.meterCount,
-      current: zone.averageConsumptionPerMeterKwh,
-      previous: zone.previousAverageConsumptionPerMeterKwh ?? 0,
+      current: zone.currentTotalKwh,
+      previous: zone.previousTotalKwh,
       changePct: zone.changePercent ?? 0,
     })),
     [dashboard],
   );
   const criticalAlerts = dashboard?.recentCriticalAlerts ?? [];
-  const networkAverage = dashboard?.networkAveragePerMeterKwh ?? 0;
 
   if (loading) {
     return (
@@ -164,8 +166,9 @@ export default function EnterpriseDashboard() {
 
       {/* Average Consumption per Zone (ZoneConsumptionChart pattern) */}
       <ChartCard
-        title="Average consumption by zone"
-        description="kWh per meter (monthly) · Current vs previous period"
+        title="Consumption by zone"
+        description={`Current vs previous ${period.toLowerCase()} period · ${dashboard?.zoneComparison.from ?? ""} to ${dashboard?.zoneComparison.to ?? ""}`}
+        controls={<TimeRangeToggle options={["Week", "Month", "Year"]} value={period} onChange={setPeriod} />}
       >
         {zoneChartData.length > 0 ? (
           <div className="flex flex-col gap-6 xl:flex-row">
@@ -176,13 +179,6 @@ export default function EnterpriseDashboard() {
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="size-2 rounded-[3px] bg-chart-5" /> Previous
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="h-0 w-3 border-t border-dashed border-primary" />{" "}
-                  Network avg{" "}
-                  <span className="num font-medium text-foreground">
-                    {networkAverage} kWh
-                  </span>
                 </span>
               </div>
 
@@ -223,12 +219,6 @@ export default function EnterpriseDashboard() {
                     <Tooltip
                       cursor={{ fill: "var(--surface-hover)", opacity: 0.6 }}
                       content={<EnterpriseConsumptionTooltip />}
-                    />
-                    <ReferenceLine
-                      y={networkAverage}
-                      stroke="var(--primary)"
-                      strokeDasharray="4 4"
-                      strokeWidth={1}
                     />
                     <Bar
                       dataKey="previous"

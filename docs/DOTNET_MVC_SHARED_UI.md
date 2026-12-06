@@ -77,7 +77,9 @@ Use the MVC project's Bootstrap classes where useful, while custom styles use th
 | `GetMeterReadingsPagedAsync(query?, ct)` | `GET /api/meterreadings/paged` | `MeterReadingPagedApiQuery` (`MeterId`, `UserId`, `ZoneId`, `Source`, `From`, `To`) | `PagedApiResponse<MeterReadingListItemApiResponse>` |
 | `GetAlertsPagedAsync(query?, ct)` | `GET /api/alerts/paged` | `AlertPagedApiQuery` (`ZoneId`, `MeterId`, `Severity`, `Status`, `From`, `To`) | `PagedApiResponse<AlertListItemApiResponse>` |
 | `GetNotificationsPagedAsync(query?, ct)` | `GET /api/notifications/paged` | `NotificationPagedApiQuery` (`UserId`, `Type`, `IsRead`, `From`, `To`) | `PagedApiResponse<NotificationListItemApiResponse>` |
-| `GetAuditLogsPagedAsync(query?, ct)` | `GET /api/auditlogs/paged` | `AuditLogPagedApiQuery` (`UserId`, `Status`, `Action`, `From`, `To`) | `PagedApiResponse<AuditLogListItemApiResponse>` |
+| `GetAuditLogsPagedAsync(query?, ct)` | `GET /api/auditlogs/paged` | `AuditLogPagedApiQuery` (`UserId`, `Status`, `Action`, `Resource`, `From`, `To`, plus shared search/sort/page fields) | `PagedApiResponse<AuditLogListItemApiResponse>` |
+| `ExportAuditLogsAsync(query?, format, ct)` | `GET /api/auditlogs/export` | The same actor/action/resource/status/date/search/sort filters and `format` (`csv` or `pdf`) | `ApiFileDownload` containing all matching records |
+| `ExportZoneComparisonReportAsync(timeRange, from, to, format, zoneId, ct)` | `GET /api/reports/zone-comparison/export` | Reporting period/range, optional `zoneId`, and `format` (`csv` or `pdf`) | `ApiFileDownload`; a selected zone filters both exported rows and summary totals |
 | `GetZoneSettingsDetailsAsync(ct)` | `GET /api/zonesettings/details` | — | `IReadOnlyList<ZoneSettingDetailApiResponse>` |
 | `GetZoneSettingDetailsByZoneAsync(zoneId, ct)` | `GET /api/zonesettings/zone/{zoneId}/details` | `int zoneId` | `ZoneSettingDetailApiResponse` |
 | `GetUserNotificationPreferencesAsync(userId, ct)` | `GET /api/users/{userId}/notification-preferences` | `int userId` | `UserNotificationPreferenceApiResponse` |

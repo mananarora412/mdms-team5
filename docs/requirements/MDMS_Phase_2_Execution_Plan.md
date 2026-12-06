@@ -323,6 +323,8 @@ A dependency means the named task must deliver the relevant contract or working 
 - **Audit:** Implement actor/action/resource/outcome/date filters, sorting, paging and filtered CSV/PDF exports, not just visible page.
 - **UI:** Reuse existing charts and shared components; handle loading, empty and error states, accessible legends and responsive layout.
 
+**A04 contract update:** `GET /api/reports/zone-comparison/export` now accepts optional `zoneId`; both CSV and PDF exports filter their rows and summary totals to the selected zone. React and Razor preserve the selected zone in export requests. Live authenticated export verification remains part of final A04 acceptance.
+
 **Acceptance:** Enterprise charts reconcile with API and report/audit downloads match filters.
 
 ### A05 | Enterprise map — both frontends

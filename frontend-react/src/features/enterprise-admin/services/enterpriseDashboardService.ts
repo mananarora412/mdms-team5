@@ -1,4 +1,5 @@
 import { apiClient } from "../../../services/http";
+import type { ZoneComparisonReportDto } from "./enterpriseReportsService";
 
 export interface EnterpriseDashboardDto {
   totalZones: number;
@@ -46,7 +47,12 @@ export interface EnterpriseDashboardDto {
   }>;
 }
 
-export async function getEnterpriseDashboardData(): Promise<EnterpriseDashboardDto> {
-  const { data } = await apiClient.get<EnterpriseDashboardDto>("/api/dashboards/enterprise");
-  return data;
+export type EnterpriseDashboardPageDto = EnterpriseDashboardDto & { zoneComparison: ZoneComparisonReportDto };
+
+export async function getEnterpriseDashboardData(timeRange: string): Promise<EnterpriseDashboardPageDto> {
+  const [dashboard, zoneComparison] = await Promise.all([
+    apiClient.get<EnterpriseDashboardDto>("/api/dashboards/enterprise"),
+    apiClient.get<ZoneComparisonReportDto>("/api/reports/zone-comparison", { params: { timeRange } }),
+  ]);
+  return { ...dashboard.data, zoneComparison: zoneComparison.data };
 }

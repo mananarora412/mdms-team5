@@ -1,5 +1,7 @@
 import { apiClient } from "../../../services/http";
 import type { PagedResult } from "../../../shared/types/api";
+import type { ReportExportFormat } from "../../zone/types/reports";
+import { downloadAuthenticatedFile, triggerBrowserDownload } from "../../zone/utils/csvDownload";
 
 export interface ZoneComparisonItemDto {
   zoneId: number;
@@ -63,4 +65,15 @@ export async function getEnterpriseReportsData(timeRange: string) {
   }));
 
   return { report: reportResponse.data, zones };
+}
+
+export async function exportEnterpriseZoneComparison(timeRange: string, format: ReportExportFormat, zoneId?: number) {
+  const file = await downloadAuthenticatedFile(
+    "/api/reports/zone-comparison/export",
+    `zone-comparison-${timeRange.toLowerCase()}.${format}`,
+    { timeRange, format, ...(zoneId === undefined ? {} : { zoneId }) },
+    `Could not export the enterprise report as ${format.toUpperCase()}.`,
+    format === "pdf" ? "application/pdf" : "text/csv",
+  );
+  triggerBrowserDownload(file);
 }

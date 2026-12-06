@@ -102,6 +102,8 @@ public sealed record AuditLogPagedApiQuery : PagedApiQuery
 
     public string? Action { get; init; }
 
+    public string? Resource { get; init; }
+
     public DateOnly? From { get; init; }
 
     public DateOnly? To { get; init; }

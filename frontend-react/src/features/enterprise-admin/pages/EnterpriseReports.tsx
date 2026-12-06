@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Gauge, TrendingUp, Users, Zap } from "lucide-react";
+import { AlertTriangle, Gauge, TrendingUp, Users, Zap } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -15,6 +15,7 @@ import {
   ChartTooltipCard,
   DataTable,
   EmptyState,
+  Button,
   PageHeader,
   Select,
   SelectContent,
@@ -25,8 +26,9 @@ import {
   TimeRangeToggle,
   type TimeRange,
 } from "../../../shared/components";
-import { getEnterpriseReportsData } from "../services/enterpriseReportsService";
+import { exportEnterpriseZoneComparison, getEnterpriseReportsData } from "../services/enterpriseReportsService";
 import type { EnterpriseReportZone, ZoneComparisonReportDto } from "../services/enterpriseReportsService";
+import { toast } from "sonner";
 
 
 
@@ -41,6 +43,9 @@ export default function EnterpriseReports() {
   const [zones, setZones] = useState<EnterpriseReportZone[]>([]);
   const [report, setReport] = useState<ZoneComparisonReportDto | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [selectedZone, setSelectedZone] = useState("all");
   const [period, setPeriod] = useState<TimeRange>("Month");
 
@@ -48,19 +53,33 @@ export default function EnterpriseReports() {
     const loadData = async () => {
       try {
         setLoading(true);
+        setError(null);
 
         const result = await getEnterpriseReportsData(period);
         setZones(result.zones);
         setReport(result.report);
       } catch (error) {
         console.error("Failed to load enterprise reports:", error);
+        setError("Unable to load Enterprise report data. Check the API connection and retry.");
       } finally {
         setLoading(false);
       }
     };
 
     loadData();
-  }, [period]);
+  }, [period, retryKey]);
+
+  const exportReport = async (format: "csv" | "pdf") => {
+    setExporting(format);
+    try {
+      await exportEnterpriseZoneComparison(period, format, selectedZone === "all" ? undefined : Number(selectedZone));
+      toast.success(`Enterprise report exported as ${format.toUpperCase()}.`);
+    } catch (exportError) {
+      toast.error(exportError instanceof Error ? exportError.message : "Unable to export the Enterprise report.");
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const selectedComparison = report?.zones.find((item) => String(item.zoneId) === selectedZone);
   const totalConsumption = selectedComparison?.currentTotalKwh ?? report?.totalCurrentKwh ?? 0;
@@ -141,7 +160,7 @@ export default function EnterpriseReports() {
         title="Reports & Analytics"
         subtitle="Compare electricity consumption between zones across reporting periods."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <span className="text-[12.5px] font-medium text-muted-foreground">
               Zone
             </span>
@@ -159,9 +178,17 @@ export default function EnterpriseReports() {
                 ))}
               </SelectContent>
             </Select>
+            <Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportReport("csv")}>
+              {exporting === "csv" ? "Exporting…" : "Export CSV"}
+            </Button>
+            <Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportReport("pdf")}>
+              {exporting === "pdf" ? "Exporting…" : "Export PDF"}
+            </Button>
           </div>
         }
       />
+
+      {error && <div role="alert" className="panel flex flex-wrap items-center justify-between gap-3 border border-destructive/30 p-4 text-sm text-destructive"><span className="flex items-center gap-2"><AlertTriangle className="size-4" />{error}</span><Button size="sm" variant="outline" onClick={() => setRetryKey((key) => key + 1)}>Retry</Button></div>}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
