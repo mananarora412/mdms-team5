@@ -21,6 +21,7 @@ import {
 
 import { getEnterpriseDashboardData } from "../services/enterpriseDashboardService";
 import { EnterpriseConsumptionTooltip } from "../components/EnterpriseConsumptionTooltip";
+import { EnterpriseZoneMap } from "../components/EnterpriseZoneMap";
 
 import type { EnterpriseDashboardPageDto } from "../services/enterpriseDashboardService";
 import {
@@ -107,6 +108,7 @@ export default function EnterpriseDashboard() {
           </div>
           <Skeleton className="h-[264px] w-full rounded-lg" />
         </div>
+        <EnterpriseZoneMap zones={[]} unit="kWh" periodLabel={null} loading />
       </div>
     );
   }
@@ -308,6 +310,13 @@ export default function EnterpriseDashboard() {
           />
         )}
       </ChartCard>
+
+      <EnterpriseZoneMap
+        zones={dashboard?.zoneMap?.zones ?? []}
+        unit={dashboard?.zoneMap?.unit ?? "kWh"}
+        periodLabel={dashboard?.zoneMap?.currentPeriodLabel ?? "Current month"}
+        error={dashboard?.zoneMapError}
+      />
 
       {/* Recent Critical Alerts (§3.8) */}
       <ChartCard

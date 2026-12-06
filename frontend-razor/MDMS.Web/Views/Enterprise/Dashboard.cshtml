@@ -1,10 +1,16 @@
 @model EnterpriseDashboardViewModel
 @using System.Text.Json
+@inject IConfiguration Configuration
 @{
     ViewData["Title"] = Model.Header.Title;
     var chartJson = Model.ConsumptionChart?.Chart is not null
         ? JsonSerializer.Serialize(Model.ConsumptionChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
         : null;
+    var mapDataJson = Model.MapSummary is null
+        ? "{}"
+        : JsonSerializer.Serialize(new { Model.MapSummary.Unit, Model.MapSummary.CurrentPeriodLabel, Zones = Model.MapSummary.Zones }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    var zonesWithoutCoordinates = Model.MapSummary?.Zones.Where(zone => !zone.Latitude.HasValue || !zone.Longitude.HasValue || zone.Latitude is < -90 or > 90 || zone.Longitude is < -180 or > 180).Select(zone => zone.ZoneName).ToArray() ?? [];
+    var googleMapsApiKey = Configuration["GoogleMaps:ApiKey"];
 }
 
 @if (Model.IdentityError is not null || Model.Identity is null)
@@ -69,6 +75,37 @@ else
                 }
             </section>
 
+            <section class="panel" aria-labelledby="enterprise-map-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="enterprise-map-heading">Zone Map</h2>
+                        <p class="stat-hint">Zone locations and current-month activity.</p>
+                    </div>
+                    @if (Model.MapSummary is not null)
+                    {
+                        <span class="status-badge">@Model.MapSummary.Zones.Count zones</span>
+                    }
+                </div>
+                @if (Model.MapError is not null)
+                {
+                    <div class="alert alert-danger" role="alert">@Model.MapError</div>
+                }
+                else if (Model.MapSummary is null || Model.MapSummary.Zones.Count == 0)
+                {
+                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No zones available to map", "Zone location data will appear here when available."))" />
+                }
+                else
+                {
+                    <script type="application/json" id="enterprise-zone-map-data">@Html.Raw(mapDataJson)</script>
+                    <div id="enterprise-zone-map" class="enterprise-zone-map" data-google-maps-key="@googleMapsApiKey" role="region" aria-label="Enterprise zone map"></div>
+                    <p id="enterprise-zone-map-status" class="stat-hint mt-2" role="status" aria-live="polite">Loading map…</p>
+                    @if (zonesWithoutCoordinates.Length > 0)
+                    {
+                        <p class="stat-hint mt-2">Coordinates unavailable for: @string.Join(", ", zonesWithoutCoordinates).</p>
+                    }
+                }
+            </section>
+
             <section class="panel" aria-labelledby="recent-critical-alerts-heading">
                 <div class="panel-heading">
                     <div>
@@ -84,4 +121,8 @@ else
             </section>
         </div>
     }
+}
+
+@section Scripts {
+    <script src="~/js/enterprise-zone-map.js" asp-append-version="true"></script>
 }

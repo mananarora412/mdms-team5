@@ -3,6 +3,21 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+.enterprise-map-marker {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #c43d36;
+  box-shadow: 0 0 0 2px #202020, 0 2px 7px rgb(0 0 0 / 55%);
+}
+
+.leaflet-div-icon.enterprise-zone-map-marker-icon {
+  border: 0;
+  background: transparent;
+}
+
 input[type="password"]::-ms-reveal,
 input[type="password"]::-ms-clear {
   display: none;

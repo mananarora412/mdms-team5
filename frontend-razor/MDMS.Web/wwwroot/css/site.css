@@ -267,6 +267,10 @@ nav.pagination .page-summary { margin-inline: 6px; color: var(--muted-foreground
 .range-button.is-selected { background: var(--card); color: var(--foreground); box-shadow: var(--shadow-card); }
 .chart-placeholder { position: relative; height: 264px; }
 .chart-placeholder canvas { width: 100%; height: 100%; }
+.enterprise-zone-map { min-height: 360px; width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); }
+.leaflet-div-icon.enterprise-zone-map-marker-icon { border: 0; background: transparent; }
+.enterprise-map-marker { display: block; width: 18px; height: 18px; border: 3px solid #fff; border-radius: 50%; background: #c43d36; box-shadow: 0 0 0 2px #202020, 0 2px 7px rgb(0 0 0 / 55%); }
+.enterprise-map-popup { min-width: 190px; color: #202020; font: 13px/1.5 Geist, sans-serif; }
 .chart-empty-note { position: absolute; inset: 45% 0 auto; color: var(--muted-foreground); font-size: 12px; text-align: center; }
 .form-field { display: grid; gap: 5px; margin-bottom: 12px; }
 .form-field label, .toggle-field label { color: var(--foreground); font-size: 12.5px; font-weight: 550; }

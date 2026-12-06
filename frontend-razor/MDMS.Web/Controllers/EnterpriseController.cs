@@ -63,7 +63,11 @@ public sealed class EnterpriseController(
         }
 
         var dashboard = dashboardResult.Value;
-        var comparisonResult = await apiClient.GetZoneComparisonReportAsync(selectedTimeRange, cancellationToken: cancellationToken);
+        var comparisonTask = apiClient.GetZoneComparisonReportAsync(selectedTimeRange, cancellationToken: cancellationToken);
+        var mapTask = apiClient.GetEnterpriseMapSummaryAsync(cancellationToken);
+        await Task.WhenAll(comparisonTask, mapTask);
+        var comparisonResult = comparisonTask.Result;
+        var mapResult = mapTask.Result;
         var periodLinks = new[] { "Week", "Month", "Year" }.Select(range => new PeriodLinkViewModel(
             range,
             range,
@@ -162,6 +166,8 @@ public sealed class EnterpriseController(
             SelectedTimeRange = selectedTimeRange,
             PeriodLinks = periodLinks,
             ChartError = comparisonResult.IsSuccess ? null : comparisonResult.ErrorMessage ?? "Consumption comparison could not be loaded.",
+            MapError = mapResult.IsSuccess ? null : mapResult.ErrorMessage ?? "Zone map data could not be loaded.",
+            MapSummary = mapResult.Value,
             KpiCards = kpiCards,
             ConsumptionChart = consumptionChart,
             HasConsumptionData = hasChartData,

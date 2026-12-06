@@ -1,0 +1,364 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MapPin } from "lucide-react";
+
+export interface EnterpriseMapZone {
+  zoneId: number;
+  zoneName: string;
+  location: string | null;
+  status: string;
+  latitude: number | null;
+  longitude: number | null;
+  userCount: number;
+  customerCount: number;
+  meterCount: number;
+  activeMeterCount: number;
+  currentMonthConsumptionKwh: number;
+  criticalAlertCount: number;
+  hasConsumptionData: boolean;
+}
+
+interface GoogleMapBounds {
+  extend(position: { lat: number; lng: number }): void;
+}
+
+interface GoogleMapInstance {
+  fitBounds(bounds: GoogleMapBounds): void;
+  setZoom(zoom: number): void;
+}
+
+interface GoogleMapMarker {
+  setMap(map: GoogleMapInstance | null): void;
+  addListener(eventName: string, handler: () => void): void;
+}
+
+interface GoogleMapInfoWindow {
+  setContent(content: HTMLElement): void;
+  open(options: { map: GoogleMapInstance; anchor: GoogleMapMarker }): void;
+}
+
+interface GoogleMapsApi {
+  Map: new (element: HTMLElement, options: Record<string, unknown>) => GoogleMapInstance;
+  Marker: new (options: Record<string, unknown>) => GoogleMapMarker;
+  InfoWindow: new () => GoogleMapInfoWindow;
+  LatLngBounds: new () => GoogleMapBounds;
+}
+
+type LeafletPosition = [number, number];
+
+interface LeafletMapInstance {
+  setView(center: LeafletPosition, zoom: number): LeafletMapInstance;
+  fitBounds(bounds: LeafletPosition[], options?: Record<string, unknown>): void;
+  remove(): void;
+}
+
+interface LeafletMarker {
+  addTo(map: LeafletMapInstance): LeafletMarker;
+  bindPopup(content: HTMLElement): LeafletMarker;
+  on(eventName: string, handler: () => void): void;
+  openPopup(): void;
+}
+
+interface LeafletLayer {
+  addTo(map: LeafletMapInstance): LeafletLayer;
+}
+
+interface LeafletApi {
+  map(element: HTMLElement, options: Record<string, unknown>): LeafletMapInstance;
+  tileLayer(url: string, options: Record<string, unknown>): LeafletLayer;
+  marker(position: LeafletPosition, options: Record<string, unknown>): LeafletMarker;
+  divIcon(options: Record<string, unknown>): unknown;
+}
+
+declare global {
+  interface Window {
+    google?: { maps?: GoogleMapsApi };
+    mdmsGoogleMapsLoader?: Promise<GoogleMapsApi>;
+    L?: LeafletApi;
+    mdmsLeafletLoader?: Promise<LeafletApi>;
+  }
+}
+
+const GOOGLE_MAPS_SCRIPT_ID = "mdms-google-maps-script";
+const LEAFLET_SCRIPT_ID = "mdms-leaflet-script";
+const LEAFLET_STYLE_ID = "mdms-leaflet-style";
+
+function loadGoogleMaps(apiKey: string): Promise<GoogleMapsApi> {
+  if (window.google?.maps) return Promise.resolve(window.google.maps);
+  if (window.mdmsGoogleMapsLoader) return window.mdmsGoogleMapsLoader;
+
+  const loader = new Promise<GoogleMapsApi>((resolve, reject) => {
+    let script = document.getElementById(GOOGLE_MAPS_SCRIPT_ID) as HTMLScriptElement | null;
+    const shouldAppend = !script;
+    if (!script) {
+      script = document.createElement("script");
+      script.id = GOOGLE_MAPS_SCRIPT_ID;
+      script.async = true;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&v=weekly`;
+    }
+
+    script.addEventListener("load", () => {
+      if (window.google?.maps) resolve(window.google.maps);
+      else reject(new Error("Google Maps loaded without its map library."));
+    }, { once: true });
+    script.addEventListener("error", () => {
+      script?.remove();
+      reject(new Error("Google Maps could not be loaded. Check the browser key and its Maps JavaScript API/referrer restrictions."));
+    }, { once: true });
+    if (shouldAppend) document.head.appendChild(script);
+  });
+
+  window.mdmsGoogleMapsLoader = loader.catch((error: unknown) => {
+    window.mdmsGoogleMapsLoader = undefined;
+    throw error;
+  });
+  return window.mdmsGoogleMapsLoader;
+}
+
+function loadLeaflet(): Promise<LeafletApi> {
+  if (window.L) return Promise.resolve(window.L);
+  if (window.mdmsLeafletLoader) return window.mdmsLeafletLoader;
+
+  if (!document.getElementById(LEAFLET_STYLE_ID)) {
+    const style = document.createElement("link");
+    style.id = LEAFLET_STYLE_ID;
+    style.rel = "stylesheet";
+    style.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    document.head.appendChild(style);
+  }
+
+  const loader = new Promise<LeafletApi>((resolve, reject) => {
+    let script = document.getElementById(LEAFLET_SCRIPT_ID) as HTMLScriptElement | null;
+    const shouldAppend = !script;
+    if (!script) {
+      script = document.createElement("script");
+      script.id = LEAFLET_SCRIPT_ID;
+      script.async = true;
+      script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    }
+
+    script.addEventListener("load", () => {
+      if (window.L) resolve(window.L);
+      else reject(new Error("OpenStreetMap could not initialize its map library."));
+    }, { once: true });
+    script.addEventListener("error", () => {
+      script?.remove();
+      reject(new Error("OpenStreetMap fallback could not be loaded. Check your internet connection."));
+    }, { once: true });
+    if (shouldAppend) document.head.appendChild(script);
+  });
+
+  window.mdmsLeafletLoader = loader.catch((error: unknown) => {
+    window.mdmsLeafletLoader = undefined;
+    throw error;
+  });
+  return window.mdmsLeafletLoader;
+}
+
+function makeInfoContent(zone: EnterpriseMapZone, periodLabel: string | null, unit: string) {
+  const content = document.createElement("div");
+  content.className = "min-w-48 space-y-1 text-sm";
+
+  const heading = document.createElement("strong");
+  heading.textContent = zone.zoneName;
+  content.append(heading);
+
+  const details = [
+    `${zone.userCount} users (${zone.customerCount} customers)`,
+    `${zone.hasConsumptionData ? new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(zone.currentMonthConsumptionKwh) : "No data"} ${unit} · ${periodLabel ?? "current month"}`,
+    `${zone.criticalAlertCount} unresolved critical alerts`,
+  ];
+  for (const detail of details) {
+    const line = document.createElement("div");
+    line.textContent = detail;
+    content.append(line);
+  }
+  if (zone.location) {
+    const location = document.createElement("div");
+    location.textContent = zone.location;
+    content.append(location);
+  }
+  return content;
+}
+
+interface EnterpriseZoneMapProps {
+  zones: EnterpriseMapZone[];
+  unit: string;
+  periodLabel: string | null;
+  loading?: boolean;
+  error?: string | null;
+}
+
+export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, error = null }: EnterpriseZoneMapProps) {
+  const mapElement = useRef<HTMLDivElement>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
+  const [mapProvider, setMapProvider] = useState<string | null>(null);
+  const [mapMessage, setMapMessage] = useState<string | null>(null);
+  const [forceOpenStreetMap, setForceOpenStreetMap] = useState(false);
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim() ?? "";
+  const visibleZones = useMemo(
+    () => zones.filter((zone) => zone.zoneName.trim().toLocaleLowerCase() !== "a03 test zone"),
+    [zones],
+  );
+  const locatedZones = useMemo(
+    () => visibleZones.filter((zone) => zone.latitude !== null && zone.longitude !== null
+      && Number.isFinite(zone.latitude) && Number.isFinite(zone.longitude)
+      && zone.latitude >= -90 && zone.latitude <= 90
+      && zone.longitude >= -180 && zone.longitude <= 180),
+    [visibleZones],
+  );
+  const unlocatedZones = useMemo(() => visibleZones.filter((zone) => !locatedZones.includes(zone)), [visibleZones, locatedZones]);
+
+  useEffect(() => {
+    if (loading || error || !mapElement.current || locatedZones.length === 0) {
+      setMapError(null);
+      return;
+    }
+
+    let cancelled = false;
+    let markers: GoogleMapMarker[] = [];
+    let leafletMap: LeafletMapInstance | null = null;
+    setMapError(null);
+    setMapProvider(null);
+    setMapMessage(null);
+
+    const renderOpenStreetMap = async (reason: string) => {
+      try {
+        const leaflet = await loadLeaflet();
+        if (cancelled || !mapElement.current) return;
+        mapElement.current.replaceChildren();
+        leafletMap = leaflet.map(mapElement.current, { scrollWheelZoom: false });
+        leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+        }).addTo(leafletMap);
+        const bounds: LeafletPosition[] = [];
+        locatedZones.forEach((zone) => {
+          const position: LeafletPosition = [zone.latitude!, zone.longitude!];
+          bounds.push(position);
+          const marker = leaflet.marker(position, {
+            title: zone.zoneName,
+            icon: leaflet.divIcon({
+              className: "enterprise-zone-map-marker-icon",
+              html: '<span class="enterprise-map-marker"></span>',
+              iconSize: [16, 16],
+              iconAnchor: [8, 8],
+            }),
+          }).addTo(leafletMap!);
+          marker.bindPopup(makeInfoContent(zone, periodLabel, unit));
+          marker.on("mouseover", () => marker.openPopup());
+        });
+        if (bounds.length === 1) leafletMap.setView(bounds[0], 10);
+        else leafletMap.fitBounds(bounds, { padding: [24, 24] });
+        setMapProvider("OpenStreetMap");
+        setMapMessage(`${reason} Map data © OpenStreetMap contributors.`);
+      } catch (fallbackError: unknown) {
+        if (!cancelled) setMapError(fallbackError instanceof Error ? fallbackError.message : "The map could not be loaded.");
+      }
+    };
+
+    const initializeMap = async () => {
+      if (!apiKey || forceOpenStreetMap) {
+        const reason = forceOpenStreetMap
+          ? "OpenStreetMap selected."
+          : "Google Maps key is not configured; showing the fallback map.";
+        await renderOpenStreetMap(reason);
+        return;
+      }
+
+      try {
+        const maps = await loadGoogleMaps(apiKey);
+        if (cancelled || !mapElement.current) return;
+        mapElement.current.replaceChildren();
+        const firstZone = locatedZones[0];
+        const map = new maps.Map(mapElement.current, {
+          center: { lat: firstZone.latitude!, lng: firstZone.longitude! },
+          zoom: 7,
+          mapTypeControl: false,
+          streetViewControl: false,
+          clickableIcons: false,
+          fullscreenControl: true,
+        });
+        const bounds = new maps.LatLngBounds();
+        const infoWindow = new maps.InfoWindow();
+        markers = locatedZones.map((zone) => {
+          const position = { lat: zone.latitude!, lng: zone.longitude! };
+          bounds.extend(position);
+          const marker = new maps.Marker({
+            map,
+            position,
+            title: zone.zoneName,
+            icon: { path: 0, fillColor: "#dc2626", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 8 },
+          });
+          const openDetails = () => {
+            infoWindow.setContent(makeInfoContent(zone, periodLabel, unit));
+            infoWindow.open({ map, anchor: marker });
+          };
+          marker.addListener("mouseover", openDetails);
+          marker.addListener("click", openDetails);
+          return marker;
+        });
+        if (locatedZones.length === 1) map.setZoom(10);
+        else map.fitBounds(bounds);
+        setMapProvider("Google Maps");
+      } catch (loadError: unknown) {
+        const reason = loadError instanceof Error ? loadError.message : "Google Maps failed to load.";
+        await renderOpenStreetMap(`Google Maps unavailable (${reason}); showing the fallback map.`);
+      }
+    };
+
+    void initializeMap();
+
+    return () => {
+      cancelled = true;
+      markers.forEach((marker) => marker.setMap(null));
+      leafletMap?.remove();
+    };
+  }, [apiKey, error, forceOpenStreetMap, loading, locatedZones, periodLabel, unit]);
+
+  return (
+    <section className="panel space-y-4 p-5" aria-labelledby="enterprise-zone-map-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="eyebrow">Enterprise</p>
+          <h2 id="enterprise-zone-map-heading" className="text-base font-semibold text-foreground">Zone map</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Zone locations and current-month activity.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs text-muted-foreground">{locatedZones.length} mapped · {unlocatedZones.length} without coordinates</span>
+          {!loading && !error && locatedZones.length > 0 && (
+            <button
+              type="button"
+              className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+              onClick={() => setForceOpenStreetMap((current) => !current)}
+            >
+              {forceOpenStreetMap ? "Try Google Maps" : "Use OpenStreetMap"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {error ? (
+        <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-sm text-destructive">{error}</div>
+      ) : loading ? (
+        <div className="h-[360px] animate-pulse rounded-xl bg-muted" aria-label="Loading zone map" />
+      ) : visibleZones.length === 0 ? (
+        <div className="flex h-[300px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border text-center">
+          <MapPin className="size-5 text-muted-foreground" aria-hidden="true" />
+          <p className="text-sm font-medium text-foreground">No zones available to map</p>
+        </div>
+      ) : locatedZones.length === 0 ? (
+        <div role="status" className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">Zone coordinates are missing or invalid. Add latitude and longitude to the zone records to place markers.</div>
+      ) : mapError ? (
+        <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-sm text-destructive">{mapError}</div>
+      ) : (
+        <div ref={mapElement} className="h-[360px] overflow-hidden rounded-xl border border-border bg-muted" role="region" aria-label={`Map showing ${locatedZones.length} zone markers. Select or hover a marker for details.`} />
+      )}
+
+      {mapMessage && !loading && !error && <p className="text-xs text-muted-foreground">{mapProvider}: {mapMessage}</p>}
+
+      {unlocatedZones.length > 0 && !loading && !error && (
+        <p className="text-xs text-muted-foreground">Coordinates unavailable for: {unlocatedZones.map((zone) => zone.zoneName).join(", ")}.</p>
+      )}
+    </section>
+  );
+}
