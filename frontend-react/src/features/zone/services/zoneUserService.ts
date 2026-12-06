@@ -1,7 +1,14 @@
 import { apiClient } from "../../../services/http";
 import type { PagedResult } from "../../../shared/types/api";
+import {
+  downloadAuthenticatedCsv,
+  triggerCsvBrowserDownload,
+} from "../utils/csvDownload";
 import type {
+  ConfirmCustomerImportResponse,
   CreateZoneCustomerPayload,
+  CustomerImportPreviewResponse,
+  CustomerImportRowInput,
   UpdateZoneCustomerPayload,
   ZoneCustomerMutationResult,
   ZoneCustomerRow,
@@ -175,6 +182,47 @@ export async function resendZoneCustomerSetup(
   const response = await apiClient.post<ZoneCustomerMutationResult>(
     `/api/users/${userId}/resend-setup`,
     { clientApp: "react" },
+  );
+  return response.data;
+}
+
+/** Downloads the customer CSV import template using an authenticated request. */
+export async function downloadCustomerImportTemplate(): Promise<void> {
+  const file = await downloadAuthenticatedCsv(
+    "/api/imports/customers/template",
+    "customer-import-template.csv",
+    undefined,
+    "Could not download the customer CSV template.",
+  );
+  triggerCsvBrowserDownload(file);
+}
+
+/** Uploads a customer CSV for server-side validation and preview without writing records. */
+export async function previewCustomerImportCsv(
+  file: File,
+): Promise<CustomerImportPreviewResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await apiClient.post<CustomerImportPreviewResponse>(
+    "/api/imports/customers/preview",
+    formData,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+    },
+  );
+  return response.data;
+}
+
+/** Commits validated customer import rows atomically inside the Zone Admin's assigned zone. */
+export async function confirmCustomerImport(
+  rows: CustomerImportRowInput[],
+): Promise<ConfirmCustomerImportResponse> {
+  const response = await apiClient.post<ConfirmCustomerImportResponse>(
+    "/api/imports/customers/confirm",
+    {
+      rows,
+      clientApp: "react",
+    },
   );
   return response.data;
 }

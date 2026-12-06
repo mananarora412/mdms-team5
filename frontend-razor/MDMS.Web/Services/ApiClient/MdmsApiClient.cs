@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -17,12 +18,8 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         => GetAsync<ZoneDeactivationImpactApiResponse>($"api/zones/{zoneId}/deactivation-impact", cancellationToken);
     public Task<ApiReadResult<ZoneMutationApiResponse>> UpdateZoneStatusAsync(int zoneId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default)
         => SendJsonAsync<ZoneMutationApiResponse>(HttpMethod.Patch, $"api/zones/{zoneId}/status", request, cancellationToken);
-    public Task<ApiReadResult<UserMutationApiResponse>> UpdateUserAsync(int userId, UpdateUserApiRequest request, CancellationToken cancellationToken = default)
-        => SendJsonAsync<UserMutationApiResponse>(HttpMethod.Put, $"api/users/{userId}", request, cancellationToken);
     public Task<ApiReadResult<UserMutationApiResponse>> UpdateUserStatusAsync(int userId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default)
         => SendJsonAsync<UserMutationApiResponse>(HttpMethod.Patch, $"api/users/{userId}/status", request, cancellationToken);
-    public Task<ApiReadResult<MeterMutationApiResponse>> UpdateMeterAsync(int meterId, UpdateMeterApiRequest request, CancellationToken cancellationToken = default)
-        => SendJsonAsync<MeterMutationApiResponse>(HttpMethod.Put, $"api/meters/{meterId}", request, cancellationToken);
     public Task<ApiReadResult<MeterMutationApiResponse>> UpdateMeterStatusAsync(int meterId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default)
         => SendJsonAsync<MeterMutationApiResponse>(HttpMethod.Patch, $"api/meters/{meterId}/status", request, cancellationToken);
 
@@ -382,28 +379,35 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         CancellationToken cancellationToken = default)
         => GetAsync<UserNotificationPreferenceApiResponse>($"api/users/{userId}/notification-preferences", cancellationToken);
 
-    public async Task<ApiReadResult<ApiFileDownload>> DownloadBillPdfAsync(
+    public Task<ApiReadResult<ApiFileDownload>> DownloadBillPdfAsync(
         int billId,
         CancellationToken cancellationToken = default)
+        => DownloadFileAsync($"api/bills/{billId}/pdf", "application/pdf", $"bill-{billId}.pdf", cancellationToken);
+
+    private async Task<ApiReadResult<ApiFileDownload>> DownloadFileAsync(
+        string relativeUri,
+        string defaultContentType,
+        string fallbackFileName,
+        CancellationToken cancellationToken)
     {
         try
         {
-            using var response = await httpClient.GetAsync($"api/bills/{billId}/pdf", cancellationToken);
+            using var response = await httpClient.GetAsync(relativeUri, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return await ApiErrorParser.ParseErrorAsync<ApiFileDownload>(response, cancellationToken);
             }
 
             var content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            var contentType = response.Content.Headers.ContentType?.ToString() ?? "application/pdf";
+            var contentType = response.Content.Headers.ContentType?.ToString() ?? defaultContentType;
             var rawFileName =
                 response.Content.Headers.ContentDisposition?.FileNameStar
                 ?? response.Content.Headers.ContentDisposition?.FileName
-                ?? $"bill-{billId}.pdf";
+                ?? fallbackFileName;
             var sanitizedFileName = Path.GetFileName(rawFileName.Trim().Trim('"'));
             if (string.IsNullOrWhiteSpace(sanitizedFileName))
             {
-                sanitizedFileName = $"bill-{billId}.pdf";
+                sanitizedFileName = fallbackFileName;
             }
 
             return ApiReadResult<ApiFileDownload>.Success(
@@ -501,6 +505,133 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             $"api/meters/{meterId}/status",
             request,
             cancellationToken);
+
+    public Task<ApiReadResult<ApiFileDownload>> DownloadCustomerTemplateAsync(
+        CancellationToken cancellationToken = default)
+        => DownloadFileAsync(
+            "api/imports/customers/template",
+            "text/csv; charset=utf-8",
+            "customer-import-template.csv",
+            cancellationToken);
+
+    public Task<ApiReadResult<CustomerImportPreviewApiResponse>> PreviewCustomersCsvAsync(
+        Stream fileStream,
+        string fileName,
+        string? contentType,
+        CancellationToken cancellationToken = default)
+        => PostCsvFileAsync<CustomerImportPreviewApiResponse>(
+            "api/imports/customers/preview",
+            fileStream,
+            fileName,
+            contentType,
+            cancellationToken);
+
+    public Task<ApiReadResult<ConfirmCustomerImportApiResponse>> ConfirmCustomersImportAsync(
+        ConfirmCustomerImportApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<ConfirmCustomerImportApiRequest, ConfirmCustomerImportApiResponse>(
+            HttpMethod.Post,
+            "api/imports/customers/confirm",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<ApiFileDownload>> DownloadMeterTemplateAsync(
+        CancellationToken cancellationToken = default)
+        => DownloadFileAsync(
+            "api/imports/meters/template",
+            "text/csv; charset=utf-8",
+            "meter-import-template.csv",
+            cancellationToken);
+
+    public Task<ApiReadResult<MeterImportPreviewApiResponse>> PreviewMetersCsvAsync(
+        Stream fileStream,
+        string fileName,
+        string? contentType,
+        CancellationToken cancellationToken = default)
+        => PostCsvFileAsync<MeterImportPreviewApiResponse>(
+            "api/imports/meters/preview",
+            fileStream,
+            fileName,
+            contentType,
+            cancellationToken);
+
+    public Task<ApiReadResult<ConfirmMeterImportApiResponse>> ConfirmMetersImportAsync(
+        ConfirmMeterImportApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<ConfirmMeterImportApiRequest, ConfirmMeterImportApiResponse>(
+            HttpMethod.Post,
+            "api/imports/meters/confirm",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<ApiFileDownload>> ExportMetersCsvAsync(
+        MeterPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .Add("search", query?.Search)
+            .Add("sortBy", query?.SortBy)
+            .Add("sortDir", query?.SortDir)
+            .Add("zoneId", query?.ZoneId)
+            .Add("userId", query?.UserId)
+            .Add("status", query?.Status)
+            .Add("tariffCategory", query?.TariffCategory)
+            .BuildUri("api/meters/export");
+
+        return DownloadFileAsync(uri, "text/csv; charset=utf-8", "meters-export.csv", cancellationToken);
+    }
+
+    public Task<ApiReadResult<BulkMeterDeactivationApiResponse>> BulkDeactivateMetersAsync(
+        BulkDeactivateMetersApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<BulkDeactivateMetersApiRequest, BulkMeterDeactivationApiResponse>(
+            HttpMethod.Post,
+            "api/meters/bulk-deactivate",
+            request,
+            cancellationToken);
+
+    private async Task<ApiReadResult<TResponse>> PostCsvFileAsync<TResponse>(
+        string relativeUri,
+        Stream fileStream,
+        string fileName,
+        string? contentType,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var formContent = new MultipartFormDataContent();
+            using var streamContent = new StreamContent(fileStream);
+            streamContent.Headers.ContentType = new MediaTypeHeaderValue(
+                string.IsNullOrWhiteSpace(contentType) ? "text/csv" : contentType);
+            formContent.Add(streamContent, "file", Path.GetFileName(fileName));
+
+            using var response = await httpClient.PostAsync(relativeUri, formContent, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return await ApiErrorParser.ParseErrorAsync<TResponse>(response, cancellationToken);
+            }
+
+            var value = await response.Content.ReadFromJsonAsync<TResponse>(JsonOptions, cancellationToken);
+            return value is null
+                ? ApiReadResult<TResponse>.Failure("The backend returned an empty response.")
+                : ApiReadResult<TResponse>.Success(value);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiReadResult<TResponse>.Failure(
+                "The backend API could not be reached. Check that it is running and try again.");
+        }
+        catch (JsonException)
+        {
+            return ApiReadResult<TResponse>.Failure(
+                "The backend returned data in an unexpected format.");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ApiReadResult<TResponse>.Failure(
+                "The backend request timed out. Try again in a moment.");
+        }
+    }
 
     private async Task<ApiReadResult<TResponse>> SendJsonAsync<TRequest, TResponse>(
         HttpMethod method,

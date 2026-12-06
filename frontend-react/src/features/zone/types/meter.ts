@@ -1,4 +1,4 @@
-import type { ZoneMeter, ZoneUser } from "./zone";
+import type { CsvRowError, ZoneMeter, ZoneUser } from "./zone";
 
 export type MeterStatusFilter = "all" | "Active" | "Deactivated";
 
@@ -65,4 +65,60 @@ export interface UpdateZoneMeterPayload {
   installedDate?: string;
   tariffCategory?: string;
   lastReading?: number;
+}
+
+export interface MeterImportRowInput {
+  rowNumber: number;
+  meterNumber: string;
+  ownerEmail: string;
+  address?: string | null;
+  installedDate?: string | null;
+  tariffCategory?: string | null;
+  status: string;
+  lastReading?: number | null;
+}
+
+export interface MeterImportPreviewRow {
+  rowNumber: number;
+  meterNumber: string;
+  ownerEmail: string;
+  ownerUserId: number | null;
+  address: string | null;
+  installedDate: string | null;
+  tariffCategory: string | null;
+  status: string;
+  lastReading: number | null;
+  isValid: boolean;
+  errors: string[];
+}
+
+export interface MeterImportPreviewResponse {
+  totalRows: number;
+  validCount: number;
+  errorCount: number;
+  canConfirm: boolean;
+  zoneId: number;
+  rows: MeterImportPreviewRow[];
+  errors: CsvRowError[];
+}
+
+export interface ConfirmMeterImportResponse {
+  importedCount: number;
+  meters: ZoneMeter[];
+}
+
+export interface BulkMeterOutcome {
+  meterId: number;
+  meterNumber: string | null;
+  outcome: "Deactivated" | "Skipped" | "Forbidden" | "NotFound" | "Rejected" | string;
+  errorCode: string | null;
+  message: string | null;
+}
+
+export interface BulkMeterDeactivationResponse {
+  requestedCount: number;
+  succeededCount: number;
+  skippedCount: number;
+  failedCount: number;
+  outcomes: BulkMeterOutcome[];
 }

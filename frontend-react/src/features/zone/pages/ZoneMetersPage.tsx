@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Gauge, Plus } from "lucide-react";
+import { Download, Gauge, Loader2, Plus, PowerOff, Upload } from "lucide-react";
 import {
   Button,
   ConfirmDialog,
@@ -12,13 +12,16 @@ import {
 import { ROUTES } from "../../../app/routePaths";
 import { useZone } from "../context/zoneContext";
 import {
+  bulkDeactivateZoneMeters,
   createZoneMeter,
+  exportZoneMetersCsv,
   getZoneConsumers,
   getZoneMetersPage,
   updateZoneMeter,
   updateZoneMeterStatus,
 } from "../services/zoneMeterService";
 import type {
+  BulkMeterDeactivationResponse,
   MeterSortColumn,
   MeterStatusFilter,
   SortDirection,
@@ -30,6 +33,8 @@ import {
   type MeterFormErrors,
   type MeterFormValues,
 } from "../components/MeterFormModal";
+import { CsvImportModal } from "../components/CsvImportModal";
+import { BulkDeactivationResultModal } from "../components/BulkDeactivationResultModal";
 import { extractFormApiError, getApiErrorMessage } from "../utils/apiErrorHelpers";
 
 const PAGE_SIZE = 10;
@@ -95,6 +100,15 @@ export default function ZoneMetersPage() {
 
   const [toggleTarget, setToggleTarget] = useState<ZoneMeterRow | null>(null);
   const [toggleSubmitting, setToggleSubmitting] = useState(false);
+
+  // S06 Import, Export, and Bulk Deactivation state
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkSubmitting, setBulkSubmitting] = useState(false);
+  const [bulkResult, setBulkResult] =
+    useState<BulkMeterDeactivationResponse | null>(null);
 
   // Clear navigation state/query param after consuming it so refresh doesn't re-open
   useEffect(() => {
@@ -404,6 +418,86 @@ export default function ZoneMetersPage() {
     toggleTarget,
   ]);
 
+  const handleExportCsv = useCallback(async () => {
+    if (!zoneId || exportingCsv) return;
+    setExportingCsv(true);
+    try {
+      const fileName = await exportZoneMetersCsv({
+        zoneId,
+        search: debouncedSearch,
+        status: statusFilter,
+        sortColumn,
+        sortDirection,
+      });
+      toast.success(`Exported filtered meters to ${fileName}.`);
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Unable to export meters CSV."));
+    } finally {
+      setExportingCsv(false);
+    }
+  }, [
+    debouncedSearch,
+    exportingCsv,
+    setExportingCsv,
+    sortColumn,
+    sortDirection,
+    statusFilter,
+    zoneId,
+  ]);
+
+  const handleConfirmBulkDeactivate = useCallback(async () => {
+    if (selectedKeys.length === 0 || bulkSubmitting) return;
+    const meterIds = selectedKeys
+      .map((key) => Number(key))
+      .filter((id) => Number.isInteger(id) && id > 0);
+    if (meterIds.length === 0) return;
+
+    setBulkSubmitting(true);
+    try {
+      const response = await bulkDeactivateZoneMeters(meterIds);
+      setBulkConfirmOpen(false);
+
+      const failedIds = new Set(
+        response.outcomes
+          .filter((o) => o.outcome !== "Deactivated" && o.outcome !== "Skipped")
+          .map((o) => String(o.meterId)),
+      );
+      setSelectedKeys((prev) => prev.filter((key) => failedIds.has(key)));
+      setReloadTick((t) => t + 1);
+      refreshZone();
+
+      if (response.failedCount > 0 || response.skippedCount > 0) {
+        setBulkResult(response);
+      }
+
+      if (response.failedCount > 0) {
+        toast.warning(
+          `Bulk deactivation: ${response.succeededCount} deactivated, ${response.skippedCount} skipped, ${response.failedCount} failed.`,
+        );
+      } else {
+        toast.success(
+          `Deactivated ${response.succeededCount} meter${response.succeededCount === 1 ? "" : "s"}${response.skippedCount > 0 ? ` (${response.skippedCount} already deactivated)` : ""}.`,
+        );
+      }
+    } catch (err: unknown) {
+      setBulkConfirmOpen(false);
+      toast.error(
+        getApiErrorMessage(err, "Unable to complete bulk meter deactivation."),
+      );
+    } finally {
+      setBulkSubmitting(false);
+    }
+  }, [
+    bulkSubmitting,
+    refreshZone,
+    selectedKeys,
+    setBulkConfirmOpen,
+    setBulkResult,
+    setBulkSubmitting,
+    setReloadTick,
+    setSelectedKeys,
+  ]);
+
   const combinedError = zoneError ?? error;
   const loading = isZoneLoading || (Boolean(zoneId) && (!consumersLoaded || settledQueryKey !== queryKey));
   const hasActiveFilters =
@@ -444,10 +538,34 @@ export default function ZoneMetersPage() {
         title="Meter Management"
         subtitle="Inspect smart meters assigned to your zone, filter by operational status, and validate meter records."
         actions={
-          <Button size="sm" onClick={handleOpenAdd}>
-            <Plus className="mr-1.5 size-3.5" />
-            Add Meter
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!zoneId || exportingCsv}
+              onClick={handleExportCsv}
+            >
+              {exportingCsv ? (
+                <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+              ) : (
+                <Download className="mr-1.5 size-3.5" />
+              )}
+              {exportingCsv ? "Exporting..." : "Export CSV"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!zoneId}
+              onClick={() => setImportOpen(true)}
+            >
+              <Upload className="mr-1.5 size-3.5" />
+              Import CSV
+            </Button>
+            <Button size="sm" onClick={handleOpenAdd} disabled={!zoneId}>
+              <Plus className="mr-1.5 size-3.5" />
+              Add Meter
+            </Button>
+          </div>
         }
       />
 
@@ -474,6 +592,38 @@ export default function ZoneMetersPage() {
         </div>
       )}
 
+      {selectedKeys.length > 0 && (
+        <div
+          role="region"
+          aria-label="Bulk meter actions"
+          className="panel flex flex-wrap items-center justify-between gap-3 border-primary/30 bg-primary/5 px-4 py-3"
+        >
+          <p className="text-xs font-medium text-foreground">
+            <span className="num font-semibold">{selectedKeys.length}</span>{" "}
+            meter{selectedKeys.length === 1 ? "" : "s"} selected
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={bulkSubmitting}
+              onClick={() => setSelectedKeys([])}
+            >
+              Clear selection
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={bulkSubmitting}
+              onClick={() => setBulkConfirmOpen(true)}
+            >
+              <PowerOff className="mr-1.5 size-3.5" />
+              Deactivate Selected ({selectedKeys.length})
+            </Button>
+          </div>
+        </div>
+      )}
+
       <MeterTable<ZoneMeterRow>
         rows={rows}
         loading={loading}
@@ -490,6 +640,9 @@ export default function ZoneMetersPage() {
         pageSize={PAGE_SIZE}
         totalRecords={totalRecords}
         onPageChange={handlePageChange}
+        selectable
+        selectedKeys={selectedKeys}
+        onSelectionChange={setSelectedKeys}
         onViewDetails={handleViewDetails}
         onEdit={handleOpenEdit}
         onToggleStatus={setToggleTarget}
@@ -536,6 +689,37 @@ export default function ZoneMetersPage() {
           toggleTarget?.status === "Deactivated" ? "default" : "destructive"
         }
         onConfirm={handleConfirmToggleStatus}
+      />
+
+      <ConfirmDialog
+        open={bulkConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open && !bulkSubmitting) setBulkConfirmOpen(false);
+        }}
+        loading={bulkSubmitting}
+        title={`Deactivate ${selectedKeys.length} selected meter${selectedKeys.length === 1 ? "" : "s"}?`}
+        description={`This will deactivate up to ${selectedKeys.length} selected meter${selectedKeys.length === 1 ? "" : "s"} in your assigned zone while preserving historical readings and bills. Already-deactivated meters will be skipped cleanly and detailed per-meter outcomes will be reported.`}
+        confirmText={`Deactivate Selected (${selectedKeys.length})`}
+        variant="destructive"
+        onConfirm={handleConfirmBulkDeactivate}
+      />
+
+      <CsvImportModal
+        kind="meters"
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        zoneName={zone?.zoneName}
+        onImported={() => {
+          setReloadTick((t) => t + 1);
+          refreshZone();
+        }}
+      />
+
+      <BulkDeactivationResultModal
+        result={bulkResult}
+        onOpenChange={(open) => {
+          if (!open) setBulkResult(null);
+        }}
       />
     </div>
   );

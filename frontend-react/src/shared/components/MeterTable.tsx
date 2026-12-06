@@ -64,6 +64,11 @@ export interface MeterTableProps<T extends MeterTableRow = MeterTableRow> {
   totalRecords: number;
   onPageChange: (page: number) => void;
 
+  // Row Selection
+  selectable?: boolean;
+  selectedKeys?: string[];
+  onSelectionChange?: (selectedKeys: string[]) => void;
+
   // Row interactions & actions
   onRowClick?: (meter: T) => void;
   onViewDetails?: (meter: T) => void;
@@ -105,6 +110,10 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
   pageSize,
   totalRecords,
   onPageChange,
+
+  selectable = false,
+  selectedKeys,
+  onSelectionChange,
 
   onRowClick,
   onViewDetails,
@@ -281,6 +290,9 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
       searchPlaceholder={searchPlaceholder}
       filters={filtersNode}
       toolbar={toolbar}
+      selectable={selectable}
+      selectedKeys={selectedKeys}
+      onSelectionChange={onSelectionChange}
       rowActions={getRowActions}
       onRowClick={onRowClick}
       loading={loading}

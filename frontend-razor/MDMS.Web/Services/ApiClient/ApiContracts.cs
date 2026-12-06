@@ -7,7 +7,7 @@ public sealed record UpdateStatusApiRequest(string Status, string? Reason = null
 public sealed record UpdateUserApiRequest(string FullName, string? Phone = null, string? Role = null, int? ZoneId = null, DateTime? ExpectedUpdatedAt = null);
 public sealed record UpdateMeterApiRequest(string MeterNumber, int OwnerUserId, int ZoneId, string? Address = null, DateOnly? InstalledDate = null, string? TariffCategory = null, decimal? LastReading = null);
 public sealed record ZoneMutationApiResponse(ZoneApiResponse Zone, string? AdminEmailDeliveryStatus, string? AdminEmailDeliveryMessage, int AffectedMeterCount);
-public sealed record UserMutationApiResponse(UserApiResponse User, string? EmailDeliveryStatus, string? EmailDeliveryMessage, int AffectedMeterCount);
+public sealed record UserMutationApiResponse(UserApiResponse User, string? EmailDeliveryStatus = null, string? EmailDeliveryMessage = null, int AffectedMeterCount = 0);
 public sealed record MeterMutationApiResponse(MeterApiResponse Meter);
 public sealed record ZoneDeactivationImpactApiResponse(int ZoneId, string ZoneName, string CurrentStatus, int TotalMeters, int ActiveMeters, int PendingMeters, int DeactivatedMeters, int ActiveUsers, int ActiveConsumers);
 public sealed record EnterpriseMapSummaryApiResponse(DateOnly? AsOfDate, string? CurrentPeriodLabel, string Unit, IReadOnlyList<EnterpriseZoneMapItemApiResponse> Zones);
@@ -533,25 +533,12 @@ public sealed record CreateUserApiRequest(
     int? ZoneId = null,
     string? ClientApp = null);
 
-public sealed record UpdateUserApiRequest(
-    string FullName,
-    string? Phone = null,
-    string? Role = null,
-    int? ZoneId = null,
-    DateTime? ExpectedUpdatedAt = null);
-
 public sealed record UpdateUserStatusApiRequest(
     string Status,
     string? Reason = null);
 
 public sealed record ResendSetupApiRequest(
     string? ClientApp = null);
-
-public sealed record UserMutationApiResponse(
-    UserApiResponse User,
-    string? EmailDeliveryStatus = null,
-    string? EmailDeliveryMessage = null,
-    int AffectedMeterCount = 0);
 
 public sealed record CreateMeterApiRequest(
     string MeterNumber,
@@ -563,15 +550,106 @@ public sealed record CreateMeterApiRequest(
     string Status = "Active",
     decimal? LastReading = null);
 
-public sealed record UpdateMeterApiRequest(
-    string MeterNumber,
-    int OwnerUserId,
-    int ZoneId,
-    string? Address = null,
-    DateOnly? InstalledDate = null,
-    string? TariffCategory = null,
-    decimal? LastReading = null);
-
 public sealed record UpdateMeterStatusApiRequest(
     string Status,
     string? Reason = null);
+
+public sealed record CsvRowErrorApiResponse(
+    int RowNumber,
+    string Field,
+    string Message);
+
+public sealed record CustomerImportRowApiInput(
+    int RowNumber,
+    string FullName,
+    string Email,
+    string? Phone = null);
+
+public sealed record CustomerImportPreviewRowApiResponse(
+    int RowNumber,
+    string FullName,
+    string Email,
+    string? Phone,
+    bool IsValid,
+    IReadOnlyList<string> Errors);
+
+public sealed record CustomerImportPreviewApiResponse(
+    int TotalRows,
+    int ValidCount,
+    int ErrorCount,
+    bool CanConfirm,
+    int ZoneId,
+    IReadOnlyList<CustomerImportPreviewRowApiResponse> Rows,
+    IReadOnlyList<CsvRowErrorApiResponse> Errors);
+
+public sealed record ConfirmCustomerImportApiRequest(
+    IReadOnlyList<CustomerImportRowApiInput> Rows,
+    string? ClientApp = null);
+
+public sealed record ImportedCustomerOutcomeApiResponse(
+    int RowNumber,
+    UserApiResponse User,
+    string EmailDeliveryStatus,
+    string? EmailDeliveryMessage);
+
+public sealed record ConfirmCustomerImportApiResponse(
+    int ImportedCount,
+    IReadOnlyList<ImportedCustomerOutcomeApiResponse> Customers,
+    int EmailFailureCount);
+
+public sealed record MeterImportRowApiInput(
+    int RowNumber,
+    string MeterNumber,
+    string OwnerEmail,
+    string? Address = null,
+    DateOnly? InstalledDate = null,
+    string? TariffCategory = null,
+    string Status = "Active",
+    decimal? LastReading = null);
+
+public sealed record MeterImportPreviewRowApiResponse(
+    int RowNumber,
+    string MeterNumber,
+    string OwnerEmail,
+    int? OwnerUserId,
+    string? Address,
+    DateOnly? InstalledDate,
+    string? TariffCategory,
+    string Status,
+    decimal? LastReading,
+    bool IsValid,
+    IReadOnlyList<string> Errors);
+
+public sealed record MeterImportPreviewApiResponse(
+    int TotalRows,
+    int ValidCount,
+    int ErrorCount,
+    bool CanConfirm,
+    int ZoneId,
+    IReadOnlyList<MeterImportPreviewRowApiResponse> Rows,
+    IReadOnlyList<CsvRowErrorApiResponse> Errors);
+
+public sealed record ConfirmMeterImportApiRequest(
+    IReadOnlyList<MeterImportRowApiInput> Rows);
+
+public sealed record ConfirmMeterImportApiResponse(
+    int ImportedCount,
+    IReadOnlyList<MeterApiResponse> Meters);
+
+public sealed record BulkDeactivateMetersApiRequest(
+    IReadOnlyList<int> MeterIds,
+    string? Reason = null);
+
+public sealed record BulkMeterOutcomeApiResponse(
+    int MeterId,
+    string? MeterNumber,
+    string Outcome,
+    string? ErrorCode = null,
+    string? Message = null);
+
+public sealed record BulkMeterDeactivationApiResponse(
+    int RequestedCount,
+    int SucceededCount,
+    int SkippedCount,
+    int FailedCount,
+    IReadOnlyList<BulkMeterOutcomeApiResponse> Outcomes);

@@ -66,11 +66,14 @@ else
                 <h2 id="zone-users-table-heading">Zone Customers</h2>
                 <p class="stat-hint">Electricity customers registered in your assigned zone.</p>
             </div>
-            <div data-async-table-badge>
-                @if (usersBadgeText is not null)
-                {
-                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(usersBadgeText))" />
-                }
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div data-async-table-badge>
+                    @if (usersBadgeText is not null)
+                    {
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(usersBadgeText))" />
+                    }
+                </div>
+                <button class="button button-secondary" type="button" data-dialog-target="zone-customer-import-modal">Import CSV</button>
             </div>
         </div>
 
@@ -192,6 +195,109 @@ else
                 <button class="button button-primary" type="submit" id="zone-customer-resend-confirm-btn">Resend Setup Link</button>
             </div>
         </form>
+    </dialog>
+
+    <dialog class="mdms-dialog" id="zone-customer-import-modal" aria-labelledby="zone-customer-import-modal-title" style="max-width: 780px;">
+        <div class="mdms-dialog-form">
+            <div class="mdms-dialog-header">
+                <h2 id="zone-customer-import-modal-title">Import Customers via CSV</h2>
+                <button class="icon-button" type="button" data-close-customer-import-modal aria-label="Close dialog">×</button>
+            </div>
+            <div class="mdms-dialog-body">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 rounded border">
+                    <div class="small">
+                        <strong>All-or-Nothing Import Policy</strong>
+                        <p class="mb-0 text-muted">Uploading only previews and validates rows (max 2 MB, 1,000 rows). Zero records are written until you confirm, and every row must be valid.</p>
+                    </div>
+                    <a class="button button-secondary" asp-controller="Zone" asp-action="DownloadCustomerTemplate">Download Template</a>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.ImportErrorMessage))
+                {
+                    <div class="alert alert-danger py-2 px-3 mb-3 small" role="alert">@Model.ImportErrorMessage</div>
+                }
+
+                <form id="zone-customer-import-preview-form" method="post" enctype="multipart/form-data" asp-controller="Zone" asp-action="PreviewCustomersCsv" class="d-grid gap-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="search" value="@Model.Search" />
+                    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                    <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                    <input type="hidden" name="page" value="@Model.Page" />
+                    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                    <div>
+                        <label class="form-label" for="zone-customer-csv-file">Customer CSV file (`FullName,Email,Phone`)</label>
+                        <input class="form-control" id="zone-customer-csv-file" name="file" type="file" accept=".csv,text/csv" required />
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button class="button button-secondary" type="submit" id="zone-customer-preview-btn">Upload &amp; Preview</button>
+                    </div>
+                </form>
+
+                @if (Model.ImportPreview is not null)
+                {
+                    var preview = Model.ImportPreview;
+                    <hr class="my-3" />
+                    <div class="d-flex flex-wrap gap-3 align-items-center mb-2 small">
+                        <span><strong>Total:</strong> @preview.TotalRows</span>
+                        <span class="text-success"><strong>Valid:</strong> @preview.ValidCount</span>
+                        <span class="@(preview.ErrorCount > 0 ? "text-danger" : "text-muted")"><strong>Errors:</strong> @preview.ErrorCount</span>
+                    </div>
+
+                    @if (!preview.CanConfirm)
+                    {
+                        <div class="alert alert-danger py-2 px-3 mb-2 small" role="alert">
+                            Confirm is disabled because @preview.ErrorCount row(s) failed validation. Fix those rows in your CSV and re-upload.
+                        </div>
+                    }
+
+                    <div class="table-wrap" style="max-height: 260px; overflow-y: auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Row</th>
+                                    <th>Status</th>
+                                    <th>Full Name</th>
+                                    <th>Email</th>
+                                    <th>Phone</th>
+                                    <th>Validation Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in preview.Rows)
+                                {
+                                    <tr>
+                                        <td>@row.RowNumber</td>
+                                        <td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(row.IsValid ? "Valid" : "Error"))' /></td>
+                                        <td>@(string.IsNullOrWhiteSpace(row.FullName) ? "—" : row.FullName)</td>
+                                        <td>@(string.IsNullOrWhiteSpace(row.Email) ? "—" : row.Email)</td>
+                                        <td>@(string.IsNullOrWhiteSpace(row.Phone) ? "—" : row.Phone)</td>
+                                        <td class="@(row.Errors.Count > 0 ? "text-danger" : "text-muted")">
+                                            @(row.Errors.Count > 0 ? string.Join(" ", row.Errors) : "Ready")
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-customer-import-modal>Cancel</button>
+                @if (Model.ImportPreview is { CanConfirm: true, ValidCount: > 0 } && !string.IsNullOrWhiteSpace(Model.ImportPreviewPayloadJson))
+                {
+                    <form id="zone-customer-import-confirm-form" method="post" asp-controller="Zone" asp-action="ConfirmCustomersImport">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="search" value="@Model.Search" />
+                        <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                        <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                        <input type="hidden" name="page" value="@Model.Page" />
+                        <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                        <input type="hidden" name="importRowsJson" value="@Model.ImportPreviewPayloadJson" />
+                        <button class="button button-primary" type="submit" id="zone-customer-confirm-import-btn">Confirm Import (@Model.ImportPreview.ValidCount)</button>
+                    </form>
+                }
+            </div>
+        </div>
     </dialog>
 }
 
@@ -328,6 +434,37 @@ else
             resendDialog?.querySelectorAll("[data-close-resend-modal]").forEach((btn) => {
                 btn.addEventListener("click", () => resendDialog.close());
             });
+
+            const importModal = document.getElementById("zone-customer-import-modal");
+            const importPreviewForm = document.getElementById("zone-customer-import-preview-form");
+            const importPreviewBtn = document.getElementById("zone-customer-preview-btn");
+            const importConfirmForm = document.getElementById("zone-customer-import-confirm-form");
+            const importConfirmBtn = document.getElementById("zone-customer-confirm-import-btn");
+
+            importModal?.querySelectorAll("[data-close-customer-import-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => importModal.close());
+            });
+            importPreviewForm?.addEventListener("submit", () => {
+                if (importPreviewBtn) {
+                    importPreviewBtn.disabled = true;
+                    importPreviewBtn.textContent = "Validating...";
+                }
+            });
+            importConfirmForm?.addEventListener("submit", () => {
+                if (importConfirmBtn) {
+                    importConfirmBtn.disabled = true;
+                    importConfirmBtn.textContent = "Importing...";
+                }
+            });
+
+            @if (Model.OpenImportModal)
+            {
+                <text>
+                if (importModal && typeof importModal.showModal === "function") {
+                    importModal.showModal();
+                }
+                </text>
+            }
 
             @if (Model.OpenFormModal)
             {

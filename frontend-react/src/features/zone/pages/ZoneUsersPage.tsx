@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Eye, Mail, Pencil, Power, UserPlus, Users } from "lucide-react";
+import { Eye, Mail, Pencil, Power, Upload, UserPlus, Users } from "lucide-react";
 import {
   Button,
   ConfirmDialog,
@@ -33,6 +33,7 @@ import {
   type CustomerFormErrors,
   type CustomerFormValues,
 } from "../components/CustomerFormModal";
+import { CsvImportModal } from "../components/CsvImportModal";
 import { extractFormApiError, getApiErrorMessage } from "../utils/apiErrorHelpers";
 
 const PAGE_SIZE = 10;
@@ -115,6 +116,7 @@ export default function ZoneUsersPage() {
   const [toggleSubmitting, setToggleSubmitting] = useState(false);
   const [resendTarget, setResendTarget] = useState<ZoneCustomerRow | null>(null);
   const [resendSubmitting, setResendSubmitting] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const updateTableParams = useCallback((updates: Record<string, string | null>, replace = false) => {
     const next = new URLSearchParams(searchParams);
@@ -523,10 +525,21 @@ export default function ZoneUsersPage() {
         title="User Management"
         subtitle="Manage consumer accounts, contact details, onboarding setup links, and associated smart meters in your zone."
         actions={
-          <Button size="sm" onClick={handleOpenAdd} disabled={!zoneId}>
-            <UserPlus className="mr-1.5 size-3.5" />
-            Add Customer
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setImportOpen(true)}
+              disabled={!zoneId}
+            >
+              <Upload className="mr-1.5 size-3.5" />
+              Import CSV
+            </Button>
+            <Button size="sm" onClick={handleOpenAdd} disabled={!zoneId}>
+              <UserPlus className="mr-1.5 size-3.5" />
+              Add Customer
+            </Button>
+          </div>
         }
       />
 
@@ -638,6 +651,17 @@ export default function ZoneUsersPage() {
         }
         confirmText="Resend Setup Link"
         onConfirm={handleConfirmResendSetup}
+      />
+
+      <CsvImportModal
+        kind="customers"
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        zoneName={zone?.zoneName}
+        onImported={() => {
+          setReloadTick((t) => t + 1);
+          refreshZone();
+        }}
       />
     </div>
   );
