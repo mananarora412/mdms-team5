@@ -76,16 +76,3 @@ export interface ZoneSettings {
   smsNotifications: boolean;
   updatedAt?: string;
 }
-
-/**
- * Envelope returned by json-server v1 when querying with `_page` and `_per_page`.
- */
-export interface PaginatedResponse<T> {
-  first: number;
-  prev: number | null;
-  next: number | null;
-  last: number;
-  pages: number;
-  items: number;
-  data: T[];
-}

@@ -381,7 +381,7 @@ public sealed class EnterpriseController(
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
                 BackToZonesUrl = backUrl,
-                Header = new PageHeaderViewModel("Zone Details", "Unable to load demo identity.", "Enterprise Administration"),
+                Header = new PageHeaderViewModel("Zone Details", "Your account information could not be loaded.", "Enterprise Administration"),
             });
         }
 

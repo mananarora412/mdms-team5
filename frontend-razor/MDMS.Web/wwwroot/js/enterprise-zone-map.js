@@ -126,9 +126,7 @@
             });
             if (bounds.length === 1) map.setView(bounds[0], 10);
             else map.fitBounds(bounds, { padding: [24, 24] });
-            statusElement.textContent = reason
-                ? `${reason} Showing OpenStreetMap. Map data © OpenStreetMap contributors.`
-                : `Google Maps key not configured. Showing OpenStreetMap · map data © OpenStreetMap contributors.`;
+            statusElement.textContent = "";
         } catch (error) {
             statusElement.textContent = error instanceof Error ? error.message : "Map providers could not be loaded.";
         }

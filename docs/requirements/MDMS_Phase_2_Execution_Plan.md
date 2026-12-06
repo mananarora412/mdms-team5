@@ -375,6 +375,11 @@ A dependency means the named task must deliver the relevant contract or working 
 
 **Acceptance:** Owned modules pass real API acceptance; no unfinished mock workflows represented as complete.
 
+**A08 handoff record (2026-12-06):** React role features use the shared authenticated API client; no feature imports a JSON Server client. Cleanup removes the React JSON Server script/dependency and `db.json`, its generator/validator, the unused Enterprise service that called legacy collection routes, the legacy client export, and its JSON Server pagination type. Setup docs now describe the active API architecture. Enterprise access is guarded by `EnterpriseAdmin` in React routes and the Razor controller.
+
+- **Routes/services checked:** React `/enterprise/{dashboard,zones,zones/:zoneId,meters,users,reports,alerts,audit-logs,settings}` and shared `/profile`; Enterprise services for dashboard, zones, meters, users, reports, alerts, audit logs, and settings use `apiClient`. Razor Enterprise pages are served by the `EnterpriseController`; shared profile is served by `ProfileController`.
+- **Verification:** React production build passed; lint passed with 22 existing Fast Refresh warnings and no errors. Razor build passed with zero warnings using a separate output folder because the running app locks its normal output. Live authenticated verification of persistence and role scope in both clients remains pending; use EnterpriseAdmin and ZoneAdmin accounts against the same PostgreSQL database before marking A08 fully accepted.
+
 ## 5. Detailed task cards — Sai Varsha
 
 ### S01 | Razor Phase 1 authentication and utility views
