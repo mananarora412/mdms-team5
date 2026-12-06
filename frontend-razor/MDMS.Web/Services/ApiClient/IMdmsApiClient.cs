@@ -158,6 +158,13 @@ public interface IMdmsApiClient
     Task<ApiReadResult<IReadOnlyList<EnterpriseSettingApiResponse>>> GetEnterpriseSettingsAsync(
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<EnterpriseSettingApiResponse>> GetCurrentEnterpriseSettingAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<EnterpriseSettingApiResponse>> UpdateEnterpriseSettingAsync(
+        UpdateEnterpriseSettingApiRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<EnterpriseSettingApiResponse>> GetEnterpriseSettingAsync(
         int settingId,
         CancellationToken cancellationToken = default);

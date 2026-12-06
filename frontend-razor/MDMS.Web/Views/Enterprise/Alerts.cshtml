@@ -16,6 +16,15 @@ else
 {
     <partial name="Components/_PageHeader" model="@Model.Header" />
 
+    @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
+    {
+        <div class="notice mb-4" role="status" aria-live="polite"><strong>Alert updated</strong><p class="mb-0">@Model.StatusMessage</p></div>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="notice notice-error mb-4" role="alert"><strong>Alert was not updated</strong><p class="mb-0">@Model.ErrorMessage</p></div>
+    }
+
     <div class="d-grid gap-4">
         @{
             var alertsShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
@@ -24,7 +33,7 @@ else
                     "Alerts could not be loaded",
                     Model.AlertsError,
                     "Retry",
-                    Url.Action("Alerts", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, severity = Model.Severity, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
+                    Url.Action("Alerts", "Enterprise", new { search = Model.Search, zoneId = Model.ZoneId, severity = Model.Severity, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
                 : null;
             var alertsBadgeText = alertsRegionError is null ? $"{Model.TotalCount} alerts" : null;
             var alertsRegionModel = new AsyncTableRegionViewModel(
@@ -53,7 +62,6 @@ else
             </div>
 
             <form method="get" asp-controller="Enterprise" asp-action="Alerts" class="filter-toolbar" role="search" data-async-table-form>
-                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
                 @if (!string.IsNullOrWhiteSpace(Model.SortBy))
                 {
                     <input type="hidden" name="sortBy" value="@Model.SortBy" />
@@ -137,6 +145,27 @@ else
                     <div class="detail-grid-full"><dt>Title</dt><dd id="alert-detail-title">—</dd></div>
                     <div class="detail-grid-full"><dt>Description</dt><dd id="alert-detail-description">—</dd></div>
                 </dl>
+                <form method="post" asp-controller="Enterprise" asp-action="UpdateEnterpriseAlertStatus" id="enterprise-alert-action-form" class="mt-4" hidden>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="alertId" id="enterprise-alert-action-id" />
+                    <input type="hidden" name="targetStatus" id="enterprise-alert-action-status" />
+                    <input type="hidden" name="search" value="@Model.Search" />
+                    <input type="hidden" name="zoneId" value="@Model.ZoneId" />
+                    <input type="hidden" name="severity" value="@Model.Severity" />
+                    <input type="hidden" name="status" value="@Model.Status" />
+                    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                    <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                    <input type="hidden" name="page" value="@Model.Page" />
+                    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                    <div class="form-field">
+                        <label for="enterprise-alert-action-notes">Operator notes (optional)</label>
+                        <textarea class="form-control" id="enterprise-alert-action-notes" name="notes" rows="3" maxlength="300" placeholder="Add investigation or resolution notes (max 300 characters)…"></textarea>
+                        <small class="field-help"><span id="enterprise-alert-notes-count">0</span>/300 characters</small>
+                    </div>
+                    <div class="d-flex justify-content-end mt-3">
+                        <button class="button button-primary" type="submit" id="enterprise-alert-action-submit">Confirm update</button>
+                    </div>
+                </form>
             </div>
             <div class="mdms-dialog-footer">
                 <button class="button button-secondary" type="button" data-close-alert-modal>Close</button>
@@ -162,8 +191,9 @@ else
                 if (!trigger) return;
 
                 const alertId = trigger.dataset.alertId || "";
+                const action = trigger.dataset.alertAction || "details";
                 const titleEl = document.getElementById("alert-details-modal-title");
-                if (titleEl) titleEl.textContent = alertId ? `Alert ${alertId}` : "Alert Details";
+                if (titleEl) titleEl.textContent = action === "details" ? (alertId ? `Alert ${alertId}` : "Alert Details") : `${action === "Acknowledged" ? "Acknowledge" : "Resolve"} Alert ${alertId}`;
 
                 setText("alert-detail-id", alertId);
                 setText("alert-detail-zone", trigger.dataset.alertZone);
@@ -173,6 +203,35 @@ else
                 setText("alert-detail-created", trigger.dataset.alertCreated);
                 setText("alert-detail-title", trigger.dataset.alertTitle);
                 setText("alert-detail-description", trigger.dataset.alertDescription);
+
+                const form = document.getElementById("enterprise-alert-action-form");
+                const alertIdInput = document.getElementById("enterprise-alert-action-id");
+                const statusInput = document.getElementById("enterprise-alert-action-status");
+                const submit = document.getElementById("enterprise-alert-action-submit");
+                const notes = document.getElementById("enterprise-alert-action-notes");
+                const notesCount = document.getElementById("enterprise-alert-notes-count");
+                if (form instanceof HTMLFormElement) form.hidden = action === "details";
+                if (alertIdInput instanceof HTMLInputElement) alertIdInput.value = alertId.replace(/^#/, "");
+                if (statusInput instanceof HTMLInputElement) statusInput.value = action === "Acknowledged" || action === "Resolved" ? action : "";
+                if (submit instanceof HTMLButtonElement) submit.textContent = action === "Acknowledged" ? "Confirm acknowledge" : "Confirm resolve";
+                if (notes instanceof HTMLTextAreaElement) notes.value = "";
+                if (notesCount) notesCount.textContent = "0";
+            });
+
+            document.getElementById("enterprise-alert-action-notes")?.addEventListener("input", (event) => {
+                const input = event.target;
+                const count = document.getElementById("enterprise-alert-notes-count");
+                if (input instanceof HTMLTextAreaElement && count) count.textContent = String(input.value.length);
+            });
+
+            document.getElementById("enterprise-alert-action-form")?.addEventListener("submit", (event) => {
+                const form = event.currentTarget;
+                if (!(form instanceof HTMLFormElement)) return;
+                const submit = form.querySelector("button[type='submit']");
+                if (submit instanceof HTMLButtonElement) {
+                    submit.disabled = true;
+                    submit.textContent = "Updating…";
+                }
             });
 
             modal.querySelectorAll("[data-close-alert-modal]").forEach((btn) => {

@@ -329,6 +329,19 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         CancellationToken cancellationToken = default)
         => GetListAsync<EnterpriseSettingApiResponse>("api/enterprisesettings", "The backend returned no enterprise settings.", cancellationToken);
 
+    public Task<ApiReadResult<EnterpriseSettingApiResponse>> GetCurrentEnterpriseSettingAsync(
+        CancellationToken cancellationToken = default)
+        => GetAsync<EnterpriseSettingApiResponse>("api/enterprisesettings/current", cancellationToken);
+
+    public Task<ApiReadResult<EnterpriseSettingApiResponse>> UpdateEnterpriseSettingAsync(
+        UpdateEnterpriseSettingApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateEnterpriseSettingApiRequest, EnterpriseSettingApiResponse>(
+            HttpMethod.Put,
+            "api/enterprisesettings",
+            request,
+            cancellationToken);
+
     public Task<ApiReadResult<EnterpriseSettingApiResponse>> GetEnterpriseSettingAsync(
         int settingId,
         CancellationToken cancellationToken = default)

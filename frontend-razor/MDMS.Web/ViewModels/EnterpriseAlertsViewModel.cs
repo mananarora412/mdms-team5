@@ -30,4 +30,6 @@ public sealed class EnterpriseAlertsViewModel
     public IReadOnlyList<SelectOptionViewModel> SeverityOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> StatusOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> PageSizeOptions { get; init; } = [];
+    public string? StatusMessage { get; init; }
+    public string? ErrorMessage { get; init; }
 }

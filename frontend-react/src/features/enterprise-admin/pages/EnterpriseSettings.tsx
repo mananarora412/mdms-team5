@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Clock, Database, Save, ShieldCheck } from "lucide-react";
+import { Clock, Database, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import {
   Button,
   ChartCard,
@@ -22,6 +22,7 @@ import {
   updateEnterpriseSettings,
 } from "../services/enterpriseSettingsService";
 import type { EnterpriseSettingsData, SettingsErrors } from "../types/EnterpriseSettings";
+import { isApiError } from "../../../shared/types/api";
 
 
 
@@ -47,35 +48,29 @@ export default function EnterpriseSettings() {
   const [saving, setSaving] = useState(false);
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const [errors, setErrors] = useState<SettingsErrors>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     const loadSettings = async () => {
       try {
         setLoading(true);
-
-        const responseData = await getEnterpriseSettings();
-
-        const data = Array.isArray(responseData)
-          ? responseData[0]
-          : responseData;
-
-        if (data) {
-          setSettings({
-            ...defaultSettings,
-            ...data,
-          });
-        }
+        setLoadError(null);
+        const data = await getEnterpriseSettings();
+        setSettings({ ...defaultSettings, ...data });
       } catch (error) {
         console.error("Failed to load enterprise settings:", error);
-        toast.error("Failed to load enterprise settings from the server.");
+        setLoadError(error instanceof Error ? error.message : "Failed to load enterprise settings.");
       } finally {
         setLoading(false);
       }
     };
 
     loadSettings();
-  }, []);
+  }, [reloadTick]);
 
   const handleChange = (
     field: keyof EnterpriseSettingsData,
@@ -96,29 +91,29 @@ export default function EnterpriseSettings() {
 
     if (
       !Number.isInteger(settings.dataRetentionPeriod) ||
-      settings.dataRetentionPeriod < 30 ||
+      settings.dataRetentionPeriod < 1 ||
       settings.dataRetentionPeriod > 3650
     ) {
       nextErrors.dataRetentionPeriod =
-        "Data retention must be between 30 and 3,650 days.";
+        "Data retention must be between 1 and 3,650 days.";
     }
 
     if (
       !Number.isInteger(settings.autoLogoutTimer) ||
-      settings.autoLogoutTimer < 1 ||
-      settings.autoLogoutTimer > 240
+      settings.autoLogoutTimer < 5 ||
+      settings.autoLogoutTimer > 1440
     ) {
       nextErrors.autoLogoutTimer =
-        "Auto-logout timer must be between 1 and 240 minutes.";
+        "Auto-logout timer must be between 5 and 1,440 minutes.";
     }
 
     if (
       !Number.isInteger(settings.auditLogRetention) ||
-      settings.auditLogRetention < 30 ||
+      settings.auditLogRetention < 1 ||
       settings.auditLogRetention > 3650
     ) {
       nextErrors.auditLogRetention =
-        "Audit log retention must be between 30 and 3,650 days.";
+        "Audit log retention must be between 1 and 3,650 days.";
     }
 
     setErrors(nextErrors);
@@ -132,15 +127,36 @@ export default function EnterpriseSettings() {
       return;
     }
 
+    setSaving(true);
+    setSaveError(null);
     try {
-      setSaving(true);
-      const updated = await updateEnterpriseSettings(settings);
-      setSettings(updated);
+      const updated = await updateEnterpriseSettings({
+        dataRetentionPeriod: settings.dataRetentionPeriod,
+        autoLogoutTimer: settings.autoLogoutTimer,
+        auditLogRetention: settings.auditLogRetention,
+        timeZone: settings.timeZone,
+        defaultLanguage: settings.defaultLanguage,
+        currency: settings.currency,
+        emailNotifications: settings.emailNotifications,
+        smsNotifications: settings.smsNotifications,
+      });
+      setSettings({ ...defaultSettings, ...updated });
       await refreshSession();
-      toast.success("Enterprise settings updated.");
-    } catch (err) {
-      console.error("Failed to save enterprise settings:", err);
-      toast.error("Unable to save enterprise settings. Please try again.");
+      toast.success("Enterprise settings saved.");
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Could not save enterprise settings.";
+      setSaveError(message);
+      if (isApiError(error)) {
+        const knownFields = ["dataRetentionPeriod", "autoLogoutTimer", "auditLogRetention"] as const;
+        const fieldErrors: SettingsErrors = {};
+        for (const [key, messages] of Object.entries(error.fieldErrors)) {
+          const name = key.split(".").at(-1)?.toLowerCase() ?? key.toLowerCase();
+          const field = knownFields.find((candidate) => candidate.toLowerCase() === name);
+          if (field) fieldErrors[field] = messages[0] ?? error.message;
+        }
+        setErrors((current) => ({ ...current, ...fieldErrors }));
+      }
+      toast.error(message);
     } finally {
       setSaving(false);
     }
@@ -177,6 +193,18 @@ export default function EnterpriseSettings() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Enterprise" title="Enterprise Settings" subtitle="Configure organization-wide retention, policies, localisation, and notification defaults." />
+        <div role="alert" className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
+          <div><p className="text-sm font-medium text-foreground">Settings could not be loaded</p><p className="mt-1 text-xs text-muted-foreground">{loadError}</p></div>
+          <Button type="button" variant="outline" size="sm" onClick={() => { setLoading(true); setReloadTick((tick) => tick + 1); }}><RefreshCw className="mr-1.5 size-3.5" />Retry</Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={handleSave} noValidate className="space-y-6">
       <PageHeader
@@ -184,6 +212,8 @@ export default function EnterpriseSettings() {
         title="Enterprise Settings"
         subtitle="Configure organization-wide retention, policies, localisation, and notification defaults."
       />
+
+      {saveError && <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive-soft/40 p-4 text-sm text-destructive">{saveError}</div>}
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -222,7 +252,7 @@ export default function EnterpriseSettings() {
           <Input
             id="dataRetentionPeriod"
             type="number"
-            min={30}
+            min={1}
             max={3650}
             value={settings.dataRetentionPeriod}
             error={errors.dataRetentionPeriod}
@@ -237,7 +267,7 @@ export default function EnterpriseSettings() {
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Allowed range: 30 to 3,650 days.
+              Allowed range: 1 to 3,650 days.
             </p>
           )}
         </div>
@@ -257,8 +287,8 @@ export default function EnterpriseSettings() {
             <Input
               id="autoLogoutTimer"
               type="number"
-              min={1}
-              max={240}
+              min={5}
+              max={1440}
               value={settings.autoLogoutTimer}
               error={errors.autoLogoutTimer}
               onChange={(e) =>
@@ -281,7 +311,7 @@ export default function EnterpriseSettings() {
             <Input
               id="auditLogRetention"
               type="number"
-              min={30}
+            min={1}
               max={3650}
               value={settings.auditLogRetention}
               error={errors.auditLogRetention}

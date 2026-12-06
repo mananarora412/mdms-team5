@@ -42,7 +42,7 @@
     }
 </style>
 
-@if (Model.IdentityError is not null || Model.Identity is null)
+    @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
         "Identity could not be loaded",
@@ -66,11 +66,19 @@ else
     }
     else
     {
-        @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
+        @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
         {
             <div class="notice mb-4" role="status" aria-live="polite">
-                <strong>Validation preview</strong>
-                <p class="mb-0">@Model.PreviewNotice</p>
+                <strong>Saved</strong>
+                <p class="mb-0">@Model.SuccessMessage</p>
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.SaveErrorMessage))
+        {
+            <div class="notice notice-error mb-4" role="alert">
+                <strong>Settings could not be saved</strong>
+                <p class="mb-0">@Model.SaveErrorMessage</p>
             </div>
         }
 
@@ -84,13 +92,11 @@ else
 
         <form method="post"
               asp-controller="Enterprise"
-              asp-action="ValidateSettingsPreview"
+              asp-action="SaveSettings"
               id="enterprise-settings-form"
               class="d-grid gap-4"
               novalidate>
             @Html.AntiForgeryToken()
-            <input type="hidden" name="userId" value="@Model.Identity.UserId" />
-            <input type="hidden" name="SettingId" value="@Model.FormInput.SettingId" />
 
             <div class="stat-grid">
                 @foreach (var card in Model.SummaryCards)
@@ -112,7 +118,7 @@ else
                         "Meter Data Retention Period (Days)",
                         Model.FormInput.DataRetentionPeriod?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
                         "number",
-                        HelpText: "Allowed range: 30 to 3,650 days.",
+                        HelpText: "Allowed range: 1 to 3,650 days.",
                         ErrorMessage: FieldError("DataRetentionPeriod"),
                         Required: true))' />
                 </div>
@@ -131,7 +137,7 @@ else
                         "Auto-Logout Timer (Minutes)",
                         Model.FormInput.AutoLogoutTimer?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
                         "number",
-                        HelpText: "Allowed range: 1 to 240 minutes.",
+                        HelpText: "Allowed range: 5 to 1,440 minutes.",
                         ErrorMessage: FieldError("AutoLogoutTimer"),
                         Required: true))' />
 
@@ -140,7 +146,7 @@ else
                         "Audit-Log Retention (Days)",
                         Model.FormInput.AuditLogRetention?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
                         "number",
-                        HelpText: "Allowed range: 30 to 3,650 days.",
+                        HelpText: "Allowed range: 1 to 3,650 days.",
                         ErrorMessage: FieldError("AuditLogRetention"),
                         Required: true))' />
                 </div>
@@ -181,7 +187,7 @@ else
                 <div class="panel-heading">
                     <div>
                         <h2 id="settings-notifications-heading">Notification Defaults</h2>
-                        <p class="stat-hint">Choose default organization-wide notification channels.</p>
+                <p class="stat-hint">Choose default organisation-wide notification channels. These are stored defaults; delivery depends on configured messaging support.</p>
                     </div>
                 </div>
                 <div class="d-grid gap-3">
@@ -201,7 +207,7 @@ else
 
             <div class="settings-actions">
                 <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
-                <button class="button button-primary" type="submit">Validate &amp; Save Changes (Preview)</button>
+                <button class="button button-primary" type="submit" data-settings-submit>Save changes</button>
             </div>
         </form>
     }
@@ -221,15 +227,15 @@ else
                 input.step = "1";
             };
 
-            setFieldAttributes("field-DataRetentionPeriod", 30, 3650);
-            setFieldAttributes("field-AutoLogoutTimer", 1, 240);
-            setFieldAttributes("field-AuditLogRetention", 30, 3650);
+            setFieldAttributes("field-DataRetentionPeriod", 1, 3650);
+            setFieldAttributes("field-AutoLogoutTimer", 5, 1440);
+            setFieldAttributes("field-AuditLogRetention", 1, 3650);
 
             form.addEventListener("submit", (event) => {
                 const rules = [
-                    { id: "field-DataRetentionPeriod", min: 30, max: 3650, label: "Data retention must be between 30 and 3,650 days." },
-                    { id: "field-AutoLogoutTimer", min: 1, max: 240, label: "Auto-logout timer must be between 1 and 240 minutes." },
-                    { id: "field-AuditLogRetention", min: 30, max: 3650, label: "Audit log retention must be between 30 and 3,650 days." }
+                    { id: "field-DataRetentionPeriod", min: 1, max: 3650, label: "Data retention must be between 1 and 3,650 days." },
+                    { id: "field-AutoLogoutTimer", min: 5, max: 1440, label: "Auto-logout timer must be between 5 and 1,440 minutes." },
+                    { id: "field-AuditLogRetention", min: 1, max: 3650, label: "Audit log retention must be between 1 and 3,650 days." }
                 ];
 
                 let firstInvalid = null;
@@ -263,6 +269,12 @@ else
                     firstInvalid.focus();
                     if (window.mdmsToast) {
                         window.mdmsToast("Please fix the highlighted validation errors.");
+                    }
+                } else {
+                    const submitButton = form.querySelector("[data-settings-submit]");
+                    if (submitButton instanceof HTMLButtonElement) {
+                        submitButton.disabled = true;
+                        submitButton.textContent = "Saving…";
                     }
                 }
             });

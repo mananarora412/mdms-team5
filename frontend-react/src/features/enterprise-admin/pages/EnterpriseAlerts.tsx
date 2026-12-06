@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, Bell, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Bell, Check, CheckCheck, ShieldAlert } from "lucide-react";
 import {
+  Button,
   ChartCard,
   DataTable,
   EmptyState,
+  Label,
+  Modal,
   PageHeader,
   Select,
   SelectContent,
@@ -13,9 +16,11 @@ import {
   SelectValue,
   StatCard,
   StatusBadge,
+  toast,
   type BadgeTone,
+  type Column,
 } from "../../../shared/components";
-import { getEnterpriseAlertsData } from "../services/enterpriseAlertService";
+import { acknowledgeEnterpriseAlert, getEnterpriseAlertsData, resolveEnterpriseAlert } from "../services/enterpriseAlertService";
 import type { Alert, Zone } from "../types/EnterpriseAlerts";
 
 
@@ -69,6 +74,11 @@ export default function EnterpriseAlerts() {
   const [totalRecords, setTotalRecords] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [pendingAction, setPendingAction] = useState<{ alert: Alert; targetStatus: "Acknowledged" | "Resolved" } | null>(null);
+  const [actionNotes, setActionNotes] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isMutating, setIsMutating] = useState(false);
 
   const search = searchParams.get("search") ?? "";
   const severityFilter = searchParams.get("severity") ?? "all";
@@ -110,7 +120,11 @@ export default function EnterpriseAlerts() {
         setTotalRecords(result.alerts.totalCount);
       } catch (error) {
         console.error("Failed to load enterprise alerts:", error);
-        if (active) setError(error instanceof Error ? error.message : "Unable to load enterprise alerts.");
+        if (active) {
+          setAlerts([]);
+          setTotalRecords(0);
+          setError(error instanceof Error ? error.message : "Unable to load enterprise alerts.");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -118,7 +132,43 @@ export default function EnterpriseAlerts() {
 
     loadData();
     return () => { active = false; };
-  }, [page, pageSize, search, severityFilter, statusFilter, zoneFilter, sortBy, sortDir]);
+  }, [page, pageSize, search, severityFilter, statusFilter, zoneFilter, sortBy, sortDir, reloadTick]);
+
+  const openActionModal = useCallback((alert: Alert, targetStatus: "Acknowledged" | "Resolved") => {
+    setPendingAction({ alert, targetStatus });
+    setActionNotes("");
+    setActionError(null);
+  }, []);
+
+  const confirmAlertAction = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!pendingAction || isMutating) return;
+    const notes = actionNotes.trim();
+    if (notes.length > 300) {
+      setActionError("Notes cannot exceed 300 characters.");
+      return;
+    }
+    setIsMutating(true);
+    setActionError(null);
+    try {
+      const { alert, targetStatus } = pendingAction;
+      if (targetStatus === "Acknowledged") {
+        await acknowledgeEnterpriseAlert(alert.alertId, notes || undefined);
+        toast.success(`Alert #${alert.alertId} acknowledged.`);
+      } else {
+        await resolveEnterpriseAlert(alert.alertId, notes || undefined);
+        toast.success(`Alert #${alert.alertId} resolved.`);
+      }
+      setPendingAction(null);
+      setReloadTick((tick) => tick + 1);
+    } catch (actionFailure: unknown) {
+      const message = actionFailure instanceof Error ? actionFailure.message : "Unable to update alert status.";
+      setActionError(message);
+      toast.error(message);
+    } finally {
+      setIsMutating(false);
+    }
+  };
 
   const setFilter = (key: string, value: string, allValue?: string) => updateParams({ [key]: value === allValue ? null : value, page: null });
 
@@ -143,7 +193,7 @@ export default function EnterpriseAlerts() {
     },
   ];
 
-  const columns = [
+  const columns: Column<Alert>[] = [
     {
       key: "title",
       header: "Alert",
@@ -207,6 +257,21 @@ export default function EnterpriseAlerts() {
         </span>
       ),
     },
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      width: "230px",
+      cell: (row) => {
+        const isOpen = row.status === "Open";
+        const isAcknowledged = row.status === "Acknowledged";
+        if (!isOpen && !isAcknowledged) return <span className="text-xs text-muted-foreground">Completed</span>;
+        return <div className="flex items-center justify-end gap-1.5">
+          {isOpen && <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Acknowledged")}><Check className="mr-1 size-3.5" />Acknowledge</Button>}
+          <Button type="button" variant={isOpen ? "secondary" : "outline"} size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Resolved")}><CheckCheck className="mr-1 size-3.5" />Resolve</Button>
+        </div>;
+      },
+    },
   ];
 
   return (
@@ -214,12 +279,13 @@ export default function EnterpriseAlerts() {
       <PageHeader
         eyebrow="Enterprise"
         title="Enterprise Alerts"
-        subtitle="Monitor alerts and incidents across all enterprise zones."
+        subtitle="Monitor alerts across all enterprise zones. Acknowledge and resolve actions update operational alert status, not personal notification read state."
       />
 
       {error && (
-        <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-sm text-destructive">
-          {error}
+        <div role="alert" className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
+          <div><p className="text-sm font-medium text-foreground">Unable to load enterprise alerts</p><p className="mt-1 text-xs text-muted-foreground">{error}</p></div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setReloadTick((tick) => tick + 1)}>Retry</Button>
         </div>
       )}
 
@@ -300,7 +366,7 @@ export default function EnterpriseAlerts() {
       </ChartCard>
 
       {/* Alert Management */}
-      <DataTable
+      <DataTable<Alert>
         columns={columns}
         rows={alerts}
         getRowKey={(row) => row.id}
@@ -365,6 +431,31 @@ export default function EnterpriseAlerts() {
           />
         }
       />
+
+      <Modal
+        open={Boolean(pendingAction)}
+        onOpenChange={(open) => {
+          if (!open && !isMutating) {
+            setPendingAction(null);
+            setActionError(null);
+          }
+        }}
+        title={pendingAction?.targetStatus === "Acknowledged" ? "Acknowledge alert" : "Resolve alert"}
+        description={pendingAction ? `Update alert #${pendingAction.alert.alertId} (${pendingAction.alert.title ?? "Untitled alert"}) to ${pendingAction.targetStatus}.` : undefined}
+      >
+        <form onSubmit={confirmAlertAction} className="space-y-4">
+          {actionError && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive-soft/40 px-3 py-2 text-xs text-destructive">{actionError}</div>}
+          <div className="space-y-1.5">
+            <Label htmlFor="enterprise-alert-action-notes">Operator notes (optional)</Label>
+            <textarea id="enterprise-alert-action-notes" rows={3} maxLength={300} value={actionNotes} onChange={(event) => setActionNotes(event.target.value)} disabled={isMutating} placeholder="Add investigation or resolution notes (max 300 characters)…" className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" />
+            <p className="text-[11px] text-muted-foreground">{actionNotes.length}/300 characters</p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={isMutating} onClick={() => setPendingAction(null)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={isMutating}>{isMutating ? "Updating…" : pendingAction?.targetStatus === "Acknowledged" ? "Confirm acknowledge" : "Confirm resolve"}</Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

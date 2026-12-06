@@ -87,7 +87,7 @@ public sealed class EnterpriseController(
             string.Equals(range, selectedHeatmapRange, StringComparison.OrdinalIgnoreCase))).ToArray();
         var zonesUrl = Url.Action(nameof(Zones), new { userId = identityResult.Value.UserId });
         var metersUrl = Url.Action(nameof(Meters), new { userId = identityResult.Value.UserId });
-        var alertsUrl = Url.Action(nameof(Alerts), new { userId = identityResult.Value.UserId });
+        var alertsUrl = Url.Action(nameof(Alerts));
 
         var kpiCards = new List<StatCardViewModel>
         {
@@ -397,7 +397,7 @@ public sealed class EnterpriseController(
             {
                 IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
                 BackToZonesUrl = backUrl,
-                Header = new PageHeaderViewModel("Zone Details", "Unable to load demo identity.", "Enterprise Administration"),
+                Header = new PageHeaderViewModel("Zone Details", "Your account information could not be loaded.", "Enterprise Administration"),
             });
         }
 
@@ -1519,7 +1519,6 @@ public sealed class EnterpriseController(
 
     [HttpGet]
     public async Task<IActionResult> Alerts(
-        int userId = 0,
         string? search = null,
         int? zoneId = null,
         string? severity = null,
@@ -1531,10 +1530,10 @@ public sealed class EnterpriseController(
         CancellationToken cancellationToken = default)
     {
         var isPartial = IsAsyncTablePartialRequest();
-        var identityResult = await LoadIdentityAsync(userId, "alerts", cancellationToken);
+        var identityResult = await LoadIdentityAsync(null, "alerts", cancellationToken);
         var header = new PageHeaderViewModel(
             "Alerts",
-            "Monitor alerts and incidents across all distribution zones.",
+            "Monitor alerts across all distribution zones. Alert status changes are separate from personal notification read state.",
             "Enterprise Monitoring");
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
@@ -1559,16 +1558,18 @@ public sealed class EnterpriseController(
             });
         }
 
-        var safeUserId = identityResult.Value.UserId;
         var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var effectiveZoneId = zoneId is > 0 ? zoneId : null;
-        var normalizedSeverity = string.IsNullOrWhiteSpace(severity) ? null : severity.Trim();
-        var normalizedStatus = string.IsNullOrWhiteSpace(status) ? null : status.Trim();
+        var normalizedSeverity = new[] { "Critical", "Warning", "Info" }
+            .FirstOrDefault(value => string.Equals(value, severity?.Trim(), StringComparison.OrdinalIgnoreCase));
+        var normalizedStatus = new[] { "Open", "Acknowledged", "Resolved" }
+            .FirstOrDefault(value => string.Equals(value, status?.Trim(), StringComparison.OrdinalIgnoreCase));
         var normalizedPage = page < 1 ? 1 : page;
         var normalizedPageSize = pageSize is 10 or 25 or 50 ? pageSize : 10;
-        var effectiveSortBy = string.IsNullOrWhiteSpace(sortBy) ? "createdAt" : sortBy.Trim();
-        var effectiveSortDir = string.IsNullOrWhiteSpace(sortDir) ? "desc" : sortDir.Trim();
-        var resetUrl = Url.Action(nameof(Alerts), new { userId = safeUserId }) ?? "/Enterprise/Alerts";
+        var effectiveSortBy = new[] { "alertId", "title", "zoneName", "severity", "status", "createdAt" }
+            .FirstOrDefault(value => string.Equals(value, sortBy?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "createdAt";
+        var effectiveSortDir = string.Equals(sortDir?.Trim(), "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
+        var resetUrl = Url.Action(nameof(Alerts)) ?? "/Enterprise/Alerts";
         var hasResetState = normalizedSearch is not null
             || effectiveZoneId.HasValue
             || normalizedSeverity is not null
@@ -1647,7 +1648,6 @@ public sealed class EnterpriseController(
         {
             var retryUrl = Url.Action(nameof(Alerts), new
             {
-                userId = safeUserId,
                 search = normalizedSearch,
                 zoneId = effectiveZoneId,
                 severity = normalizedSeverity,
@@ -1668,7 +1668,6 @@ public sealed class EnterpriseController(
 
         string AlertSortUrl(string col) => Url.Action(nameof(Alerts), new
         {
-            userId = safeUserId,
             search = normalizedSearch,
             zoneId = effectiveZoneId,
             severity = normalizedSeverity,
@@ -1681,7 +1680,6 @@ public sealed class EnterpriseController(
 
         string AlertPageUrl(int targetPage) => Url.Action(nameof(Alerts), new
         {
-            userId = safeUserId,
             search = normalizedSearch,
             zoneId = effectiveZoneId,
             severity = normalizedSeverity,
@@ -1710,6 +1708,39 @@ public sealed class EnterpriseController(
                 var createdIst = FormatIstTimestamp(a.CreatedAt);
                 var meterDisplay = string.IsNullOrWhiteSpace(a.MeterNumber) ? "—" : a.MeterNumber;
                 var descriptionDisplay = string.IsNullOrWhiteSpace(a.Description) ? "No additional description provided." : a.Description;
+                var dataAttributes = new Dictionary<string, string>
+                {
+                    ["alert-id"] = a.AlertId.ToString(CultureInfo.InvariantCulture),
+                    ["alert-title"] = a.Title,
+                    ["alert-description"] = descriptionDisplay,
+                    ["alert-zone"] = a.ZoneName,
+                    ["alert-meter"] = meterDisplay,
+                    ["alert-severity"] = a.Severity,
+                    ["alert-status"] = a.Status,
+                    ["alert-created"] = createdIst,
+                };
+                var actions = new List<DataTableActionViewModel>
+                {
+                    new("View Details", "#", DialogTarget: "alert-details-modal", Icon: "eye", DataAttributes: new Dictionary<string, string>(dataAttributes)
+                    {
+                        ["alert-action"] = "details",
+                    }),
+                };
+                if (string.Equals(a.Status, "Open", StringComparison.OrdinalIgnoreCase))
+                {
+                    actions.Add(new("Acknowledge", "#", DialogTarget: "alert-details-modal", Icon: "check", DataAttributes: new Dictionary<string, string>(dataAttributes)
+                    {
+                        ["alert-action"] = "Acknowledged",
+                    }));
+                }
+                if (string.Equals(a.Status, "Open", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(a.Status, "Acknowledged", StringComparison.OrdinalIgnoreCase))
+                {
+                    actions.Add(new("Resolve", "#", Variant: "destructive", DialogTarget: "alert-details-modal", Icon: "check", DataAttributes: new Dictionary<string, string>(dataAttributes)
+                    {
+                        ["alert-action"] = "Resolved",
+                    }));
+                }
 
                 return new DataTableRowViewModel(
                     a.AlertId.ToString(CultureInfo.InvariantCulture),
@@ -1723,19 +1754,7 @@ public sealed class EnterpriseController(
                         ["status"] = new(a.Status, a.Status),
                         ["createdAt"] = new(createdIst),
                     },
-                    [
-                        new("View Details", "#", DialogTarget: "alert-details-modal", Icon: "eye", DataAttributes: new Dictionary<string, string>
-                        {
-                            ["alert-id"] = $"#{a.AlertId}",
-                            ["alert-title"] = a.Title,
-                            ["alert-description"] = descriptionDisplay,
-                            ["alert-zone"] = a.ZoneName,
-                            ["alert-meter"] = meterDisplay,
-                            ["alert-severity"] = a.Severity,
-                            ["alert-status"] = a.Status,
-                            ["alert-created"] = createdIst,
-                        }),
-                    ]);
+                    actions);
             }).ToArray(),
             EmptyTitle = "No alerts match the current filters",
             EmptyDescription = "Try clearing the search term, zone, severity, or status filter.",
@@ -1772,6 +1791,68 @@ public sealed class EnterpriseController(
             SeverityOptions = severityOptions,
             StatusOptions = statusOptions,
             PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
+            StatusMessage = TempData["EnterpriseAlertsStatus"] as string,
+            ErrorMessage = TempData["EnterpriseAlertsError"] as string,
+        });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateEnterpriseAlertStatus(
+        int alertId,
+        string? targetStatus,
+        string? notes = null,
+        string? search = null,
+        int? zoneId = null,
+        string? severity = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedTarget = string.Equals(targetStatus?.Trim(), "Acknowledged", StringComparison.OrdinalIgnoreCase)
+            ? "Acknowledged"
+            : string.Equals(targetStatus?.Trim(), "Resolved", StringComparison.OrdinalIgnoreCase)
+                ? "Resolved"
+                : string.Empty;
+        var trimmedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        if (alertId <= 0 || (normalizedTarget != "Acknowledged" && normalizedTarget != "Resolved"))
+        {
+            TempData["EnterpriseAlertsError"] = "Choose a valid alert action.";
+        }
+        else if (trimmedNotes is { Length: > 300 })
+        {
+            TempData["EnterpriseAlertsError"] = "Notes cannot exceed 300 characters.";
+        }
+        else
+        {
+            var request = new UpdateAlertStatusApiRequest(normalizedTarget, trimmedNotes);
+            var result = normalizedTarget == "Acknowledged"
+                ? await apiClient.AcknowledgeAlertAsync(alertId, request, cancellationToken)
+                : await apiClient.ResolveAlertAsync(alertId, request, cancellationToken);
+
+            if (!result.IsSuccess || result.Value is null)
+            {
+                TempData["EnterpriseAlertsError"] = result.ErrorMessage ?? "Unable to update alert status.";
+            }
+            else
+            {
+                TempData["EnterpriseAlertsStatus"] = $"Alert #{result.Value.AlertId} marked as {result.Value.Status}.";
+            }
+        }
+
+        return RedirectToAction(nameof(Alerts), new
+        {
+            search,
+            zoneId,
+            severity,
+            status,
+            sortBy,
+            sortDir,
+            page = Math.Max(1, page),
+            pageSize = pageSize is 10 or 25 or 50 ? pageSize : 10,
         });
     }
 
@@ -2279,17 +2360,16 @@ public sealed class EnterpriseController(
     }
 
     [HttpGet]
-    public Task<IActionResult> Settings(int userId = 0, CancellationToken cancellationToken = default)
-        => BuildSettingsViewAsync(userId, null, null, null, null, cancellationToken);
+    public Task<IActionResult> Settings(CancellationToken cancellationToken = default)
+        => BuildSettingsViewAsync(null, null, null, null, TempData["EnterpriseSettingsSuccess"] as string, cancellationToken);
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public Task<IActionResult> ValidateSettingsPreview(
-        int userId,
+    public async Task<IActionResult> SaveSettings(
         EnterpriseSettingsFormInput formInput,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
-        var formErrors = new Dictionary<string, string>(StringComparer.Ordinal);
+        var formErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (!ModelState.IsValid)
         {
             foreach (var (key, entry) in ModelState)
@@ -2300,37 +2380,59 @@ public sealed class EnterpriseController(
                 }
             }
 
-            return BuildSettingsViewAsync(
-                userId,
+            return await BuildSettingsViewAsync(
                 formInput,
                 formErrors,
                 "Please fix the highlighted validation errors.",
                 null,
+                null,
                 cancellationToken);
         }
 
-        var notice = $"Validation succeeded for enterprise settings (preview only — changes are not saved to the database in Phase 1). "
-            + $"Retention: {formInput.DataRetentionPeriod} days, Auto-logout: {formInput.AutoLogoutTimer} min, Audit retention: {formInput.AuditLogRetention} days, "
-            + $"Locale: {formInput.TimeZone} / {formInput.DefaultLanguage} / {formInput.Currency}.";
-
-        return BuildSettingsViewAsync(
-            userId,
-            formInput,
-            formErrors,
-            null,
-            notice,
+        var result = await apiClient.UpdateEnterpriseSettingAsync(
+            new UpdateEnterpriseSettingApiRequest(
+                formInput.DataRetentionPeriod,
+                formInput.AutoLogoutTimer,
+                formInput.AuditLogRetention,
+                formInput.TimeZone.Trim(),
+                formInput.DefaultLanguage.Trim(),
+                formInput.Currency.Trim(),
+                formInput.EmailNotifications,
+                formInput.SmsNotifications),
             cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            if (result.ValidationErrors is { Count: > 0 })
+            {
+                foreach (var (key, messages) in result.ValidationErrors)
+                {
+                    formErrors[key.Split('.').Last()] = messages.FirstOrDefault() ?? "Check this value.";
+                }
+            }
+
+            return await BuildSettingsViewAsync(
+                formInput,
+                formErrors,
+                null,
+                result.ErrorMessage ?? "Enterprise settings could not be saved.",
+                null,
+                cancellationToken);
+        }
+
+        TempData["EnterpriseSettingsSuccess"] = "Enterprise settings saved.";
+        return RedirectToAction(nameof(Settings));
     }
 
     private async Task<IActionResult> BuildSettingsViewAsync(
-        int userId,
         EnterpriseSettingsFormInput? postedInput,
         IReadOnlyDictionary<string, string>? formErrors,
         string? validationErrorSummary,
-        string? previewNotice,
+        string? saveErrorMessage,
+        string? successMessage,
         CancellationToken cancellationToken)
     {
-        var identityResult = await LoadIdentityAsync(userId, "settings", cancellationToken);
+        var identityResult = await LoadIdentityAsync(null, "settings", cancellationToken);
         var header = new PageHeaderViewModel(
             "Enterprise Settings",
             "Configure organization-wide retention, policies, localisation, and notification defaults.",
@@ -2345,7 +2447,7 @@ public sealed class EnterpriseController(
             });
         }
 
-        var resetUrl = Url.Action(nameof(Settings), new { userId = identityResult.Value.UserId }) ?? "#";
+        var resetUrl = Url.Action(nameof(Settings)) ?? "#";
 
         EnterpriseSettingsFormInput input;
         if (postedInput is not null)
@@ -2354,7 +2456,7 @@ public sealed class EnterpriseController(
         }
         else
         {
-            var settingsResult = await apiClient.GetEnterpriseSettingsAsync(cancellationToken);
+            var settingsResult = await apiClient.GetCurrentEnterpriseSettingAsync(cancellationToken);
             if (!settingsResult.IsSuccess || settingsResult.Value is null)
             {
                 return View("Settings", new EnterpriseSettingsViewModel
@@ -2366,17 +2468,7 @@ public sealed class EnterpriseController(
                 });
             }
 
-            var current = settingsResult.Value.FirstOrDefault();
-            if (current is null)
-            {
-                return View("Settings", new EnterpriseSettingsViewModel
-                {
-                    Identity = identityResult.Value,
-                    Header = header,
-                    SettingsError = "No enterprise settings record was found in the backend.",
-                    ResetUrl = resetUrl,
-                });
-            }
+            var current = settingsResult.Value;
 
             input = new EnterpriseSettingsFormInput
             {
@@ -2447,7 +2539,8 @@ public sealed class EnterpriseController(
             FormInput = input,
             FormErrors = formErrors ?? new Dictionary<string, string>(),
             ValidationErrorSummary = validationErrorSummary,
-            PreviewNotice = previewNotice,
+            SaveErrorMessage = saveErrorMessage,
+            SuccessMessage = successMessage,
             ResetUrl = resetUrl,
             TimeZoneOptions = timeZones.Select(t => new SelectOptionViewModel(t.Value, t.Label, string.Equals(input.TimeZone, t.Value, StringComparison.OrdinalIgnoreCase))).ToArray(),
             LanguageOptions = languages.Select(l => new SelectOptionViewModel(l.Value, l.Label, string.Equals(input.DefaultLanguage, l.Value, StringComparison.OrdinalIgnoreCase))).ToArray(),
