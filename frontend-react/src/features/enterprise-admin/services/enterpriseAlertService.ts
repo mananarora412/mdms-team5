@@ -74,3 +74,19 @@ export async function getEnterpriseAlertsData(query: EnterpriseAlertQuery) {
     },
   };
 }
+
+export async function acknowledgeEnterpriseAlert(alertId: number, notes?: string): Promise<void> {
+  const trimmedNotes = notes?.trim();
+  await apiClient.patch(`/api/alerts/${alertId}/acknowledge`, {
+    status: "Acknowledged",
+    ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+  });
+}
+
+export async function resolveEnterpriseAlert(alertId: number, notes?: string): Promise<void> {
+  const trimmedNotes = notes?.trim();
+  await apiClient.patch(`/api/alerts/${alertId}/resolve`, {
+    status: "Resolved",
+    ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+  });
+}
