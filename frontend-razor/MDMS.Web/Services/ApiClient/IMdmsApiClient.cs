@@ -7,9 +7,7 @@ public interface IMdmsApiClient
     Task<ApiReadResult<ZoneMutationApiResponse>> UpdateZoneAsync(int zoneId, UpdateZoneApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<ZoneDeactivationImpactApiResponse>> GetZoneDeactivationImpactAsync(int zoneId, CancellationToken cancellationToken = default);
     Task<ApiReadResult<ZoneMutationApiResponse>> UpdateZoneStatusAsync(int zoneId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default);
-    Task<ApiReadResult<UserMutationApiResponse>> UpdateUserAsync(int userId, UpdateUserApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<UserMutationApiResponse>> UpdateUserStatusAsync(int userId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default);
-    Task<ApiReadResult<MeterMutationApiResponse>> UpdateMeterAsync(int meterId, UpdateMeterApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<MeterMutationApiResponse>> UpdateMeterStatusAsync(int meterId, UpdateStatusApiRequest request, CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<IReadOnlyList<ZoneApiResponse>>> GetZonesAsync(
@@ -221,5 +219,39 @@ public interface IMdmsApiClient
     Task<ApiReadResult<MeterApiResponse>> UpdateMeterStatusAsync(
         int meterId,
         UpdateMeterStatusApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ApiFileDownload>> DownloadCustomerTemplateAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<CustomerImportPreviewApiResponse>> PreviewCustomersCsvAsync(
+        Stream fileStream,
+        string fileName,
+        string? contentType,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ConfirmCustomerImportApiResponse>> ConfirmCustomersImportAsync(
+        ConfirmCustomerImportApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ApiFileDownload>> DownloadMeterTemplateAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<MeterImportPreviewApiResponse>> PreviewMetersCsvAsync(
+        Stream fileStream,
+        string fileName,
+        string? contentType,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ConfirmMeterImportApiResponse>> ConfirmMetersImportAsync(
+        ConfirmMeterImportApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ApiFileDownload>> ExportMetersCsvAsync(
+        MeterPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<BulkMeterDeactivationApiResponse>> BulkDeactivateMetersAsync(
+        BulkDeactivateMetersApiRequest request,
         CancellationToken cancellationToken = default);
 }

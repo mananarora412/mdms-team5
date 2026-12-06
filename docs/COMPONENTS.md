@@ -182,6 +182,7 @@ import {
   - `statusOptions?: MeterFilterOption[]` (defaults to All statuses / Active / Deactivated)
   - `sortColumn?: string | null`, `sortDirection?: "asc" | "desc" | null`, `onSortChange?: (columnKey: string, direction: "asc" | "desc" | null) => void`
   - `onViewDetails?: (meter: T) => void`, `onEdit?: (meter: T) => void`, `onToggleStatus?: (meter: T) => void`, `onRowClick?: (meter: T) => void`
+  - `selectable?: boolean`, `selectedKeys?: string[]`, `onSelectionChange?: (selectedKeys: string[]) => void`
   - `loading?: boolean`, `empty?: ReactNode`, `toolbar?: ReactNode`, `dense?: boolean`, `className?: string`
 - **Integration Constraints:** Purely presentational; all data fetching, owner/zone name resolution, navigation, and modal/dialog state remain in the feature page.
 

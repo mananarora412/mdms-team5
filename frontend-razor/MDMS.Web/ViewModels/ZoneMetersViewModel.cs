@@ -63,4 +63,9 @@ public sealed class ZoneMetersViewModel
     public string? FormErrorMessage { get; init; }
     public string? StatusMessage { get; init; }
     public string? ErrorMessage { get; init; }
+    public bool OpenImportModal { get; init; }
+    public MeterImportPreviewApiResponse? ImportPreview { get; init; }
+    public string? ImportPreviewPayloadJson { get; init; }
+    public string? ImportErrorMessage { get; init; }
+    public BulkMeterDeactivationApiResponse? BulkResult { get; init; }
 }

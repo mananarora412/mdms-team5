@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
@@ -20,6 +21,8 @@ public sealed class ZoneController(
     private static readonly string[] AllowedStatuses = ["Active", "Pending", "Deactivated"];
     private static readonly string[] AllowedTariffs = ["Residential", "Commercial", "Industrial"];
     private static readonly int[] AllowedPageSizes = [10, 25, 50];
+    private static readonly JsonSerializerOptions ImportJsonOptions = new(JsonSerializerDefaults.Web);
+    private const long MaxCsvUploadBytes = 2 * 1024 * 1024;
 
     private bool IsAsyncTablePartialRequest()
         => string.Equals(Request.Headers[AsyncTablePartialHeader], "1", StringComparison.Ordinal);
@@ -215,6 +218,20 @@ public sealed class ZoneController(
             });
         }
 
+        var bulkResultJson = isPartial ? null : TempData["ZoneMetersBulkResult"] as string;
+        BulkMeterDeactivationApiResponse? bulkResult = null;
+        if (!string.IsNullOrWhiteSpace(bulkResultJson))
+        {
+            try
+            {
+                bulkResult = JsonSerializer.Deserialize<BulkMeterDeactivationApiResponse>(bulkResultJson, ImportJsonOptions);
+            }
+            catch (JsonException)
+            {
+                bulkResult = null;
+            }
+        }
+
         var model = await BuildMetersViewModelAsync(
             identity,
             zoneId,
@@ -232,7 +249,8 @@ public sealed class ZoneController(
             formErrorMessage: null,
             statusMessage: isPartial ? null : TempData["ZoneMetersStatus"] as string,
             errorMessage: isPartial ? null : TempData["ZoneMetersError"] as string,
-            cancellationToken);
+            bulkResult: bulkResult,
+            cancellationToken: cancellationToken);
 
         if (isPartial)
         {
@@ -471,6 +489,303 @@ public sealed class ZoneController(
             TempData["ZoneMetersStatus"] = normalizedTarget == "Active"
                 ? $"Activated meter \"{result.Value.MeterNumber}\"."
                 : $"Deactivated meter \"{result.Value.MeterNumber}\".";
+        }
+
+        return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportMetersCsv(
+        string? search = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("meters");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is not int zoneId)
+        {
+            TempData["ZoneMetersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir });
+        }
+
+        var trimmedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var normalizedStatus = AllowedStatuses.FirstOrDefault(s => string.Equals(s, status?.Trim(), StringComparison.OrdinalIgnoreCase));
+        var normalizedSortBy = NormalizeMeterSortBy(sortBy);
+        var normalizedSortDir = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
+
+        var result = await apiClient.ExportMetersCsvAsync(
+            new MeterPagedApiQuery
+            {
+                ZoneId = zoneId,
+                Search = trimmedSearch,
+                Status = normalizedStatus,
+                SortBy = normalizedSortBy,
+                SortDir = normalizedSortBy is not null ? normalizedSortDir : null,
+            },
+            cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneMetersError"] = result.ErrorMessage ?? "Unable to export zone meters CSV.";
+            return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir });
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> DownloadMeterTemplate(CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("meters");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is null)
+        {
+            TempData["ZoneMetersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Meters));
+        }
+
+        var result = await apiClient.DownloadMeterTemplateAsync(cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneMetersError"] = result.ErrorMessage ?? "Unable to download meter CSV template.";
+            return RedirectToAction(nameof(Meters));
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PreviewMetersCsv(
+        IFormFile? file,
+        string? search = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("meters");
+        if (!identityResult.IsSuccess || identityResult.Value is null)
+        {
+            return View("Meters", new ZoneMetersViewModel
+            {
+                IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
+                Header = new PageHeaderViewModel("Meter Management"),
+            });
+        }
+
+        var identity = identityResult.Value;
+        if (identity.ZoneId is not int zoneId)
+        {
+            return View("Meters", new ZoneMetersViewModel
+            {
+                Identity = identity,
+                ZoneScopeError = "The selected Zone Admin identity is not assigned to a development zone.",
+                Header = new PageHeaderViewModel("Meter Management"),
+            });
+        }
+
+        var fileError = ValidateCsvUpload(file);
+        MeterImportPreviewApiResponse? preview = null;
+        string? importError = fileError;
+
+        if (importError is null && file is not null)
+        {
+            await using var stream = file.OpenReadStream();
+            var previewResult = await apiClient.PreviewMetersCsvAsync(stream, file.FileName, file.ContentType, cancellationToken);
+            if (!previewResult.IsSuccess || previewResult.Value is null)
+            {
+                importError = previewResult.ErrorMessage ?? "Unable to preview meter CSV.";
+            }
+            else
+            {
+                preview = previewResult.Value;
+            }
+        }
+
+        var payloadJson = preview is { CanConfirm: true, ValidCount: > 0 }
+            ? JsonSerializer.Serialize(
+                preview.Rows
+                    .Where(r => r.IsValid)
+                    .Select(r => new MeterImportRowApiInput(
+                        r.RowNumber,
+                        r.MeterNumber,
+                        r.OwnerEmail,
+                        r.Address,
+                        r.InstalledDate,
+                        r.TariffCategory,
+                        r.Status,
+                        r.LastReading))
+                    .ToArray(),
+                ImportJsonOptions)
+            : null;
+
+        var model = await BuildMetersViewModelAsync(
+            identity,
+            zoneId,
+            search,
+            status,
+            sortBy,
+            sortDir,
+            page,
+            pageSize,
+            skipOwnersLookup: false,
+            openFormModal: false,
+            formMode: "add",
+            formInput: new ZoneMeterPreviewFormInput { InstalledDate = DateOnly.FromDateTime(DateTime.Today), Status = "Active", LastReading = 0m },
+            formErrors: new Dictionary<string, string>(),
+            formErrorMessage: null,
+            statusMessage: null,
+            errorMessage: null,
+            openImportModal: true,
+            importPreview: preview,
+            importPreviewPayloadJson: payloadJson,
+            importErrorMessage: importError,
+            bulkResult: null,
+            cancellationToken: cancellationToken);
+
+        return View("Meters", model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmMetersImport(
+        string? importRowsJson,
+        string? search = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("meters");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is not int zoneId)
+        {
+            TempData["ZoneMetersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
+        }
+
+        MeterImportRowApiInput[]? rows = null;
+        if (!string.IsNullOrWhiteSpace(importRowsJson))
+        {
+            try
+            {
+                rows = JsonSerializer.Deserialize<MeterImportRowApiInput[]>(importRowsJson, ImportJsonOptions);
+            }
+            catch (JsonException)
+            {
+                rows = null;
+            }
+        }
+
+        if (rows is null || rows.Length == 0)
+        {
+            var emptyModel = await BuildMetersViewModelAsync(
+                identityResult.Value,
+                zoneId,
+                search,
+                status,
+                sortBy,
+                sortDir,
+                page,
+                pageSize,
+                skipOwnersLookup: false,
+                openFormModal: false,
+                formMode: "add",
+                formInput: new ZoneMeterPreviewFormInput { InstalledDate = DateOnly.FromDateTime(DateTime.Today), Status = "Active", LastReading = 0m },
+                formErrors: new Dictionary<string, string>(),
+                formErrorMessage: null,
+                statusMessage: null,
+                errorMessage: null,
+                openImportModal: true,
+                importErrorMessage: "The preview batch is missing or stale. Please re-upload your CSV file.",
+                cancellationToken: cancellationToken);
+            return View("Meters", emptyModel);
+        }
+
+        var confirmResult = await apiClient.ConfirmMetersImportAsync(
+            new ConfirmMeterImportApiRequest(rows),
+            cancellationToken);
+
+        if (!confirmResult.IsSuccess || confirmResult.Value is null)
+        {
+            var failedModel = await BuildMetersViewModelAsync(
+                identityResult.Value,
+                zoneId,
+                search,
+                status,
+                sortBy,
+                sortDir,
+                page,
+                pageSize,
+                skipOwnersLookup: false,
+                openFormModal: false,
+                formMode: "add",
+                formInput: new ZoneMeterPreviewFormInput { InstalledDate = DateOnly.FromDateTime(DateTime.Today), Status = "Active", LastReading = 0m },
+                formErrors: new Dictionary<string, string>(),
+                formErrorMessage: null,
+                statusMessage: null,
+                errorMessage: null,
+                openImportModal: true,
+                importErrorMessage: confirmResult.ErrorMessage ?? "Import could not be confirmed. No records were saved.",
+                cancellationToken: cancellationToken);
+            return View("Meters", failedModel);
+        }
+
+        TempData["ZoneMetersStatus"] = $"Imported {confirmResult.Value.ImportedCount} meter(s) via CSV into your zone.";
+        return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BulkDeactivateMeters(
+        [FromForm] int[]? meterIds,
+        string? reason = null,
+        string? search = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("meters");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is null)
+        {
+            TempData["ZoneMetersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
+        }
+
+        var cleanIds = (meterIds ?? []).Where(id => id > 0).Distinct().ToArray();
+        if (cleanIds.Length == 0)
+        {
+            TempData["ZoneMetersError"] = "Select at least one meter to bulk deactivate.";
+            return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
+        }
+
+        var result = await apiClient.BulkDeactivateMetersAsync(
+            new BulkDeactivateMetersApiRequest(cleanIds, string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()),
+            cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneMetersError"] = result.ErrorMessage ?? "Unable to complete bulk meter deactivation.";
+        }
+        else
+        {
+            var r = result.Value;
+            TempData["ZoneMetersBulkResult"] = JsonSerializer.Serialize(r, ImportJsonOptions);
+            if (r.FailedCount > 0)
+            {
+                TempData["ZoneMetersError"] = $"Bulk deactivation completed with partial failures: {r.SucceededCount} deactivated, {r.SkippedCount} skipped, {r.FailedCount} failed.";
+            }
+            else
+            {
+                TempData["ZoneMetersStatus"] = $"Deactivated {r.SucceededCount} meter(s)" + (r.SkippedCount > 0 ? $" ({r.SkippedCount} already deactivated)." : ".");
+            }
         }
 
         return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
@@ -1041,6 +1356,206 @@ public sealed class ZoneController(
         else
         {
             SetCustomerSetupDeliveryFeedback("refreshed", result.Value);
+        }
+
+        return RedirectToAction(nameof(Users), new { search, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> DownloadCustomerTemplate(CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("users");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is null)
+        {
+            TempData["ZoneUsersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Users));
+        }
+
+        var result = await apiClient.DownloadCustomerTemplateAsync(cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            TempData["ZoneUsersError"] = result.ErrorMessage ?? "Unable to download customer CSV template.";
+            return RedirectToAction(nameof(Users));
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PreviewCustomersCsv(
+        IFormFile? file,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("users");
+        if (!identityResult.IsSuccess || identityResult.Value is null)
+        {
+            return View("Users", new ZoneUsersViewModel
+            {
+                IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
+                Header = new PageHeaderViewModel("User Management"),
+            });
+        }
+
+        var identity = identityResult.Value;
+        if (identity.ZoneId is not int zoneId)
+        {
+            return View("Users", new ZoneUsersViewModel
+            {
+                Identity = identity,
+                ZoneScopeError = "The selected Zone Admin identity is not assigned to a development zone.",
+                Header = new PageHeaderViewModel("User Management"),
+            });
+        }
+
+        var fileError = ValidateCsvUpload(file);
+        CustomerImportPreviewApiResponse? preview = null;
+        string? importError = fileError;
+
+        if (importError is null && file is not null)
+        {
+            await using var stream = file.OpenReadStream();
+            var previewResult = await apiClient.PreviewCustomersCsvAsync(stream, file.FileName, file.ContentType, cancellationToken);
+            if (!previewResult.IsSuccess || previewResult.Value is null)
+            {
+                importError = previewResult.ErrorMessage ?? "Unable to preview customer CSV.";
+            }
+            else
+            {
+                preview = previewResult.Value;
+            }
+        }
+
+        var payloadJson = preview is { CanConfirm: true, ValidCount: > 0 }
+            ? JsonSerializer.Serialize(
+                preview.Rows
+                    .Where(r => r.IsValid)
+                    .Select(r => new CustomerImportRowApiInput(r.RowNumber, r.FullName, r.Email, r.Phone))
+                    .ToArray(),
+                ImportJsonOptions)
+            : null;
+
+        var model = await BuildUsersViewModelAsync(
+            identity,
+            zoneId,
+            search,
+            sortBy,
+            sortDir,
+            page,
+            pageSize,
+            openFormModal: false,
+            formMode: "add",
+            formInput: new ZoneCustomerPreviewFormInput(),
+            formErrors: new Dictionary<string, string>(),
+            formErrorMessage: null,
+            statusMessage: null,
+            warningMessage: null,
+            errorMessage: null,
+            openImportModal: true,
+            importPreview: preview,
+            importPreviewPayloadJson: payloadJson,
+            importErrorMessage: importError,
+            cancellationToken: cancellationToken);
+
+        return View("Users", model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmCustomersImport(
+        string? importRowsJson,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var identityResult = LoadIdentity("users");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is not int zoneId)
+        {
+            TempData["ZoneUsersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Users), new { search, sortBy, sortDir, page, pageSize });
+        }
+
+        CustomerImportRowApiInput[]? rows = null;
+        if (!string.IsNullOrWhiteSpace(importRowsJson))
+        {
+            try
+            {
+                rows = JsonSerializer.Deserialize<CustomerImportRowApiInput[]>(importRowsJson, ImportJsonOptions);
+            }
+            catch (JsonException)
+            {
+                rows = null;
+            }
+        }
+
+        if (rows is null || rows.Length == 0)
+        {
+            var emptyModel = await BuildUsersViewModelAsync(
+                identityResult.Value,
+                zoneId,
+                search,
+                sortBy,
+                sortDir,
+                page,
+                pageSize,
+                openFormModal: false,
+                formMode: "add",
+                formInput: new ZoneCustomerPreviewFormInput(),
+                formErrors: new Dictionary<string, string>(),
+                formErrorMessage: null,
+                statusMessage: null,
+                warningMessage: null,
+                errorMessage: null,
+                openImportModal: true,
+                importErrorMessage: "The preview batch is missing or stale. Please re-upload your CSV file.",
+                cancellationToken: cancellationToken);
+            return View("Users", emptyModel);
+        }
+
+        var confirmResult = await apiClient.ConfirmCustomersImportAsync(
+            new ConfirmCustomerImportApiRequest(rows, "razor"),
+            cancellationToken);
+
+        if (!confirmResult.IsSuccess || confirmResult.Value is null)
+        {
+            var failedModel = await BuildUsersViewModelAsync(
+                identityResult.Value,
+                zoneId,
+                search,
+                sortBy,
+                sortDir,
+                page,
+                pageSize,
+                openFormModal: false,
+                formMode: "add",
+                formInput: new ZoneCustomerPreviewFormInput(),
+                formErrors: new Dictionary<string, string>(),
+                formErrorMessage: null,
+                statusMessage: null,
+                warningMessage: null,
+                errorMessage: null,
+                openImportModal: true,
+                importErrorMessage: confirmResult.ErrorMessage ?? "Import could not be confirmed. No records were saved.",
+                cancellationToken: cancellationToken);
+            return View("Users", failedModel);
+        }
+
+        var result = confirmResult.Value;
+        if (result.EmailFailureCount > 0)
+        {
+            TempData["ZoneUsersWarning"] = $"Imported {result.ImportedCount} customer(s) in Pending status, but {result.EmailFailureCount} setup email(s) failed to send. Use Resend Setup Link to retry.";
+        }
+        else
+        {
+            TempData["ZoneUsersStatus"] = $"Imported {result.ImportedCount} customer(s) in Pending status with setup links issued.";
         }
 
         return RedirectToAction(nameof(Users), new { search, sortBy, sortDir, page, pageSize });
@@ -1838,7 +2353,12 @@ public sealed class ZoneController(
         string? formErrorMessage,
         string? statusMessage,
         string? errorMessage,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool openImportModal = false,
+        MeterImportPreviewApiResponse? importPreview = null,
+        string? importPreviewPayloadJson = null,
+        string? importErrorMessage = null,
+        BulkMeterDeactivationApiResponse? bulkResult = null)
     {
         var trimmedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var normalizedStatus = AllowedStatuses.FirstOrDefault(s => string.Equals(s, status?.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -2010,6 +2530,7 @@ public sealed class ZoneController(
                 Caption = "Zone meters",
                 Columns = columns,
                 Rows = rows,
+                Selectable = true,
                 EmptyTitle = "No meters found",
                 EmptyDescription = "Try clearing the search or status filter to view all meters in your zone.",
                 Pagination = pagination,
@@ -2035,6 +2556,11 @@ public sealed class ZoneController(
             FormErrorMessage = formErrorMessage,
             StatusMessage = statusMessage,
             ErrorMessage = errorMessage,
+            OpenImportModal = openImportModal,
+            ImportPreview = importPreview,
+            ImportPreviewPayloadJson = importPreviewPayloadJson,
+            ImportErrorMessage = importErrorMessage,
+            BulkResult = bulkResult,
         };
     }
 
@@ -2054,7 +2580,11 @@ public sealed class ZoneController(
         string? statusMessage,
         string? warningMessage,
         string? errorMessage,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool openImportModal = false,
+        CustomerImportPreviewApiResponse? importPreview = null,
+        string? importPreviewPayloadJson = null,
+        string? importErrorMessage = null)
     {
         var trimmedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var normalizedSortBy = NormalizeUserSortBy(sortBy);
@@ -2223,7 +2753,28 @@ public sealed class ZoneController(
             StatusMessage = statusMessage,
             WarningMessage = warningMessage,
             ErrorMessage = errorMessage,
+            OpenImportModal = openImportModal,
+            ImportPreview = importPreview,
+            ImportPreviewPayloadJson = importPreviewPayloadJson,
+            ImportErrorMessage = importErrorMessage,
         };
+    }
+
+    private static string? ValidateCsvUpload(IFormFile? file)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return "Please select a non-empty .csv file.";
+        }
+        if (!file.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Only .csv files are supported.";
+        }
+        if (file.Length > MaxCsvUploadBytes)
+        {
+            return "CSV file exceeds the 2 MB upload limit.";
+        }
+        return null;
     }
 
     private DataTableViewModel BuildReadingsTable(

@@ -1,7 +1,18 @@
 import { apiClient } from "../../../services/http";
 import type { PagedResult } from "../../../shared/types/api";
+import {
+  downloadAuthenticatedCsv,
+  triggerCsvBrowserDownload,
+} from "../utils/csvDownload";
 import type {
+  BulkMeterDeactivationResponse,
+  ConfirmMeterImportResponse,
   CreateZoneMeterPayload,
+  MeterImportPreviewResponse,
+  MeterImportRowInput,
+  MeterSortColumn,
+  MeterStatusFilter,
+  SortDirection,
   UpdateZoneMeterPayload,
   ZoneConsumerOption,
   ZoneMeterPageResult,
@@ -184,4 +195,83 @@ export async function updateZoneMeterStatus(
     },
   );
   return toZoneMeter(response.data);
+}
+
+/** Downloads all meters matching active filters/search/sort in the Zone Admin's zone. */
+export async function exportZoneMetersCsv(query: {
+  zoneId: number;
+  search?: string;
+  status?: MeterStatusFilter;
+  sortColumn?: MeterSortColumn | null;
+  sortDirection?: SortDirection | null;
+}): Promise<string> {
+  const params: Record<string, string | number> = { zoneId: query.zoneId };
+  if (query.search?.trim()) params.search = query.search.trim();
+  if (query.status && query.status !== "all") params.status = query.status;
+  if (query.sortColumn && query.sortDirection) {
+    params.sortBy = query.sortColumn;
+    params.sortDir = query.sortDirection;
+  }
+
+  const file = await downloadAuthenticatedCsv(
+    "/api/meters/export",
+    "meters-export.csv",
+    params,
+    "Could not export zone meters CSV.",
+  );
+  triggerCsvBrowserDownload(file);
+  return file.fileName;
+}
+
+/** Downloads the meter CSV import template using an authenticated request. */
+export async function downloadMeterImportTemplate(): Promise<void> {
+  const file = await downloadAuthenticatedCsv(
+    "/api/imports/meters/template",
+    "meter-import-template.csv",
+    undefined,
+    "Could not download the meter CSV template.",
+  );
+  triggerCsvBrowserDownload(file);
+}
+
+/** Uploads a meter CSV for server-side validation and preview without writing records. */
+export async function previewMeterImportCsv(
+  file: File,
+): Promise<MeterImportPreviewResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await apiClient.post<MeterImportPreviewResponse>(
+    "/api/imports/meters/preview",
+    formData,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+    },
+  );
+  return response.data;
+}
+
+/** Commits validated meter import rows atomically inside the Zone Admin's assigned zone. */
+export async function confirmMeterImport(
+  rows: MeterImportRowInput[],
+): Promise<ConfirmMeterImportResponse> {
+  const response = await apiClient.post<ConfirmMeterImportResponse>(
+    "/api/imports/meters/confirm",
+    { rows },
+  );
+  return response.data;
+}
+
+/** Bulk-deactivates explicitly selected meters in the Zone Admin's assigned zone. */
+export async function bulkDeactivateZoneMeters(
+  meterIds: number[],
+  reason?: string,
+): Promise<BulkMeterDeactivationResponse> {
+  const response = await apiClient.post<BulkMeterDeactivationResponse>(
+    "/api/meters/bulk-deactivate",
+    {
+      meterIds,
+      reason: reason?.trim() || null,
+    },
+  );
+  return response.data;
 }

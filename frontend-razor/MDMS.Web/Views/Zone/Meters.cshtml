@@ -38,6 +38,42 @@ else
     {
         <div class="alert alert-danger mb-4" role="alert">@Model.ErrorMessage</div>
     }
+    @if (Model.BulkResult is not null)
+    {
+        var br = Model.BulkResult;
+        <section class="panel mb-4" aria-label="Bulk deactivation summary">
+            <div class="panel-heading">
+                <div>
+                    <h2>Bulk Deactivation Results</h2>
+                    <p class="stat-hint">Requested: @br.RequestedCount · Deactivated: @br.SucceededCount · Skipped: @br.SkippedCount · Failed: @br.FailedCount</p>
+                </div>
+            </div>
+            @if (br.Outcomes.Count > 0)
+            {
+                <div class="table-wrap" style="max-height: 220px; overflow-y: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Meter</th>
+                                <th>Outcome</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in br.Outcomes)
+                            {
+                                <tr>
+                                    <td>@(string.IsNullOrWhiteSpace(item.MeterNumber) ? $"#{item.MeterId}" : item.MeterNumber)</td>
+                                    <td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(item.Outcome))' /></td>
+                                    <td class="text-muted">@(string.IsNullOrWhiteSpace(item.Message) ? "—" : item.Message)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
 
     var metersShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
     ErrorStateViewModel? metersRegionError = Model.MetersError is not null
@@ -65,11 +101,17 @@ else
                 <h2 id="zone-meters-table-heading">Zone Meter Inventory</h2>
                 <p class="stat-hint">Smart meters registered in your assigned zone.</p>
             </div>
-            <div data-async-table-badge>
-                @if (metersBadgeText is not null)
-                {
-                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(metersBadgeText))" />
-                }
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div data-async-table-badge>
+                    @if (metersBadgeText is not null)
+                    {
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(metersBadgeText))" />
+                    }
+                </div>
+                <a class="button button-secondary"
+                   id="zone-meters-export-link"
+                   href="@Url.Action("ExportMetersCsv", "Zone", new { search = Model.Search, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir })">Export CSV</a>
+                <button class="button button-secondary" type="button" data-dialog-target="zone-meter-import-modal">Import CSV</button>
             </div>
         </div>
 
@@ -109,6 +151,14 @@ else
                 <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!metersShowReset)">Reset</a>
             </div>
         </form>
+
+        <div id="zone-meters-bulk-bar" hidden class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 mb-3 rounded border">
+            <span class="small fw-semibold"><span id="zone-meters-selected-count">0</span> meter(s) selected</span>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="button button-secondary" type="button" id="zone-meters-clear-selection-btn">Clear selection</button>
+                <button class="button button-destructive" type="button" data-dialog-target="zone-meter-bulk-confirm-dialog" id="zone-meters-bulk-open-btn">Deactivate Selected</button>
+            </div>
+        </div>
 
         <div class="async-table-region" data-async-table-region aria-busy="false">
             <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
@@ -184,6 +234,141 @@ else
                 <button class="button button-destructive" type="submit" id="zone-meter-status-confirm-btn">Confirm</button>
             </div>
         </form>
+    </dialog>
+
+    <dialog class="mdms-dialog" id="zone-meter-bulk-confirm-dialog" aria-labelledby="zone-meter-bulk-confirm-dialog-title">
+        <form class="mdms-dialog-form" id="zone-meter-bulk-form" method="post" asp-controller="Zone" asp-action="BulkDeactivateMeters">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="search" value="@Model.Search" />
+            <input type="hidden" name="status" value="@Model.Status" />
+            <input type="hidden" name="sortBy" value="@Model.SortBy" />
+            <input type="hidden" name="sortDir" value="@Model.SortDir" />
+            <input type="hidden" name="page" value="@Model.Page" />
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <div id="zone-meter-bulk-ids-container"></div>
+            <div class="mdms-dialog-header">
+                <h2 id="zone-meter-bulk-confirm-dialog-title">Bulk Deactivate Meters</h2>
+                <button class="icon-button" type="button" data-close-meter-bulk-modal aria-label="Close dialog">×</button>
+            </div>
+            <div class="mdms-dialog-body">
+                <p class="mb-3" id="zone-meter-bulk-confirm-body"></p>
+                <div>
+                    <label class="form-label" for="zone-meter-bulk-reason">Reason (optional)</label>
+                    <input class="form-control" id="zone-meter-bulk-reason" name="reason" maxlength="300" placeholder="Optional deactivation reason" />
+                </div>
+            </div>
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-meter-bulk-modal>Cancel</button>
+                <button class="button button-destructive" type="submit" id="zone-meter-bulk-confirm-btn">Deactivate Selected</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="mdms-dialog" id="zone-meter-import-modal" aria-labelledby="zone-meter-import-modal-title" style="max-width: 820px;">
+        <div class="mdms-dialog-form">
+            <div class="mdms-dialog-header">
+                <h2 id="zone-meter-import-modal-title">Import Meters via CSV</h2>
+                <button class="icon-button" type="button" data-close-meter-import-modal aria-label="Close dialog">×</button>
+            </div>
+            <div class="mdms-dialog-body">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 rounded border">
+                    <div class="small">
+                        <strong>All-or-Nothing Import Policy</strong>
+                        <p class="mb-0 text-muted">Uploading only previews and validates rows (max 2 MB, 1,000 rows). Zero records are written until you confirm, and every row must be valid.</p>
+                    </div>
+                    <a class="button button-secondary" asp-controller="Zone" asp-action="DownloadMeterTemplate">Download Template</a>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.ImportErrorMessage))
+                {
+                    <div class="alert alert-danger py-2 px-3 mb-3 small" role="alert">@Model.ImportErrorMessage</div>
+                }
+
+                <form id="zone-meter-import-preview-form" method="post" enctype="multipart/form-data" asp-controller="Zone" asp-action="PreviewMetersCsv" class="d-grid gap-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="search" value="@Model.Search" />
+                    <input type="hidden" name="status" value="@Model.Status" />
+                    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                    <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                    <input type="hidden" name="page" value="@Model.Page" />
+                    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                    <div>
+                        <label class="form-label" for="zone-meter-csv-file">Meter CSV file (`MeterNumber,OwnerEmail,Address,InstalledDate,TariffCategory,Status,LastReading`)</label>
+                        <input class="form-control" id="zone-meter-csv-file" name="file" type="file" accept=".csv,text/csv" required />
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button class="button button-secondary" type="submit" id="zone-meter-preview-btn">Upload &amp; Preview</button>
+                    </div>
+                </form>
+
+                @if (Model.ImportPreview is not null)
+                {
+                    var preview = Model.ImportPreview;
+                    <hr class="my-3" />
+                    <div class="d-flex flex-wrap gap-3 align-items-center mb-2 small">
+                        <span><strong>Total:</strong> @preview.TotalRows</span>
+                        <span class="text-success"><strong>Valid:</strong> @preview.ValidCount</span>
+                        <span class="@(preview.ErrorCount > 0 ? "text-danger" : "text-muted")"><strong>Errors:</strong> @preview.ErrorCount</span>
+                    </div>
+
+                    @if (!preview.CanConfirm)
+                    {
+                        <div class="alert alert-danger py-2 px-3 mb-2 small" role="alert">
+                            Confirm is disabled because @preview.ErrorCount row(s) failed validation. Fix those rows in your CSV and re-upload.
+                        </div>
+                    }
+
+                    <div class="table-wrap" style="max-height: 260px; overflow-y: auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Row</th>
+                                    <th>Status</th>
+                                    <th>Meter ID</th>
+                                    <th>Owner Email</th>
+                                    <th>Tariff</th>
+                                    <th>Meter Status</th>
+                                    <th>Validation Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in preview.Rows)
+                                {
+                                    <tr>
+                                        <td>@row.RowNumber</td>
+                                        <td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(row.IsValid ? "Valid" : "Error"))' /></td>
+                                        <td>@(string.IsNullOrWhiteSpace(row.MeterNumber) ? "—" : row.MeterNumber)</td>
+                                        <td>@(string.IsNullOrWhiteSpace(row.OwnerEmail) ? "—" : row.OwnerEmail)</td>
+                                        <td>@(string.IsNullOrWhiteSpace(row.TariffCategory) ? "—" : row.TariffCategory)</td>
+                                        <td>@(string.IsNullOrWhiteSpace(row.Status) ? "Active" : row.Status)</td>
+                                        <td class="@(row.Errors.Count > 0 ? "text-danger" : "text-muted")">
+                                            @(row.Errors.Count > 0 ? string.Join(" ", row.Errors) : "Ready")
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+            <div class="mdms-dialog-footer">
+                <button class="button button-secondary" type="button" data-close-meter-import-modal>Cancel</button>
+                @if (Model.ImportPreview is { CanConfirm: true, ValidCount: > 0 } && !string.IsNullOrWhiteSpace(Model.ImportPreviewPayloadJson))
+                {
+                    <form id="zone-meter-import-confirm-form" method="post" asp-controller="Zone" asp-action="ConfirmMetersImport">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="search" value="@Model.Search" />
+                        <input type="hidden" name="status" value="@Model.Status" />
+                        <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                        <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                        <input type="hidden" name="page" value="@Model.Page" />
+                        <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                        <input type="hidden" name="importRowsJson" value="@Model.ImportPreviewPayloadJson" />
+                        <button class="button button-primary" type="submit" id="zone-meter-confirm-import-btn">Confirm Import (@Model.ImportPreview.ValidCount)</button>
+                    </form>
+                }
+            </div>
+        </div>
     </dialog>
 }
 
@@ -308,6 +493,141 @@ else
             confirmDialog?.querySelectorAll("[data-close-meter-status-modal]").forEach((btn) => {
                 btn.addEventListener("click", () => confirmDialog.close());
             });
+
+            // S06: Export CSV filter synchronization
+            const exportLink = document.getElementById("zone-meters-export-link");
+            const exportBaseUrl = "@Url.Action("ExportMetersCsv", "Zone")";
+            function syncExportHref() {
+                if (!exportLink) return;
+                const current = new URLSearchParams(window.location.search);
+                const next = new URLSearchParams();
+                for (const key of ["search", "status", "sortBy", "sortDir"]) {
+                    const val = current.get(key);
+                    if (val) next.set(key, val);
+                }
+                const qs = next.toString();
+                exportLink.setAttribute("href", qs ? `${exportBaseUrl}?${qs}` : exportBaseUrl);
+            }
+
+            // S06: Bulk selection state (preserved across async pagination/filter swaps)
+            const tableContainer = document.querySelector("[data-async-table-id='zone-meters']");
+            const tableContent = tableContainer?.querySelector("[data-async-table-content]");
+            const bulkBar = document.getElementById("zone-meters-bulk-bar");
+            const selectedCountEl = document.getElementById("zone-meters-selected-count");
+            const clearSelectionBtn = document.getElementById("zone-meters-clear-selection-btn");
+            const bulkDialog = document.getElementById("zone-meter-bulk-confirm-dialog");
+            const bulkForm = document.getElementById("zone-meter-bulk-form");
+            const bulkIdsContainer = document.getElementById("zone-meter-bulk-ids-container");
+            const bulkBody = document.getElementById("zone-meter-bulk-confirm-body");
+            const bulkConfirmBtn = document.getElementById("zone-meter-bulk-confirm-btn");
+            const selectedIds = new Set();
+
+            function syncSelectionUi() {
+                if (selectedCountEl) selectedCountEl.textContent = String(selectedIds.size);
+                if (bulkBar) bulkBar.hidden = selectedIds.size === 0;
+
+                if (!tableContent) return;
+                const rowBoxes = Array.from(tableContent.querySelectorAll("[data-table-row-select]"));
+                rowBoxes.forEach((box) => {
+                    box.checked = selectedIds.has(box.value);
+                });
+                const selectAllBox = tableContent.querySelector("[data-table-select-all]");
+                if (selectAllBox) {
+                    const checkedCount = rowBoxes.filter((box) => box.checked).length;
+                    selectAllBox.checked = rowBoxes.length > 0 && checkedCount === rowBoxes.length;
+                    selectAllBox.indeterminate = checkedCount > 0 && checkedCount < rowBoxes.length;
+                }
+            }
+
+            tableContainer?.addEventListener("change", (event) => {
+                const target = event.target;
+                if (!(target instanceof HTMLInputElement)) return;
+                if (target.hasAttribute("data-table-row-select")) {
+                    if (target.checked) selectedIds.add(target.value);
+                    else selectedIds.delete(target.value);
+                    syncSelectionUi();
+                } else if (target.hasAttribute("data-table-select-all")) {
+                    tableContent?.querySelectorAll("[data-table-row-select]").forEach((box) => {
+                        if (target.checked) selectedIds.add(box.value);
+                        else selectedIds.delete(box.value);
+                    });
+                    syncSelectionUi();
+                }
+            });
+
+            clearSelectionBtn?.addEventListener("click", () => {
+                selectedIds.clear();
+                syncSelectionUi();
+            });
+
+            document.getElementById("zone-meters-bulk-open-btn")?.addEventListener("click", () => {
+                if (!bulkIdsContainer) return;
+                bulkIdsContainer.replaceChildren();
+                selectedIds.forEach((id) => {
+                    const input = document.createElement("input");
+                    input.type = "hidden";
+                    input.name = "meterIds";
+                    input.value = id;
+                    bulkIdsContainer.appendChild(input);
+                });
+                if (bulkBody) {
+                    const n = selectedIds.size;
+                    bulkBody.textContent = `Deactivate ${n} selected meter${n === 1 ? "" : "s"}? Historical readings and bills are preserved; already-deactivated meters will be skipped cleanly.`;
+                }
+                if (bulkConfirmBtn) {
+                    bulkConfirmBtn.disabled = false;
+                    bulkConfirmBtn.textContent = `Deactivate Selected (${selectedIds.size})`;
+                }
+            });
+
+            bulkForm?.addEventListener("submit", () => {
+                if (bulkConfirmBtn) {
+                    bulkConfirmBtn.disabled = true;
+                    bulkConfirmBtn.textContent = "Deactivating...";
+                }
+            });
+            bulkDialog?.querySelectorAll("[data-close-meter-bulk-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => bulkDialog.close());
+            });
+
+            if (tableContent) {
+                const observer = new MutationObserver(() => {
+                    syncExportHref();
+                    syncSelectionUi();
+                });
+                observer.observe(tableContent, { childList: true, subtree: true });
+            }
+
+            const importModal = document.getElementById("zone-meter-import-modal");
+            const importPreviewForm = document.getElementById("zone-meter-import-preview-form");
+            const importPreviewBtn = document.getElementById("zone-meter-preview-btn");
+            const importConfirmForm = document.getElementById("zone-meter-import-confirm-form");
+            const importConfirmBtn = document.getElementById("zone-meter-confirm-import-btn");
+
+            importModal?.querySelectorAll("[data-close-meter-import-modal]").forEach((btn) => {
+                btn.addEventListener("click", () => importModal.close());
+            });
+            importPreviewForm?.addEventListener("submit", () => {
+                if (importPreviewBtn) {
+                    importPreviewBtn.disabled = true;
+                    importPreviewBtn.textContent = "Validating...";
+                }
+            });
+            importConfirmForm?.addEventListener("submit", () => {
+                if (importConfirmBtn) {
+                    importConfirmBtn.disabled = true;
+                    importConfirmBtn.textContent = "Importing...";
+                }
+            });
+
+            @if (Model.OpenImportModal)
+            {
+                <text>
+                if (importModal && typeof importModal.showModal === "function") {
+                    importModal.showModal();
+                }
+                </text>
+            }
 
             @if (Model.OpenFormModal)
             {

@@ -1,3 +1,9 @@
+export interface CsvRowError {
+  rowNumber: number;
+  field: string;
+  message: string;
+}
+
 export interface Zone {
   zoneId: number;
   zoneName: string;

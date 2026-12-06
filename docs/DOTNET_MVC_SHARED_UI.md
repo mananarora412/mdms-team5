@@ -36,7 +36,7 @@ Partials live in `Views/Shared/Components/` and use the strongly typed ViewModel
 | `_Loader`, `_Skeleton` | `_Loader` has no model; `SkeletonViewModel` | Loading feedback for async page states. |
 | `_EmptyState`, `_ErrorState` | Corresponding state ViewModels | Explain empty/error state and optionally link to retry or navigation. |
 
-For DataTable, dictionary keys in every row's `Cells` must match column `Key`. `Status` on a cell renders a `StatusBadge`; otherwise its `Text` is HTML-encoded text. `SearchAction`, `SortUrl`, and pagination URLs must preserve active filters and use backend-supported query parameters. `Selectable` only renders checkboxes; it does not imply a bulk operation.
+For DataTable, dictionary keys in every row's `Cells` must match column `Key`. `Status` on a cell renders a `StatusBadge`; otherwise its `Text` is HTML-encoded text. `SearchAction`, `SortUrl`, and pagination URLs must preserve active filters and use backend-supported query parameters. `Selectable` renders header (`data-table-select-all`) and row (`value="@row.Key"` `data-table-row-select`) selection checkboxes for bulk workflows.
 
 ## Examples
 

@@ -12,7 +12,7 @@
     else
     {
         <div class="table-wrap"><table class="data-table"><caption class="visually-hidden">@Model.Caption</caption><thead><tr>
-            @if (Model.Selectable) { <th scope="col"><span class="visually-hidden">Select row</span></th> }
+            @if (Model.Selectable) { <th scope="col"><input type="checkbox" data-table-select-all aria-label="Select all visible rows" /></th> }
             @foreach (var column in Model.Columns)
             {
                 var isSorted = !string.IsNullOrWhiteSpace(column.SortDirection);
@@ -21,7 +21,7 @@
             @if (Model.Rows.Any(row => row.Actions?.Count > 0)) { <th scope="col" class="actions-col"><span class="visually-hidden">Actions</span></th> }
         </tr></thead><tbody>
             @foreach (var row in Model.Rows) { <tr>
-                @if (Model.Selectable) { <td><input type="checkbox" aria-label="Select row @row.Key" /></td> }
+                @if (Model.Selectable) { <td><input type="checkbox" value="@row.Key" data-table-row-select aria-label="Select row @row.Key" /></td> }
                 @foreach (var column in Model.Columns) { var cell = row.Cells.TryGetValue(column.Key, out var found) ? found : new DataTableCellViewModel("—"); <td>@if (cell.Status is not null) { <partial name="Components/_StatusBadge" model="new StatusBadgeViewModel(cell.Status)" /> } else { @cell.Text }</td> }
                 @if (row.Actions?.Count > 0)
                 {

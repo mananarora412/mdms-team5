@@ -47,4 +47,8 @@ public sealed class ZoneUsersViewModel
     public string? StatusMessage { get; init; }
     public string? WarningMessage { get; init; }
     public string? ErrorMessage { get; init; }
+    public bool OpenImportModal { get; init; }
+    public CustomerImportPreviewApiResponse? ImportPreview { get; init; }
+    public string? ImportPreviewPayloadJson { get; init; }
+    public string? ImportErrorMessage { get; init; }
 }

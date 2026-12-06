@@ -1,4 +1,4 @@
-import type { ZoneUser } from "./zone";
+import type { CsvRowError, ZoneUser } from "./zone";
 
 export type ZoneUserSortColumn =
   | "userId"
@@ -57,4 +57,43 @@ export interface UpdateZoneCustomerPayload {
   fullName: string;
   phone?: string;
   zoneId?: number;
+}
+
+export interface CustomerImportRowInput {
+  rowNumber: number;
+  fullName: string;
+  email: string;
+  phone?: string | null;
+}
+
+export interface CustomerImportPreviewRow {
+  rowNumber: number;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  isValid: boolean;
+  errors: string[];
+}
+
+export interface CustomerImportPreviewResponse {
+  totalRows: number;
+  validCount: number;
+  errorCount: number;
+  canConfirm: boolean;
+  zoneId: number;
+  rows: CustomerImportPreviewRow[];
+  errors: CsvRowError[];
+}
+
+export interface ImportedCustomerOutcome {
+  rowNumber: number;
+  user: ZoneCustomerMutationResult["user"];
+  emailDeliveryStatus: string;
+  emailDeliveryMessage: string | null;
+}
+
+export interface ConfirmCustomerImportResponse {
+  importedCount: number;
+  customers: ImportedCustomerOutcome[];
+  emailFailureCount: number;
 }
