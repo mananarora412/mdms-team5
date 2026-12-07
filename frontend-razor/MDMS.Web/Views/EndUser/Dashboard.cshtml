@@ -1,7 +1,8 @@
 @using System.Text.Json
 @model EndUserDashboardViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = L["Nav_Dashboard"];
     var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 }
 
@@ -12,18 +13,18 @@
 @if (Model.ErrorMessage is not null)
 {
     var errorModel = new ErrorStateViewModel(
-        "Dashboard could not be loaded",
+        L["EndUser_DashboardLoadErrorTitle"],
         Model.ErrorMessage,
-        "Retry",
+        L["Common_Retry"],
         Url.Action("Dashboard", "EndUser"));
     <partial name="Components/_ErrorState" model="@errorModel" />
 }
 else if (Model.IsDashboardEmpty)
 {
     var emptyModel = new EmptyStateViewModel(
-        "No dashboard data available",
-        "This consumer account does not have any meters, bills, or readings yet.",
-        "Sign in",
+        L["EndUser_DashboardEmptyTitle"],
+        L["EndUser_DashboardEmptyDesc"],
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_EmptyState" model="@emptyModel" />
 }
@@ -33,35 +34,35 @@ else
         <section class="panel dashboard-welcome" aria-labelledby="welcome-heading">
             <div class="dashboard-welcome-copy">
                 <p class="eyebrow">@Model.TodayDateLabel</p>
-                <h1 id="welcome-heading" class="dashboard-welcome-title">Welcome, @Model.CustomerName</h1>
+                <h1 id="welcome-heading" class="dashboard-welcome-title">@L["EndUser_Welcome", Model.CustomerName]</h1>
                 <p class="dashboard-welcome-meta">
                     <svg class="dashboard-inline-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0Z" />
                         <circle cx="12" cy="10" r="3" />
                     </svg>
-                    <span>@(string.IsNullOrWhiteSpace(Model.ZoneName) ? "Assigned zone" : $"{Model.ZoneName} Zone") · Customer account</span>
+                    <span>@(string.IsNullOrWhiteSpace(Model.ZoneName) ? L["EndUser_AssignedZoneCustomer"] : L["EndUser_ZoneCustomerAccount", Model.ZoneName])</span>
                 </p>
             </div>
 
-            <div class="dashboard-sync-box" aria-label="Meter sync status">
-                <p class="sync-caption">Last synced @Model.LastSyncedLabel</p>
+            <div class="dashboard-sync-box" aria-label="@L["EndUser_MeterSyncStatusAria"]">
+                <p class="sync-caption">@L["EndUser_LastSynced", Model.LastSyncedLabel]</p>
                 <p class="sync-meter">
                     <svg class="dashboard-inline-icon sync-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M20.5 13a8.5 8.5 0 1 0-17 0v5.25A1.75 1.75 0 0 0 5.25 20h13.5a1.75 1.75 0 0 0 1.75-1.75Z" />
                         <path d="m12 13 4-4" />
                     </svg>
                     <span>
-                        @(Model.SourceMeterNumber ?? "No meter assigned")@(Model.MeterCount > 1 ? $" + {Model.MeterCount - 1} more" : "")
+                        @(Model.SourceMeterNumber ?? L["EndUser_NoMeterAssigned"].Value)@(Model.MeterCount > 1 ? $" {L["EndUser_MoreMetersCount", Model.MeterCount - 1].Value}" : "")
                     </span>
                 </p>
                 @if (!string.IsNullOrWhiteSpace(Model.LastReadingSource))
                 {
-                    <p class="sync-source">Source: @Model.LastReadingSource</p>
+                    <p class="sync-source">@L["EndUser_SourceLabel", Model.LastReadingSource]</p>
                 }
             </div>
         </section>
 
-        <section class="dashboard-stat-grid" aria-label="Account summary metrics">
+        <section class="dashboard-stat-grid" aria-label="@L["EndUser_SummaryMetricsAria"]">
             @foreach (var card in Model.SummaryCards)
             {
                 <partial name="Components/_StatCard" model="card" />
@@ -77,7 +78,7 @@ else
             <div class="panel-heading">
                 <div>
                     <h2 id="consumption-overview-title">@Model.ChartCard.Title</h2>
-                    <p class="stat-hint" data-chart-subtitle>@(Model.ChartCard.Subtitle ?? "Compare your current use with the previous period.")</p>
+                    <p class="stat-hint" data-chart-subtitle>@(Model.ChartCard.Subtitle ?? L["EndUser_CompareUsageSubtitle"].Value)</p>
                 </div>
                 @if (Model.ChartCard.TimeRange is not null)
                 {
@@ -87,7 +88,7 @@ else
 
             <div class="chart-summary-row @(Model.ConsumptionChart is null || !Model.ConsumptionChart.HasData ? "d-none" : "")" data-chart-summary>
                 <div class="chart-metric">
-                    <span class="eyebrow">Total</span>
+                    <span class="eyebrow">@L["Common_Total"]</span>
                     <div class="chart-metric-value">
                         <strong class="num" data-summary-total>@(Model.ConsumptionChart?.TotalCurrentKwh.ToString("N2") ?? "0.00")</strong>
                         <span class="chart-metric-unit" data-summary-unit>@(Model.ConsumptionChart?.Unit ?? Model.Unit)</span>
@@ -97,9 +98,9 @@ else
                     <span class="eyebrow" data-summary-avg-label>
                         @(Model.SelectedTimeRange switch
                         {
-                            "Day" => "Avg / hour",
-                            "Year" => "Avg / month",
-                            _ => "Avg / bucket"
+                            "Day" => L["EndUser_AvgPerHour"].Value,
+                            "Year" => L["EndUser_AvgPerMonth"].Value,
+                            _ => L["EndUser_AvgPerBucket"].Value
                         })
                     </span>
                     <div class="chart-metric-value">
@@ -108,7 +109,7 @@ else
                     </div>
                 </div>
                 <div class="chart-metric">
-                    <span class="eyebrow">Peak</span>
+                    <span class="eyebrow">@L["EndUser_Peak"]</span>
                     <div class="chart-metric-value">
                         <strong class="num" data-summary-peak>@(Model.ConsumptionChart?.PeakLabel ?? "—")</strong>
                         <span class="chart-metric-unit num" data-summary-peak-value>
@@ -117,7 +118,7 @@ else
                     </div>
                 </div>
                 <div class="chart-metric">
-                    <span class="eyebrow">vs previous</span>
+                    <span class="eyebrow">@L["EndUser_VsPrevious"]</span>
                     <div class="chart-metric-value">
                         @{
                             var delta = Model.ConsumptionChart?.ChangePercent;
@@ -128,8 +129,8 @@ else
                     </div>
                 </div>
                 <div class="chart-legend" aria-hidden="true">
-                    <span class="chart-legend-item"><span class="legend-line legend-current"></span> Current</span>
-                    <span class="chart-legend-item"><span class="legend-line legend-previous"></span> Previous</span>
+                    <span class="chart-legend-item"><span class="legend-line legend-current"></span> @L["Common_Current"]</span>
+                    <span class="chart-legend-item"><span class="legend-line legend-previous"></span> @L["Common_Previous"]</span>
                 </div>
             </div>
 
@@ -145,21 +146,21 @@ else
                 </div>
 
                 <div class="dashboard-chart-state @(Model.ChartErrorMessage is null && Model.IsChartEmpty ? "" : "d-none")" data-chart-empty>
-                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No consumption data", "No consumption readings are available for this period."))" />
+                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel(L["EndUser_NoConsumptionData"].Value, L["EndUser_NoConsumptionReadings"].Value))" />
                 </div>
 
                 <div class="dashboard-chart-state @(Model.ChartErrorMessage is not null ? "" : "d-none")" data-chart-error role="alert">
                     <section class="notice notice-error">
-                        <strong>Consumption chart unavailable</strong>
-                        <p data-chart-error-text>@(Model.ChartErrorMessage ?? "Could not load consumption series.")</p>
-                        <button type="button" class="button button-secondary" data-chart-retry>Retry</button>
+                        <strong>@L["EndUser_ChartUnavailable"]</strong>
+                        <p data-chart-error-text>@(Model.ChartErrorMessage ?? L["EndUser_ChartLoadError"].Value)</p>
+                        <button type="button" class="button button-secondary" data-chart-retry>@L["Common_Retry"]</button>
                     </section>
                 </div>
             </div>
         </section>
 
-        <section class="dashboard-quick-actions" aria-label="Quick actions">
-            <h2 class="dashboard-section-title">Quick actions</h2>
+        <section class="dashboard-quick-actions" aria-label="@L["EndUser_QuickActions"]">
+            <h2 class="dashboard-section-title">@L["EndUser_QuickActions"]</h2>
             <div class="quick-actions-grid">
                 @foreach (var action in Model.QuickActions)
                 {

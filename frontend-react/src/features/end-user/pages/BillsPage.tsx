@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/components/ui/select";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { isApiError, type SortDirection } from "../../../shared/types/api";
 import { getBillsPaged } from "../services/endUserService";
 import type { Bill, BillStatus } from "../types/endUser";
@@ -27,6 +29,7 @@ const VALID_STATUSES = new Set(["All", "Pending", "Paid", "Overdue"]);
 const VALID_SORT_COLUMNS = new Set(["billingMonth", "totalAmount", "dueDate", "status"]);
 
 export default function BillsPage() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -73,7 +76,7 @@ export default function BillsPage() {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        const msg = isApiError(error) ? error.message : "Could not load bills.";
+        const msg = isApiError(error) ? error.message : t("endUser.bills.loadError");
         setRows([]);
         setTotal(0);
         setErrorMessage(msg);
@@ -83,7 +86,7 @@ export default function BillsPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, status, sortBy, sortDir, queryKey]);
+  }, [page, status, sortBy, sortDir, queryKey, t]);
 
   useEffect(() => {
     const cleanup = loadBills();
@@ -101,7 +104,7 @@ export default function BillsPage() {
   const columns: Column<Bill>[] = [
     {
       key: "billingMonth",
-      header: "Billing month",
+      header: t("endUser.bills.billingMonth"),
       cell: (bill) => (
         <span className="font-medium text-foreground">{formatMonth(bill.billingMonth)}</span>
       ),
@@ -109,14 +112,23 @@ export default function BillsPage() {
     },
     {
       key: "totalConsumptionKwh",
-      header: "Units",
-      cell: (bill) => <span className="num">{bill.totalConsumptionKwh.toFixed(1)} kWh</span>,
+      header: t("endUser.bills.units"),
+      cell: (bill) => (
+        <span className="num">
+          {formatLocalizedNumber(
+            bill.totalConsumptionKwh,
+            { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+            i18n.language,
+          )}{" "}
+          {t("meters.unitKwh")}
+        </span>
+      ),
       align: "right",
       hideBelow: "sm",
     },
     {
       key: "totalAmount",
-      header: "Amount",
+      header: t("endUser.bills.amount"),
       cell: (bill) => (
         <span className="num font-medium text-foreground">
           {formatCurrency(bill.totalAmount)}
@@ -127,21 +139,21 @@ export default function BillsPage() {
     },
     {
       key: "dueDate",
-      header: "Due date",
+      header: t("endUser.bills.dueDate"),
       cell: (bill) => <span className="num">{formatDate(bill.dueDate)}</span>,
       hideBelow: "sm",
       sortable: true,
     },
     {
       key: "status",
-      header: "Status",
+      header: t("common.status"),
       cell: (bill) => <StatusBadge status={bill.status} />,
       align: "center",
       sortable: true,
     },
     {
       key: "action",
-      header: "Action",
+      header: t("endUser.bills.action"),
       cell: (bill) => (
         <div
           className="flex justify-end gap-1"
@@ -152,17 +164,15 @@ export default function BillsPage() {
             variant="ghost"
             onClick={() => navigate(`/user/bills/${bill.billId}`)}
           >
-            View
+            {t("common.view")}
           </Button>
           {bill.status !== "Paid" && (
             <Button
               size="sm"
               variant="outline"
-              onClick={() =>
-                toast.info("Online payment processing is scheduled for a future release.")
-              }
+              onClick={() => toast.info(t("endUser.bills.paymentFutureRelease"))}
             >
-              Pay
+              {t("endUser.bills.pay")}
             </Button>
           )}
         </div>
@@ -174,13 +184,13 @@ export default function BillsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Account"
-        title="My bills"
-        subtitle="Your monthly electricity statements and payment history."
+        eyebrow={t("endUser.bills.eyebrow")}
+        title={t("endUser.bills.title")}
+        subtitle={t("endUser.bills.subtitle")}
         actions={
           <div className="flex items-center gap-2">
             <label htmlFor="bill-status" className="text-[12.5px] font-medium text-muted-foreground">
-              Status
+              {t("common.status")}
             </label>
             <Select
               value={status}
@@ -192,10 +202,10 @@ export default function BillsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="All">All bills</SelectItem>
-                <SelectItem value="Pending">Pending</SelectItem>
-                <SelectItem value="Paid">Paid</SelectItem>
-                <SelectItem value="Overdue">Overdue</SelectItem>
+                <SelectItem value="All">{t("endUser.bills.allBills")}</SelectItem>
+                <SelectItem value="Pending">{t("status.pending")}</SelectItem>
+                <SelectItem value="Paid">{t("status.paid")}</SelectItem>
+                <SelectItem value="Overdue">{t("status.overdue")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -206,11 +216,11 @@ export default function BillsPage() {
         <div className="panel">
           <EmptyState
             icon={AlertCircle}
-            title="Could not load bills"
+            title={t("endUser.bills.loadError")}
             description={errorMessage}
             action={
               <Button type="button" variant="outline" size="sm" onClick={loadBills}>
-                Retry
+                {t("common.retry")}
               </Button>
             }
           />
@@ -231,15 +241,16 @@ export default function BillsPage() {
           onRowClick={(bill) => navigate(`/user/bills/${bill.billId}`)}
           empty={
             <EmptyState
-              title="No bills found"
-              description="No bills match the selected status filter."
+              title={t("endUser.bills.emptyTitle")}
+              description={t("endUser.bills.emptyDesc")}
             />
           }
         />
       )}
 
       <p className="text-xs text-muted-foreground">
-        <span className="font-semibold text-foreground">Note:</span> Bills are generated on the 1st of every month.
+        <span className="font-semibold text-foreground">{t("endUser.bills.noteLabel")}</span>{" "}
+        {t("endUser.bills.noteText")}
       </p>
     </div>
   );

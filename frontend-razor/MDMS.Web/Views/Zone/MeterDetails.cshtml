@@ -1,6 +1,7 @@
 @using System.Globalization
 @using System.Text.Json
 @model ZoneMeterDetailsViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
 }
@@ -8,18 +9,18 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Sign in",
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else if (Model.ZoneScopeError is not null)
 {
     var scopeError = new ErrorStateViewModel(
-        "Zone context unavailable",
+        L["Zone_ContextUnavailable"],
         Model.ZoneScopeError,
-        "Sign in",
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@scopeError" />
 }
@@ -30,9 +31,9 @@ else
     @if (Model.IsNotFound || Model.MeterError is not null || Model.Meter is null)
     {
         var meterError = new ErrorStateViewModel(
-            Model.IsNotFound ? "Meter not found" : "Meter details could not be loaded",
-            Model.MeterError ?? "The requested meter could not be found.",
-            "Back to Meter Management",
+            Model.IsNotFound ? L["Zone_MeterNotFound"] : L["Zone_MeterLoadErrorTitle"],
+            Model.MeterError ?? L["Zone_MeterNotFoundDesc"].Value,
+            L["Zone_BackToMeters"],
             Model.BackToMetersUrl);
         <partial name="Components/_ErrorState" model="@meterError" />
     }
@@ -46,7 +47,7 @@ else
         @if (!string.IsNullOrWhiteSpace(Model.ExportErrorMessage))
         {
             <div class="notice notice-error mb-4" role="alert">
-                <strong>Export failed</strong>
+                <strong>@L["Common_ExportFailed"]</strong>
                 <p class="mb-0">@Model.ExportErrorMessage</p>
             </div>
         }
@@ -55,51 +56,51 @@ else
             <section class="panel" aria-labelledby="meter-overview-heading">
                 <div class="panel-heading pb-3 mb-3 border-bottom">
                     <div>
-                        <p class="eyebrow">Meter Profile</p>
+                        <p class="eyebrow">@L["Zone_MeterProfile"]</p>
                         <h2 id="meter-overview-heading" class="mt-1 font-monospace">@meter.MeterNumber</h2>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <a class="button button-outline button-sm" href="@exportMeterCsvUrl">Export CSV</a>
-                        <a class="button button-outline button-sm" href="@exportMeterPdfUrl">Export PDF</a>
+                        <a class="button button-outline button-sm" href="@exportMeterCsvUrl">@L["Common_ExportCsv"]</a>
+                        <a class="button button-outline button-sm" href="@exportMeterPdfUrl">@L["Common_ExportPdf"]</a>
                         <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(meter.Status))" />
                     </div>
                 </div>
 
                 <dl class="detail-meta-grid">
                     <div>
-                        <dt>Meter ID</dt>
+                        <dt>@L["Meters_MeterId"]</dt>
                         <dd class="font-monospace">@meter.MeterNumber</dd>
                     </div>
                     <div>
-                        <dt>Owner</dt>
+                        <dt>@L["Meters_Owner"]</dt>
                         <dd>@meter.OwnerName</dd>
                     </div>
                     <div>
-                        <dt>Tariff Category</dt>
+                        <dt>@L["Zone_TariffCategory"]</dt>
                         <dd>@(string.IsNullOrWhiteSpace(meter.TariffCategory) ? "—" : meter.TariffCategory)</dd>
                     </div>
                     <div>
-                        <dt>Installed Date</dt>
-                        <dd class="num">@(meter.InstalledDate.HasValue ? meter.InstalledDate.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
+                        <dt>@L["Zone_InstalledDate"]</dt>
+                        <dd class="num">@(meter.InstalledDate.HasValue ? meter.InstalledDate.Value.ToString("dd MMM yyyy", CultureInfo.CurrentCulture) : "—")</dd>
                     </div>
                     <div>
-                        <dt>Last Reading</dt>
-                        <dd class="num">@(meter.LastReading.HasValue ? $"{meter.LastReading.Value.ToString("N2", CultureInfo.InvariantCulture)} kWh" : "—")</dd>
+                        <dt>@L["Meters_LastReading"]</dt>
+                        <dd class="num">@(meter.LastReading.HasValue ? $"{meter.LastReading.Value.ToString("N2", CultureInfo.CurrentCulture)} kWh" : "—")</dd>
                     </div>
                     <div>
-                        <dt>Installation Address</dt>
+                        <dt>@L["Zone_InstallationAddress"]</dt>
                         <dd>@(string.IsNullOrWhiteSpace(meter.Address) ? "—" : meter.Address)</dd>
                     </div>
                     <div>
-                        <dt>Owner Email</dt>
+                        <dt>@L["Zone_OwnerEmail"]</dt>
                         <dd>@meter.OwnerEmail</dd>
                     </div>
                     <div>
-                        <dt>Owner Phone</dt>
+                        <dt>@L["Zone_OwnerPhone"]</dt>
                         <dd class="num">@(string.IsNullOrWhiteSpace(meter.OwnerPhone) ? "—" : meter.OwnerPhone)</dd>
                     </div>
                     <div>
-                        <dt>Reading Source</dt>
+                        <dt>@L["Zone_ReadingSource"]</dt>
                         <dd>@(string.IsNullOrWhiteSpace(meter.LastReadingSource) ? "—" : meter.LastReadingSource)</dd>
                     </div>
                 </dl>
@@ -110,12 +111,12 @@ else
                     ? JsonSerializer.Serialize(Model.UsageChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
                     : null;
                 var canvasId = $"meter-usage-chart-{meter.MeterId}";
-                var chartSubtitle = Model.UsageChart?.Subtitle ?? $"Consumption history for {meter.MeterNumber}.";
+                var chartSubtitle = Model.UsageChart?.Subtitle ?? L["Zone_MeterConsumptionHistory", meter.MeterNumber].Value;
             }
             <section class="panel chart-card" id="meter-usage-section" aria-labelledby="meter-usage-heading" data-canvas-id="@canvasId" data-meter-number="@meter.MeterNumber">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="meter-usage-heading">Meter Usage</h2>
+                        <h2 id="meter-usage-heading">@L["Zone_MeterUsageHeading"]</h2>
                         <p class="stat-hint" id="meter-usage-subtitle">@chartSubtitle</p>
                     </div>
                     <partial name="Components/_TimeRangeToggle" model='@(new TimeRangeToggleViewModel("meter-usage-range", Model.SelectedRange, new[] { "Day", "Week", "Month", "Year" }))' />
@@ -123,17 +124,17 @@ else
                 <div id="meter-usage-body">
                     @if (Model.ChartError is not null)
                     {
-                        <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Usage chart unavailable", Model.ChartError, "Retry", Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl })))' />
+                        <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Zone_UsageChartUnavailable"].Value, Model.ChartError, L["Common_Retry"].Value, Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl })))' />
                     }
                     else if (chartJson is not null)
                     {
                         <div class="chart-placeholder">
-                            <canvas id="@canvasId" role="img" aria-label="Line chart showing @Model.SelectedRange.ToLowerInvariant() consumption for meter @meter.MeterNumber" data-mdms-chart="@chartJson"></canvas>
+                            <canvas id="@canvasId" role="img" aria-label="@L["Zone_MeterUsageChartAria", meter.MeterNumber]" data-mdms-chart="@chartJson"></canvas>
                         </div>
                     }
                     else
                     {
-                        <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No usage data available", "No consumption readings were found for the selected time range."))' />
+                        <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["Zone_NoUsageDataTitle"].Value, L["Zone_NoUsageDataDesc"].Value))' />
                     }
                 </div>
             </section>
@@ -141,12 +142,12 @@ else
             @{
                     ErrorStateViewModel? readingsRegionError = Model.ReadingsError is not null
                     ? new ErrorStateViewModel(
-                        "Readings could not be loaded",
+                        L["EndUser_ReadingsLoadErrorTitle"],
                         Model.ReadingsError,
-                        "Retry",
+                        L["Common_Retry"],
                         Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, range = Model.SelectedRange, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl }))
                     : null;
-                var readingsBadgeText = readingsRegionError is null ? $"{Model.ReadingsTotalCount} readings" : null;
+                var readingsBadgeText = readingsRegionError is null ? (Model.ReadingsTotalCount == 1 ? L["Zone_ReadingCountOne", Model.ReadingsTotalCount].Value : L["Zone_ReadingCountOther", Model.ReadingsTotalCount].Value) : null;
                 var readingsRegionModel = new AsyncTableRegionViewModel(
                     readingsRegionError is null ? Model.ReadingsTable : null,
                     readingsRegionError,
@@ -162,8 +163,8 @@ else
                      data-async-table-url="@Url.Action("MeterDetails", "Zone", new { id = meter.MeterId, range = Model.SelectedRange, returnUrl = Model.ReturnUrl })">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="meter-readings-heading">Recent Readings</h2>
-                        <p class="stat-hint">Latest recorded meter readings in chronological order.</p>
+                        <h2 id="meter-readings-heading">@L["EndUser_RecentReadings"]</h2>
+                        <p class="stat-hint">@L["Zone_RecentReadingsDesc"]</p>
                     </div>
                     <div data-async-table-badge>
                         @if (readingsBadgeText is not null)
@@ -176,7 +177,7 @@ else
                 <div class="async-table-region" data-async-table-region aria-busy="false">
                     <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
                         <partial name="Components/_Loader" />
-                        <span>Refreshing readings…</span>
+                        <span>@L["Zone_RefreshingReadings"]</span>
                     </div>
                     <div class="async-table-content" data-async-table-content>
                         <partial name="Components/_AsyncTableRegion" model="@readingsRegionModel" />
@@ -245,12 +246,12 @@ else
                     }
 
                     if (payload.error) {
-                        renderNotice("Usage chart unavailable", payload.error, true);
+                        renderNotice(@Html.Raw(JsonSerializer.Serialize(L["Zone_UsageChartUnavailable"].Value)), payload.error, true);
                         return;
                     }
 
                     if (!payload.hasData || !payload.chart) {
-                        renderNotice("No usage data available", "No consumption readings were found for the selected time range.", false);
+                        renderNotice(@Html.Raw(JsonSerializer.Serialize(L["Zone_NoUsageDataTitle"].Value)), @Html.Raw(JsonSerializer.Serialize(L["Zone_NoUsageDataDesc"].Value)), false);
                         return;
                     }
 
@@ -264,7 +265,7 @@ else
                         canvas = document.createElement("canvas");
                         canvas.id = canvasId;
                         canvas.setAttribute("role", "img");
-                        canvas.setAttribute("aria-label", `Line chart showing ${detail.range.toLowerCase()} consumption for meter ${meterNumber}`);
+                        canvas.setAttribute("aria-label", (@Html.Raw(JsonSerializer.Serialize(L["Zone_MeterUsageChartAria", "__MTR__"].Value))).replace("__MTR__", meterNumber));
                         placeholder.append(canvas);
                         body.replaceChildren(placeholder);
                         window.mdmsCharts?.init(canvas, payload.chart);
@@ -273,7 +274,7 @@ else
                     }
                 } catch (err) {
                     if (err && err.name === "AbortError") return;
-                    renderNotice("Usage chart unavailable", "Unable to refresh chart data right now.", true);
+                    renderNotice(@Html.Raw(JsonSerializer.Serialize(L["Zone_UsageChartUnavailable"].Value)), @Html.Raw(JsonSerializer.Serialize(L["Common_UnableToRefreshChart"].Value)), true);
                 }
             });
         })();

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Activity, AlertCircle, CreditCard, FileText, Gauge, MapPin, Zap } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -12,6 +13,7 @@ import {
   TimeRangeToggle,
   type TimeRange,
 } from "../../../shared/components";
+import { formatLocalizedDate, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { isApiError } from "../../../shared/types/api";
 import { ConsumptionTooltip } from "../components/ConsumptionTooltip";
 import { getConsumptionAnalytics, getEndUserDashboard } from "../services/endUserService";
@@ -19,6 +21,7 @@ import type { ConsumptionAnalytics, EndUserDashboard } from "../types/endUser";
 import { formatCurrency, formatDate } from "../utils";
 
 export default function Dashboard() {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const userId = user?.userId;
 
@@ -44,7 +47,7 @@ export default function Dashboard() {
         if (cancelled) return;
         setDashboard(null);
         setDashboardError(
-          isApiError(error) ? error.message : "Could not load your account overview.",
+          isApiError(error) ? error.message : t("endUser.dashboard.loadError"),
         );
       });
 
@@ -68,7 +71,7 @@ export default function Dashboard() {
         if (cancelled) return;
         setAnalytics(null);
         setChartError(
-          isApiError(error) ? error.message : "Could not load consumption overview.",
+          isApiError(error) ? error.message : t("endUser.dashboard.chartLoadError"),
         );
       })
       .finally(() => {
@@ -85,7 +88,7 @@ export default function Dashboard() {
       <div className="panel">
         <EmptyState
           icon={AlertCircle}
-          title="Unable to load dashboard"
+          title={t("endUser.dashboard.unableToLoad")}
           description={dashboardError}
           action={
             <Button
@@ -99,12 +102,12 @@ export default function Dashboard() {
                   .then(setDashboard)
                   .catch((err: unknown) =>
                     setDashboardError(
-                      isApiError(err) ? err.message : "Could not load your account overview.",
+                      isApiError(err) ? err.message : t("endUser.dashboard.loadError"),
                     ),
                   );
               }}
             >
-              Retry
+              {t("common.retry")}
             </Button>
           }
         />
@@ -112,12 +115,16 @@ export default function Dashboard() {
     );
   }
 
-  const today = new Intl.DateTimeFormat("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date());
+  const today = formatLocalizedDate(
+    new Date(),
+    {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    },
+    i18n.language,
+  );
 
   const series = analytics?.points ?? [];
   const hasChartData = Boolean(analytics?.hasData && series.length > 0);
@@ -125,9 +132,11 @@ export default function Dashboard() {
   const changePct = analytics?.changePercent ?? null;
 
   const primaryMeterNumber =
-    dashboard?.sourceMeterNumber ?? dashboard?.meters[0]?.meterNumber ?? "No meters";
+    dashboard?.sourceMeterNumber ?? dashboard?.meters[0]?.meterNumber ?? t("endUser.dashboard.noMeters");
   const extraMeters =
-    dashboard && dashboard.meterCount > 1 ? ` + ${dashboard.meterCount - 1} more` : "";
+    dashboard && dashboard.meterCount > 1
+      ? ` ${t("endUser.dashboard.moreMeters", { count: dashboard.meterCount - 1 })}`
+      : "";
 
   return (
     <div className="space-y-6">
@@ -137,11 +146,13 @@ export default function Dashboard() {
           {dashboard ? (
             <>
               <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                Welcome, {dashboard.customerName}
+                {t("endUser.dashboard.welcome", { name: dashboard.customerName })}
               </h1>
               <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
                 <MapPin className="size-3.5" />
-                {dashboard.zoneName ? `${dashboard.zoneName} · ` : ""}Customer account
+                {dashboard.zoneName
+                  ? t("endUser.dashboard.zoneCustomerAccount", { zone: dashboard.zoneName })
+                  : t("endUser.dashboard.customerAccount")}
               </p>
             </>
           ) : (
@@ -155,15 +166,16 @@ export default function Dashboard() {
           {dashboard ? (
             <>
               <p className="text-xs text-muted-foreground">
-                Last synced{" "}
-                {dashboard.lastSyncedAt
-                  ? formatDate(dashboard.lastSyncedAt, {
-                      day: "2-digit",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
-                  : "—"}
+                {t("endUser.dashboard.lastSynced", {
+                  time: dashboard.lastSyncedAt
+                    ? formatDate(dashboard.lastSyncedAt, {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "—",
+                })}
               </p>
               <p className="mt-1 flex items-center gap-2 font-medium text-foreground">
                 <Gauge className="size-4 text-primary" />
@@ -172,7 +184,7 @@ export default function Dashboard() {
               </p>
               {dashboard.lastReadingSource && (
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  Source: {dashboard.lastReadingSource}
+                  {t("endUser.dashboard.source", { source: dashboard.lastReadingSource })}
                 </p>
               )}
             </>
@@ -187,26 +199,42 @@ export default function Dashboard() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Current consumption"
-          value={dashboard ? dashboard.currentConsumptionKwh.toFixed(1) : "—"}
-          unit={dashboard?.unit ?? "kWh"}
+          label={t("endUser.dashboard.currentConsumption")}
+          value={
+            dashboard
+              ? formatLocalizedNumber(
+                  dashboard.currentConsumptionKwh,
+                  { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+                  i18n.language,
+                )
+              : "—"
+          }
+          unit={dashboard?.unit ?? t("meters.unitKwh")}
           icon={Zap}
           caption={
             dashboard?.latestReadingDate
-              ? `Latest day: ${dashboard.latestDayConsumptionKwh.toFixed(1)} ${dashboard.unit} (${formatDate(dashboard.latestReadingDate)})`
-              : "No recent readings available"
+              ? t("endUser.dashboard.latestDayCaption", {
+                  value: formatLocalizedNumber(
+                    dashboard.latestDayConsumptionKwh,
+                    { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+                    i18n.language,
+                  ),
+                  unit: dashboard.unit,
+                  date: formatDate(dashboard.latestReadingDate),
+                })
+              : t("endUser.dashboard.noRecentReadings")
           }
           link={
             <Link
               className="inline-flex items-center gap-1 text-xs font-medium text-primary"
               to="/user/meter-data"
             >
-              › Meter data
+              › {t("nav.items.Meter Data")}
             </Link>
           }
         />
         <StatCard
-          label="This month's bill"
+          label={t("endUser.dashboard.thisMonthsBill")}
           value={
             dashboard?.currentBillAmount != null
               ? formatCurrency(dashboard.currentBillAmount)
@@ -215,8 +243,11 @@ export default function Dashboard() {
           icon={FileText}
           caption={
             dashboard?.currentBillDueDate
-              ? `Due ${formatDate(dashboard.currentBillDueDate)} · ${dashboard.currentBillStatus ?? "Pending"}`
-              : "No bill available"
+              ? t("endUser.dashboard.billDueCaption", {
+                  date: formatDate(dashboard.currentBillDueDate),
+                  status: translateStatusLabel(dashboard.currentBillStatus ?? "Pending", t),
+                })
+              : t("endUser.dashboard.noBillAvailable")
           }
           link={
             <Link
@@ -227,35 +258,33 @@ export default function Dashboard() {
                   : "/user/bills"
               }
             >
-              › Bill details
+              › {t("endUser.dashboard.billDetailsLink")}
             </Link>
           }
         />
         <StatCard
-          label="Outstanding balance"
+          label={t("endUser.dashboard.outstandingBalance")}
           value={dashboard ? formatCurrency(dashboard.outstandingBalance) : "—"}
           icon={CreditCard}
           tone={dashboard && dashboard.outstandingBalance > 0 ? "alert" : "default"}
           caption={
             dashboard
               ? dashboard.unpaidBillCount === 0
-                ? "All bills paid"
-                : dashboard.unpaidBillCount === 1
-                  ? "1 unpaid bill"
-                  : `${dashboard.unpaidBillCount} unpaid bills`
-              : "Total unpaid bills"
+                ? t("endUser.dashboard.allBillsPaid")
+                : t("endUser.dashboard.unpaidBillsCount", { count: dashboard.unpaidBillCount })
+              : t("endUser.dashboard.totalUnpaidBills")
           }
           link={
             <Link
               className="inline-flex items-center gap-1 text-xs font-medium text-primary"
               to="/user/bills"
             >
-              › Payment
+              › {t("endUser.dashboard.paymentLink")}
             </Link>
           }
         />
         <StatCard
-          label="Last payment"
+          label={t("endUser.dashboard.lastPayment")}
           value={
             dashboard?.lastPaymentAmount != null
               ? formatCurrency(dashboard.lastPaymentAmount)
@@ -264,32 +293,39 @@ export default function Dashboard() {
           icon={Activity}
           caption={
             dashboard?.lastPaidOn
-              ? `Paid on ${formatDate(dashboard.lastPaidOn)}`
-              : "No payment recorded"
+              ? t("endUser.dashboard.paidOn", { date: formatDate(dashboard.lastPaidOn) })
+              : t("endUser.dashboard.noPaymentRecorded")
           }
           link={
             <Link
               className="inline-flex items-center gap-1 text-xs font-medium text-primary"
               to="/user/bills"
             >
-              › Payment history
+              › {t("endUser.dashboard.paymentHistoryLink")}
             </Link>
           }
         />
       </div>
 
       <ChartCard
-        title="Consumption overview"
-        description="Compare your current use with the previous period."
+        title={t("endUser.dashboard.consumptionOverview")}
+        description={t("endUser.dashboard.consumptionOverviewDesc")}
         controls={<TimeRangeToggle<TimeRange> value={range} onChange={setRange} />}
       >
         {analytics && hasChartData && (
           <div className="mb-5 flex flex-wrap items-end gap-x-8 gap-y-3">
             <div>
-              <div className="eyebrow">Total</div>
+              <div className="eyebrow">{t("common.total")}</div>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="num text-[20px] font-semibold tracking-[-0.02em]">
-                  {analytics.totalCurrentKwh.toFixed(range === "Year" ? 0 : 1)}
+                  {formatLocalizedNumber(
+                    analytics.totalCurrentKwh,
+                    {
+                      minimumFractionDigits: range === "Year" ? 0 : 1,
+                      maximumFractionDigits: range === "Year" ? 0 : 1,
+                    },
+                    i18n.language,
+                  )}
                 </span>
                 <span className="num text-[12px] text-subtle-foreground">
                   {analytics.unit}
@@ -299,14 +335,21 @@ export default function Dashboard() {
             <div>
               <div className="eyebrow">
                 {range === "Day"
-                  ? "Avg / hour"
+                  ? t("endUser.dashboard.avgPerHour")
                   : range === "Year"
-                    ? "Avg / month"
-                    : "Avg / bucket"}
+                    ? t("endUser.dashboard.avgPerMonth")
+                    : t("endUser.dashboard.avgPerBucket")}
               </div>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="num text-[20px] font-semibold tracking-[-0.02em]">
-                  {analytics.averagePerBucketKwh.toFixed(range === "Day" ? 2 : 1)}
+                  {formatLocalizedNumber(
+                    analytics.averagePerBucketKwh,
+                    {
+                      minimumFractionDigits: range === "Day" ? 2 : 1,
+                      maximumFractionDigits: range === "Day" ? 2 : 1,
+                    },
+                    i18n.language,
+                  )}
                 </span>
                 <span className="num text-[12px] text-subtle-foreground">
                   {analytics.unit}
@@ -314,20 +357,25 @@ export default function Dashboard() {
               </div>
             </div>
             <div>
-              <div className="eyebrow">Peak</div>
+              <div className="eyebrow">{t("endUser.dashboard.peak")}</div>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="num text-[20px] font-semibold tracking-[-0.02em]">
                   {analytics.peakLabel ?? "—"}
                 </span>
                 {analytics.peakKwh != null && (
                   <span className="num text-[12px] text-subtle-foreground">
-                    {analytics.peakKwh.toFixed(decimals)} {analytics.unit}
+                    {formatLocalizedNumber(
+                      analytics.peakKwh,
+                      { minimumFractionDigits: decimals, maximumFractionDigits: decimals },
+                      i18n.language,
+                    )}{" "}
+                    {analytics.unit}
                   </span>
                 )}
               </div>
             </div>
             <div>
-              <div className="eyebrow">vs previous</div>
+              <div className="eyebrow">{t("endUser.dashboard.vsPrevious")}</div>
               <div
                 className={`num mt-1 text-[20px] font-semibold tracking-[-0.02em] ${
                   changePct == null
@@ -339,15 +387,15 @@ export default function Dashboard() {
               >
                 {changePct == null
                   ? "—"
-                  : `${changePct >= 0 ? "+" : ""}${changePct.toFixed(1)}%`}
+                  : `${changePct >= 0 ? "+" : ""}${formatLocalizedNumber(changePct, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)}%`}
               </div>
             </div>
             <div className="ml-auto hidden items-center gap-4 text-[11.5px] text-muted-foreground md:flex">
               <span className="flex items-center gap-1.5">
-                <span className="h-0.5 w-3 rounded-full bg-chart-1" /> Current
+                <span className="h-0.5 w-3 rounded-full bg-chart-1" /> {t("common.current")}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-3 border-t border-dashed border-chart-4" /> Previous
+                <span className="w-3 border-t border-dashed border-chart-4" /> {t("common.previous")}
               </span>
             </div>
           </div>
@@ -356,12 +404,14 @@ export default function Dashboard() {
         <div
           className="h-[300px] w-full"
           role="img"
-          aria-label={`${range} electricity consumption chart`}
+          aria-label={t("endUser.dashboard.consumptionChartAria", {
+            range: t(`common.${range.toLowerCase()}`, { defaultValue: range }),
+          })}
         >
           {chartError ? (
             <EmptyState
               icon={AlertCircle}
-              title="Consumption chart unavailable"
+              title={t("endUser.dashboard.chartUnavailable")}
               description={chartError}
               className="h-full"
             />
@@ -394,7 +444,7 @@ export default function Dashboard() {
                 <Area
                   type="monotone"
                   dataKey="previousKwh"
-                  name="Previous"
+                  name={t("common.previous")}
                   stroke="var(--chart-4)"
                   strokeDasharray="4 4"
                   fill="none"
@@ -405,7 +455,7 @@ export default function Dashboard() {
                 <Area
                   type="monotone"
                   dataKey="currentKwh"
-                  name="Current"
+                  name={t("common.current")}
                   stroke="var(--chart-1)"
                   fill="url(#usage-fill)"
                   strokeWidth={2}
@@ -423,24 +473,24 @@ export default function Dashboard() {
             <EmptyState
               title={
                 loadedRange !== range
-                  ? "Loading consumption data…"
-                  : "No consumption data"
+                  ? t("endUser.dashboard.loadingConsumption")
+                  : t("endUser.dashboard.noConsumptionData")
               }
-              description="No consumption readings are available for this period."
+              description={t("endUser.dashboard.noConsumptionReadings")}
               className="h-full"
             />
           )}
         </div>
       </ChartCard>
 
-      <section aria-label="Quick actions" className="space-y-3">
-        <h2 className="text-sm font-semibold text-foreground">Quick actions</h2>
+      <section aria-label={t("endUser.dashboard.quickActions")} className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t("endUser.dashboard.quickActions")}</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            { label: "Pay bill", to: "/user/bills" },
-            { label: "View bill history", to: "/user/bills" },
-            { label: "View detailed usage", to: "/user/meter-data" },
-            { label: "Manage notifications", to: "/user/alerts" },
+            { label: t("endUser.dashboard.payBill"), to: "/user/bills" },
+            { label: t("endUser.dashboard.viewBillHistory"), to: "/user/bills" },
+            { label: t("endUser.dashboard.viewDetailedUsage"), to: "/user/meter-data" },
+            { label: t("endUser.dashboard.manageNotifications"), to: "/user/alerts" },
           ].map(({ label, to }) => (
             <Button key={label} asChild variant="outline" className="h-9 w-full rounded-full">
               <Link to={to}>{label}</Link>

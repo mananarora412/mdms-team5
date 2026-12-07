@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Bell, Check, CheckCheck, ShieldAlert } from "lucide-react";
 import {
@@ -20,6 +21,7 @@ import {
   type BadgeTone,
   type Column,
 } from "../../../shared/components";
+import { formatLocalizedDateTime, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { acknowledgeEnterpriseAlert, getEnterpriseAlertsData, resolveEnterpriseAlert } from "../services/enterpriseAlertService";
 import type { Alert, Zone } from "../types/EnterpriseAlerts";
 
@@ -51,22 +53,20 @@ const getAlertStatusTone = (status?: string): BadgeTone => {
   }
 };
 
-const formatDate = (date?: string) => {
+const formatDate = (date: string | undefined, language: string) => {
   if (!date) return "—";
-
-  const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "—";
-  }
-
-  return parsedDate.toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return formatLocalizedDateTime(
+    date,
+    {
+      dateStyle: "medium",
+      timeStyle: "short",
+    },
+    language,
+  );
 };
 
 export default function EnterpriseAlerts() {
+  const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
@@ -123,7 +123,7 @@ export default function EnterpriseAlerts() {
         if (active) {
           setAlerts([]);
           setTotalRecords(0);
-          setError(error instanceof Error ? error.message : "Unable to load enterprise alerts.");
+          setError(error instanceof Error ? error.message : t("enterprise.alerts.loadError"));
         }
       } finally {
         if (active) setLoading(false);
@@ -132,7 +132,7 @@ export default function EnterpriseAlerts() {
 
     loadData();
     return () => { active = false; };
-  }, [page, pageSize, search, severityFilter, statusFilter, zoneFilter, sortBy, sortDir, reloadTick]);
+  }, [page, pageSize, search, severityFilter, statusFilter, zoneFilter, sortBy, sortDir, reloadTick, t]);
 
   const openActionModal = useCallback((alert: Alert, targetStatus: "Acknowledged" | "Resolved") => {
     setPendingAction({ alert, targetStatus });
@@ -145,7 +145,7 @@ export default function EnterpriseAlerts() {
     if (!pendingAction || isMutating) return;
     const notes = actionNotes.trim();
     if (notes.length > 300) {
-      setActionError("Notes cannot exceed 300 characters.");
+      setActionError(t("zone.alerts.notesMaxLength"));
       return;
     }
     setIsMutating(true);
@@ -154,15 +154,15 @@ export default function EnterpriseAlerts() {
       const { alert, targetStatus } = pendingAction;
       if (targetStatus === "Acknowledged") {
         await acknowledgeEnterpriseAlert(alert.alertId, notes || undefined);
-        toast.success(`Alert #${alert.alertId} acknowledged.`);
+        toast.success(t("zone.alerts.acknowledgedToast", { id: alert.alertId }));
       } else {
         await resolveEnterpriseAlert(alert.alertId, notes || undefined);
-        toast.success(`Alert #${alert.alertId} resolved.`);
+        toast.success(t("zone.alerts.resolvedToast", { id: alert.alertId }));
       }
       setPendingAction(null);
       setReloadTick((tick) => tick + 1);
     } catch (actionFailure: unknown) {
-      const message = actionFailure instanceof Error ? actionFailure.message : "Unable to update alert status.";
+      const message = actionFailure instanceof Error ? actionFailure.message : t("zone.alerts.updateError");
       setActionError(message);
       toast.error(message);
     } finally {
@@ -174,19 +174,19 @@ export default function EnterpriseAlerts() {
 
   const severityData = [
     {
-      label: "Critical",
+      label: t("status.critical"),
       count: counts.critical,
       color: "bg-destructive",
       text: "text-destructive",
     },
     {
-      label: "Warning",
+      label: t("status.warning"),
       count: counts.warning,
       color: "bg-warning",
       text: "text-warning",
     },
     {
-      label: "Info",
+      label: t("status.info"),
       count: counts.info,
       color: "bg-chart-5",
       text: "text-muted-foreground",
@@ -196,79 +196,79 @@ export default function EnterpriseAlerts() {
   const columns: Column<Alert>[] = [
     {
       key: "title",
-      header: "Alert",
+      header: t("zone.alerts.alert"),
       sortable: true,
       cell: (row: Alert) => (
         <div>
           <p className="font-medium text-foreground">
-            {row.title || "Untitled Alert"}
+            {row.title || t("enterprise.alerts.untitledAlert")}
           </p>
 
           <p className="mt-0.5 max-w-md text-xs text-muted-foreground">
-            {row.description || "No description available"}
+            {row.description || t("enterprise.alerts.noDescription")}
           </p>
         </div>
       ),
     },
     {
       key: "meterNumber",
-      header: "Meter",
+      header: t("endUser.meterData.meter"),
       cell: (row: Alert) => (
         <span className="font-mono text-xs">{row.meterNumber || "—"}</span>
       ),
     },
     {
       key: "zone",
-      header: "Zone",
+      header: t("common.zone"),
       cell: (row: Alert) => {
-        return row.zoneName || `Zone ${row.zoneId ?? "—"}`;
+        return row.zoneName || t("enterprise.alerts.zoneFallback", { id: row.zoneId ?? "—" });
       },
     },
     {
       key: "severity",
-      header: "Severity",
+      header: t("zone.alerts.severity"),
       sortable: true,
       cell: (row: Alert) => (
         <StatusBadge
           tone={getSeverityTone(row.severity)}
           pulse={row.severity?.toLowerCase() === "critical"}
         >
-          <span className="capitalize">{row.severity || "Unknown"}</span>
+          <span className="capitalize">{row.severity ? translateStatusLabel(row.severity, t) : t("common.unknown")}</span>
         </StatusBadge>
       ),
     },
     {
       key: "status",
-      header: "Status",
+      header: t("common.status"),
       sortable: true,
       cell: (row: Alert) => (
         <StatusBadge tone={getAlertStatusTone(row.status)}>
-          <span className="capitalize">{row.status || "Unknown"}</span>
+          <span className="capitalize">{row.status ? translateStatusLabel(row.status, t) : t("common.unknown")}</span>
         </StatusBadge>
       ),
     },
     {
       key: "createdAt",
-      header: "Created",
+      header: t("enterprise.alerts.created"),
       sortable: true,
       cell: (row: Alert) => (
         <span className="num text-muted-foreground">
-          {formatDate(row.createdAt)}
+          {formatDate(row.createdAt, i18n.language)}
         </span>
       ),
     },
     {
       key: "actions",
-      header: "Actions",
+      header: t("common.actions"),
       align: "right",
       width: "230px",
       cell: (row) => {
         const isOpen = row.status === "Open";
         const isAcknowledged = row.status === "Acknowledged";
-        if (!isOpen && !isAcknowledged) return <span className="text-xs text-muted-foreground">Completed</span>;
+        if (!isOpen && !isAcknowledged) return <span className="text-xs text-muted-foreground">{t("zone.alerts.completed")}</span>;
         return <div className="flex items-center justify-end gap-1.5">
-          {isOpen && <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Acknowledged")}><Check className="mr-1 size-3.5" />Acknowledge</Button>}
-          <Button type="button" variant={isOpen ? "secondary" : "outline"} size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Resolved")}><CheckCheck className="mr-1 size-3.5" />Resolve</Button>
+          {isOpen && <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Acknowledged")}><Check className="mr-1 size-3.5" />{t("zone.alerts.acknowledge")}</Button>}
+          <Button type="button" variant={isOpen ? "secondary" : "outline"} size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Resolved")}><CheckCheck className="mr-1 size-3.5" />{t("zone.alerts.resolve")}</Button>
         </div>;
       },
     },
@@ -277,57 +277,57 @@ export default function EnterpriseAlerts() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Enterprise"
-        title="Enterprise Alerts"
-        subtitle="Monitor alerts across all enterprise zones. Acknowledge and resolve actions update operational alert status, not personal notification read state."
+        eyebrow={t("roles.enterprise.label")}
+        title={t("enterprise.alerts.title")}
+        subtitle={t("enterprise.alerts.subtitle")}
       />
 
       {error && (
         <div role="alert" className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
-          <div><p className="text-sm font-medium text-foreground">Unable to load enterprise alerts</p><p className="mt-1 text-xs text-muted-foreground">{error}</p></div>
-          <Button type="button" variant="outline" size="sm" onClick={() => setReloadTick((tick) => tick + 1)}>Retry</Button>
+          <div><p className="text-sm font-medium text-foreground">{t("enterprise.alerts.unableToLoad")}</p><p className="mt-1 text-xs text-muted-foreground">{error}</p></div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setReloadTick((tick) => tick + 1)}>{t("common.retry")}</Button>
         </div>
       )}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total Alerts"
-      value={loading ? "..." : counts.total}
+          label={t("enterprise.alerts.totalAlerts")}
+          value={loading ? "..." : formatLocalizedNumber(counts.total, undefined, i18n.language)}
           icon={Bell}
-          caption="All enterprise alerts"
+          caption={t("enterprise.alerts.totalAlertsCaption")}
           tone="default"
         />
 
         <StatCard
-          label="Critical"
-          value={loading ? "..." : counts.critical}
+          label={t("status.critical")}
+          value={loading ? "..." : formatLocalizedNumber(counts.critical, undefined, i18n.language)}
           icon={ShieldAlert}
-          caption="Critical severity"
+          caption={t("enterprise.alerts.criticalCaption")}
           tone="alert"
         />
 
         <StatCard
-          label="Warnings"
-          value={loading ? "..." : counts.warning}
+          label={t("enterprise.alerts.warnings")}
+          value={loading ? "..." : formatLocalizedNumber(counts.warning, undefined, i18n.language)}
           icon={AlertTriangle}
-          caption={`${counts.info} informational`}
+          caption={t("enterprise.alerts.informationalCaption", { count: counts.info })}
           tone="alert"
         />
 
         <StatCard
-          label="Open Alerts"
-          value={loading ? "..." : counts.open}
+          label={t("enterprise.alerts.openAlerts")}
+          value={loading ? "..." : formatLocalizedNumber(counts.open, undefined, i18n.language)}
           icon={Bell}
-          caption="Requiring review"
+          caption={t("enterprise.alerts.openAlertsCaption")}
           tone="default"
         />
       </div>
 
       {/* Severity Overview */}
       <ChartCard
-        title="Alert Severity Overview"
-        description="Distribution of alerts by severity."
+        title={t("enterprise.alerts.severityOverviewTitle")}
+        description={t("enterprise.alerts.severityOverviewDesc")}
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {severityData.map((item) => {
@@ -345,7 +345,7 @@ export default function EnterpriseAlerts() {
                   </span>
 
                   <span className={`num text-2xl font-semibold ${item.text}`}>
-                    {item.count}
+                    {formatLocalizedNumber(item.count, undefined, i18n.language)}
                   </span>
                 </div>
 
@@ -357,7 +357,9 @@ export default function EnterpriseAlerts() {
                 </div>
 
                 <p className="num mt-2 text-xs text-muted-foreground">
-                  {percentage.toFixed(1)}% of all alerts
+                  {t("enterprise.alerts.percentOfAlerts", {
+                    percent: formatLocalizedNumber(percentage, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language),
+                  })}
                 </p>
               </div>
             );
@@ -381,39 +383,39 @@ export default function EnterpriseAlerts() {
         showPagination
         searchValue={search}
         onSearchChange={(value) => setFilter("search", value)}
-        searchPlaceholder="Search alerts, meters..."
+        searchPlaceholder={t("enterprise.alerts.searchPlaceholder")}
         filters={
           <div className="flex flex-wrap items-center gap-2">
             <Select value={severityFilter} onValueChange={(value) => setFilter("severity", value, "all")}>
-              <SelectTrigger className="w-[150px]" aria-label="Filter by severity">
-                <SelectValue placeholder="All Severities" />
+              <SelectTrigger className="w-[150px]" aria-label={t("zone.alerts.filterBySeverityAria")}>
+                <SelectValue placeholder={t("zone.alerts.allSeverities")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Severities</SelectItem>
-                <SelectItem value="Critical">Critical</SelectItem>
-                <SelectItem value="Warning">Warning</SelectItem>
-                <SelectItem value="Info">Info</SelectItem>
+                <SelectItem value="all">{t("zone.alerts.allSeverities")}</SelectItem>
+                <SelectItem value="Critical">{t("status.critical")}</SelectItem>
+                <SelectItem value="Warning">{t("status.warning")}</SelectItem>
+                <SelectItem value="Info">{t("status.info")}</SelectItem>
               </SelectContent>
             </Select>
 
             <Select value={statusFilter} onValueChange={(value) => setFilter("status", value, "all")}>
-              <SelectTrigger className="w-[145px]" aria-label="Filter by status">
-                <SelectValue placeholder="All Statuses" />
+              <SelectTrigger className="w-[145px]" aria-label={t("zone.alerts.filterByStatusAria")}>
+                <SelectValue placeholder={t("meters.allStatuses")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="Open">Open</SelectItem>
-                <SelectItem value="Resolved">Resolved</SelectItem>
-                <SelectItem value="Acknowledged">Acknowledged</SelectItem>
+                <SelectItem value="all">{t("meters.allStatuses")}</SelectItem>
+                <SelectItem value="Open">{t("status.open")}</SelectItem>
+                <SelectItem value="Resolved">{t("status.resolved")}</SelectItem>
+                <SelectItem value="Acknowledged">{t("status.acknowledged")}</SelectItem>
               </SelectContent>
             </Select>
 
             <Select value={zoneFilter} onValueChange={(value) => setFilter("zoneId", value, "all")}>
-              <SelectTrigger className="w-[155px]" aria-label="Filter by zone">
-                <SelectValue placeholder="All Zones" />
+              <SelectTrigger className="w-[155px]" aria-label={t("meters.filterByZoneAria")}>
+                <SelectValue placeholder={t("meters.allZones")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Zones</SelectItem>
+                <SelectItem value="all">{t("meters.allZones")}</SelectItem>
                 {zones.map((zone) => (
                   <SelectItem key={zone.zoneId} value={String(zone.zoneId)}>
                     {zone.zoneName}
@@ -426,8 +428,8 @@ export default function EnterpriseAlerts() {
         empty={
           <EmptyState
             icon={Bell}
-            title="No alerts found"
-            description="No enterprise alerts match your current search or filter criteria."
+            title={t("enterprise.alerts.emptyTitle")}
+            description={t("enterprise.alerts.emptyDesc")}
           />
         }
       />
@@ -440,19 +442,23 @@ export default function EnterpriseAlerts() {
             setActionError(null);
           }
         }}
-        title={pendingAction?.targetStatus === "Acknowledged" ? "Acknowledge alert" : "Resolve alert"}
-        description={pendingAction ? `Update alert #${pendingAction.alert.alertId} (${pendingAction.alert.title ?? "Untitled alert"}) to ${pendingAction.targetStatus}.` : undefined}
+        title={pendingAction?.targetStatus === "Acknowledged" ? t("zone.alerts.acknowledgeModalTitle") : t("zone.alerts.resolveModalTitle")}
+        description={pendingAction ? t("zone.alerts.actionModalDesc", {
+          id: pendingAction.alert.alertId,
+          title: pendingAction.alert.title ?? t("enterprise.alerts.untitledAlert"),
+          status: translateStatusLabel(pendingAction.targetStatus, t),
+        }) : undefined}
       >
         <form onSubmit={confirmAlertAction} className="space-y-4">
           {actionError && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive-soft/40 px-3 py-2 text-xs text-destructive">{actionError}</div>}
           <div className="space-y-1.5">
-            <Label htmlFor="enterprise-alert-action-notes">Operator notes (optional)</Label>
-            <textarea id="enterprise-alert-action-notes" rows={3} maxLength={300} value={actionNotes} onChange={(event) => setActionNotes(event.target.value)} disabled={isMutating} placeholder="Add investigation or resolution notes (max 300 characters)…" className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" />
-            <p className="text-[11px] text-muted-foreground">{actionNotes.length}/300 characters</p>
+            <Label htmlFor="enterprise-alert-action-notes">{t("zone.alerts.operatorNotesLabel")}</Label>
+            <textarea id="enterprise-alert-action-notes" rows={3} maxLength={300} value={actionNotes} onChange={(event) => setActionNotes(event.target.value)} disabled={isMutating} placeholder={t("zone.alerts.operatorNotesPlaceholder")} className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" />
+            <p className="text-[11px] text-muted-foreground">{t("zone.alerts.notesCounter", { count: actionNotes.length })}</p>
           </div>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={isMutating} onClick={() => setPendingAction(null)}>Cancel</Button>
-            <Button type="submit" size="sm" disabled={isMutating}>{isMutating ? "Updating…" : pendingAction?.targetStatus === "Acknowledged" ? "Confirm acknowledge" : "Confirm resolve"}</Button>
+            <Button type="button" variant="outline" size="sm" disabled={isMutating} onClick={() => setPendingAction(null)}>{t("common.cancel")}</Button>
+            <Button type="submit" size="sm" disabled={isMutating}>{isMutating ? t("zone.alerts.updating") : pendingAction?.targetStatus === "Acknowledged" ? t("zone.alerts.confirmAcknowledge") : t("zone.alerts.confirmResolve")}</Button>
           </div>
         </form>
       </Modal>

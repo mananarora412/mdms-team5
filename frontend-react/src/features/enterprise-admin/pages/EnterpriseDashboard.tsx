@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
@@ -31,6 +32,7 @@ import {
 import { EnterpriseConsumptionTooltip } from "../components/EnterpriseConsumptionTooltip";
 import { EnterpriseZoneMap } from "../components/EnterpriseZoneMap";
 
+import { formatLocalizedDate, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import type { EnterpriseDashboardPageDto } from "../services/enterpriseDashboardService";
 import {
   Bar,
@@ -49,6 +51,7 @@ import {
 
 
 export default function EnterpriseDashboard() {
+  const { t, i18n } = useTranslation();
   const [dashboard, setDashboard] = useState<EnterpriseDashboardPageDto | null>(null);
   const [activeZoneIdx, setActiveZoneIdx] = useState<number | null>(null);
   const [period, setPeriod] = useState<TimeRange>("Month");
@@ -69,14 +72,14 @@ export default function EnterpriseDashboard() {
         setDashboard(await getEnterpriseDashboardData(period));
       } catch (err) {
         console.error("Failed to load Enterprise Dashboard:", err);
-        setError("Unable to load dashboard data. Please check the API server.");
+        setError(t("enterprise.dashboard.loadError"));
       } finally {
         setLoading(false);
       }
     };
 
     fetchDashboardData();
-  }, [period]);
+  }, [period, t]);
 
   useEffect(() => {
     let active = true;
@@ -91,7 +94,7 @@ export default function EnterpriseDashboard() {
       } catch (err) {
         console.error("Failed to load zone consumption heat-map:", err);
         if (active) {
-          setHeatmapError("Unable to load zone consumption heat-map data.");
+          setHeatmapError(t("heatmap.errorDesc"));
         }
       } finally {
         if (active) {
@@ -104,7 +107,7 @@ export default function EnterpriseDashboard() {
     return () => {
       active = false;
     };
-  }, [heatmapPeriod]);
+  }, [heatmapPeriod, t]);
 
   const zoneChartData = useMemo(
     () => (dashboard?.zoneComparison.zones ?? []).map((zone) => ({
@@ -123,9 +126,9 @@ export default function EnterpriseDashboard() {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Enterprise Overview"
-          title="Enterprise Dashboard"
-          subtitle="Monitor distribution zones, smart meters, average consumption, and critical alerts."
+          eyebrow={t("pages.enterpriseOverview")}
+          title={t("pages.enterpriseDashboard")}
+          subtitle={t("pages.enterpriseDashboardSubtitle")}
         />
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -157,15 +160,15 @@ export default function EnterpriseDashboard() {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Enterprise Overview"
-          title="Enterprise Dashboard"
-          subtitle="Monitor distribution zones, smart meters, average consumption, and critical alerts."
+          eyebrow={t("pages.enterpriseOverview")}
+          title={t("pages.enterpriseDashboard")}
+          subtitle={t("pages.enterpriseDashboardSubtitle")}
         />
 
         <div className="panel">
           <EmptyState
             icon={AlertTriangle}
-            title="Unable to load dashboard data"
+            title={t("enterprise.dashboard.unableToLoad")}
             description={error}
           />
         </div>
@@ -184,32 +187,42 @@ export default function EnterpriseDashboard() {
       {/* 3 Required StatCards per §3.8 */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <StatCard
-          label="Total Zones"
-          value={dashboard?.totalZones ?? 0}
+          label={t("enterprise.dashboard.totalZones")}
+          value={formatLocalizedNumber(dashboard?.totalZones ?? 0, undefined, i18n.language)}
           icon={Building2}
-          caption={`${dashboard?.activeZones ?? 0} active distribution zones`}
+          caption={t("enterprise.dashboard.activeZonesCaption", {
+            count: dashboard?.activeZones ?? 0,
+          })}
         />
 
         <StatCard
-          label="Total Meters"
-          value={dashboard?.totalMeters ?? 0}
+          label={t("enterprise.dashboard.totalMeters")}
+          value={formatLocalizedNumber(dashboard?.totalMeters ?? 0, undefined, i18n.language)}
           icon={Gauge}
-          caption={`${dashboard?.activeMeters ?? 0} active across all zones`}
+          caption={t("enterprise.dashboard.activeMetersCaption", {
+            count: dashboard?.activeMeters ?? 0,
+          })}
         />
 
         <StatCard
-          label="Critical Alerts"
-          value={dashboard?.totalCriticalAlerts ?? 0}
+          label={t("enterprise.dashboard.criticalAlerts")}
+          value={formatLocalizedNumber(dashboard?.totalCriticalAlerts ?? 0, undefined, i18n.language)}
           icon={AlertTriangle}
           tone="alert"
-          caption={`${dashboard?.openCriticalAlerts ?? 0} currently open`}
+          caption={t("enterprise.dashboard.openAlertsCaption", {
+            count: dashboard?.openCriticalAlerts ?? 0,
+          })}
         />
       </div>
 
       {/* Average Consumption per Zone (ZoneConsumptionChart pattern) */}
       <ChartCard
-        title="Consumption by zone"
-        description={`Current vs previous ${period.toLowerCase()} period · ${dashboard?.zoneComparison.from ?? ""} to ${dashboard?.zoneComparison.to ?? ""}`}
+        title={t("enterprise.dashboard.consumptionByZone")}
+        description={t("enterprise.dashboard.consumptionByZoneDesc", {
+          period: t(`common.${period.toLowerCase()}`, { defaultValue: period }).toLowerCase(),
+          from: dashboard?.zoneComparison.from ?? "",
+          to: dashboard?.zoneComparison.to ?? "",
+        })}
         controls={<TimeRangeToggle options={["Week", "Month", "Year"]} value={period} onChange={setPeriod} />}
       >
         {zoneChartData.length > 0 ? (
@@ -217,10 +230,10 @@ export default function EnterpriseDashboard() {
             <div className="min-w-0 flex-1">
               <div className="mb-3 flex flex-wrap items-center gap-4 text-[11.5px] text-muted-foreground">
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-[3px] bg-chart-2" /> This period
+                  <span className="size-2 rounded-[3px] bg-chart-2" /> {t("enterprise.dashboard.thisPeriod")}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-[3px] bg-chart-5" /> Previous
+                  <span className="size-2 rounded-[3px] bg-chart-5" /> {t("common.previous")}
                 </span>
               </div>
 
@@ -326,17 +339,17 @@ export default function EnterpriseDashboard() {
                       {d.zone}
                     </span>
                     <span className="num text-[13px] font-semibold text-foreground">
-                      {d.current}
+                      {formatLocalizedNumber(d.current, undefined, i18n.language)}
                       <span className="ml-0.5 text-[11px] font-normal text-subtle-foreground">
-                        kWh
+                        {t("meters.unitKwh")}
                       </span>
                     </span>
                   </div>
                   <div className="num mt-0.5 flex items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
-                    <span>{d.meterCount} meters</span>
+                    <span>{t("heatmap.metersLabel", { count: d.meterCount })}</span>
                     <span>
                       {d.changePct >= 0 ? "+" : ""}
-                      {d.changePct.toFixed(1)}%
+                      {formatLocalizedNumber(d.changePct, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)}%
                     </span>
                   </div>
                 </li>
@@ -345,8 +358,8 @@ export default function EnterpriseDashboard() {
           </div>
         ) : (
           <EmptyState
-            title="No zone consumption data"
-            description="Average consumption per zone will appear here once readings are available."
+            title={t("enterprise.dashboard.noZoneDataTitle")}
+            description={t("enterprise.dashboard.noZoneDataDesc")}
           />
         )}
       </ChartCard>
@@ -361,19 +374,19 @@ export default function EnterpriseDashboard() {
 
       <EnterpriseZoneMap
         zones={dashboard?.zoneMap?.zones ?? []}
-        unit={dashboard?.zoneMap?.unit ?? "kWh"}
-        periodLabel={dashboard?.zoneMap?.currentPeriodLabel ?? "Current month"}
+        unit={dashboard?.zoneMap?.unit ?? t("meters.unitKwh")}
+        periodLabel={dashboard?.zoneMap?.currentPeriodLabel ?? t("enterprise.dashboard.currentMonth")}
         error={dashboard?.zoneMapError}
       />
 
       {/* Recent Critical Alerts (§3.8) */}
       <ChartCard
-        title="Recent Critical Alerts"
-        description="Latest critical severity incidents across all distribution zones"
+        title={t("enterprise.dashboard.recentCriticalAlerts")}
+        description={t("enterprise.dashboard.recentCriticalAlertsDesc")}
         actions={
           <Button asChild variant="outline" size="sm">
             <Link to="/enterprise/alerts">
-              View all alerts
+              {t("enterprise.dashboard.viewAllAlerts")}
               <ArrowRight className="ml-1.5 size-3.5" />
             </Link>
           </Button>
@@ -390,7 +403,7 @@ export default function EnterpriseDashboard() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[13.5px] font-semibold text-foreground">
-                        {alert.title || "Critical Alert"}
+                        {alert.title || t("enterprise.dashboard.criticalAlertFallback")}
                       </span>
                       <StatusBadge status="Critical" size="sm" />
                       <StatusBadge
@@ -401,11 +414,11 @@ export default function EnterpriseDashboard() {
                         }
                         size="sm"
                       >
-                        <span className="capitalize">{alert.status}</span>
+                        <span className="capitalize">{translateStatusLabel(alert.status ?? "", t)}</span>
                       </StatusBadge>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {alert.description || "Critical meter event detected."}
+                      {alert.description || t("enterprise.dashboard.criticalEventFallback")}
                     </p>
                   </div>
 
@@ -418,10 +431,11 @@ export default function EnterpriseDashboard() {
                     )}
                     {alert.createdAt && (
                       <span className="num">
-                        {new Date(alert.createdAt).toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                        })}
+                        {formatLocalizedDate(
+                          alert.createdAt,
+                          { day: "2-digit", month: "short" },
+                          i18n.language,
+                        )}
                       </span>
                     )}
                   </div>
@@ -432,8 +446,8 @@ export default function EnterpriseDashboard() {
         ) : (
           <EmptyState
             icon={AlertTriangle}
-            title="No critical alerts"
-            description="There are no critical alerts reported across any zone."
+            title={t("enterprise.dashboard.noCriticalAlertsTitle")}
+            description={t("enterprise.dashboard.noCriticalAlertsDesc")}
           />
         )}
       </ChartCard>

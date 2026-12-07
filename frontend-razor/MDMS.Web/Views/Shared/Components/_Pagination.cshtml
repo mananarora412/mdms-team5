@@ -1,8 +1,17 @@
-@using MDMS.Web.Services.Localization
+@using System.Globalization
+@using MDMS.Web
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<SharedResource> L
 @model PaginationViewModel
-<nav class="pagination" aria-label="Table pages">
-    @if (Model.PreviousUrl is not null) { <a class="page-link" href="@Model.PreviousUrl" rel="prev">@MdmsUiText.T("Previous")</a> } else { <span class="page-link is-disabled" aria-disabled="true">@MdmsUiText.T("Previous")</span> }
+@{
+    var formattedCount = Model.TotalRecords.ToString("N0", CultureInfo.CurrentCulture);
+    var recordsSummary = Model.TotalRecords == 1
+        ? L["Table_RecordsCount_One", formattedCount].Value
+        : L["Table_RecordsCount_Other", formattedCount].Value;
+}
+<nav class="pagination" aria-label="@L["Table_PaginationAria"]">
+    @if (Model.PreviousUrl is not null) { <a class="page-link" href="@Model.PreviousUrl" rel="prev">@L["Table_Previous"]</a> } else { <span class="page-link is-disabled" aria-disabled="true">@L["Table_Previous"]</span> }
     @foreach (var link in Model.Links) { if (link.IsCurrent) { <span class="page-link is-current" aria-current="page">@link.Page</span> } else { <a class="page-link" href="@link.Url">@link.Page</a> } }
-    <span class="page-summary">@Model.TotalRecords @MdmsUiText.T("records")</span>
-    @if (Model.NextUrl is not null) { <a class="page-link" href="@Model.NextUrl" rel="next">@MdmsUiText.T("Next")</a> } else { <span class="page-link is-disabled" aria-disabled="true">@MdmsUiText.T("Next")</span> }
+    <span class="page-summary">@recordsSummary</span>
+    @if (Model.NextUrl is not null) { <a class="page-link" href="@Model.NextUrl" rel="next">@L["Table_Next"]</a> } else { <span class="page-link is-disabled" aria-disabled="true">@L["Table_Next"]</span> }
 </nav>

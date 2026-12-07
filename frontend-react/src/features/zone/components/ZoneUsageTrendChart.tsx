@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   CartesianGrid,
   Line,
@@ -8,6 +9,7 @@ import {
   YAxis,
 } from "recharts";
 import { ChartTooltipCard, EmptyState } from "../../../shared/components";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { formatReportPeriodRange } from "../services/zoneReportsService";
 import type { ReportGranularity, ZoneReportBucket } from "../types/reports";
 
@@ -27,6 +29,7 @@ function ReportChartTooltip({
   active,
   payload,
 }: CustomTooltipProps) {
+  const { t, i18n } = useTranslation();
   if (!active || !payload || payload.length === 0) {
     return null;
   }
@@ -38,25 +41,26 @@ function ReportChartTooltip({
 
   const periodTitle = formatReportPeriodRange(bucket);
   const title = periodTitle;
+  const unit = t("meters.unitKwh");
 
   return (
     <ChartTooltipCard
       title={title}
       rows={[
         {
-          label: "Total consumption",
-          value: `${bucket.totalKwh.toLocaleString(undefined, {
+          label: t("endUser.billDetails.totalConsumption"),
+          value: `${formatLocalizedNumber(bucket.totalKwh, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
-          })} kWh`,
+          }, i18n.language)} ${unit}`,
           color: "var(--chart-1)",
         },
         {
-          label: "Previous period",
-          value: `${bucket.previousKwh.toLocaleString(undefined, {
+          label: t("endUser.meterData.previousPeriod"),
+          value: `${formatLocalizedNumber(bucket.previousKwh, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
-          })} kWh`,
+          }, i18n.language)} ${unit}`,
           color: "var(--chart-2)",
         },
       ]}
@@ -68,11 +72,12 @@ export function ZoneUsageTrendChart({
   data,
   granularity,
 }: ZoneUsageTrendChartProps) {
+  const { t } = useTranslation();
   if (data.length === 0) {
     return (
       <EmptyState
-        title="No consumption readings in range"
-        description="No daily meter readings were found for the selected date range and meter filter."
+        title={t("zone.charts.noReadingsInRangeTitle")}
+        description={t("zone.charts.noReadingsInRangeDesc")}
         className="py-10"
       />
     );
@@ -83,7 +88,7 @@ export function ZoneUsageTrendChart({
       <div
         className="h-[300px] w-full"
         role="img"
-        aria-label="Zone energy usage trend line chart in kWh"
+        aria-label={t("zone.charts.usageTrendAria")}
       >
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
@@ -168,11 +173,13 @@ export function ZoneUsageTrendChart({
             className="h-0.5 w-4 rounded-full"
             style={{ background: "var(--chart-1)" }}
           />
-          Energy consumption ({granularity})
+          {t("zone.charts.energyConsumptionGranularity", {
+            granularity: t(`zone.charts.granularity.${granularity}`, { defaultValue: granularity }),
+          })}
         </span>
         <span className="inline-flex items-center gap-2">
           <span className="h-0.5 w-4 rounded-full border-t border-dashed border-chart-2" />
-          Previous period
+          {t("endUser.meterData.previousPeriod")}
         </span>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { AlertTriangle, LogOut, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { ROUTES } from "../../../app/routePaths";
 import { Loader } from "../../../shared/components/Loader";
@@ -9,9 +10,10 @@ import { useAuth } from "../context/useAuth";
 import { getRoleHomePath, isSafeInternalPath } from "../services/authService";
 
 function SessionLoadingScreen() {
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background px-4">
-      <Loader size="lg" label="Verifying session..." />
+      <Loader size="lg" label={t("auth.verifyingSession")} />
     </div>
   );
 }
@@ -25,6 +27,7 @@ function SessionVerificationErrorScreen({
   onRetry: () => void;
   onSignOut: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-[420px] space-y-5 text-center">
@@ -37,17 +40,17 @@ function SessionVerificationErrorScreen({
             <AlertTriangle className="size-5" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-lg font-semibold text-foreground">Unable to verify session</h1>
+            <h1 className="text-lg font-semibold text-foreground">{t("auth.unableToVerifySession")}</h1>
             <p className="text-[13px] text-muted-foreground">{message}</p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             <Button size="sm" onClick={onRetry} className="gap-1.5">
               <RefreshCw className="size-3.5" />
-              Retry
+              {t("common.retry")}
             </Button>
             <Button variant="outline" size="sm" onClick={onSignOut} className="gap-1.5">
               <LogOut className="size-3.5" />
-              Sign out
+              {t("auth.signOut")}
             </Button>
           </div>
         </div>

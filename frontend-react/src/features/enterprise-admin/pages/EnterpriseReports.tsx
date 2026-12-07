@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, Gauge, TrendingUp, Users, Zap } from "lucide-react";
 import {
   Bar,
@@ -26,6 +27,7 @@ import {
   TimeRangeToggle,
   type TimeRange,
 } from "../../../shared/components";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { exportEnterpriseZoneComparison, getEnterpriseReportsData } from "../services/enterpriseReportsService";
 import type { EnterpriseReportZone, ZoneComparisonReportDto } from "../services/enterpriseReportsService";
 import { toast } from "sonner";
@@ -34,12 +36,8 @@ import { toast } from "sonner";
 
 
 
-const formatNumber = (value: number) =>
-  new Intl.NumberFormat("en-IN", {
-    maximumFractionDigits: 2,
-  }).format(value);
-
 export default function EnterpriseReports() {
+  const { t, i18n } = useTranslation();
   const [zones, setZones] = useState<EnterpriseReportZone[]>([]);
   const [report, setReport] = useState<ZoneComparisonReportDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,22 +58,22 @@ export default function EnterpriseReports() {
         setReport(result.report);
       } catch (error) {
         console.error("Failed to load enterprise reports:", error);
-        setError("Unable to load Enterprise report data. Check the API connection and retry.");
+        setError(t("enterprise.reports.loadError"));
       } finally {
         setLoading(false);
       }
     };
 
     loadData();
-  }, [period, retryKey]);
+  }, [period, retryKey, t]);
 
   const exportReport = async (format: "csv" | "pdf") => {
     setExporting(format);
     try {
       await exportEnterpriseZoneComparison(period, format, selectedZone === "all" ? undefined : Number(selectedZone));
-      toast.success(`Enterprise report exported as ${format.toUpperCase()}.`);
+      toast.success(t("enterprise.reports.exportSuccess", { format: format.toUpperCase() }));
     } catch (exportError) {
-      toast.error(exportError instanceof Error ? exportError.message : "Unable to export the Enterprise report.");
+      toast.error(exportError instanceof Error ? exportError.message : t("enterprise.reports.exportError"));
     } finally {
       setExporting(null);
     }
@@ -106,35 +104,38 @@ export default function EnterpriseReports() {
       }));
   }, [report, selectedZone]);
 
+  const formatNumber = (value: number) =>
+    formatLocalizedNumber(value, { maximumFractionDigits: 2 }, i18n.language);
+
   const zoneTableColumns = [
     {
       key: "zoneName",
-      header: "Zone",
+      header: t("common.zone"),
       cell: (row: (typeof zoneConsumption)[number]) => (
         <span className="font-medium text-foreground">{row.zoneName}</span>
       ),
     },
     {
       key: "current",
-      header: "Current Consumption",
+      header: t("enterprise.reports.currentConsumption"),
       align: "right" as const,
       cell: (row: (typeof zoneConsumption)[number]) => (
-        <span className="num">{formatNumber(row.current)} kWh</span>
+        <span className="num">{formatNumber(row.current)} {t("meters.unitKwh")}</span>
       ),
     },
     {
       key: "previous",
-      header: "Previous Consumption",
+      header: t("enterprise.reports.previousConsumption"),
       align: "right" as const,
       cell: (row: (typeof zoneConsumption)[number]) => (
         <span className="num text-muted-foreground">
-          {formatNumber(row.previous)} kWh
+          {formatNumber(row.previous)} {t("meters.unitKwh")}
         </span>
       ),
     },
     {
       key: "change",
-      header: "Change",
+      header: t("enterprise.dashboard.change"),
       align: "right" as const,
       cell: (row: (typeof zoneConsumption)[number]) => {
         const positive = row.change >= 0;
@@ -153,24 +154,26 @@ export default function EnterpriseReports() {
     },
   ];
 
+  const localizedPeriod = t(`common.${period.toLowerCase()}`, { defaultValue: period });
+
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Enterprise"
-        title="Reports & Analytics"
-        subtitle="Compare electricity consumption between zones across reporting periods."
+        eyebrow={t("roles.enterprise.label")}
+        title={t("pages.reportsAnalytics")}
+        subtitle={t("enterprise.reports.subtitle")}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <span className="text-[12.5px] font-medium text-muted-foreground">
-              Zone
+              {t("common.zone")}
             </span>
 
             <Select value={selectedZone} onValueChange={setSelectedZone}>
-              <SelectTrigger className="w-[170px]" aria-label="Filter by zone">
-                <SelectValue placeholder="All Zones" />
+              <SelectTrigger className="w-[170px]" aria-label={t("meters.filterByZoneAria")}>
+                <SelectValue placeholder={t("meters.allZones")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Zones</SelectItem>
+                <SelectItem value="all">{t("meters.allZones")}</SelectItem>
                 {zones.map((zone) => (
                   <SelectItem key={zone.zoneId} value={String(zone.zoneId)}>
                     {zone.zoneName}
@@ -179,67 +182,67 @@ export default function EnterpriseReports() {
               </SelectContent>
             </Select>
             <Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportReport("csv")}>
-              {exporting === "csv" ? "Exporting…" : "Export CSV"}
+              {exporting === "csv" ? t("zone.meters.exporting") : t("zone.reports.exportCsv")}
             </Button>
             <Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportReport("pdf")}>
-              {exporting === "pdf" ? "Exporting…" : "Export PDF"}
+              {exporting === "pdf" ? t("zone.meters.exporting") : t("zone.reports.exportPdf")}
             </Button>
           </div>
         }
       />
 
-      {error && <div role="alert" className="panel flex flex-wrap items-center justify-between gap-3 border border-destructive/30 p-4 text-sm text-destructive"><span className="flex items-center gap-2"><AlertTriangle className="size-4" />{error}</span><Button size="sm" variant="outline" onClick={() => setRetryKey((key) => key + 1)}>Retry</Button></div>}
+      {error && <div role="alert" className="panel flex flex-wrap items-center justify-between gap-3 border border-destructive/30 p-4 text-sm text-destructive"><span className="flex items-center gap-2"><AlertTriangle className="size-4" />{error}</span><Button size="sm" variant="outline" onClick={() => setRetryKey((key) => key + 1)}>{t("common.retry")}</Button></div>}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total Consumption"
+          label={t("endUser.billDetails.totalConsumption")}
           value={loading ? "..." : formatNumber(totalConsumption)}
-          unit="kWh"
+          unit={t("meters.unitKwh")}
           icon={Zap}
-          caption={`${period} period · selected zones`}
+          caption={t("enterprise.reports.periodSelectedZones", { period: localizedPeriod })}
           tone="default"
         />
 
         <StatCard
-          label="Consumption Change"
-          value={loading ? "..." : `${consumptionChange.toFixed(2)}%`}
+          label={t("enterprise.reports.consumptionChange")}
+          value={loading ? "..." : `${formatNumber(consumptionChange)}%`}
           icon={TrendingUp}
-          caption="Compared with previous period"
+          caption={t("enterprise.reports.comparedWithPrevious")}
           tone={consumptionChange > 0 ? "alert" : "default"}
         />
 
         <StatCard
-          label="Total Meters"
-          value={loading ? "..." : totalMeters}
+          label={t("enterprise.dashboard.totalMeters")}
+          value={loading ? "..." : formatNumber(totalMeters)}
           icon={Gauge}
-          caption="Meters in selected zones"
+          caption={t("enterprise.reports.metersInSelectedZones")}
           tone="default"
         />
 
         <StatCard
-          label="Total Consumers"
-          value={loading ? "..." : totalConsumers}
+          label={t("enterprise.reports.totalConsumers")}
+          value={loading ? "..." : formatNumber(totalConsumers)}
           icon={Users}
-          caption="Consumers in selected zones"
+          caption={t("enterprise.reports.consumersInSelectedZones")}
           tone="default"
         />
       </div>
 
       {/* Grouped Bar Chart: Zone-wise Consumption Comparison (§3.8) */}
       <ChartCard
-        title="Zone-wise Consumption"
-        description={`Current vs previous period consumption (${period})`}
+        title={t("enterprise.reports.zoneWiseTitle")}
+        description={t("enterprise.reports.zoneWiseDesc", { period: localizedPeriod })}
         controls={<TimeRangeToggle options={["Week", "Month", "Year"]} value={period} onChange={setPeriod} />}
       >
         <div className="mb-3 flex items-center gap-4 text-[11.5px] text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-[3px] bg-chart-2" />
-            Current period
+            {t("endUser.meterData.currentPeriod")}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-[3px] bg-chart-5" />
-            Previous period
+            {t("endUser.meterData.previousPeriod")}
           </span>
         </div>
 
@@ -281,13 +284,13 @@ export default function EnterpriseReports() {
                         title={String(label)}
                         rows={[
                           {
-                            label: "Current",
-                            value: `${formatNumber(cur)} kWh`,
+                            label: t("common.current"),
+                            value: `${formatNumber(cur)} ${t("meters.unitKwh")}`,
                             color: "var(--chart-2)",
                           },
                           {
-                            label: "Previous",
-                            value: `${formatNumber(prev)} kWh`,
+                            label: t("common.previous"),
+                            value: `${formatNumber(prev)} ${t("meters.unitKwh")}`,
                             color: "var(--chart-5)",
                           },
                         ]}
@@ -311,8 +314,8 @@ export default function EnterpriseReports() {
             </ResponsiveContainer>
           ) : (
             <EmptyState
-              title={loading ? "Loading consumption data…" : "No consumption data"}
-              description="No consumption series data available for this period."
+              title={loading ? t("endUser.dashboard.loadingConsumption") : t("endUser.dashboard.noConsumptionData")}
+              description={t("enterprise.reports.noSeriesForPeriod")}
               className="h-full"
             />
           )}
@@ -321,8 +324,8 @@ export default function EnterpriseReports() {
 
       {/* Zone Consumption Table */}
       <ChartCard
-        title="Consumption Comparison"
-        description="Detailed consumption comparison across enterprise zones."
+        title={t("endUser.meterData.comparisonTitle")}
+        description={t("enterprise.reports.comparisonTableDesc")}
       >
         <DataTable
           columns={zoneTableColumns}
@@ -331,8 +334,8 @@ export default function EnterpriseReports() {
           loading={loading}
           empty={
             <EmptyState
-              title="No consumption data"
-              description="Zone consumption comparison data will appear here."
+              title={t("endUser.dashboard.noConsumptionData")}
+              description={t("enterprise.reports.comparisonEmptyDesc")}
             />
           }
         />
@@ -341,8 +344,8 @@ export default function EnterpriseReports() {
       {/* Infrastructure Distribution */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <ChartCard
-          title="Meter Distribution"
-          description="Number of meters deployed in each zone."
+          title={t("enterprise.reports.meterDistributionTitle")}
+          description={t("enterprise.reports.meterDistributionDesc")}
         >
           <div className="space-y-4">
             {zones
@@ -367,7 +370,7 @@ export default function EnterpriseReports() {
                       </span>
 
                       <span className="num text-[12.5px] text-muted-foreground">
-                        {count} meters
+                        {t("heatmap.metersLabel", { count })}
                       </span>
                     </div>
 
@@ -384,8 +387,8 @@ export default function EnterpriseReports() {
         </ChartCard>
 
         <ChartCard
-          title="Consumer Distribution"
-          description="Consumers registered in each zone."
+          title={t("enterprise.reports.consumerDistributionTitle")}
+          description={t("enterprise.reports.consumerDistributionDesc")}
         >
           <div className="space-y-4">
             {zones
@@ -410,7 +413,7 @@ export default function EnterpriseReports() {
                       </span>
 
                       <span className="num text-[12.5px] text-muted-foreground">
-                        {count} consumers
+                        {t("enterprise.reports.consumersCount", { count })}
                       </span>
                     </div>
 

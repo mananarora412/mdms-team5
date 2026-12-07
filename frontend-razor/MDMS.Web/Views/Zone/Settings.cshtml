@@ -1,5 +1,7 @@
 @using System.Globalization
+@using System.Text.Json
 @model ZoneSettingsViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
@@ -30,18 +32,18 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Sign in",
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else if (Model.ZoneScopeError is not null)
 {
     var scopeError = new ErrorStateViewModel(
-        "Zone context unavailable",
+        L["Zone_ContextUnavailable"],
         Model.ZoneScopeError,
-        "Sign in",
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@scopeError" />
 }
@@ -52,9 +54,9 @@ else
     @if (Model.SettingsError is not null)
     {
         var settingsError = new ErrorStateViewModel(
-            "Zone settings could not be loaded",
+            L["Zone_SettingsLoadErrorTitle"],
             Model.SettingsError,
-            "Retry",
+            L["Common_Retry"],
             Model.ResetUrl);
         <partial name="Components/_ErrorState" model="@settingsError" />
     }
@@ -63,7 +65,7 @@ else
         @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
         {
             <div class="notice notice-success mb-4" role="status" aria-live="polite">
-                <strong>Settings saved</strong>
+                <strong>@L["Zone_SettingsSavedTitle"]</strong>
                 <p class="mb-0">@Model.StatusMessage</p>
             </div>
         }
@@ -71,7 +73,7 @@ else
         @if (!string.IsNullOrWhiteSpace(Model.SaveErrorMessage))
         {
             <div class="notice notice-error mb-4" role="alert">
-                <strong>Save failed</strong>
+                <strong>@L["Common_SaveFailed"]</strong>
                 <p class="mb-0">@Model.SaveErrorMessage</p>
             </div>
         }
@@ -79,7 +81,7 @@ else
         @if (!string.IsNullOrWhiteSpace(Model.ValidationErrorSummary))
         {
             <div class="notice notice-error mb-4" role="alert">
-                <strong>Validation failed</strong>
+                <strong>@L["Common_ValidationFailed"]</strong>
                 <p class="mb-0">@Model.ValidationErrorSummary</p>
             </div>
         }
@@ -90,8 +92,8 @@ else
             <section class="panel" aria-labelledby="zone-thresholds-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="zone-thresholds-heading">Consumption &amp; Reading Thresholds</h2>
-                        <p class="stat-hint">Trigger thresholds for @Model.ZoneName Zone operational alerts.</p>
+                        <h2 id="zone-thresholds-heading">@L["Zone_ThresholdsHeading"]</h2>
+                        <p class="stat-hint">@L["Zone_ThresholdsDesc", Model.ZoneName]</p>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(Model.ZoneStatus))
                     {
@@ -101,7 +103,7 @@ else
 
                 <div class="zone-settings-grid">
                     <div class="form-field">
-                        <label for="field-FormInput.HighConsumptionThreshold">High consumption threshold (kWh) <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label for="field-FormInput.HighConsumptionThreshold">@L["Zone_HighThresholdLabel"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <input class="form-control"
                                id="field-FormInput.HighConsumptionThreshold"
                                name="FormInput.HighConsumptionThreshold"
@@ -112,7 +114,7 @@ else
                                value="@(Model.FormInput.HighConsumptionThreshold?.ToString("0.##", CultureInfo.InvariantCulture) ?? "")"
                                aria-invalid="@(FieldError("HighConsumptionThreshold") is not null ? "true" : "false")"
                                required />
-                        <small class="field-help">Alert when meter consumption exceeds this threshold (0.01 – 1,000,000 kWh).</small>
+                        <small class="field-help">@L["Zone_HighThresholdHelp"]</small>
                         @if (FieldError("HighConsumptionThreshold") is { } highErr)
                         {
                             <small class="field-error">@highErr</small>
@@ -120,7 +122,7 @@ else
                     </div>
 
                     <div class="form-field">
-                        <label for="field-FormInput.LowConsumptionThreshold">Low consumption threshold (kWh) <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label for="field-FormInput.LowConsumptionThreshold">@L["Zone_LowThresholdLabel"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <input class="form-control"
                                id="field-FormInput.LowConsumptionThreshold"
                                name="FormInput.LowConsumptionThreshold"
@@ -131,7 +133,7 @@ else
                                value="@(Model.FormInput.LowConsumptionThreshold?.ToString("0.##", CultureInfo.InvariantCulture) ?? "")"
                                aria-invalid="@(FieldError("LowConsumptionThreshold") is not null ? "true" : "false")"
                                required />
-                        <small class="field-help">Must be lower than the high consumption threshold (0 – 1,000,000 kWh).</small>
+                        <small class="field-help">@L["Zone_LowThresholdHelp"]</small>
                         @if (FieldError("LowConsumptionThreshold") is { } lowErr)
                         {
                             <small class="field-error">@lowErr</small>
@@ -139,7 +141,7 @@ else
                     </div>
 
                     <div class="form-field">
-                        <label for="field-FormInput.AbnormalReadingFrequency">Abnormal reading frequency (readings/hour) <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label for="field-FormInput.AbnormalReadingFrequency">@L["Zone_AbnormalFreqLabel"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <input class="form-control"
                                id="field-FormInput.AbnormalReadingFrequency"
                                name="FormInput.AbnormalReadingFrequency"
@@ -150,7 +152,7 @@ else
                                value="@(Model.FormInput.AbnormalReadingFrequency?.ToString(CultureInfo.InvariantCulture) ?? "")"
                                aria-invalid="@(FieldError("AbnormalReadingFrequency") is not null ? "true" : "false")"
                                required />
-                        <small class="field-help">Whole number between 1 and 1,440 readings per hour.</small>
+                        <small class="field-help">@L["Zone_AbnormalFreqHelp"]</small>
                         @if (FieldError("AbnormalReadingFrequency") is { } freqErr)
                         {
                             <small class="field-error">@freqErr</small>
@@ -158,7 +160,7 @@ else
                     </div>
 
                     <div class="form-field">
-                        <label for="field-FormInput.InactiveMeterDuration">Inactive-meter duration (minutes) <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label for="field-FormInput.InactiveMeterDuration">@L["Zone_InactiveDurationLabel"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <input class="form-control"
                                id="field-FormInput.InactiveMeterDuration"
                                name="FormInput.InactiveMeterDuration"
@@ -169,7 +171,7 @@ else
                                value="@(Model.FormInput.InactiveMeterDuration?.ToString(CultureInfo.InvariantCulture) ?? "")"
                                aria-invalid="@(FieldError("InactiveMeterDuration") is not null ? "true" : "false")"
                                required />
-                        <small class="field-help">Duration before flagging a silent meter (1 – 3,650).</small>
+                        <small class="field-help">@L["Zone_InactiveDurationHelp"]</small>
                         @if (FieldError("InactiveMeterDuration") is { } inactiveErr)
                         {
                             <small class="field-error">@inactiveErr</small>
@@ -181,20 +183,20 @@ else
             <section class="panel" aria-labelledby="zone-notifications-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="zone-notifications-heading">Notification Channels</h2>
-                        <p class="stat-hint">Delivery channels for zone-level operational alerts.</p>
+                        <h2 id="zone-notifications-heading">@L["Profile_NotificationChannels"]</h2>
+                        <p class="stat-hint">@L["Zone_NotificationChannelsDesc"]</p>
                     </div>
                 </div>
 
                 <div class="d-grid gap-2">
-                    <partial name="Components/_ToggleField" model='@(new ToggleFieldViewModel("FormInput.EmailNotifications", "Email notifications", Model.FormInput.EmailNotifications, "Send zone alert summaries to the assigned Zone Admin email."))' />
-                    <partial name="Components/_ToggleField" model='@(new ToggleFieldViewModel("FormInput.SmsNotifications", "SMS notifications", Model.FormInput.SmsNotifications, "Send urgent threshold alerts via SMS."))' />
+                    <partial name="Components/_ToggleField" model='@(new ToggleFieldViewModel("FormInput.EmailNotifications", L["Profile_EmailNotifications"].Value, Model.FormInput.EmailNotifications, L["Zone_EmailNotificationsHelp"].Value))' />
+                    <partial name="Components/_ToggleField" model='@(new ToggleFieldViewModel("FormInput.SmsNotifications", L["Profile_SmsNotifications"].Value, Model.FormInput.SmsNotifications, L["Zone_SmsNotificationsHelp"].Value))' />
                 </div>
             </section>
 
             <div class="zone-settings-actions">
-                <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
-                <button class="button button-primary" type="submit">Save Settings</button>
+                <a class="button button-secondary" href="@Model.ResetUrl">@L["Common_Reset"]</a>
+                <button class="button button-primary" type="submit">@L["Common_SaveSettings"]</button>
             </div>
         </form>
     }
@@ -212,7 +214,7 @@ else
                 const high = Number(highInput.value);
                 const low = Number(lowInput.value);
                 if (Number.isFinite(high) && Number.isFinite(low) && low >= high) {
-                    lowInput.setCustomValidity("Low consumption threshold must be less than high consumption threshold.");
+                    lowInput.setCustomValidity(@Html.Raw(JsonSerializer.Serialize(L["Zone_LowLessThanHigh"].Value)));
                 } else {
                     lowInput.setCustomValidity("");
                 }

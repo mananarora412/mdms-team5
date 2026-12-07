@@ -2,7 +2,6 @@
 @using System.Globalization
 @using System.Text.Json
 @using MDMS.Web
-@using MDMS.Web.Services.Localization
 @using Microsoft.Extensions.Localization
 @inject IConfiguration Configuration
 @inject IStringLocalizer<SharedResource> L
@@ -20,10 +19,10 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Choose identity",
-        Url.Action("Index", "Home"));
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
+        Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else
@@ -33,16 +32,16 @@ else
     @if (Model.DashboardError is not null)
     {
         var dashboardError = new ErrorStateViewModel(
-            "Enterprise dashboard could not be loaded",
+            L["Enterprise_DashboardLoadErrorTitle"],
             Model.DashboardError,
-            "Retry",
+            L["Common_Retry"],
             Url.Action("Dashboard", "Enterprise", new { timeRange = Model.SelectedTimeRange }));
         <partial name="Components/_ErrorState" model="@dashboardError" />
     }
     else
     {
         <div class="d-grid gap-4">
-            <section class="stat-grid" aria-label="Enterprise key performance indicators">
+            <section class="stat-grid" aria-label="@L["Enterprise_KpiAria"]">
                 @foreach (var card in Model.KpiCards)
                 {
                     <partial name="Components/_StatCard" model="card" />
@@ -52,13 +51,13 @@ else
             <section class="panel chart-card" aria-labelledby="enterprise-consumption-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="enterprise-consumption-heading">@MdmsUiText.T("Consumption by Zone")</h2>
+                        <h2 id="enterprise-consumption-heading">@L["Enterprise_ConsumptionByZone"]</h2>
                         @if (!string.IsNullOrWhiteSpace(Model.ConsumptionSubtitle))
                         {
                             <p class="stat-hint">@Model.ConsumptionSubtitle</p>
                         }
                     </div>
-                    <nav class="time-range" aria-label="Dashboard reporting period">
+                    <nav class="time-range" aria-label="@L["Enterprise_DashboardPeriodAria"]">
                         @foreach (var link in Model.PeriodLinks)
                         {
                             <a class="range-button text-decoration-none @(link.IsSelected ? "is-selected" : "")" href="@link.Url" aria-current="@(link.IsSelected ? "page" : null)">@link.Label</a>
@@ -67,7 +66,7 @@ else
                 </div>
                 @if (Model.ChartError is not null)
                 {
-                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumption chart unavailable", Model.ChartError, "Retry", Url.Action("Dashboard", "Enterprise", new { timeRange = Model.SelectedTimeRange })))' />
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Zone_ChartUnavailable"].Value, Model.ChartError, L["Common_Retry"].Value, Url.Action("Dashboard", "Enterprise", new { timeRange = Model.SelectedTimeRange })))' />
                 }
                 else if (Model.HasConsumptionData && chartJson is not null && Model.ConsumptionChart is not null)
                 {
@@ -75,7 +74,7 @@ else
                 }
                 else
                 {
-                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No consumption data available", "Zone consumption readings are not available for the selected reporting period."))" />
+                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel(L["EndUser_NoConsumptionData"].Value, L["Enterprise_NoConsumptionDataDesc"].Value))" />
                 }
             </section>
 
@@ -85,7 +84,7 @@ else
                         <h2 id="enterprise-heatmap-heading">@L["Heatmap_Title"]</h2>
                         <p class="stat-hint">@L["Heatmap_Subtitle"]@(Model.Heatmap is not null ? $" · {Model.Heatmap.PeriodLabel}" : "")</p>
                     </div>
-                    <nav class="time-range" aria-label="Heat-map reporting period">
+                    <nav class="time-range" aria-label="@L["Heatmap_PeriodAria"]">
                         @foreach (var link in Model.HeatmapPeriodLinks)
                         {
                             var localizedLabel = link.Label switch
@@ -100,7 +99,7 @@ else
                 </div>
                 @if (Model.HeatmapError is not null)
                 {
-                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Heat-map unavailable", Model.HeatmapError, L["Common_Retry"].Value, Url.Action("Dashboard", "Enterprise", new { timeRange = Model.SelectedTimeRange, heatmapRange = Model.SelectedHeatmapRange })))' />
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Heatmap_UnavailableTitle"].Value, Model.HeatmapError, L["Common_Retry"].Value, Url.Action("Dashboard", "Enterprise", new { timeRange = Model.SelectedTimeRange, heatmapRange = Model.SelectedHeatmapRange })))' />
                 }
                 else if (Model.Heatmap is null || !Model.Heatmap.HasData || Model.Heatmap.Rows.Count == 0 || Model.Heatmap.Columns.Count == 0)
                 {
@@ -116,7 +115,7 @@ else
                     </div>
                     <div class="heatmap-layout">
                         <div class="heatmap-yaxis">
-                            <div class="heatmap-corner">Zone</div>
+                            <div class="heatmap-corner">@L["Common_Zone"]</div>
                             @foreach (var row in hm.Rows)
                             {
                                 <div class="heatmap-row-label" title="@($"{row.ZoneName} ({row.TotalConsumptionKwh:N2} {hm.Unit})")"><span>@row.ZoneName</span></div>
@@ -183,12 +182,12 @@ else
             <section class="panel" aria-labelledby="enterprise-map-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="enterprise-map-heading">@MdmsUiText.T("Zone Map")</h2>
-                        <p class="stat-hint">@MdmsUiText.T("Zone locations and current-month activity.")</p>
+                        <h2 id="enterprise-map-heading">@L["Enterprise_ZoneMap"]</h2>
+                        <p class="stat-hint">@L["Enterprise_ZoneMapSubtitle"]</p>
                     </div>
                     @if (Model.MapSummary is not null)
                     {
-                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.MapSummary.Zones.Count} zones"))" />
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(Model.MapSummary.Zones.Count == 1 ? L["Enterprise_ZoneCountOne", Model.MapSummary.Zones.Count].Value : L["Enterprise_ZoneCountOther", Model.MapSummary.Zones.Count].Value))" />
                     }
                 </div>
                 @if (Model.MapError is not null)
@@ -197,25 +196,25 @@ else
                 }
                 else if (Model.MapSummary is null || Model.MapSummary.Zones.Count == 0)
                 {
-                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No zones available to map", "Zone location data will appear here when available."))" />
+                    <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel(L["Enterprise_NoZonesToMapTitle"].Value, L["Enterprise_NoZonesToMapDesc"].Value))" />
                 }
                 else
                 {
                     <script type="application/json" id="enterprise-zone-map-data">@Html.Raw(mapDataJson)</script>
-                    <div id="enterprise-zone-map" class="enterprise-zone-map" data-google-maps-key="@googleMapsApiKey" role="region" aria-label="Enterprise zone map"></div>
-                    <p id="enterprise-zone-map-status" class="stat-hint mt-2" role="status" aria-live="polite">Loading map…</p>
+                    <div id="enterprise-zone-map" class="enterprise-zone-map" data-google-maps-key="@googleMapsApiKey" role="region" aria-label="@L["Enterprise_ZoneMapAria"]"></div>
+                    <p id="enterprise-zone-map-status" class="stat-hint mt-2" role="status" aria-live="polite">@L["Enterprise_LoadingMap"]</p>
                 }
             </section>
 
             <section class="panel" aria-labelledby="recent-critical-alerts-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="recent-critical-alerts-heading">@MdmsUiText.T("Recent Critical Alerts")</h2>
-                        <p class="stat-hint">@MdmsUiText.T("Latest critical severity alerts across all distribution zones.")</p>
+                        <h2 id="recent-critical-alerts-heading">@L["Enterprise_RecentCriticalAlerts"]</h2>
+                        <p class="stat-hint">@L["Enterprise_RecentCriticalAlertsDesc"]</p>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(Model.ViewAllAlertsUrl))
                     {
-                        <a class="text-link" href="@Model.ViewAllAlertsUrl">@MdmsUiText.T("View All Alerts") <span aria-hidden="true">→</span></a>
+                        <a class="text-link" href="@Model.ViewAllAlertsUrl">@L["Enterprise_ViewAllAlerts"] <span aria-hidden="true">→</span></a>
                     }
                 </div>
                 <partial name="Components/_DataTable" model="@Model.RecentAlertsTable" />

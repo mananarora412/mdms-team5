@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Gauge, Zap } from "lucide-react";
 import {
@@ -32,6 +33,7 @@ import {
 import { getEnterpriseMetersData } from "../services/enterpriseMeterService";
 import type { Meter, Zone, ConsumptionSeries } from "../types/EnterpriseMeters";
 import { getZoneConsumers, updateMeter, updateMeterStatus } from "../services/enterpriseManagementService";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { isApiError } from "../../../shared/types/api";
 
 
@@ -41,6 +43,7 @@ import { isApiError } from "../../../shared/types/api";
 const PAGE_SIZE = 10;
 
 export default function EnterpriseMeters() {
+  const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [meters, setMeters] = useState<Meter[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
@@ -102,7 +105,7 @@ export default function EnterpriseMeters() {
       } catch (err) {
         console.error("Failed to fetch enterprise meter data:", err);
         setError(
-          "Unable to load meter information. Please check the API server.",
+          t("enterprise.meters.loadError"),
         );
       } finally {
         setLoading(false);
@@ -110,14 +113,14 @@ export default function EnterpriseMeters() {
     };
 
     fetchData();
-  }, [currentPage, search, statusFilter, zoneFilter, refreshKey]);
+  }, [currentPage, search, statusFilter, zoneFilter, refreshKey, t]);
 
   const openMeterEdit = async (meter: MeterTableRow) => {
     setEditingMeter(meter);
     setWriteErrors({});
     setMeterForm({ meterNumber: meter.meterNumber, ownerUserId: String(meter.ownerUserId), zoneId: String(meter.zoneId), address: meter.address ?? "", installedDate: meter.installedDate ?? "", tariffCategory: meter.tariffCategory ?? "", lastReading: String(meter.lastReading ?? "") });
     try { setConsumers((await getZoneConsumers(meter.zoneId)).data.items); }
-    catch (err) { toast.error(err instanceof Error ? err.message : "Unable to load eligible consumers."); }
+    catch (err) { toast.error(err instanceof Error ? err.message : t("enterprise.meters.loadConsumersError")); }
   };
 
   const saveMeter = async (event: FormEvent<HTMLFormElement>) => {
@@ -125,20 +128,20 @@ export default function EnterpriseMeters() {
     setSaving(true);
     try {
       await updateMeter(editingMeter.meterId, { meterNumber: meterForm.meterNumber.trim(), ownerUserId: Number(meterForm.ownerUserId), zoneId: Number(meterForm.zoneId), address: meterForm.address.trim() || undefined, installedDate: meterForm.installedDate || undefined, tariffCategory: meterForm.tariffCategory.trim() || undefined, lastReading: meterForm.lastReading === "" ? undefined : Number(meterForm.lastReading) });
-      toast.success("Meter updated."); setEditingMeter(null); setRefreshKey((key) => key + 1);
-    } catch (err) { if (isApiError(err)) setWriteErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([key, messages]) => [(key.split(".").at(-1) ?? key).toLowerCase(), messages[0] ?? "Check this value."]))); toast.error(err instanceof Error ? err.message : "Unable to update meter."); }
+      toast.success(t("enterprise.meters.updatedToast")); setEditingMeter(null); setRefreshKey((key) => key + 1);
+    } catch (err) { if (isApiError(err)) setWriteErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([key, messages]) => [(key.split(".").at(-1) ?? key).toLowerCase(), messages[0] ?? t("common.checkValue")]))); toast.error(err instanceof Error ? err.message : t("enterprise.meters.updateError")); }
     finally { setSaving(false); }
   };
 
   const zoneOptions: MeterFilterOption[] = useMemo(
     () => [
-      { value: "all", label: "All zones" },
+      { value: "all", label: t("meters.allZones") },
       ...zones.map((zone) => ({
         value: String(zone.zoneId),
         label: zone.zoneName,
       })),
     ],
-    [zones],
+    [zones, t],
   );
 
   const meterRows: MeterTableRow[] = useMemo(() => {
@@ -147,9 +150,9 @@ export default function EnterpriseMeters() {
         meterId: meter.meterId,
         meterNumber: meter.meterNumber,
         ownerUserId: meter.ownerUserId,
-        ownerName: meter.ownerName ?? "Unknown Consumer",
+        ownerName: meter.ownerName ?? t("enterprise.meters.unknownConsumer"),
         zoneId: meter.zoneId,
-        zoneName: meter.zoneName ?? `Zone ${meter.zoneId}`,
+        zoneName: meter.zoneName ?? t("enterprise.alerts.zoneFallback", { id: meter.zoneId }),
         status: meter.status,
         lastReading: meter.lastReading ?? 0,
         tariffCategory: meter.tariffCategory,
@@ -158,7 +161,7 @@ export default function EnterpriseMeters() {
         lastSynced: meter.lastSynced,
       };
     });
-  }, [meters]);
+  }, [meters, t]);
 
   const zoneConsumptionChartData = useMemo(() => {
     return zones.map((zone) => {
@@ -187,9 +190,9 @@ export default function EnterpriseMeters() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Enterprise"
-        title="Meter Management"
-        subtitle="Monitor and manage smart meters across all distribution zones."
+        eyebrow={t("roles.enterprise.label")}
+        title={t("pages.meterManagement")}
+        subtitle={t("enterprise.meters.subtitle")}
       />
 
       {error && (
@@ -201,32 +204,32 @@ export default function EnterpriseMeters() {
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
-          label="Total Meters"
-          value={overview.totalMeters}
+          label={t("enterprise.dashboard.totalMeters")}
+          value={formatLocalizedNumber(overview.totalMeters, undefined, i18n.language)}
           icon={Gauge}
-          caption="Across all distribution zones"
+          caption={t("enterprise.meters.totalMetersCaption")}
         />
 
         <StatCard
-          label="Active Meters"
-          value={activeMeters}
+          label={t("zone.dashboard.activeMeters")}
+          value={formatLocalizedNumber(activeMeters, undefined, i18n.language)}
           icon={Zap}
-          caption="Operational meters"
+          caption={t("enterprise.meters.activeMetersCaption")}
         />
 
         <StatCard
-          label="Deactivated Meters"
-          value={deactivatedMeters}
+          label={t("enterprise.meters.deactivatedMeters")}
+          value={formatLocalizedNumber(deactivatedMeters, undefined, i18n.language)}
           icon={AlertTriangle}
           tone={deactivatedMeters > 0 ? "alert" : "default"}
-          caption="Meters requiring attention"
+          caption={t("enterprise.meters.deactivatedMetersCaption")}
         />
       </div>
 
       {/* Consumption by Zone Chart (§3.8) */}
       <ChartCard
-        title="Consumption by Zone"
-        description="Monthly aggregated energy consumption across distribution zones"
+        title={t("enterprise.dashboard.consumptionByZone")}
+        description={t("enterprise.meters.consumptionByZoneDesc")}
       >
         <div className="h-[260px]">
           {zoneConsumptionChartData.length > 0 ? (
@@ -259,8 +262,8 @@ export default function EnterpriseMeters() {
                         title={String(label)}
                         rows={[
                           {
-                            label: "Monthly Usage",
-                            value: `${value.toLocaleString("en-IN")} kWh`,
+                            label: t("enterprise.meters.monthlyUsage"),
+                            value: `${formatLocalizedNumber(value, undefined, i18n.language)} ${t("meters.unitKwh")}`,
                             color: "var(--chart-1)",
                           },
                         ]}
@@ -278,8 +281,8 @@ export default function EnterpriseMeters() {
             </ResponsiveContainer>
           ) : (
             <EmptyState
-              title="No zone consumption data"
-              description="Consumption by zone will appear here once meter readings sync."
+              title={t("enterprise.dashboard.noZoneDataTitle")}
+              description={t("enterprise.meters.noZoneDataDesc")}
               className="h-full"
             />
           )}
@@ -300,7 +303,7 @@ export default function EnterpriseMeters() {
         onSearchChange={(val) => {
           updateTableParams({ search: val || null, page: null }, true);
         }}
-        searchPlaceholder="Search meter ID, owner, or zone..."
+        searchPlaceholder={t("enterprise.meters.searchPlaceholder")}
         statusFilter={statusFilter}
         onStatusFilterChange={(val) => {
           updateTableParams({ status: val === "all" ? null : val, page: null });
@@ -315,22 +318,22 @@ export default function EnterpriseMeters() {
         empty={
           <EmptyState
             icon={Gauge}
-            title="No meters found"
-            description="No smart meters match your current search or filter criteria."
+            title={t("enterprise.meters.emptyTitle")}
+            description={t("enterprise.meters.emptyDesc")}
           />
         }
       />
 
       {/* Meter Details Modal */}
-      <Modal open={Boolean(editingMeter)} onOpenChange={(open) => { if (!open) setEditingMeter(null); }} title="Edit meter" description="Update the meter, zone and consumer assignment." size="md">
+      <Modal open={Boolean(editingMeter)} onOpenChange={(open) => { if (!open) setEditingMeter(null); }} title={t("zone.modals.editMeter")} description={t("enterprise.meters.editModalDesc")} size="md">
         {editingMeter && <form className="space-y-4" onSubmit={(event) => void saveMeter(event)}>
-          <div className="space-y-1.5"><Label htmlFor="meter-number">Meter number</Label><Input id="meter-number" required maxLength={50} value={meterForm.meterNumber} onChange={(e) => setMeterForm({ ...meterForm, meterNumber: e.target.value })} />{writeErrors.meternumber && <p className="text-xs text-destructive">{writeErrors.meternumber}</p>}</div>
-          <div className="space-y-1.5"><Label htmlFor="meter-zone">Zone</Label><select id="meter-zone" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={meterForm.zoneId} onChange={async (e) => { const zoneId=e.target.value; setMeterForm({ ...meterForm, zoneId, ownerUserId: "" }); try { setConsumers((await getZoneConsumers(Number(zoneId))).data.items); } catch (err) { toast.error(err instanceof Error ? err.message : "Unable to load consumers."); } }} required>{zones.map((zone) => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneName}</option>)}</select></div>
-          <div className="space-y-1.5"><Label htmlFor="meter-owner">Active consumer</Label><select id="meter-owner" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={meterForm.ownerUserId} onChange={(e) => setMeterForm({ ...meterForm, ownerUserId: e.target.value })} required><option value="">Select consumer</option>{consumers.map((consumer) => <option key={consumer.userId} value={consumer.userId}>{consumer.fullName}</option>)}</select>{writeErrors.owneruserid && <p className="text-xs text-destructive">{writeErrors.owneruserid}</p>}</div>
-          <div className="space-y-1.5"><Label htmlFor="meter-address">Address</Label><Input id="meter-address" maxLength={300} value={meterForm.address} onChange={(e) => setMeterForm({ ...meterForm, address: e.target.value })} /></div>
-          <div className="grid grid-cols-2 gap-3"><div className="space-y-1.5"><Label htmlFor="meter-installed">Installed date</Label><Input id="meter-installed" type="date" value={meterForm.installedDate} onChange={(e) => setMeterForm({ ...meterForm, installedDate: e.target.value })} /></div><div className="space-y-1.5"><Label htmlFor="meter-tariff">Tariff category</Label><Input id="meter-tariff" maxLength={50} value={meterForm.tariffCategory} onChange={(e) => setMeterForm({ ...meterForm, tariffCategory: e.target.value })} /></div></div>
-          <div className="space-y-1.5"><Label htmlFor="meter-reading">Last reading (kWh)</Label><Input id="meter-reading" type="number" min="0" step="0.01" value={meterForm.lastReading} onChange={(e) => setMeterForm({ ...meterForm, lastReading: e.target.value })} /></div>
-          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setEditingMeter(null)}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button></div>
+          <div className="space-y-1.5"><Label htmlFor="meter-number">{t("enterprise.meters.meterNumber")}</Label><Input id="meter-number" required maxLength={50} value={meterForm.meterNumber} onChange={(e) => setMeterForm({ ...meterForm, meterNumber: e.target.value })} />{writeErrors.meternumber && <p className="text-xs text-destructive">{writeErrors.meternumber}</p>}</div>
+          <div className="space-y-1.5"><Label htmlFor="meter-zone">{t("common.zone")}</Label><select id="meter-zone" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={meterForm.zoneId} onChange={async (e) => { const zoneId=e.target.value; setMeterForm({ ...meterForm, zoneId, ownerUserId: "" }); try { setConsumers((await getZoneConsumers(Number(zoneId))).data.items); } catch (err) { toast.error(err instanceof Error ? err.message : t("enterprise.meters.loadConsumersError")); } }} required>{zones.map((zone) => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneName}</option>)}</select></div>
+          <div className="space-y-1.5"><Label htmlFor="meter-owner">{t("enterprise.meters.activeConsumer")}</Label><select id="meter-owner" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={meterForm.ownerUserId} onChange={(e) => setMeterForm({ ...meterForm, ownerUserId: e.target.value })} required><option value="">{t("enterprise.meters.selectConsumer")}</option>{consumers.map((consumer) => <option key={consumer.userId} value={consumer.userId}>{consumer.fullName}</option>)}</select>{writeErrors.owneruserid && <p className="text-xs text-destructive">{writeErrors.owneruserid}</p>}</div>
+          <div className="space-y-1.5"><Label htmlFor="meter-address">{t("enterprise.meters.address")}</Label><Input id="meter-address" maxLength={300} value={meterForm.address} onChange={(e) => setMeterForm({ ...meterForm, address: e.target.value })} /></div>
+          <div className="grid grid-cols-2 gap-3"><div className="space-y-1.5"><Label htmlFor="meter-installed">{t("zone.meterDetails.installedDate")}</Label><Input id="meter-installed" type="date" value={meterForm.installedDate} onChange={(e) => setMeterForm({ ...meterForm, installedDate: e.target.value })} /></div><div className="space-y-1.5"><Label htmlFor="meter-tariff">{t("zone.meterDetails.tariffCategory")}</Label><Input id="meter-tariff" maxLength={50} value={meterForm.tariffCategory} onChange={(e) => setMeterForm({ ...meterForm, tariffCategory: e.target.value })} /></div></div>
+          <div className="space-y-1.5"><Label htmlFor="meter-reading">{t("zone.modals.lastReadingKwh")}</Label><Input id="meter-reading" type="number" min="0" step="0.01" value={meterForm.lastReading} onChange={(e) => setMeterForm({ ...meterForm, lastReading: e.target.value })} /></div>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setEditingMeter(null)}>{t("common.cancel")}</Button><Button type="submit" disabled={saving}>{saving ? t("common.saving") : t("common.saveChanges")}</Button></div>
         </form>}
       </Modal>
 
@@ -339,44 +342,44 @@ export default function EnterpriseMeters() {
         onOpenChange={(open) => {
           if (!open) setSelectedMeter(null);
         }}
-        title={selectedMeter?.meterNumber ?? "Meter details"}
+        title={selectedMeter?.meterNumber ?? t("zone.meterDetails.title")}
         description={selectedMeter?.zoneName}
         size="md"
       >
         {selectedMeter && (
           <div className="space-y-3 text-[13px]">
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Owner</span>
+              <span className="text-muted-foreground">{t("meters.owner")}</span>
               <span className="font-medium text-foreground">
                 {selectedMeter.ownerName}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Zone</span>
+              <span className="text-muted-foreground">{t("common.zone")}</span>
               <span className="font-medium text-foreground">
                 {selectedMeter.zoneName}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Address</span>
+              <span className="text-muted-foreground">{t("enterprise.meters.address")}</span>
               <span className="text-right font-medium text-foreground">
                 {selectedMeter.address ?? "—"}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Tariff Category</span>
+              <span className="text-muted-foreground">{t("zone.meterDetails.tariffCategory")}</span>
               <span className="font-medium text-foreground">
                 {selectedMeter.tariffCategory ?? "—"}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Last Reading</span>
+              <span className="text-muted-foreground">{t("meters.lastReading")}</span>
               <span className="num font-medium text-foreground">
-                {selectedMeter.lastReading.toLocaleString("en-IN")} kWh
+                {formatLocalizedNumber(selectedMeter.lastReading, undefined, i18n.language)} {t("meters.unitKwh")}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Status</span>
+              <span className="text-muted-foreground">{t("common.status")}</span>
               <StatusBadge status={selectedMeter.status} />
             </div>
           </div>
@@ -391,16 +394,16 @@ export default function EnterpriseMeters() {
         }}
         title={
           toggleTarget?.status === "Active"
-            ? `Deactivate ${toggleTarget.meterNumber}?`
-            : `Activate ${toggleTarget?.meterNumber}?`
+            ? t("zone.meters.deactivateConfirmTitle", { meterNumber: toggleTarget.meterNumber })
+            : t("zone.meters.activateConfirmTitle", { meterNumber: toggleTarget?.meterNumber ?? "" })
         }
-        description="Change this meter’s operational status?"
+        description={t("enterprise.meters.toggleStatusConfirmDesc")}
         confirmText={
-          toggleTarget?.status === "Active" ? "Deactivate" : "Activate"
+          toggleTarget?.status === "Active" ? t("common.deactivate") : t("common.activate")
         }
         variant={toggleTarget?.status === "Active" ? "destructive" : "default"}
         loading={statusSaving}
-        onConfirm={() => { if (!toggleTarget) return; setStatusSaving(true); void updateMeterStatus(toggleTarget.meterId, toggleTarget.status === "Active" ? "Deactivated" : "Active").then(() => { toast.success("Meter status updated."); setRefreshKey((key) => key + 1); }).catch((err: unknown) => toast.error(err instanceof Error ? err.message : "Unable to update status.")).finally(() => { setStatusSaving(false); setToggleTarget(null); }); }}
+        onConfirm={() => { if (!toggleTarget) return; setStatusSaving(true); void updateMeterStatus(toggleTarget.meterId, toggleTarget.status === "Active" ? "Deactivated" : "Active").then(() => { toast.success(t("enterprise.meters.statusUpdatedToast")); setRefreshKey((key) => key + 1); }).catch((err: unknown) => toast.error(err instanceof Error ? err.message : t("zone.meters.toggleStatusError"))).finally(() => { setStatusSaving(false); setToggleTarget(null); }); }}
       />
     </div>
   );

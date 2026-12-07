@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Download, FileSpreadsheet, Gauge, ShieldAlert } from "lucide-react";
 import {
@@ -13,6 +14,7 @@ import {
   toast,
   type Column,
 } from "../../../shared/components";
+import { formatLocalizedDate, formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
 import { ROUTES } from "../../../app/routePaths";
 import { useZone } from "../context/zoneContext";
 import { MeterUsageChart } from "../components/MeterUsageChart";
@@ -40,40 +42,42 @@ const RANGE_OPTIONS: readonly MeterUsageRange[] = [
 
 const READINGS_PAGE_SIZE = 10;
 
-const DATE_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-function formatDate(iso: string): string {
-  const parsed = new Date(`${iso}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return DATE_FORMATTER.format(parsed);
+function formatDate(iso: string, language: string): string {
+  return formatLocalizedDate(
+    `${iso}T00:00:00`,
+    {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    },
+    language,
+  );
 }
 
 function formatReadingTimestamp(
   timestamp: string,
   granularity: ReadingsGranularity,
+  language: string,
 ): string {
   if (granularity === "daily") {
-    return formatDate(timestamp);
+    return formatDate(timestamp, language);
   }
-  const parsed = new Date(timestamp);
-  if (Number.isNaN(parsed.getTime())) return timestamp;
-  return DATE_TIME_FORMATTER.format(parsed);
+  return formatLocalizedDateTime(
+    timestamp,
+    {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    },
+    language,
+  );
 }
 
 export default function ZoneMeterDetailsPage() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { meterId: meterIdParam } = useParams<{ meterId: string }>();
@@ -158,7 +162,7 @@ export default function ZoneMeterDetailsPage() {
         setMetadataError(
           err instanceof Error
             ? err
-            : new Error("Failed to load meter details."),
+            : new Error(t("zone.meterDetails.loadMetaError")),
         );
         setSettledMetaKey(metaKey);
       });
@@ -166,7 +170,7 @@ export default function ZoneMeterDetailsPage() {
     return () => {
       active = false;
     };
-  }, [hasValidParam, parsedMeterId, zoneId, metaKey]);
+  }, [hasValidParam, parsedMeterId, zoneId, metaKey, t]);
 
   const authorizedMeterId =
     metadata && metadata.meter.zoneId === zoneId
@@ -194,7 +198,7 @@ export default function ZoneMeterDetailsPage() {
         setChartError(
           err instanceof Error
             ? err.message
-            : "Failed to load meter consumption series.",
+            : t("zone.meterDetails.loadChartError"),
         );
         setSettledChartKey(chartKey);
       });
@@ -202,7 +206,7 @@ export default function ZoneMeterDetailsPage() {
     return () => {
       active = false;
     };
-  }, [authorizedMeterId, range, chartKey]);
+  }, [authorizedMeterId, range, chartKey, t]);
 
   const readingsKey = `${authorizedMeterId ?? "none"}-${readingsPage}-${reloadTick}`;
   const isReadingsLoading =
@@ -233,7 +237,7 @@ export default function ZoneMeterDetailsPage() {
         setReadingsError(
           err instanceof Error
             ? err.message
-            : "Failed to load recent meter readings.",
+            : t("zone.meterDetails.loadReadingsError"),
         );
         setSettledReadingsKey(readingsKey);
       });
@@ -241,21 +245,21 @@ export default function ZoneMeterDetailsPage() {
     return () => {
       active = false;
     };
-  }, [authorizedMeterId, readingsPage, readingsKey]);
+  }, [authorizedMeterId, readingsPage, readingsKey, t]);
 
   const readingColumns = useMemo<Column<MeterRecentReadingRow>[]>(
     () => [
       {
         key: "timestamp",
-        header: granularity === "daily" ? "Reading Date" : "Reading Date & Time",
+        header: granularity === "daily" ? t("zone.meterDetails.readingDate") : t("zone.meterDetails.readingDateTime"),
         cell: (row) => (
           <div className="flex items-center gap-2">
             <span className="num font-medium text-foreground">
-              {formatReadingTimestamp(row.timestamp, granularity)}
+              {formatReadingTimestamp(row.timestamp, granularity, i18n.language)}
             </span>
             {row.isPartial && (
               <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-medium text-warning">
-                Partial
+                {t("zone.meterDetails.partial")}
               </span>
             )}
           </div>
@@ -263,17 +267,18 @@ export default function ZoneMeterDetailsPage() {
       },
       {
         key: "readingValue",
-        header: "Meter Reading",
+        header: t("endUser.meterData.meterReading"),
         align: "right",
         cell: (row) =>
           row.readingValue !== null ? (
             <span className="num font-medium text-foreground">
-              {row.readingValue.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}{" "}
+              {formatLocalizedNumber(
+                row.readingValue,
+                { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+                i18n.language,
+              )}{" "}
               <span className="text-xs font-normal text-muted-foreground">
-                kWh
+                {t("meters.unitKwh")}
               </span>
             </span>
           ) : (
@@ -282,17 +287,18 @@ export default function ZoneMeterDetailsPage() {
       },
       {
         key: "consumption",
-        header: "Consumption",
+        header: t("endUser.billDetails.consumption"),
         align: "right",
         cell: (row) =>
           row.consumption !== null ? (
             <span className="num font-medium text-foreground">
-              {row.consumption.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}{" "}
+              {formatLocalizedNumber(
+                row.consumption,
+                { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+                i18n.language,
+              )}{" "}
               <span className="text-xs font-normal text-muted-foreground">
-                kWh
+                {t("meters.unitKwh")}
               </span>
             </span>
           ) : (
@@ -301,14 +307,14 @@ export default function ZoneMeterDetailsPage() {
       },
       {
         key: "notes",
-        header: "Notes",
+        header: t("endUser.meterData.notes"),
         hideBelow: "md",
         cell: (row) => (
           <span className="text-xs text-muted-foreground">{row.notes}</span>
         ),
       },
     ],
-    [granularity],
+    [granularity, t, i18n.language],
   );
 
   const backButton = (
@@ -318,7 +324,7 @@ export default function ZoneMeterDetailsPage() {
       onClick={() => navigate(ROUTES.ZONE.METERS)}
     >
       <ArrowLeft className="mr-1.5 size-3.5" />
-      Back to Meter Management
+      {t("zone.meterDetails.backToMeters")}
     </Button>
   );
 
@@ -329,18 +335,18 @@ export default function ZoneMeterDetailsPage() {
         <PageHeader
           eyebrow={
             zone
-              ? `${zone.zoneName} Zone · ${zone.pincode}`
-              : "Zone Administration"
+              ? t("zone.dashboard.zoneEyebrow", { zone: zone.zoneName, pincode: zone.pincode })
+              : t("roles.zone-admin.subtitle")
           }
-          title="Meter Details"
-          subtitle="Inspect smart meter telemetry, ownership, and reading history."
+          title={t("zone.meterDetails.title")}
+          subtitle={t("zone.meterDetails.subtitle")}
           actions={backButton}
         />
         <div className="panel">
           <EmptyState
             icon={ShieldAlert}
-            title="Invalid meter identifier"
-            description={`"${meterIdParam ?? ""}" is not a valid numeric meter identifier.`}
+            title={t("zone.meterDetails.invalidIdTitle")}
+            description={t("zone.meterDetails.invalidIdDesc", { id: meterIdParam ?? "" })}
             action={backButton}
           />
         </div>
@@ -359,12 +365,12 @@ export default function ZoneMeterDetailsPage() {
     setExportingFormat(format);
     try {
       await exportMeterUsageReport({ meterId: authorizedMeterId, format });
-      toast.success(`Meter report exported as ${format.toUpperCase()}.`);
+      toast.success(t("zone.reports.meterExportSuccess", { format: format.toUpperCase() }));
     } catch (err: unknown) {
       toast.error(
         err instanceof Error
           ? err.message
-          : `Failed to export meter ${format.toUpperCase()} report.`,
+          : t("zone.reports.meterExportError", { format: format.toUpperCase() }),
       );
     } finally {
       setExportingFormat(null);
@@ -376,14 +382,17 @@ export default function ZoneMeterDetailsPage() {
       <PageHeader
         eyebrow={
           zone
-            ? `${zone.zoneName} Zone · ${zone.pincode}`
-            : "Zone Administration"
+            ? t("zone.dashboard.zoneEyebrow", { zone: zone.zoneName, pincode: zone.pincode })
+            : t("roles.zone-admin.subtitle")
         }
-        title={meter ? `Meter ${meter.meterNumber}` : "Meter Details"}
+        title={meter ? t("zone.meterDetails.meterTitle", { meterNumber: meter.meterNumber }) : t("zone.meterDetails.title")}
         subtitle={
           meter
-            ? `${meter.tariffCategory} smart meter assigned to ${owner?.fullName ?? `Customer #${meter.ownerUserId}`}.`
-            : "Inspect smart meter telemetry, ownership, and reading history."
+            ? t("zone.meterDetails.assignedSubtitle", {
+                tariff: meter.tariffCategory,
+                owner: owner?.fullName ?? t("zone.meterDetails.customerFallback", { id: meter.ownerUserId }),
+              })
+            : t("zone.meterDetails.subtitle")
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -396,7 +405,7 @@ export default function ZoneMeterDetailsPage() {
                   onClick={() => handleExportMeterReport("csv")}
                 >
                   <FileSpreadsheet className="mr-1.5 size-3.5" />
-                  {exportingFormat === "csv" ? "Exporting..." : "Export CSV"}
+                  {exportingFormat === "csv" ? t("zone.meters.exporting") : t("zone.reports.exportCsv")}
                 </Button>
                 <Button
                   variant="outline"
@@ -405,7 +414,7 @@ export default function ZoneMeterDetailsPage() {
                   onClick={() => handleExportMeterReport("pdf")}
                 >
                   <Download className="mr-1.5 size-3.5" />
-                  {exportingFormat === "pdf" ? "Exporting..." : "Export PDF"}
+                  {exportingFormat === "pdf" ? t("zone.meters.exporting") : t("zone.reports.exportPdf")}
                 </Button>
               </>
             )}
@@ -418,7 +427,7 @@ export default function ZoneMeterDetailsPage() {
         <div className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
           <div>
             <p className="text-sm font-medium text-foreground">
-              Unable to load Meter Details
+              {t("zone.meterDetails.unableToLoad")}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {zoneError ?? metadataError?.message}
@@ -432,7 +441,7 @@ export default function ZoneMeterDetailsPage() {
               setReloadTick((t) => t + 1);
             }}
           >
-            Retry
+            {t("common.retry")}
           </Button>
         </div>
       )}
@@ -443,8 +452,8 @@ export default function ZoneMeterDetailsPage() {
             icon={ShieldAlert}
             title={
               metadataError.code === "OUT_OF_ZONE"
-                ? "Meter outside current zone"
-                : "Meter not found"
+                ? t("zone.meterDetails.outsideZoneTitle")
+                : t("zone.meterDetails.notFoundTitle")
             }
             description={metadataError.message}
             action={backButton}
@@ -463,10 +472,10 @@ export default function ZoneMeterDetailsPage() {
       {meter && (
         <>
           {/* Meter Information Summary */}
-          <section className="panel p-5 sm:p-6" aria-label="Meter information">
+          <section className="panel p-5 sm:p-6" aria-label={t("zone.meterDetails.meterInfoAria")}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
               <div>
-                <p className="eyebrow text-muted-foreground">Meter Profile</p>
+                <p className="eyebrow text-muted-foreground">{t("zone.meterDetails.meterProfile")}</p>
                 <h2 className="mt-1 font-mono text-lg font-semibold text-foreground">
                   {meter.meterNumber}
                 </h2>
@@ -477,7 +486,7 @@ export default function ZoneMeterDetailsPage() {
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <dt className="text-xs font-medium text-muted-foreground">
-                  Meter ID
+                  {t("meters.meterId")}
                 </dt>
                 <dd className="mt-1 font-mono text-sm font-medium text-foreground">
                   {meter.meterNumber}
@@ -486,16 +495,16 @@ export default function ZoneMeterDetailsPage() {
 
               <div>
                 <dt className="text-xs font-medium text-muted-foreground">
-                  Owner
+                  {t("meters.owner")}
                 </dt>
                 <dd className="mt-1 text-sm font-medium text-foreground">
-                  {owner?.fullName ?? `Customer #${meter.ownerUserId}`}
+                  {owner?.fullName ?? t("zone.meterDetails.customerFallback", { id: meter.ownerUserId })}
                 </dd>
               </div>
 
               <div>
                 <dt className="text-xs font-medium text-muted-foreground">
-                  Tariff Category
+                  {t("zone.meterDetails.tariffCategory")}
                 </dt>
                 <dd className="mt-1 text-sm font-medium text-foreground">
                   {meter.tariffCategory}
@@ -504,31 +513,32 @@ export default function ZoneMeterDetailsPage() {
 
               <div>
                 <dt className="text-xs font-medium text-muted-foreground">
-                  Installed Date
+                  {t("zone.meterDetails.installedDate")}
                 </dt>
                 <dd className="mt-1 num text-sm font-medium text-foreground">
-                  {formatDate(meter.installedDate)}
+                  {formatDate(meter.installedDate, i18n.language)}
                 </dd>
               </div>
 
               <div>
                 <dt className="text-xs font-medium text-muted-foreground">
-                  Last Reading
+                  {t("meters.lastReading")}
                 </dt>
                 <dd className="mt-1 num text-sm font-semibold text-foreground">
-                  {meter.lastReading.toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}{" "}
+                  {formatLocalizedNumber(
+                    meter.lastReading,
+                    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+                    i18n.language,
+                  )}{" "}
                   <span className="text-xs font-normal text-muted-foreground">
-                    kWh
+                    {t("meters.unitKwh")}
                   </span>
                 </dd>
               </div>
 
               <div>
                 <dt className="text-xs font-medium text-muted-foreground">
-                  Installation Address
+                  {t("zone.meterDetails.installationAddress")}
                 </dt>
                 <dd className="mt-1 text-sm text-foreground">{meter.address}</dd>
               </div>
@@ -537,11 +547,14 @@ export default function ZoneMeterDetailsPage() {
 
           {/* Usage Chart */}
           <ChartCard
-            title="Energy Usage"
+            title={t("zone.meterDetails.energyUsage")}
             description={
               isDeactivated
-                ? `Meter ${meter.meterNumber} is currently deactivated; series reflects recorded historical values.`
-                : `Meter-level consumption for ${meter.meterNumber} (${range} view).`
+                ? t("zone.meterDetails.deactivatedSeriesDesc", { meterNumber: meter.meterNumber })
+                : t("zone.meterDetails.activeSeriesDesc", {
+                    meterNumber: meter.meterNumber,
+                    range: t(`common.${range.toLowerCase()}`, { defaultValue: range }),
+                  })
             }
             controls={
               <TimeRangeToggle<MeterUsageRange>
@@ -550,17 +563,16 @@ export default function ZoneMeterDetailsPage() {
                 onChange={(nextRange) =>
                   updateDetailParams({ range: nextRange === "Week" ? null : nextRange })
                 }
-                label="Meter usage time range"
+                label={t("zone.meterDetails.timeRangeAria")}
               />
             }
             footer={
               <p className="text-xs text-muted-foreground">
-                Source: meter-scoped{" "}
-                <span className="font-mono text-[11px]">consumptionSeries</span>{" "}
-                ({range}).
-                {hasPartialBucket &&
-                  " Includes partial readings for the active period."}
-                {isDeactivated && " Meter is deactivated."}
+                {t("zone.meterDetails.seriesSource", {
+                  range: t(`common.${range.toLowerCase()}`, { defaultValue: range }),
+                })}
+                {hasPartialBucket && ` ${t("zone.dashboard.includesPartial")}`}
+                {isDeactivated && ` ${t("zone.meterDetails.meterIsDeactivated")}`}
               </p>
             }
           >
@@ -572,7 +584,7 @@ export default function ZoneMeterDetailsPage() {
                   size="sm"
                   onClick={() => setReloadTick((t) => t + 1)}
                 >
-                  Retry
+                  {t("common.retry")}
                 </Button>
               </div>
             ) : isChartLoading ? (
@@ -583,25 +595,25 @@ export default function ZoneMeterDetailsPage() {
           </ChartCard>
 
           {/* Recent Readings Table */}
-          <section className="space-y-3" aria-label="Recent readings">
+          <section className="space-y-3" aria-label={t("endUser.meterData.recentReadings")}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-foreground">
-                  Recent Readings
+                  {t("endUser.meterData.recentReadings")}
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   {granularity === "hourly"
-                    ? "Showing hourly smart meter telemetry, most recent first."
+                    ? t("zone.meterDetails.hourlyDesc")
                     : granularity === "daily"
-                      ? "Hourly telemetry unavailable; showing historical daily readings, most recent first."
-                      : "Most recent recorded meter readings."}
+                      ? t("zone.meterDetails.dailyDesc")
+                      : t("zone.meterDetails.recentDesc")}
                 </p>
               </div>
               {granularity !== "none" && (
                 <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                   {granularity === "hourly"
-                    ? "Hourly granularity"
-                    : "Daily granularity"}
+                    ? t("zone.meterDetails.hourlyGranularity")
+                    : t("zone.meterDetails.dailyGranularity")}
                 </span>
               )}
             </div>
@@ -614,7 +626,7 @@ export default function ZoneMeterDetailsPage() {
                   size="sm"
                   onClick={() => setReloadTick((t) => t + 1)}
                 >
-                  Retry
+                  {t("common.retry")}
                 </Button>
               </div>
             )}
@@ -634,8 +646,8 @@ export default function ZoneMeterDetailsPage() {
               empty={
                 <EmptyState
                   icon={Gauge}
-                  title="No readings available"
-                  description="No hourly or daily readings have been recorded for this meter."
+                  title={t("zone.meterDetails.noReadingsTitle")}
+                  description={t("zone.meterDetails.noReadingsDesc")}
                 />
               }
             />

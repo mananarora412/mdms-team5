@@ -1,4 +1,5 @@
 using System.Globalization;
+using MDMS.Web;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
@@ -8,22 +9,23 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 
 namespace MDMS.Web.Controllers;
 
 [Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public sealed class ProfileController(
     IMdmsApiClient apiClient,
-    ICurrentUserAccessor currentUserAccessor) : Controller
+    ICurrentUserAccessor currentUserAccessor,
+    IStringLocalizer<SharedResource> L) : Controller
 {
-    private static readonly CultureInfo IndianCulture = CultureInfo.GetCultureInfo("en-IN");
     private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
 
     [HttpGet("/profile")]
     [HttpGet("/Profile/Index")]
     public async Task<IActionResult> Index(string? tab = null, CancellationToken cancellationToken = default)
     {
-        ViewData["Title"] = "Profile & Settings";
+        ViewData["Title"] = L["Pages_ProfileSettings"].Value;
         if (currentUserAccessor.UserId is null) return Challenge();
 
         var activeTab = NormalizeTab(tab);
@@ -33,7 +35,7 @@ public sealed class ProfileController(
             return View(new SharedProfileViewModel
             {
                 ActiveTab = activeTab,
-                ErrorMessage = error ?? "Your profile could not be loaded.",
+                ErrorMessage = error ?? L["Profile_LoadError"].Value,
             });
         }
 
@@ -86,7 +88,7 @@ public sealed class ProfileController(
                 actionErrorMessage: result.ErrorMessage));
         }
 
-        TempData["ProfileSuccess"] = "Profile details saved.";
+        TempData["ProfileSuccess"] = L["Profile_DetailsSaved"].Value;
         return RedirectToAction(nameof(Index), new { tab = "profile" });
     }
 
@@ -157,7 +159,7 @@ public sealed class ProfileController(
                 "notifications",
                 preferences,
                 notificationsForm: notificationsForm,
-                actionErrorMessage: preferences.ErrorMessage ?? "Your preferences could not be loaded, so they were not saved."));
+                actionErrorMessage: preferences.ErrorMessage ?? L["Profile_PrefsNotLoadedSaveError"].Value));
         }
 
         var result = await apiClient.UpdateMyNotificationPreferencesAsync(
@@ -176,7 +178,7 @@ public sealed class ProfileController(
                 actionErrorMessage: result.ErrorMessage));
         }
 
-        TempData["ProfileSuccess"] = "Notification preferences saved.";
+        TempData["ProfileSuccess"] = L["Profile_PrefsSaved"].Value;
         return RedirectToAction(nameof(Index), new { tab = "notifications" });
     }
 
@@ -200,7 +202,7 @@ public sealed class ProfileController(
 
         if (!result.IsSuccess || result.Value is null)
         {
-            return BadRequest(new { message = result.ErrorMessage ?? "Could not save preferences." });
+            return BadRequest(new { message = result.ErrorMessage ?? L["Profile_SavePrefsError"].Value });
         }
 
         if (!string.IsNullOrWhiteSpace(request.PreferredLanguage))
@@ -229,7 +231,7 @@ public sealed class ProfileController(
         => View("Index", new SharedProfileViewModel
         {
             ActiveTab = tab,
-            ErrorMessage = error ?? "Your profile could not be loaded.",
+            ErrorMessage = error ?? L["Profile_LoadError"].Value,
         });
 
     private async Task<(UserProfileApiResponse? Profile, ApiReadResult<UserNotificationPreferenceApiResponse> Preferences, string? Error)>
@@ -259,10 +261,10 @@ public sealed class ProfileController(
 
         var (roleDescription, idLabel) = identity.Role switch
         {
-            MdmsRoles.Consumer => ("These details are linked to your customer account.", "Customer ID"),
-            MdmsRoles.ZoneAdmin => ("These details are linked to your zone administrator account.", "Admin ID"),
-            MdmsRoles.EnterpriseAdmin => ("These details are linked to your enterprise administrator account.", "Enterprise ID"),
-            _ => ("These details are linked to your MDMS account.", "Account ID"),
+            MdmsRoles.Consumer => (L["Profile_RoleDescConsumer"].Value, L["Profile_IdConsumer"].Value),
+            MdmsRoles.ZoneAdmin => (L["Profile_RoleDescZoneAdmin"].Value, L["Profile_IdZoneAdmin"].Value),
+            MdmsRoles.EnterpriseAdmin => (L["Profile_RoleDescEnterprise"].Value, L["Profile_IdEnterprise"].Value),
+            _ => (L["Profile_RoleDescDefault"].Value, L["Profile_IdDefault"].Value),
         };
 
         var backUrl = identity.Role switch
@@ -272,17 +274,17 @@ public sealed class ProfileController(
             MdmsRoles.Consumer => Url.Action("Dashboard", "EndUser") ?? "/user/dashboard",
             _ => "/",
         };
-        var tabs = new TabsViewModel("Profile settings sections",
+        var tabs = new TabsViewModel(L["Profile_SectionsAria"].Value,
         [
-            new("profile", "Profile", BuildProfileUrl("profile"), activeTab == "profile"),
-            new("security", "Security", BuildProfileUrl("security"), activeTab == "security"),
-            new("notifications", "Notifications", BuildProfileUrl("notifications"), activeTab == "notifications"),
+            new("profile", L["Profile_TabProfile"].Value, BuildProfileUrl("profile"), activeTab == "profile"),
+            new("security", L["Profile_TabSecurity"].Value, BuildProfileUrl("security"), activeTab == "security"),
+            new("notifications", L["Profile_TabNotifications"].Value, BuildProfileUrl("notifications"), activeTab == "notifications"),
         ]);
         var header = new PageHeaderViewModel(
-            "Profile & settings",
-            "Review your account details, security and notification preferences.",
-            $"{navigation?.RoleLabel ?? identity.Role} · Shared page",
-            "Back to dashboard",
+            L["Pages_ProfileSettings"].Value,
+            L["Profile_Subtitle"].Value,
+            $"{navigation?.RoleLabel ?? identity.Role} · {L["Profile_SharedPageEyebrow"].Value}",
+            L["Common_BackToDashboard"].Value,
             backUrl);
 
         return new SharedProfileViewModel
@@ -295,7 +297,7 @@ public sealed class ProfileController(
             RoleIdLabel = idLabel,
             ZoneDisplay = !string.IsNullOrWhiteSpace(authUser?.ZoneName)
                 ? authUser.ZoneName
-                : identity.ZoneId is int zoneId ? $"Zone {zoneId}" : "All zones",
+                : identity.ZoneId is int zoneId ? L["Common_ZoneNumber", zoneId].Value : L["Common_AllZones"].Value,
             BackToRoleUrl = backUrl,
             Header = header,
             Tabs = tabs,
@@ -324,20 +326,20 @@ public sealed class ProfileController(
             foreach (var (field, messages) in result.ValidationErrors)
             {
                 var fieldName = field.Split('.').Last();
-                ModelState.AddModelError($"{prefix}.{fieldName}", messages.FirstOrDefault() ?? "Check this value.");
+                ModelState.AddModelError($"{prefix}.{fieldName}", messages.FirstOrDefault() ?? L["Common_CheckValue"].Value);
             }
         }
         else if (result.ErrorCode == "duplicate_email")
         {
-            ModelState.AddModelError("ProfileForm.Email", result.ErrorMessage ?? "This email address is already in use.");
+            ModelState.AddModelError("ProfileForm.Email", result.ErrorMessage ?? L["Profile_DuplicateEmail"].Value);
         }
         else if (result.ErrorCode == "invalid_current_password")
         {
-            ModelState.AddModelError("SecurityForm.CurrentPassword", result.ErrorMessage ?? "The current password is incorrect.");
+            ModelState.AddModelError("SecurityForm.CurrentPassword", result.ErrorMessage ?? L["Profile_InvalidCurrentPassword"].Value);
         }
         else if (result.ErrorCode == "password_policy_violation")
         {
-            ModelState.AddModelError("SecurityForm.NewPassword", result.ErrorMessage ?? "The new password does not meet the password policy.");
+            ModelState.AddModelError("SecurityForm.NewPassword", result.ErrorMessage ?? L["Profile_PasswordPolicyViolation"].Value);
         }
         else if (!string.IsNullOrWhiteSpace(result.ErrorMessage))
         {
@@ -370,7 +372,7 @@ public sealed class ProfileController(
             ? utcTime.Value
             : DateTime.SpecifyKind(utcTime.Value, DateTimeKind.Utc);
         return TimeZoneInfo.ConvertTimeFromUtc(normalizedUtc, IstTimeZone)
-            .ToString("dd MMM yyyy, hh:mm tt", IndianCulture);
+            .ToString("dd MMM yyyy, hh:mm tt", CultureInfo.CurrentCulture);
     }
 
     private static TimeZoneInfo ResolveIstTimeZone()

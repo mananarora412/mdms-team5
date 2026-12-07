@@ -1,6 +1,5 @@
-@using MDMS.Web.Services.Localization
 @model ToggleFieldViewModel
 @{ var inputId = $"field-{Model.Name}"; }
-<div class="toggle-field"><div><label for="@inputId">@MdmsUiText.T(Model.Label)</label>@if (Model.HelpText is not null) { <small class="field-help">@MdmsUiText.T(Model.HelpText)</small> }</div>
+<div class="toggle-field"><div><label for="@inputId">@Model.Label</label>@if (Model.HelpText is not null) { <small class="field-help">@Model.HelpText</small> }</div>
     <input id="@inputId" name="@Model.Name" type="checkbox" value="true" role="switch" checked="@(Model.IsChecked ? "checked" : null)" disabled="@Model.Disabled" />
 </div>

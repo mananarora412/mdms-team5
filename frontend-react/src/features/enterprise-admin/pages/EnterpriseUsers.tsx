@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
   Eye,
@@ -44,6 +45,7 @@ import {
   type RowActionItem,
 } from "../../../shared/components";
 
+import { formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { getEnterpriseUsersData, type EnterpriseUserRole } from "../services/enterpriseUserService";
 import type { Zone, UserRow } from "../types/EnterpriseUsers";
 import { updateUser, updateUserStatus } from "../services/enterpriseManagementService";
@@ -53,6 +55,7 @@ import { isApiError } from "../../../shared/types/api";
 
 
 export default function EnterpriseUsers() {
+  const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [userRows, setUserRows] = useState<UserRow[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
@@ -118,7 +121,7 @@ export default function EnterpriseUsers() {
       } catch (err) {
         console.error("Failed to fetch enterprise user data:", err);
         setError(
-          "Unable to load user information. Please check the API server.",
+          t("enterprise.users.loadError"),
         );
       } finally {
         setLoading(false);
@@ -126,7 +129,7 @@ export default function EnterpriseUsers() {
     };
 
     fetchData();
-  }, [activeTab, currentPage, search, zoneFilter, statusFilter, selectedYear, sortColumn, sortDirection, refreshKey]);
+  }, [activeTab, currentPage, search, zoneFilter, statusFilter, selectedYear, sortColumn, sortDirection, refreshKey, t]);
 
   const openUserEdit = (row: UserRow) => { setEditingUser(row); setWriteErrors({}); setUserForm({ fullName: row.fullName, phone: row.phone === "—" ? "" : row.phone, role: row.role, zoneId: zones.find((zone) => zone.zoneName === row.zoneName)?.zoneId.toString() ?? "" }); };
   const saveUser = async (event: FormEvent<HTMLFormElement>) => {
@@ -134,8 +137,8 @@ export default function EnterpriseUsers() {
     setSaving(true);
     try {
       await updateUser(editingUser.userId, { fullName: userForm.fullName.trim(), phone: userForm.phone.trim() || undefined, ...(editingUser.role !== "Consumer" ? { role: userForm.role, zoneId: userForm.role === "ZoneAdmin" && userForm.zoneId ? Number(userForm.zoneId) : undefined } : {}) });
-      toast.success("User updated."); setEditingUser(null); setRefreshKey((key) => key + 1);
-    } catch (err) { if (isApiError(err)) setWriteErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([key, messages]) => [(key.split(".").at(-1) ?? key).toLowerCase(), messages[0] ?? "Check this value."]))); toast.error(err instanceof Error ? err.message : "Unable to update user."); }
+      toast.success(t("enterprise.users.updatedToast")); setEditingUser(null); setRefreshKey((key) => key + 1);
+    } catch (err) { if (isApiError(err)) setWriteErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([key, messages]) => [(key.split(".").at(-1) ?? key).toLowerCase(), messages[0] ?? t("common.checkValue")]))); toast.error(err instanceof Error ? err.message : t("enterprise.users.updateError")); }
     finally { setSaving(false); }
   };
 
@@ -144,6 +147,7 @@ export default function EnterpriseUsers() {
     .filter((entry) => entry.status === "Active" || entry.status === "Deactivated")
     .map((entry) => ({
       name: entry.status,
+      label: translateStatusLabel(entry.status, t),
       value: entry.count,
       color: entry.status === "Active" ? "var(--chart-2)" : "var(--chart-5)",
     }));
@@ -151,42 +155,49 @@ export default function EnterpriseUsers() {
   const adminCount = roleCounts.EnterpriseAdmin + roleCounts.ZoneAdmin;
   const consumerCount = roleCounts.Consumer;
 
+  const translateRoleLabel = (role: string) => {
+    if (role === "EnterpriseAdmin") return t("roles.enterprise.label");
+    if (role === "ZoneAdmin") return t("roles.zone-admin.label");
+    if (role === "Consumer") return t("roles.end-user.label");
+    return role;
+  };
+
   const columns = [
     {
       key: "fullName",
-      header: "User",
+      header: t("enterprise.users.user"),
       sortable: true,
       sortValue: (row: UserRow) => row.fullName,
       cell: (row: UserRow) => (
         <div>
           <div className="font-medium text-foreground">{row.fullName}</div>
           <div className="num text-xs text-muted-foreground">
-            ID: {row.userId}
+            {t("enterprise.users.idPrefix", { id: row.userId })}
           </div>
         </div>
       ),
     },
     {
       key: "email",
-      header: "Email",
+      header: t("common.email"),
       sortable: true,
       sortValue: (row: UserRow) => row.email,
       cell: (row: UserRow) => row.email,
     },
     {
       key: "role",
-      header: "Role",
+      header: t("common.role"),
       sortable: true,
       sortValue: (row: UserRow) => row.role,
       cell: (row: UserRow) => (
         <StatusBadge tone="neutral" dot={false} size="sm">
-          {row.role}
+          {translateRoleLabel(row.role)}
         </StatusBadge>
       ),
     },
     {
       key: "zoneName",
-      header: "Zone",
+      header: t("common.zone"),
       sortable: true,
       sortValue: (row: UserRow) => row.zoneName,
       cell: (row: UserRow) => (
@@ -198,29 +209,29 @@ export default function EnterpriseUsers() {
     },
     {
       key: "status",
-      header: "Status",
+      header: t("common.status"),
       cell: (row: UserRow) => <StatusBadge status={row.status} />,
     },
   ];
 
   const getRowActions = (row: UserRow): RowActionItem[] => [
     {
-      label: "View user",
+      label: t("enterprise.users.viewUser"),
       icon: Eye,
       onClick: () => setViewingUser(row),
     },
-    { label: "Edit user", icon: Pencil, onClick: () => openUserEdit(row) },
-    { label: row.status === "Active" ? "Deactivate" : "Activate", icon: row.status === "Active" ? PowerOff : Power, variant: row.status === "Active" ? "destructive" : "default", separator: true, onClick: () => setStatusTarget(row) },
+    { label: t("enterprise.users.editUser"), icon: Pencil, onClick: () => openUserEdit(row) },
+    { label: row.status === "Active" ? t("common.deactivate") : t("common.activate"), icon: row.status === "Active" ? PowerOff : Power, variant: row.status === "Active" ? "destructive" : "default", separator: true, onClick: () => setStatusTarget(row) },
   ];
 
   const sharedFilters = (
     <div className="flex flex-wrap items-center gap-2">
       <Select value={zoneFilter} onValueChange={(value) => updateParams({ zoneId: value === "all" ? null : value, page: null })}>
-        <SelectTrigger className="w-[155px]" aria-label="Filter by zone">
-          <SelectValue placeholder="All Zones" />
+        <SelectTrigger className="w-[155px]" aria-label={t("meters.filterByZoneAria")}>
+          <SelectValue placeholder={t("meters.allZones")} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">All Zones</SelectItem>
+          <SelectItem value="all">{t("meters.allZones")}</SelectItem>
           {zones.map((zone) => (
             <SelectItem key={zone.id} value={String(zone.zoneId)}>
               {zone.zoneName}
@@ -230,14 +241,14 @@ export default function EnterpriseUsers() {
       </Select>
 
       <Select value={statusFilter} onValueChange={(value) => updateParams({ status: value === "all" ? null : value, page: null })}>
-        <SelectTrigger className="w-[145px]" aria-label="Filter by status">
-          <SelectValue placeholder="All Statuses" />
+        <SelectTrigger className="w-[145px]" aria-label={t("zone.alerts.filterByStatusAria")}>
+          <SelectValue placeholder={t("meters.allStatuses")} />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">All Statuses</SelectItem>
-          <SelectItem value="Active">Active</SelectItem>
-          <SelectItem value="Deactivated">Deactivated</SelectItem>
-          <SelectItem value="Pending">Pending</SelectItem>
+          <SelectItem value="all">{t("meters.allStatuses")}</SelectItem>
+          <SelectItem value="Active">{t("status.active")}</SelectItem>
+          <SelectItem value="Deactivated">{t("status.deactivated")}</SelectItem>
+          <SelectItem value="Pending">{t("status.pending")}</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -246,9 +257,9 @@ export default function EnterpriseUsers() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Enterprise"
-        title="User & Role Management"
-        subtitle="View administrators and consumers across all distribution zones."
+        eyebrow={t("roles.enterprise.label")}
+        title={t("pages.userRoleManagement")}
+        subtitle={t("enterprise.users.subtitle")}
       />
 
       {error && (
@@ -260,42 +271,42 @@ export default function EnterpriseUsers() {
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total Users"
-          value={roleCounts.EnterpriseAdmin + roleCounts.ZoneAdmin + roleCounts.Consumer}
+          label={t("enterprise.users.totalUsers")}
+          value={formatLocalizedNumber(roleCounts.EnterpriseAdmin + roleCounts.ZoneAdmin + roleCounts.Consumer, undefined, i18n.language)}
           icon={Users}
-          caption="All registered accounts"
+          caption={t("enterprise.users.totalUsersCaption")}
         />
 
         <StatCard
-          label="Administrators"
-          value={adminCount}
+          label={t("enterprise.users.administrators")}
+          value={formatLocalizedNumber(adminCount, undefined, i18n.language)}
           icon={ShieldCheck}
-          caption="Enterprise & zone admins"
+          caption={t("enterprise.users.administratorsCaption")}
         />
 
         <StatCard
-          label="Consumers"
-          value={consumerCount}
+          label={t("enterprise.users.consumers")}
+          value={formatLocalizedNumber(consumerCount, undefined, i18n.language)}
           icon={UserRound}
-          caption="Consumer accounts"
+          caption={t("enterprise.users.consumersCaption")}
         />
 
         <StatCard
-          label="Active Users"
-          value={activeUsers}
+          label={t("enterprise.users.activeUsers")}
+          value={formatLocalizedNumber(activeUsers, undefined, i18n.language)}
           icon={Users}
-          caption="Currently active accounts"
+          caption={t("enterprise.users.activeUsersCaption")}
         />
       </div>
 
       {/* Donut Chart: Active vs Deactivated Users with Year Selector (§3.8) */}
       <ChartCard
-        title="User Status Distribution"
-        description="Active and deactivated accounts across the selected year"
+        title={t("enterprise.users.statusDistTitle")}
+        description={t("enterprise.users.statusDistDesc")}
         actions={
           <Select value={selectedYear} onValueChange={(value) => updateParams({ year: value === "All" ? null : value, page: null })}>
-            <SelectTrigger className="w-[130px]" aria-label="Select year">
-              <SelectValue placeholder="All years" />
+            <SelectTrigger className="w-[130px]" aria-label={t("enterprise.users.selectYearAria")}>
+              <SelectValue placeholder={t("enterprise.users.allYears")} />
             </SelectTrigger>
             <SelectContent>
               {availableYears.map((year) => (
@@ -330,11 +341,11 @@ export default function EnterpriseUsers() {
                     const item = payload[0];
                     return (
                       <ChartTooltipCard
-                        title={String(item.name)}
+                        title={translateStatusLabel(String(item.name), t)}
                         rows={[
                           {
-                            label: "Accounts",
-                            value: String(item.value ?? 0),
+                            label: t("enterprise.users.accounts"),
+                            value: formatLocalizedNumber(Number(item.value ?? 0), undefined, i18n.language),
                             color:
                               item.name === "Active"
                                 ? "var(--chart-2)"
@@ -360,10 +371,10 @@ export default function EnterpriseUsers() {
                     className="size-2.5 rounded-full"
                     style={{ background: entry.color }}
                   />
-                  {entry.name}
+                  {entry.label}
                 </div>
                 <div className="num mt-1.5 text-2xl font-semibold text-foreground">
-                  {entry.value}
+                  {formatLocalizedNumber(entry.value, undefined, i18n.language)}
                 </div>
               </div>
             ))}
@@ -379,13 +390,13 @@ export default function EnterpriseUsers() {
       >
         <TabsList>
           <TabsTrigger value="EnterpriseAdmin">
-            Enterprise Admins ({roleCounts.EnterpriseAdmin})
+            {t("enterprise.users.enterpriseAdminsTab", { count: roleCounts.EnterpriseAdmin })}
           </TabsTrigger>
           <TabsTrigger value="ZoneAdmin">
-            Zone Admins ({roleCounts.ZoneAdmin})
+            {t("enterprise.users.zoneAdminsTab", { count: roleCounts.ZoneAdmin })}
           </TabsTrigger>
           <TabsTrigger value="Consumer">
-            Consumers ({roleCounts.Consumer})
+            {t("enterprise.users.consumersTab", { count: roleCounts.Consumer })}
           </TabsTrigger>
         </TabsList>
 
@@ -406,14 +417,18 @@ export default function EnterpriseUsers() {
             showPagination
             searchValue={search}
             onSearchChange={(value) => updateParams({ search: value || null, page: null }, true)}
-            searchPlaceholder={`Search ${role === "Consumer" ? "consumer" : "administrator"} name, email, or phone...`}
+            searchPlaceholder={
+              role === "Consumer"
+                ? t("enterprise.users.searchConsumerPlaceholder")
+                : t("enterprise.users.searchAdminPlaceholder")
+            }
             filters={sharedFilters}
             rowActions={getRowActions}
             empty={
               <EmptyState
                 icon={role === "Consumer" ? UserRound : ShieldCheck}
-                title="No users found"
-                description="No accounts match the current search and filters."
+                title={t("enterprise.users.emptyTitle")}
+                description={t("enterprise.users.emptyDesc")}
               />
             }
           />
@@ -422,59 +437,59 @@ export default function EnterpriseUsers() {
       </Tabs>
 
       {/* Read-only User Details Modal */}
-      <Modal open={Boolean(editingUser)} onOpenChange={(open) => { if (!open) setEditingUser(null); }} title="Edit user" description="Update this account’s profile and permitted administrative assignment." size="md">
+      <Modal open={Boolean(editingUser)} onOpenChange={(open) => { if (!open) setEditingUser(null); }} title={t("enterprise.users.editUser")} description={t("enterprise.users.editModalDesc")} size="md">
         {editingUser && <form className="space-y-4" onSubmit={(event) => void saveUser(event)}>
-          <div className="space-y-1.5"><Label htmlFor="user-full-name">Full name</Label><Input id="user-full-name" required maxLength={150} value={userForm.fullName} onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })} />{writeErrors.fullname && <p className="text-xs text-destructive">{writeErrors.fullname}</p>}</div>
-          <div className="space-y-1.5"><Label htmlFor="user-phone">Phone</Label><Input id="user-phone" maxLength={15} value={userForm.phone} onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })} />{writeErrors.phone && <p className="text-xs text-destructive">{writeErrors.phone}</p>}</div>
+          <div className="space-y-1.5"><Label htmlFor="user-full-name">{t("common.fullName")}</Label><Input id="user-full-name" required maxLength={150} value={userForm.fullName} onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })} />{writeErrors.fullname && <p className="text-xs text-destructive">{writeErrors.fullname}</p>}</div>
+          <div className="space-y-1.5"><Label htmlFor="user-phone">{t("common.phone")}</Label><Input id="user-phone" maxLength={15} value={userForm.phone} onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })} />{writeErrors.phone && <p className="text-xs text-destructive">{writeErrors.phone}</p>}</div>
           {editingUser.role !== "Consumer" && <>
-            <div className="space-y-1.5"><Label htmlFor="user-role">Administrative role</Label><select id="user-role" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value, zoneId: e.target.value === "ZoneAdmin" ? userForm.zoneId : "" })}><option value="ZoneAdmin">Zone Admin</option><option value="EnterpriseAdmin">Enterprise Admin</option></select></div>
-            {userForm.role === "ZoneAdmin" && <div className="space-y-1.5"><Label htmlFor="user-zone">Assigned zone</Label><select id="user-zone" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" required value={userForm.zoneId} onChange={(e) => setUserForm({ ...userForm, zoneId: e.target.value })}><option value="">Select zone</option>{zones.map((zone) => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneName}</option>)}</select></div>}
+            <div className="space-y-1.5"><Label htmlFor="user-role">{t("enterprise.users.adminRoleLabel")}</Label><select id="user-role" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value, zoneId: e.target.value === "ZoneAdmin" ? userForm.zoneId : "" })}><option value="ZoneAdmin">{t("roles.zone-admin.label")}</option><option value="EnterpriseAdmin">{t("roles.enterprise.label")}</option></select></div>
+            {userForm.role === "ZoneAdmin" && <div className="space-y-1.5"><Label htmlFor="user-zone">{t("enterprise.users.assignedZoneLabel")}</Label><select id="user-zone" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" required value={userForm.zoneId} onChange={(e) => setUserForm({ ...userForm, zoneId: e.target.value })}><option value="">{t("enterprise.users.selectZone")}</option>{zones.map((zone) => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneName}</option>)}</select></div>}
           </>}
-          <p className="text-xs text-muted-foreground">Email and consumer role assignments cannot be changed here.</p>
-          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setEditingUser(null)}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button></div>
+          <p className="text-xs text-muted-foreground">{t("enterprise.users.emailRoleImmutableHint")}</p>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setEditingUser(null)}>{t("common.cancel")}</Button><Button type="submit" disabled={saving}>{saving ? t("common.saving") : t("common.saveChanges")}</Button></div>
         </form>}
       </Modal>
-      <ConfirmDialog open={Boolean(statusTarget)} onOpenChange={(open) => { if (!open) setStatusTarget(null); }} title={`${statusTarget?.status === "Active" ? "Deactivate" : "Activate"} ${statusTarget?.fullName ?? "user"}?`} description="This changes the account’s access status. The backend will prevent deactivation of protected administrator accounts." confirmText={statusTarget?.status === "Active" ? "Deactivate" : "Activate"} variant={statusTarget?.status === "Active" ? "destructive" : "default"} loading={statusSaving} onConfirm={() => { if (!statusTarget) return; setStatusSaving(true); void updateUserStatus(statusTarget.userId, statusTarget.status === "Active" ? "Deactivated" : "Active", "Changed by Enterprise Admin").then((response) => { toast.success(`User status updated. ${response.data.affectedMeterCount} meter(s) affected.`); setRefreshKey((key) => key + 1); }).catch((err: unknown) => toast.error(err instanceof Error ? err.message : "Unable to update user status.")).finally(() => { setStatusSaving(false); setStatusTarget(null); }); }} />
+      <ConfirmDialog open={Boolean(statusTarget)} onOpenChange={(open) => { if (!open) setStatusTarget(null); }} title={statusTarget?.status === "Active" ? t("zone.users.deactivateConfirmTitle", { name: statusTarget.fullName }) : t("zone.users.activateConfirmTitle", { name: statusTarget?.fullName ?? "" })} description={t("enterprise.users.toggleStatusConfirmDesc")} confirmText={statusTarget?.status === "Active" ? t("common.deactivate") : t("common.activate")} variant={statusTarget?.status === "Active" ? "destructive" : "default"} loading={statusSaving} onConfirm={() => { if (!statusTarget) return; setStatusSaving(true); void updateUserStatus(statusTarget.userId, statusTarget.status === "Active" ? "Deactivated" : "Active", "Changed by Enterprise Admin").then((response) => { toast.success(t("enterprise.users.statusUpdatedToast", { count: response.data.affectedMeterCount })); setRefreshKey((key) => key + 1); }).catch((err: unknown) => toast.error(err instanceof Error ? err.message : t("enterprise.users.statusUpdateError"))).finally(() => { setStatusSaving(false); setStatusTarget(null); }); }} />
 
       <Modal
         open={Boolean(viewingUser)}
         onOpenChange={(open) => {
           if (!open) setViewingUser(null);
         }}
-        title={viewingUser?.fullName ?? "User details"}
+        title={viewingUser?.fullName ?? t("enterprise.users.userDetailsTitle")}
         description={
-          viewingUser ? `${viewingUser.role} · ID ${viewingUser.userId}` : ""
+          viewingUser ? `${translateRoleLabel(viewingUser.role)} · ${t("enterprise.users.idPrefix", { id: viewingUser.userId })}` : ""
         }
         size="sm"
       >
         {viewingUser && (
           <div className="space-y-3 text-[13px]">
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Email</span>
+              <span className="text-muted-foreground">{t("common.email")}</span>
               <span className="font-medium text-foreground">
                 {viewingUser.email}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Phone</span>
+              <span className="text-muted-foreground">{t("common.phone")}</span>
               <span className="num font-medium text-foreground">
                 {viewingUser.phone}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Zone</span>
+              <span className="text-muted-foreground">{t("common.zone")}</span>
               <span className="font-medium text-foreground">
                 {viewingUser.zoneName}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Joined</span>
+              <span className="text-muted-foreground">{t("enterprise.users.joined")}</span>
               <span className="num font-medium text-foreground">
                 {viewingUser.createdAt}
               </span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Status</span>
+              <span className="text-muted-foreground">{t("common.status")}</span>
               <StatusBadge status={viewingUser.status} />
             </div>
           </div>

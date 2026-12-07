@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FileBarChart, Gauge, Plus, ShieldAlert, Zap } from "lucide-react";
 import {
@@ -11,6 +12,7 @@ import {
   TimeRangeToggle,
 } from "../../../shared/components";
 import { ROUTES } from "../../../app/routePaths";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { useZone } from "../context/zoneContext";
 import {
   getZoneConsumptionAnalytics,
@@ -38,6 +40,7 @@ function parseRange(value: string | null): ZoneDashboardRange {
 }
 
 export default function ZoneDashboardPage() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
@@ -96,7 +99,7 @@ export default function ZoneDashboardPage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to load zone dashboard metrics.",
+            : t("zone.dashboard.loadError"),
         );
       })
       .finally(() => {
@@ -107,7 +110,7 @@ export default function ZoneDashboardPage() {
     return () => {
       active = false;
     };
-  }, [zoneId, fetchKey]);
+  }, [zoneId, fetchKey, t]);
 
   useEffect(() => {
     if (!zoneId) return;
@@ -124,7 +127,7 @@ export default function ZoneDashboardPage() {
         setSeriesError(
           err instanceof Error
             ? err.message
-            : "Failed to load zone consumption series.",
+            : t("zone.dashboard.seriesLoadError"),
         );
       })
       .finally(() => {
@@ -135,7 +138,7 @@ export default function ZoneDashboardPage() {
     return () => {
       active = false;
     };
-  }, [zoneId, range, seriesFetchKey]);
+  }, [zoneId, range, seriesFetchKey, t]);
 
   const combinedError = zoneError ?? error;
   const loading = isZoneLoading || (Boolean(zoneId) && settledKey !== fetchKey);
@@ -144,10 +147,10 @@ export default function ZoneDashboardPage() {
   const chartData = seriesResult?.points ?? [];
   const hasChartData = Boolean(seriesResult?.hasData && chartData.length > 0);
   const rangeDescriptor: Record<ZoneDashboardRange, string> = {
-    Day: "Daily zone consumption vs prior day",
-    Week: "Daily zone consumption vs previous week",
-    Month: "Weekly zone consumption vs previous month",
-    Year: "Monthly zone consumption vs previous year",
+    Day: t("zone.dashboard.rangeDescDay"),
+    Week: t("zone.dashboard.rangeDescWeek"),
+    Month: t("zone.dashboard.rangeDescMonth"),
+    Year: t("zone.dashboard.rangeDescYear"),
   };
   const chartDescription = seriesResult?.periodLabel
     ? `${rangeDescriptor[range]} (${seriesResult.periodLabel}).`
@@ -156,11 +159,11 @@ export default function ZoneDashboardPage() {
   const deltaPercent = data?.metrics.usageDeltaPercent ?? null;
   const formattedDelta =
     deltaPercent !== null
-      ? `${deltaPercent >= 0 ? "+" : ""}${deltaPercent}%`
+      ? `${deltaPercent >= 0 ? "+" : ""}${formatLocalizedNumber(deltaPercent, undefined, i18n.language)}%`
       : null;
   const deltaLabel = data?.metrics.comparisonPeriodLabel
-    ? `vs ${data.metrics.comparisonPeriodLabel}`
-    : "vs prior period";
+    ? t("zone.dashboard.vsPeriod", { period: data.metrics.comparisonPeriodLabel })
+    : t("zone.dashboard.vsPriorPeriod");
 
   const hasPartialBucket = chartData.some((point) => point.isPartial);
 
@@ -168,10 +171,12 @@ export default function ZoneDashboardPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow={
-          zone ? `${zone.zoneName} Zone · ${zone.pincode}` : "Zone Administration"
+          zone
+            ? t("zone.dashboard.zoneEyebrow", { zone: zone.zoneName, pincode: zone.pincode })
+            : t("roles.zone-admin.subtitle")
         }
-        title="Zone Dashboard"
-        subtitle="Monitor active smart meters, zone consumption trends, and pending operational alerts."
+        title={t("pages.zoneDashboard")}
+        subtitle={t("zone.dashboard.subtitle")}
         actions={
           <>
             <Button
@@ -180,7 +185,7 @@ export default function ZoneDashboardPage() {
               onClick={() => navigate(ROUTES.ZONE.REPORTS)}
             >
               <FileBarChart className="mr-1.5 size-3.5" />
-              Generate Report
+              {t("zone.dashboard.generateReport")}
             </Button>
             <Button
               size="sm"
@@ -189,7 +194,7 @@ export default function ZoneDashboardPage() {
               }
             >
               <Plus className="mr-1.5 size-3.5" />
-              Add Meter
+              {t("zone.dashboard.addMeter")}
             </Button>
           </>
         }
@@ -199,7 +204,7 @@ export default function ZoneDashboardPage() {
         <div className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
           <div>
             <p className="text-sm font-medium text-foreground">
-              Unable to load Zone Dashboard
+              {t("zone.dashboard.unableToLoad")}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {combinedError}
@@ -213,7 +218,7 @@ export default function ZoneDashboardPage() {
               loadDashboard();
             }}
           >
-            Retry
+            {t("common.retry")}
           </Button>
         </div>
       )}
@@ -231,23 +236,30 @@ export default function ZoneDashboardPage() {
         <>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <StatCard
-              label="Active Meters"
-              value={data.metrics.activeMeters}
+              label={t("zone.dashboard.activeMeters")}
+              value={formatLocalizedNumber(data.metrics.activeMeters, undefined, i18n.language)}
               icon={Gauge}
-              caption={`${data.metrics.totalMeters} total in zone · ${data.metrics.deactivatedMeters} deactivated`}
+              caption={t("zone.dashboard.activeMetersCaption", {
+                total: formatLocalizedNumber(data.metrics.totalMeters, undefined, i18n.language),
+                deactivated: formatLocalizedNumber(data.metrics.deactivatedMeters, undefined, i18n.language),
+              })}
             />
 
             <StatCard
-              label="Average Usage"
+              label={t("zone.dashboard.averageUsage")}
               value={
                 data.metrics.currentPeriodLabel === "Unavailable"
                   ? "—"
-                  : data.metrics.currentAvgPerMeterKwh.toFixed(1)
+                  : formatLocalizedNumber(
+                      data.metrics.currentAvgPerMeterKwh,
+                      { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+                      i18n.language,
+                    )
               }
               unit={
                 data.metrics.currentPeriodLabel === "Unavailable"
                   ? undefined
-                  : "kWh / meter"
+                  : t("zone.dashboard.kwhPerMeter")
               }
               icon={Zap}
               delta={
@@ -261,41 +273,52 @@ export default function ZoneDashboardPage() {
               }
               caption={
                 data.metrics.currentPeriodLabel === "Unavailable"
-                  ? "No consumption data available"
-                  : `${data.metrics.isCurrentMonthPartial ? "Partial month" : "Period"}: ${data.metrics.currentPeriodLabel} · ${data.metrics.currentTotalKwh.toLocaleString()} kWh total`
+                  ? t("zone.dashboard.noConsumptionAvailable")
+                  : t(
+                      data.metrics.isCurrentMonthPartial
+                        ? "zone.dashboard.partialMonthCaption"
+                        : "zone.dashboard.periodCaption",
+                      {
+                        period: data.metrics.currentPeriodLabel,
+                        total: formatLocalizedNumber(data.metrics.currentTotalKwh, undefined, i18n.language),
+                      },
+                    )
               }
             />
 
             <StatCard
-              label="Pending Alerts"
-              value={data.metrics.pendingAlerts}
+              label={t("zone.dashboard.pendingAlerts")}
+              value={formatLocalizedNumber(data.metrics.pendingAlerts, undefined, i18n.language)}
               icon={ShieldAlert}
               tone={data.metrics.pendingAlerts > 0 ? "alert" : "default"}
-              caption={`${data.metrics.openAlerts} open · ${data.metrics.acknowledgedAlerts} acknowledged`}
+              caption={t("zone.dashboard.pendingAlertsCaption", {
+                open: formatLocalizedNumber(data.metrics.openAlerts, undefined, i18n.language),
+                acknowledged: formatLocalizedNumber(data.metrics.acknowledgedAlerts, undefined, i18n.language),
+              })}
             />
           </div>
 
           <ChartCard
-            title="Zone Consumption"
+            title={t("zone.dashboard.zoneConsumption")}
             description={chartDescription}
             controls={
               <TimeRangeToggle<ZoneDashboardRange>
                 options={RANGE_OPTIONS}
                 value={range}
                 onChange={handleRangeChange}
-                label="Zone consumption time range"
+                label={t("zone.dashboard.timeRangeAria")}
               />
             }
             footer={
               <p className="text-xs text-muted-foreground">
-                Zone-scoped{" "}
-                <span className="font-mono text-[11px]">
-                  {range.toLowerCase()}
-                </span>{" "}
-                consumption aggregate for {zone?.zoneName ?? "assigned"} zone
-                {data.latestDate ? ` through ${data.latestDate}` : ""}.
-                {hasPartialBucket &&
-                  " Includes partial readings for the current period."}
+                {t("zone.dashboard.footerSummary", {
+                  range: t(`common.${range.toLowerCase()}`, { defaultValue: range }).toLowerCase(),
+                  zone: zone?.zoneName ?? t("zone.dashboard.assignedZone"),
+                  through: data.latestDate
+                    ? t("zone.dashboard.throughDate", { date: data.latestDate })
+                    : "",
+                  partial: hasPartialBucket ? ` ${t("zone.dashboard.includesPartial")}` : "",
+                })}
               </p>
             }
           >
@@ -305,14 +328,14 @@ export default function ZoneDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive-soft/40 p-4">
                 <div>
                   <p className="text-sm font-medium text-foreground">
-                    Consumption chart unavailable
+                    {t("endUser.dashboard.chartUnavailable")}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {seriesError}
                   </p>
                 </div>
                 <Button variant="outline" size="sm" onClick={loadDashboard}>
-                  Retry
+                  {t("common.retry")}
                 </Button>
               </div>
             ) : hasChartData ? (
@@ -320,8 +343,10 @@ export default function ZoneDashboardPage() {
             ) : (
               <EmptyState
                 icon={Zap}
-                title={`No consumption data for ${range}`}
-                description="No zone consumption readings were recorded for the selected time range."
+                title={t("zone.dashboard.noDataForRange", {
+                  range: t(`common.${range.toLowerCase()}`, { defaultValue: range }),
+                })}
+                description={t("zone.dashboard.noDataForRangeDesc")}
               />
             )}
           </ChartCard>

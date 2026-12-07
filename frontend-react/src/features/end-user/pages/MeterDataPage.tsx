@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Activity, AlertCircle, CalendarDays, Gauge } from "lucide-react";
 import {
@@ -28,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/components/ui/select";
+import { formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
 import { isApiError, type SortDirection } from "../../../shared/types/api";
 import { ConsumptionTooltip } from "../components/ConsumptionTooltip";
 import {
@@ -53,6 +55,7 @@ const VALID_SORT_COLUMNS = new Set([
 ]);
 
 export default function MeterDataPage() {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const userId = user?.userId;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -87,9 +90,9 @@ export default function MeterDataPage() {
   const hasMismatchedDates = Boolean(fromDate) !== Boolean(toDate);
   const isInvalidOrder = Boolean(fromDate && toDate && fromDate > toDate);
   const dateRangeError = hasMismatchedDates
-    ? "Select both From and To dates together, or clear both."
+    ? t("endUser.meterData.dateRangeMismatch")
     : isInvalidOrder
-      ? "From date cannot be later than To date."
+      ? t("endUser.meterData.dateRangeOrder")
       : null;
 
   const chartKey = `${userId ?? ""}|${range}|${selectedMeterId ?? ""}|${fromDate}|${toDate}`;
@@ -152,7 +155,7 @@ export default function MeterDataPage() {
         if (cancelled) return;
         setAnalytics(null);
         setChartError(
-          isApiError(error) ? error.message : "Could not load consumption analytics.",
+          isApiError(error) ? error.message : t("endUser.meterData.chartLoadError"),
         );
       })
       .finally(() => {
@@ -162,7 +165,7 @@ export default function MeterDataPage() {
     return () => {
       cancelled = true;
     };
-  }, [userId, range, selectedMeterId, fromDate, toDate, chartKey, dateRangeError]);
+  }, [userId, range, selectedMeterId, fromDate, toDate, chartKey, dateRangeError, t]);
 
   useEffect(() => {
     if (!userId || dateRangeError) return;
@@ -188,7 +191,7 @@ export default function MeterDataPage() {
         setReadings([]);
         setTotalReadings(0);
         setReadingsError(
-          isApiError(error) ? error.message : "Could not load meter readings.",
+          isApiError(error) ? error.message : t("endUser.meterData.readingsLoadError"),
         );
       })
       .finally(() => {
@@ -198,7 +201,7 @@ export default function MeterDataPage() {
     return () => {
       cancelled = true;
     };
-  }, [userId, selectedMeterId, fromDate, toDate, page, sortBy, sortDir, readingsKey, dateRangeError]);
+  }, [userId, selectedMeterId, fromDate, toDate, page, sortBy, sortDir, readingsKey, dateRangeError, t]);
 
   const handleSortChange = (columnKey: string, direction: "asc" | "desc" | null) => {
     if (!direction) {
@@ -211,16 +214,10 @@ export default function MeterDataPage() {
   const columns: Column<MeterReading>[] = [
     {
       key: "readingTime",
-      header: "Date",
+      header: t("endUser.billDetails.date"),
       cell: (row) => (
         <span className="num">
-          {new Intl.DateTimeFormat("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          }).format(new Date(row.readingTime))}
+          {formatLocalizedDateTime(row.readingTime, undefined, i18n.language)}
         </span>
       ),
       sortable: true,
@@ -229,7 +226,7 @@ export default function MeterDataPage() {
       ? [
           {
             key: "meterNumber",
-            header: "Meter",
+            header: t("endUser.meterData.meter"),
             cell: (row: MeterReading) => (
               <span className="font-mono text-xs">{row.meterNumber}</span>
             ),
@@ -239,17 +236,24 @@ export default function MeterDataPage() {
       : []),
     {
       key: "readingValue",
-      header: "Meter reading",
-      cell: (row) => <span className="num">{row.readingValue.toFixed(2)} kWh</span>,
+      header: t("endUser.meterData.meterReading"),
+      cell: (row) => (
+        <span className="num">
+          {formatLocalizedNumber(row.readingValue, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)}{" "}
+          {t("meters.unitKwh")}
+        </span>
+      ),
       align: "right",
       sortable: true,
     },
     {
       key: "consumption",
-      header: "Consumption",
+      header: t("endUser.billDetails.consumption"),
       cell: (row) => (
         <span className="num">
-          {row.consumption !== null ? `${row.consumption.toFixed(2)} kWh` : "—"}
+          {row.consumption !== null
+            ? `${formatLocalizedNumber(row.consumption, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)} ${t("meters.unitKwh")}`
+            : "—"}
         </span>
       ),
       align: "right",
@@ -257,7 +261,7 @@ export default function MeterDataPage() {
     },
     {
       key: "notes",
-      header: "Notes",
+      header: t("endUser.meterData.notes"),
       cell: (row) => (
         <span className="text-muted-foreground">
           {row.notes || row.source || "—"}
@@ -274,20 +278,20 @@ export default function MeterDataPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Account"
-        title="Meter data"
-        subtitle="Explore detailed electricity usage and meter readings."
+        eyebrow={t("endUser.bills.eyebrow")}
+        title={t("endUser.meterData.title")}
+        subtitle={t("endUser.meterData.subtitle")}
       />
 
       <ChartCard
-        title="Consumption comparison"
-        description="Current usage compared with the previous period."
+        title={t("endUser.meterData.comparisonTitle")}
+        description={t("endUser.meterData.comparisonDesc")}
         controls={
           <TimeRangeToggle<ConsumptionRange>
             options={RANGE_OPTIONS}
             value={range}
             onChange={(nextRange) => updateParams({ range: nextRange, page: 1 })}
-            label="Consumption time range"
+            label={t("endUser.meterData.timeRangeAria")}
           />
         }
       >
@@ -295,7 +299,7 @@ export default function MeterDataPage() {
           {meters.length > 1 && (
             <div className="flex items-center gap-2">
               <label htmlFor="meter-select" className="text-xs font-medium">
-                Meter
+                {t("endUser.meterData.meter")}
               </label>
               <Select
                 value={selectedMeterId ? String(selectedMeterId) : "all"}
@@ -310,7 +314,7 @@ export default function MeterDataPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All meters</SelectItem>
+                  <SelectItem value="all">{t("endUser.meterData.allMeters")}</SelectItem>
                   {meters.map((meter) => (
                     <SelectItem key={meter.meterId} value={String(meter.meterId)}>
                       {meter.meterNumber}
@@ -322,7 +326,7 @@ export default function MeterDataPage() {
           )}
 
           <CalendarDays className="size-3.5" />
-          <label htmlFor="usage-from">From</label>
+          <label htmlFor="usage-from">{t("common.from")}</label>
           <Input
             id="usage-from"
             type="date"
@@ -332,7 +336,7 @@ export default function MeterDataPage() {
             }
             className="h-8 w-auto text-xs"
           />
-          <label htmlFor="usage-to">To</label>
+          <label htmlFor="usage-to">{t("common.to")}</label>
           <Input
             id="usage-to"
             type="date"
@@ -351,17 +355,17 @@ export default function MeterDataPage() {
                 updateParams({ meterId: null, from: null, to: null, page: 1 })
               }
             >
-              Reset
+              {t("common.reset")}
             </Button>
           )}
           <div className="ml-auto flex items-center gap-4 text-[11.5px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span className="h-0.5 w-3 rounded-full bg-chart-1" />
-              Current period
+              {t("endUser.meterData.currentPeriod")}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-3 border-t border-dashed border-chart-4" />
-              Previous period
+              {t("endUser.meterData.previousPeriod")}
             </span>
           </div>
         </div>
@@ -369,18 +373,20 @@ export default function MeterDataPage() {
         <div
           className="h-[300px] w-full"
           role="img"
-          aria-label={`${range} comparison of electricity consumption`}
+          aria-label={t("endUser.meterData.comparisonChartAria", {
+            range: t(`common.${range.toLowerCase()}`, { defaultValue: range }),
+          })}
         >
           {dateRangeError ? (
             <EmptyState
-              title="Invalid date range"
+              title={t("endUser.meterData.invalidDateRange")}
               description={dateRangeError}
               className="h-full"
             />
           ) : chartError ? (
             <EmptyState
               icon={AlertCircle}
-              title="Consumption chart unavailable"
+              title={t("endUser.dashboard.chartUnavailable")}
               description={chartError}
               className="h-full"
             />
@@ -403,8 +409,8 @@ export default function MeterDataPage() {
                 <Tooltip
                   content={
                     <ConsumptionTooltip
-                      currentLabel="Current period"
-                      previousLabel="Previous period"
+                      currentLabel={t("endUser.meterData.currentPeriod")}
+                      previousLabel={t("endUser.meterData.previousPeriod")}
                     />
                   }
                   cursor={{ stroke: "var(--border-strong)", strokeWidth: 1 }}
@@ -412,7 +418,7 @@ export default function MeterDataPage() {
                 <Line
                   type="monotone"
                   dataKey="previousKwh"
-                  name="Previous period"
+                  name={t("endUser.meterData.previousPeriod")}
                   stroke="var(--chart-4)"
                   strokeDasharray="5 4"
                   dot={
@@ -426,7 +432,7 @@ export default function MeterDataPage() {
                 <Line
                   type="monotone"
                   dataKey="currentKwh"
-                  name="Current period"
+                  name={t("endUser.meterData.currentPeriod")}
                   stroke="var(--chart-1)"
                   dot={
                     series.length === 1
@@ -445,8 +451,8 @@ export default function MeterDataPage() {
             </ResponsiveContainer>
           ) : (
             <EmptyState
-              title={chartLoading ? "Loading consumption data…" : "No consumption data"}
-              description="No consumption readings are available for this meter or date range."
+              title={chartLoading ? t("endUser.dashboard.loadingConsumption") : t("endUser.dashboard.noConsumptionData")}
+              description={t("endUser.meterData.noConsumptionForRange")}
               className="h-full"
             />
           )}
@@ -456,24 +462,27 @@ export default function MeterDataPage() {
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Gauge className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">Recent readings</h2>
+          <h2 className="text-sm font-semibold text-foreground">{t("endUser.meterData.recentReadings")}</h2>
           <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
             <Activity className="size-3.5" />
-            {range === "Day" ? "Hourly" : "Daily"} · {totalReadings} records
+            {t("endUser.meterData.cadenceRecords", {
+              cadence: range === "Day" ? t("endUser.meterData.hourly") : t("endUser.meterData.daily"),
+              count: totalReadings,
+            })}
           </span>
         </div>
 
         {dateRangeError ? (
           <EmptyState
             icon={Gauge}
-            title="Fix date range to view readings"
+            title={t("endUser.meterData.fixDateRange")}
             description={dateRangeError}
           />
         ) : readingsError ? (
           <div className="panel">
             <EmptyState
               icon={AlertCircle}
-              title="Could not load meter readings"
+              title={t("endUser.meterData.readingsLoadError")}
               description={readingsError}
             />
           </div>
@@ -493,8 +502,8 @@ export default function MeterDataPage() {
             empty={
               <EmptyState
                 icon={Gauge}
-                title="No meter readings"
-                description="No meter readings match the selected meter or date range."
+                title={t("endUser.meterData.noReadingsTitle")}
+                description={t("endUser.meterData.noReadingsDesc")}
               />
             }
           />

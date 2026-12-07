@@ -1,3 +1,32 @@
-@using MDMS.Web.Services.Localization
+@using MDMS.Web
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<SharedResource> L
 @model StatusBadgeViewModel
-<span class="status-badge status-@Model.Variant"><span class="status-dot @(Model.IsPulsing ? "is-pulsing" : "")" aria-hidden="true"></span>@MdmsUiText.T(Model.Label)</span>
+@{
+    var statusKey = Model.Label?.Trim().ToLowerInvariant() switch
+    {
+        "active" => "Status_Active",
+        "deactivated" or "inactive" => "Status_Deactivated",
+        "pending" => "Status_Pending",
+        "paid" => "Status_Paid",
+        "unpaid" => "Status_Unpaid",
+        "overdue" => "Status_Overdue",
+        "critical" => "Status_Critical",
+        "high" => "Status_High",
+        "medium" => "Status_Medium",
+        "low" => "Status_Low",
+        "warning" => "Status_Warning",
+        "info" => "Status_Info",
+        "open" => "Status_Open",
+        "acknowledged" => "Status_Acknowledged",
+        "resolved" => "Status_Resolved",
+        "online" => "Status_Online",
+        "offline" => "Status_Offline",
+        "maintenance" => "Status_Maintenance",
+        "success" => "Status_Success",
+        "failed" or "failure" => "Status_Failed",
+        _ => null
+    };
+    var displayLabel = statusKey is not null ? L[statusKey].Value : Model.Label;
+}
+<span class="status-badge status-@Model.Variant"><span class="status-dot @(Model.IsPulsing ? "is-pulsing" : "")" aria-hidden="true"></span>@displayLabel</span>

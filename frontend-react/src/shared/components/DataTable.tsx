@@ -8,8 +8,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { isValidElement, useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
-import { useUiTranslator } from "../i18n/phrases";
 import { cn } from "../utils/cn";
 import { EmptyState } from "./EmptyState";
 import { Button } from "./ui/button";
@@ -123,7 +123,7 @@ export function DataTable<T>({
   // Search & Toolbar
   searchValue,
   onSearchChange,
-  searchPlaceholder = "Search records...",
+  searchPlaceholder,
   toolbar,
   filters,
 
@@ -134,14 +134,16 @@ export function DataTable<T>({
 
   // Row Actions
   rowActions,
-  rowActionsLabel = "Actions",
+  rowActionsLabel,
 
   // States
   loading = false,
   loadingRowCount = 5,
   empty,
 }: DataTableProps<T>) {
-  const { tr, trNode } = useUiTranslator();
+  const { t } = useTranslation();
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t("table.searchPlaceholder");
+  const resolvedRowActionsLabel = rowActionsLabel ?? t("table.actions");
   // Uncontrolled internal sorting when external is not provided
   const [internalSort, setInternalSort] = useState<{
     key: string;
@@ -291,7 +293,7 @@ export function DataTable<T>({
                   type="text"
                   value={searchValue ?? ""}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder={tr(searchPlaceholder)}
+                  placeholder={resolvedSearchPlaceholder}
                   className="h-8 pl-8 pr-7 text-xs bg-surface"
                 />
                 {searchValue && (
@@ -299,7 +301,7 @@ export function DataTable<T>({
                     type="button"
                     onClick={() => onSearchChange("")}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    aria-label="Clear search"
+                    aria-label={t("table.clearSearch")}
                   >
                     <X className="size-3" />
                   </button>
@@ -312,14 +314,14 @@ export function DataTable<T>({
 
           {selectable && selectedKeys.length > 0 && (
             <div className="num flex items-center gap-2 text-xs font-medium text-primary">
-              <span>{selectedKeys.length} selected</span>
+              <span>{t("table.selectedCount", { count: selectedKeys.length })}</span>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => updateSelection([])}
                 className="h-6 px-2 text-[11px]"
               >
-                Clear
+                {t("common.clear")}
               </Button>
             </div>
           )}
@@ -351,7 +353,7 @@ export function DataTable<T>({
                           : false
                     }
                     onCheckedChange={handleSelectAll}
-                    aria-label="Select all visible rows"
+                    aria-label={t("table.selectAllRows")}
                   />
                 </th>
               )}
@@ -404,15 +406,17 @@ export function DataTable<T>({
                           active && "text-foreground font-semibold",
                           c.align === "right" && "flex-row-reverse",
                         )}
-                        aria-label={`Sort by ${typeof c.header === "string" ? c.header : c.key}`}
+                        aria-label={t("table.sortBy", {
+                          column: typeof c.header === "string" ? c.header : c.key,
+                        })}
                       >
-                        <span>{trNode(c.header)}</span>
+                        <span>{c.header}</span>
                         <Icon
                           className={cn("size-3", !active && "opacity-50")}
                         />
                       </button>
                     ) : (
-                      trNode(c.header)
+                      c.header
                     )}
                   </th>
                 );
@@ -424,7 +428,7 @@ export function DataTable<T>({
                   scope="col"
                   className="sticky top-0 z-[1] h-9 w-12 border-b border-border bg-surface px-4 pr-5 text-right text-[11.5px] font-medium text-subtle-foreground"
                 >
-                  <span className="sr-only">{rowActionsLabel}</span>
+                  <span className="sr-only">{resolvedRowActionsLabel}</span>
                 </th>
               )}
             </tr>
@@ -466,8 +470,8 @@ export function DataTable<T>({
                 <td colSpan={colSpan} className="px-5 py-12 text-center">
                   {empty ?? (
                     <EmptyState
-                      title="No records found"
-                      description="There are no items to display at this time."
+                      title={t("table.emptyTitle")}
+                      description={t("table.emptyDescription")}
                     />
                   )}
                 </td>
@@ -496,7 +500,7 @@ export function DataTable<T>({
                           onClick={(e: React.MouseEvent) =>
                             handleRowSelect(key, e)
                           }
-                          aria-label={`Select row ${key}`}
+                          aria-label={t("table.selectRow", { key })}
                         />
                       </td>
                     )}
@@ -542,7 +546,7 @@ export function DataTable<T>({
                                 variant="ghost"
                                 size="icon-sm"
                                 className="size-7 text-muted-foreground hover:text-foreground"
-                                aria-label="Row actions"
+                                aria-label={t("table.rowActions")}
                               >
                                 <MoreHorizontal className="size-4" />
                               </Button>
@@ -582,7 +586,7 @@ export function DataTable<T>({
                                           </span>
                                         )
                                       )}
-                                      {trNode(action.label)}
+                                      {action.label}
                                     </DropdownMenuItem>
                                   </div>
                                 );

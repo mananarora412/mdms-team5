@@ -1,6 +1,7 @@
 @model EndUserBillsViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
-    ViewData["Title"] = "Bills & Payments";
+    ViewData["Title"] = L["Pages_BillsPayments"];
 }
 
 @section Styles {
@@ -13,26 +14,26 @@
     @if (Model.ErrorMessage is not null)
     {
         var errorModel = new ErrorStateViewModel(
-            "Bills could not be loaded",
+            L["EndUser_BillsLoadErrorTitle"],
             Model.ErrorMessage,
-            "Retry",
+            L["Common_Retry"],
             Url.Action("Bills", "EndUser", new { status = Model.SelectedStatus == "All" ? null : Model.SelectedStatus, page = Model.Page, sortBy = Model.SortBy, sortDir = Model.SortDir }));
         <partial name="Components/_ErrorState" model="@errorModel" />
     }
     else
     {
-        <section class="panel bills-panel" aria-label="Bills and payment history">
+        <section class="panel bills-panel" aria-label="@L["EndUser_BillsPanelAria"]">
             <div class="bills-toolbar">
                 <div class="bills-toolbar-meta">
-                    <strong>All statements</strong>
-                    <span class="bills-count num">@Model.TotalCount @(Model.TotalCount == 1 ? "bill" : "bills")</span>
+                    <strong>@L["EndUser_AllStatements"]</strong>
+                    <span class="bills-count num">@(Model.TotalCount == 1 ? L["EndUser_BillCountOne", Model.TotalCount] : L["EndUser_BillCountOther", Model.TotalCount])</span>
                 </div>
 
                 <form method="get" asp-controller="EndUser" asp-action="Bills" class="bills-filter-form" id="bills-filter-form">
                     <input type="hidden" name="sortBy" value="@Model.SortBy" />
                     <input type="hidden" name="sortDir" value="@Model.SortDir" />
 
-                    <label for="bill-status-filter" class="bills-filter-label">Status</label>
+                    <label for="bill-status-filter" class="bills-filter-label">@L["Common_Status"]</label>
                     <select id="bill-status-filter" name="status" class="form-select bills-status-select" data-auto-submit>
                         @foreach (var option in Model.StatusOptions)
                         {
@@ -40,7 +41,7 @@
                         }
                     </select>
                     <noscript>
-                        <button type="submit" class="button button-secondary">Apply</button>
+                        <button type="submit" class="button button-secondary">@L["Common_Apply"]</button>
                     </noscript>
                 </form>
             </div>
@@ -48,11 +49,11 @@
             @if (Model.Rows.Count == 0)
             {
                 var emptyModel = new EmptyStateViewModel(
-                    "No bills found",
+                    L["EndUser_NoBillsTitle"].Value,
                     Model.SelectedStatus == "All"
-                        ? "This consumer account does not have any monthly bills yet."
-                        : $"No bills match the \"{Model.SelectedStatus}\" status filter.",
-                    Model.SelectedStatus == "All" ? null : "Show all bills",
+                        ? L["EndUser_NoBillsDesc"].Value
+                        : L["EndUser_NoBillsFilterDesc", Model.SelectedStatus].Value,
+                    Model.SelectedStatus == "All" ? null : L["EndUser_ShowAllBills"].Value,
                     Model.SelectedStatus == "All" ? null : Url.Action("Bills", "EndUser"));
                 <partial name="Components/_EmptyState" model="@emptyModel" />
             }
@@ -60,7 +61,7 @@
             {
                 <div class="table-wrap">
                     <table class="data-table bills-table">
-                        <caption class="visually-hidden">Monthly electricity bills for @Model.CustomerName</caption>
+                        <caption class="visually-hidden">@L["EndUser_BillsTableCaption", Model.CustomerName]</caption>
                         <thead>
                             <tr>
                                 @foreach (var column in Model.Columns)
@@ -80,7 +81,7 @@
                                         }
                                     </th>
                                 }
-                                <th scope="col" class="is-right">Action</th>
+                                <th scope="col" class="is-right">@L["Common_Action"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -96,14 +97,14 @@
                                     </td>
                                     <td class="is-right">
                                         <div class="bills-row-actions">
-                                            <a href="@row.ViewUrl" class="button button-ghost bills-action-btn">View</a>
+                                            <a href="@row.ViewUrl" class="button button-ghost bills-action-btn">@L["Common_View"]</a>
                                             @if (row.IsPayable)
                                             {
                                                 <button type="button"
                                                         class="button button-secondary bills-action-btn"
                                                         data-pay-preview="@row.BillingMonthLabel"
-                                                        title="Online payment processing is scheduled for a future release">
-                                                    Pay (Preview)
+                                                        title="@L["EndUser_PaymentFutureRelease"]">
+                                                    @L["EndUser_PayPreview"]
                                                 </button>
                                             }
                                         </div>
@@ -122,7 +123,7 @@
         </section>
 
         <p class="bills-footnote">
-            <strong>Note:</strong> Bills are generated on the 1st of every month. Online bill payment is not available in this release.
+            <strong>@L["EndUser_NoteLabel"]</strong> @L["EndUser_BillsFootnote"]
         </p>
     }
 </div>

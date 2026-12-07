@@ -1,9 +1,9 @@
-@using MDMS.Web.Services.Localization
 @model LoginViewModel
+@inject IStringLocalizer<SharedResource> L
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{
     Layout = "_AuthLayout";
-    ViewData["Title"] = "Sign in";
+    ViewData["Title"] = L["Common_SignIn"];
 
     var emailError = ViewData.ModelState[nameof(LoginViewModel.Email)]?.Errors.FirstOrDefault()?.ErrorMessage;
     var passwordError = ViewData.ModelState[nameof(LoginViewModel.Password)]?.Errors.FirstOrDefault()?.ErrorMessage;
@@ -24,9 +24,9 @@
             </svg>
             <span class="auth-brand-name">MDMS</span>
         </div>
-        <span class="eyebrow">@MdmsUiText.T("Meter Data Management System")</span>
-        <h1 id="login-heading" class="auth-title">@MdmsUiText.T("Sign in to your account")</h1>
-        <p class="auth-subtitle">@MdmsUiText.T("Enter your electricity utility credentials below")</p>
+        <span class="eyebrow">@L["Auth_SystemName"]</span>
+        <h1 id="login-heading" class="auth-title">@L["Auth_SignInToAccount"]</h1>
+        <p class="auth-subtitle">@L["Auth_EnterCredentials"]</p>
     </div>
 
     <div class="panel auth-panel">
@@ -38,7 +38,7 @@
             }
             <div class="auth-field">
                 <label class="auth-label" asp-for="Email">
-                    @MdmsUiText.T("Email address") <span class="required-mark" aria-hidden="true">*</span>
+                    @L["Auth_EmailAddress"] <span class="required-mark" aria-hidden="true">*</span>
                 </label>
                 <input asp-for="Email" id="login-email" type="email" autocomplete="email" placeholder="name@example.com"
                     class="form-control auth-input @(emailError is not null ? "is-input-error" : "")" required
@@ -51,9 +51,9 @@
             <div class="auth-field">
                 <div class="auth-label-row">
                     <label class="auth-label" asp-for="Password">
-                        @MdmsUiText.T("Password") <span class="required-mark" aria-hidden="true">*</span>
+                        @L["Common_Password"] <span class="required-mark" aria-hidden="true">*</span>
                     </label>
-                    <a href="/forgot-password" class="auth-forgot-link">@MdmsUiText.T("Forgot password?")</a>
+                    <a href="/forgot-password" class="auth-forgot-link">@L["Auth_ForgotPassword"]</a>
                 </div>
                 <div class="password-field-wrap">
                     <input asp-for="Password" id="login-password" type="password" autocomplete="current-password"
@@ -63,7 +63,7 @@
                         aria-invalid="@(passwordError is not null ? "true" : "false")"
                         aria-describedby="@(passwordError is not null ? "login-password-error" : null)" />
                     <button type="button" class="password-toggle-btn" data-password-toggle="login-password"
-                        aria-label="Show password" aria-pressed="false">
+                        aria-label="@L["Common_ShowPassword"]" aria-pressed="false">
                         <svg class="password-toggle-icon" data-icon-show aria-hidden="true">
                             <use href="#icon-eye"></use>
                         </svg>
@@ -78,10 +78,10 @@
 
             <div class="auth-remember-row">
                 <input asp-for="RememberMe" id="remember-me" type="checkbox" class="auth-checkbox" />
-                <label for="remember-me" class="auth-remember-label">@MdmsUiText.T("Remember me for 30 days")</label>
+                <label for="remember-me" class="auth-remember-label">@L["Auth_RememberMe30Days"]</label>
             </div>
 
-            <button type="submit" class="button button-primary auth-submit-btn">@MdmsUiText.T("Sign In")</button>
+            <button type="submit" class="button button-primary auth-submit-btn">@L["Common_SignIn"]</button>
         </form>
 
         @if (HostEnvironment.IsDevelopment())
@@ -105,7 +105,7 @@
     </div>
 
     <p class="auth-footer-note">
-        Accounts are managed by your administrator. No public registration.
+        @L["Auth_ManagedByAdmin"]
     </p>
 </section>
 

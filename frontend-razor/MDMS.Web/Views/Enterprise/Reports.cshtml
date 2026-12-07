@@ -1,6 +1,7 @@
 @using System.Globalization
 @using System.Text.Json
 @model EnterpriseReportsViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     var hasChartData = Model.HasComparisonData
@@ -47,10 +48,10 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Choose identity",
-        Url.Action("Index", "Home"));
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
+        Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else
@@ -75,8 +76,8 @@ else
             <form method="get" asp-controller="Enterprise" asp-action="Reports" class="reports-zone-filter">
                 <input type="hidden" name="userId" value="@Model.Identity.UserId" />
                 <input type="hidden" name="timeRange" value="@Model.SelectedTimeRange" />
-                <label class="filter-label" for="reports-zone-select">Zone</label>
-                <select class="form-select" id="reports-zone-select" name="zoneId" aria-label="Filter by zone" onchange="this.form.submit()">
+                <label class="filter-label" for="reports-zone-select">@L["Common_Zone"]</label>
+                <select class="form-select" id="reports-zone-select" name="zoneId" aria-label="@L["Meters_FilterByZoneAria"]" onchange="this.form.submit()">
                     @foreach (var option in Model.ZoneOptions)
                     {
                         <option value="@option.Value" selected="@option.Selected">@option.Label</option>
@@ -87,7 +88,7 @@ else
     </section>
 
     <div class="d-grid gap-4">
-        <section class="stat-grid reports-kpi-grid" aria-label="Enterprise reports summary">
+        <section class="stat-grid reports-kpi-grid" aria-label="@L["Enterprise_ReportsSummaryAria"]">
             @foreach (var card in Model.KpiCards)
             {
                 <partial name="Components/_StatCard" model="card" />
@@ -97,19 +98,19 @@ else
         <section class="panel chart-card" aria-labelledby="reports-chart-heading">
             <div class="panel-heading">
                 <div>
-                    <h2 id="reports-chart-heading">Zone-wise Consumption</h2>
+                    <h2 id="reports-chart-heading">@L["Enterprise_ZoneWiseConsumption"]</h2>
                     <p class="stat-hint">
                         @if (!string.IsNullOrWhiteSpace(Model.SelectedPeriodDisplay) && !string.IsNullOrWhiteSpace(Model.ComparisonPeriodDisplay))
                         {
-                            <span>Current vs previous period (@Model.SelectedTimeRange) · @Model.SelectedPeriodDisplay vs @Model.ComparisonPeriodDisplay</span>
+                            <span>@L["Enterprise_ComparisonSubtitleWithDates", Model.SelectedTimeRange, Model.SelectedPeriodDisplay, Model.ComparisonPeriodDisplay]</span>
                         }
                         else
                         {
-                            <span>Current vs previous period consumption (@Model.SelectedTimeRange)</span>
+                            <span>@L["Enterprise_ComparisonSubtitle", Model.SelectedTimeRange]</span>
                         }
                     </p>
                 </div>
-                <nav class="time-range" aria-label="Reporting period">
+                <nav class="time-range" aria-label="@L["Enterprise_ReportingPeriodAria"]">
                     @foreach (var link in Model.PeriodLinks)
                     {
                         <a class="range-button text-decoration-none @(link.IsSelected ? "is-selected" : "")"
@@ -118,14 +119,14 @@ else
                     }
                 </nav>
                 <div class="d-flex gap-2">
-                    <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportZoneComparisonReport" asp-route-timeRange="@Model.SelectedTimeRange" asp-route-zoneId="@Model.ZoneId" asp-route-format="csv">Export CSV</a>
-                    <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportZoneComparisonReport" asp-route-timeRange="@Model.SelectedTimeRange" asp-route-zoneId="@Model.ZoneId" asp-route-format="pdf">Export PDF</a>
+                    <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportZoneComparisonReport" asp-route-timeRange="@Model.SelectedTimeRange" asp-route-zoneId="@Model.ZoneId" asp-route-format="csv">@L["Common_ExportCsv"]</a>
+                    <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportZoneComparisonReport" asp-route-timeRange="@Model.SelectedTimeRange" asp-route-zoneId="@Model.ZoneId" asp-route-format="pdf">@L["Common_ExportPdf"]</a>
                 </div>
             </div>
 
             @if (Model.ReportError is not null)
             {
-                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumption chart unavailable", Model.ReportError, "Retry", Url.Action("Reports", "Enterprise", new { userId = Model.Identity.UserId, timeRange = Model.SelectedTimeRange, zoneId = Model.ZoneId })))' />
+                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Zone_ChartUnavailable"].Value, Model.ReportError, L["Common_Retry"].Value, Url.Action("Reports", "Enterprise", new { userId = Model.Identity.UserId, timeRange = Model.SelectedTimeRange, zoneId = Model.ZoneId })))' />
             }
             else if (hasChartData && Model.ComparisonChart is not null)
             {
@@ -138,43 +139,43 @@ else
                 @if (Model.MissingDataZones.Count > 0)
                 {
                     <p class="stat-hint mb-0 mt-2">
-                        No interval readings recorded in this period for: @string.Join(", ", Model.MissingDataZones).
+                        @L["Enterprise_MissingDataZones", string.Join(", ", Model.MissingDataZones)]
                     </p>
                 }
             }
             else
             {
-                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No consumption data available", "No zone consumption readings were recorded for the selected period and zone."))' />
+                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["EndUser_NoConsumptionData"].Value, L["Enterprise_NoZoneReadingsPeriodDesc"].Value))' />
             }
         </section>
 
         <section class="panel" aria-labelledby="reports-comparison-heading">
             <div class="panel-heading">
                 <div>
-                    <h2 id="reports-comparison-heading">Consumption Comparison</h2>
-                    <p class="stat-hint">Detailed consumption comparison across selected distribution zones.</p>
+                    <h2 id="reports-comparison-heading">@L["Enterprise_ConsumptionComparisonTitle"]</h2>
+                    <p class="stat-hint">@L["Enterprise_ConsumptionComparisonDesc"]</p>
                 </div>
             </div>
 
             @if (Model.ReportError is not null)
             {
-                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Comparison data unavailable", Model.ReportError))' />
+                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Enterprise_ComparisonUnavailableTitle"].Value, Model.ReportError))' />
             }
             else if (Model.ComparisonRows.Count == 0)
             {
-                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No consumption data", "Zone consumption comparison data will appear here."))' />
+                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["EndUser_NoConsumptionData"].Value, L["Enterprise_ComparisonEmptyDesc"].Value))' />
             }
             else
             {
                 <div class="table-wrap">
                     <table class="data-table reports-table">
-                        <caption class="visually-hidden">Zone consumption comparison table</caption>
+                        <caption class="visually-hidden">@L["Enterprise_ComparisonTableCaption"]</caption>
                         <thead>
                             <tr>
-                                <th scope="col">Zone</th>
-                                <th scope="col" class="num-col">Current Consumption</th>
-                                <th scope="col" class="num-col">Previous Consumption</th>
-                                <th scope="col" class="num-col">Change</th>
+                                <th scope="col">@L["Common_Zone"]</th>
+                                <th scope="col" class="num-col">@L["Enterprise_CurrentConsumption"]</th>
+                                <th scope="col" class="num-col">@L["Enterprise_PreviousConsumption"]</th>
+                                <th scope="col" class="num-col">@L["Enterprise_Change"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -202,18 +203,18 @@ else
             <section class="panel" aria-labelledby="meter-distribution-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="meter-distribution-heading">Meter Distribution</h2>
-                        <p class="stat-hint">Current deployed meters across selected zones.</p>
+                        <h2 id="meter-distribution-heading">@L["Enterprise_MeterDistributionTitle"]</h2>
+                        <p class="stat-hint">@L["Enterprise_MeterDistributionDesc"]</p>
                     </div>
                 </div>
 
                 @if (Model.ZonesError is not null)
                 {
-                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Meter distribution unavailable", Model.ZonesError))' />
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Enterprise_MeterDistributionUnavailable"].Value, Model.ZonesError))' />
                 }
                 else if (Model.MeterDistribution.Count == 0)
                 {
-                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No zones available", "Meter distribution will appear when zones are available."))' />
+                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["Enterprise_NoZonesAvailable"].Value, L["Enterprise_MeterDistEmptyDesc"].Value))' />
                 }
                 else
                 {
@@ -224,9 +225,9 @@ else
                             <div>
                                 <div class="dist-row-header">
                                     <span class="dist-zone-name">@item.ZoneName</span>
-                                    <span class="dist-count">@item.Count.ToString("N0", CultureInfo.InvariantCulture) meters</span>
+                                    <span class="dist-count">@(item.Count == 1 ? L["Common_MeterCountOne", item.Count.ToString("N0", CultureInfo.CurrentCulture)] : L["Common_MeterCountOther", item.Count.ToString("N0", CultureInfo.CurrentCulture)])</span>
                                 </div>
-                                <div class="dist-track" role="progressbar" aria-label="@item.ZoneName meter share" aria-valuenow="@widthPct" aria-valuemin="0" aria-valuemax="100">
+                                <div class="dist-track" role="progressbar" aria-label="@L["Enterprise_MeterShareAria", item.ZoneName]" aria-valuenow="@widthPct" aria-valuemin="0" aria-valuemax="100">
                                     <div class="dist-fill dist-fill-meters" style="width: @(widthPct)%"></div>
                                 </div>
                             </div>
@@ -238,18 +239,18 @@ else
             <section class="panel" aria-labelledby="consumer-distribution-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="consumer-distribution-heading">Consumer Distribution</h2>
-                        <p class="stat-hint">Current registered consumers across selected zones.</p>
+                        <h2 id="consumer-distribution-heading">@L["Enterprise_ConsumerDistributionTitle"]</h2>
+                        <p class="stat-hint">@L["Enterprise_ConsumerDistributionDesc"]</p>
                     </div>
                 </div>
 
                 @if (Model.ZonesError is not null)
                 {
-                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumer distribution unavailable", Model.ZonesError))' />
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Enterprise_ConsumerDistributionUnavailable"].Value, Model.ZonesError))' />
                 }
                 else if (Model.ConsumerDistribution.Count == 0)
                 {
-                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No zones available", "Consumer distribution will appear when zones are available."))' />
+                    <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["Enterprise_NoZonesAvailable"].Value, L["Enterprise_ConsumerDistEmptyDesc"].Value))' />
                 }
                 else
                 {
@@ -260,9 +261,9 @@ else
                             <div>
                                 <div class="dist-row-header">
                                     <span class="dist-zone-name">@item.ZoneName</span>
-                                    <span class="dist-count">@item.Count.ToString("N0", CultureInfo.InvariantCulture) consumers</span>
+                                    <span class="dist-count">@(item.Count == 1 ? L["Enterprise_ConsumerCountOne", item.Count.ToString("N0", CultureInfo.CurrentCulture)] : L["Enterprise_ConsumerCountOther", item.Count.ToString("N0", CultureInfo.CurrentCulture)])</span>
                                 </div>
-                                <div class="dist-track" role="progressbar" aria-label="@item.ZoneName consumer share" aria-valuenow="@widthPct" aria-valuemin="0" aria-valuemax="100">
+                                <div class="dist-track" role="progressbar" aria-label="@L["Enterprise_ConsumerShareAria", item.ZoneName]" aria-valuenow="@widthPct" aria-valuemin="0" aria-valuemax="100">
                                     <div class="dist-fill dist-fill-consumers" style="width: @(widthPct)%"></div>
                                 </div>
                             </div>

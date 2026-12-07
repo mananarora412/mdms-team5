@@ -1,8 +1,9 @@
 @model EndUserBillDetailsViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = string.IsNullOrWhiteSpace(Model.BillingMonthLabel)
-        ? "Bill Details"
-        : $"Bill Details · {Model.BillingMonthLabel}";
+        ? L["EndUser_BillDetailsTitle"].Value
+        : L["EndUser_BillDetailsPageTitle", Model.BillingMonthLabel].Value;
 }
 
 @section Styles {
@@ -13,18 +14,18 @@
     @if (Model.ErrorMessage is not null)
     {
         var errorModel = new ErrorStateViewModel(
-            "Bill details could not be loaded",
+            L["EndUser_BillDetailsLoadErrorTitle"],
             Model.ErrorMessage,
-            "Return to bills",
+            L["EndUser_ReturnToBills"],
             Model.BackToBillsUrl);
         <partial name="Components/_ErrorState" model="@errorModel" />
     }
     else if (Model.IsNotFound)
     {
         var notFoundModel = new EmptyStateViewModel(
-            "Bill not found",
-            "This bill does not exist or does not belong to the selected consumer account.",
-            "Return to bills",
+            L["EndUser_BillNotFoundTitle"],
+            L["EndUser_BillNotFoundMessage"],
+            L["EndUser_ReturnToBills"],
             Model.BackToBillsUrl);
         <partial name="Components/_EmptyState" model="@notFoundModel" />
     }
@@ -32,31 +33,31 @@
     {
         <header class="bill-print-header" aria-hidden="true">
             <div>
-                <p class="bill-print-brand">MDMS · Meter Data Management System</p>
-                <h1 class="bill-print-title">Electricity Statement — @Model.BillingMonthLabel</h1>
+                <p class="bill-print-brand">@L["EndUser_PrintBrand"]</p>
+                <h1 class="bill-print-title">@L["EndUser_PrintStatementTitle", Model.BillingMonthLabel]</h1>
                 <p class="bill-print-meta">
-                    Bill #@Model.BillId · @Model.CustomerName
+                    @L["EndUser_BillNumber", Model.BillId] · @Model.CustomerName
                     @if (!string.IsNullOrWhiteSpace(Model.ZoneName))
                     {
-                        <text> · @Model.ZoneName Zone</text>
+                        <text> · @L["EndUser_ZoneNamed", Model.ZoneName]</text>
                     }
                 </p>
             </div>
             <div class="bill-print-account">
-                <p><strong>Email:</strong> @Model.CustomerEmail</p>
+                <p><strong>@L["Common_Email"]:</strong> @Model.CustomerEmail</p>
                 @if (Model.MeterNumbers.Count > 0)
                 {
-                    <p><strong>Meters:</strong> @string.Join(", ", Model.MeterNumbers)</p>
+                    <p><strong>@L["EndUser_MetersLabel"]:</strong> @string.Join(", ", Model.MeterNumbers)</p>
                 }
             </div>
         </header>
 
         <section class="page-heading print-hidden">
-            <p class="eyebrow">End-user · Bill #@Model.BillId</p>
+            <p class="eyebrow">@L["Role_EndUser"] · @L["EndUser_BillNumber", Model.BillId]</p>
             <div class="page-heading-row">
                 <div>
-                    <h1>Bill details</h1>
-                    <p class="lead">@Model.BillingMonthLabel statement</p>
+                    <h1>@L["EndUser_BillDetailsTitle"]</h1>
+                    <p class="lead">@L["EndUser_StatementSubtitle", Model.BillingMonthLabel]</p>
                 </div>
                 <div class="bill-action-bar">
                     <button type="button" class="button button-secondary bill-toolbar-btn" data-print-bill>
@@ -65,7 +66,7 @@
                             <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
                             <rect x="6" y="14" width="12" height="8" rx="1" />
                         </svg>
-                        Print
+                        @L["Common_Print"]
                     </button>
                     <a asp-controller="EndUser"
                        asp-action="DownloadBillPdf"
@@ -76,14 +77,14 @@
                             <polyline points="7 10 12 15 17 10" />
                             <line x1="12" y1="15" x2="12" y2="3" />
                         </svg>
-                        Download PDF
+                        @L["Common_DownloadPdf"]
                     </a>
                     <button type="button"
                             class="button button-primary bill-toolbar-btn"
                             disabled
                             aria-disabled="true"
-                            title="Online payment processing is scheduled for a future release">
-                        Pay now
+                            title="@L["EndUser_PaymentFutureRelease"]">
+                        @L["EndUser_PayNow"]
                     </button>
                 </div>
             </div>
@@ -94,25 +95,25 @@
                 <path d="m12 19-7-7 7-7" />
                 <path d="M19 12H5" />
             </svg>
-            All bills
+            @L["EndUser_AllBills"]
         </a>
 
-        <section class="panel bill-summary-panel" aria-label="Statement summary">
+        <section class="panel bill-summary-panel" aria-label="@L["EndUser_StatementSummaryAria"]">
             <div class="bill-summary-grid">
                 <div class="bill-summary-item">
-                    <p class="eyebrow">Billing month</p>
+                    <p class="eyebrow">@L["EndUser_BillingMonth"]</p>
                     <p class="bill-summary-value">@Model.BillingMonthLabel</p>
                 </div>
                 <div class="bill-summary-item">
-                    <p class="eyebrow">Total amount</p>
+                    <p class="eyebrow">@L["EndUser_TotalAmount"]</p>
                     <p class="bill-summary-value is-emphasis num">@Model.TotalAmountLabel</p>
                 </div>
                 <div class="bill-summary-item">
-                    <p class="eyebrow">Due date</p>
+                    <p class="eyebrow">@L["EndUser_DueDate"]</p>
                     <p class="bill-summary-value num">@Model.DueDateLabel</p>
                 </div>
                 <div class="bill-summary-item">
-                    <p class="eyebrow">Status</p>
+                    <p class="eyebrow">@L["Common_Status"]</p>
                     <div class="bill-status-wrap">
                         <partial name="Components/_StatusBadge" model="Model.Status" />
                     </div>
@@ -121,25 +122,25 @@
 
             <dl class="bill-meta-strip">
                 <div>
-                    <dt>Customer</dt>
+                    <dt>@L["Common_Customer"]</dt>
                     <dd>@Model.CustomerName</dd>
                 </div>
                 <div>
-                    <dt>Zone</dt>
+                    <dt>@L["Common_Zone"]</dt>
                     <dd>@(Model.ZoneName ?? "—")</dd>
                 </div>
                 <div>
-                    <dt>Meters</dt>
+                    <dt>@L["EndUser_MetersLabel"]</dt>
                     <dd>@(Model.MeterNumbers.Count > 0 ? string.Join(", ", Model.MeterNumbers) : "—")</dd>
                 </div>
                 <div>
-                    <dt>Total consumption</dt>
+                    <dt>@L["EndUser_TotalConsumption"]</dt>
                     <dd class="num">@Model.TotalConsumptionLabel</dd>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(Model.PaidOnLabel))
                 {
                     <div>
-                        <dt>Paid on</dt>
+                        <dt>@L["EndUser_PaidOnLabel"]</dt>
                         <dd class="num">@Model.PaidOnLabel</dd>
                     </div>
                 }
@@ -149,27 +150,27 @@
         <section class="panel bill-breakdown-panel" aria-labelledby="daily-breakdown-heading">
             <div class="panel-heading">
                 <div>
-                    <h2 id="daily-breakdown-heading">Daily consumption and charges</h2>
-                    <p class="stat-hint">Daily meter reading, energy consumption, and energy cost breakdown.</p>
+                    <h2 id="daily-breakdown-heading">@L["EndUser_DailyBreakdownTitle"]</h2>
+                    <p class="stat-hint">@L["EndUser_DailyBreakdownDesc"]</p>
                 </div>
-                <span class="status-pill num">@Model.BillDays.Count @(Model.BillDays.Count == 1 ? "day" : "days")</span>
+                <span class="status-pill num">@(Model.BillDays.Count == 1 ? L["Common_DayCountOne", Model.BillDays.Count] : L["Common_DayCountOther", Model.BillDays.Count])</span>
             </div>
 
             @if (Model.BillDays.Count == 0)
             {
-                <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No daily breakdown", "No daily readings were found for this bill."))" />
+                <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel(L["EndUser_NoDailyBreakdownTitle"].Value, L["EndUser_NoDailyBreakdownDesc"].Value))" />
             }
             else
             {
                 <div class="table-wrap">
                     <table class="data-table bill-days-table">
-                        <caption class="visually-hidden">Daily consumption and cost breakdown for @Model.BillingMonthLabel</caption>
+                        <caption class="visually-hidden">@L["EndUser_DailyBreakdownCaption", Model.BillingMonthLabel]</caption>
                         <thead>
                             <tr>
-                                <th scope="col">Date</th>
-                                <th scope="col" class="is-right">Meter reading</th>
-                                <th scope="col" class="is-right">Consumption</th>
-                                <th scope="col" class="is-right">Cost</th>
+                                <th scope="col">@L["Common_Date"]</th>
+                                <th scope="col" class="is-right">@L["EndUser_MeterReading"]</th>
+                                <th scope="col" class="is-right">@L["EndUser_Consumption"]</th>
+                                <th scope="col" class="is-right">@L["EndUser_Cost"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -185,12 +186,12 @@
                         </tbody>
                         <tfoot>
                             <tr class="bill-days-subtotal-row">
-                                <th scope="row" colspan="2">Daily energy subtotal</th>
+                                <th scope="row" colspan="2">@L["EndUser_DailyEnergySubtotal"]</th>
                                 <td class="is-right num">@Model.TotalConsumptionLabel</td>
                                 <td class="is-right num">@Model.DailyCostSubtotalLabel</td>
                             </tr>
                             <tr class="bill-days-total-row">
-                                <th scope="row" colspan="3">Total for @Model.BillingMonthLabel (incl. fixed charges &amp; tax)</th>
+                                <th scope="row" colspan="3">@L["EndUser_TotalForMonthWithCharges", Model.BillingMonthLabel]</th>
                                 <td class="is-right num">@Model.TotalAmountLabel</td>
                             </tr>
                         </tfoot>

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../../auth/context/useAuth";
@@ -14,13 +15,14 @@ import {
   type UserProfileDto,
 } from "../services/profileService";
 
-const ROLE_PROFILE_COPY: Record<UserRole, { accountDescription: string; idLabel: string }> = {
-  "end-user": { accountDescription: "These details are linked to your customer account.", idLabel: "Customer ID" },
-  "zone-admin": { accountDescription: "These details are linked to your zone administrator account.", idLabel: "Admin ID" },
-  enterprise: { accountDescription: "These details are linked to your enterprise administrator account.", idLabel: "Enterprise ID" },
+const ROLE_PROFILE_COPY: Record<UserRole, { accountDescriptionKey: string; idLabelKey: string }> = {
+  "end-user": { accountDescriptionKey: "profile.roleDesc.endUser", idLabelKey: "profile.roleId.endUser" },
+  "zone-admin": { accountDescriptionKey: "profile.roleDesc.zoneAdmin", idLabelKey: "profile.roleId.zoneAdmin" },
+  enterprise: { accountDescriptionKey: "profile.roleDesc.enterprise", idLabelKey: "profile.roleId.enterprise" },
 };
 
 export default function ProfilePage() {
+  const { t } = useTranslation();
   const outletContext = useOutletContext<{ role?: UserRole } | null>();
   const { role: authRole, refreshSession, replaceSession } = useAuth();
   const role = outletContext?.role ?? authRole ?? "end-user";
@@ -59,7 +61,7 @@ export default function ProfilePage() {
       setEmail(record.email);
       setPhone(record.phone ?? "");
     }).catch((error: unknown) => {
-      if (!cancelled) setProfileError(error instanceof Error ? error.message : "Could not load your profile.");
+      if (!cancelled) setProfileError(error instanceof Error ? error.message : t("profile.loadProfileError"));
     }).finally(() => {
       if (!cancelled) setProfileLoading(false);
     });
@@ -72,13 +74,13 @@ export default function ProfilePage() {
       setSmsNotifications(preferences.smsNotifications);
       setPreferencesReady(true);
     }).catch((error: unknown) => {
-      if (!cancelled) setPreferencesError(error instanceof Error ? error.message : "Could not load notification preferences.");
+      if (!cancelled) setPreferencesError(error instanceof Error ? error.message : t("profile.loadPrefsError"));
     }).finally(() => {
       if (!cancelled) setPreferencesLoading(false);
     });
 
     return () => { cancelled = true; };
-  }, []);
+  }, [t]);
 
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -92,7 +94,7 @@ export default function ProfilePage() {
       setEmail(updated.email);
       setPhone(updated.phone ?? "");
       await refreshSession();
-      toast.success("Profile details saved.");
+      toast.success(t("profile.profileSaved"));
     } catch (error: unknown) {
       if (isApiError(error)) {
         const fieldErrors = Object.fromEntries(Object.entries(error.fieldErrors).map(([key, messages]) => [
@@ -102,7 +104,7 @@ export default function ProfilePage() {
         setProfileFieldErrors(fieldErrors);
         setProfileError(error.message);
       } else {
-        setProfileError(error instanceof Error ? error.message : "Could not save your profile.");
+        setProfileError(error instanceof Error ? error.message : t("profile.saveProfileError"));
       }
     } finally {
       setProfileSaving(false);
@@ -113,7 +115,7 @@ export default function ProfilePage() {
     event.preventDefault();
     setPasswordError(null);
     if (newPassword !== confirmPassword) {
-      setPasswordError("New password and confirmation do not match.");
+      setPasswordError(t("profile.passwordMismatch"));
       return;
     }
     setPasswordSaving(true);
@@ -123,9 +125,9 @@ export default function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success(result.message || "Password changed. Your session has been refreshed.");
+      toast.success(result.message || t("profile.passwordChanged"));
     } catch (error: unknown) {
-      setPasswordError(error instanceof Error ? error.message : "Could not change your password.");
+      setPasswordError(error instanceof Error ? error.message : t("profile.changePasswordError"));
     } finally {
       setPasswordSaving(false);
     }
@@ -139,52 +141,52 @@ export default function ProfilePage() {
       const updated = await updateMyNotificationPreferences({ emailNotifications, smsNotifications });
       setEmailNotifications(updated.emailNotifications);
       setSmsNotifications(updated.smsNotifications);
-      toast.success("Notification preferences saved.");
+      toast.success(t("profile.prefsSaved"));
     } catch (error: unknown) {
-      setPreferencesError(error instanceof Error ? error.message : "Could not save notification preferences.");
+      setPreferencesError(error instanceof Error ? error.message : t("profile.savePrefsError"));
     } finally {
       setPreferencesSaving(false);
     }
   };
 
   return <div className="space-y-5">
-    <PageHeader title="Profile & settings" subtitle="Review your account details, security and notification preferences." />
+    <PageHeader title={t("pages.profileSettings")} subtitle={t("profile.subtitle")} />
     <Tabs defaultValue="profile" className="space-y-4">
-      <TabsList aria-label="Profile settings sections"><TabsTrigger value="profile">Profile</TabsTrigger><TabsTrigger value="security">Security</TabsTrigger><TabsTrigger value="notifications">Notifications</TabsTrigger></TabsList>
+      <TabsList aria-label={t("profile.sectionsAria")}><TabsTrigger value="profile">{t("profile.tabProfile")}</TabsTrigger><TabsTrigger value="security">{t("profile.tabSecurity")}</TabsTrigger><TabsTrigger value="notifications">{t("profile.tabNotifications")}</TabsTrigger></TabsList>
       <TabsContent value="profile">
         <form onSubmit={saveProfile} className="panel max-w-2xl space-y-5 p-5 sm:p-6">
-          <div><h2 className="text-sm font-semibold text-foreground">Personal information</h2><p className="mt-1 text-xs text-muted-foreground">{roleCopy.accountDescription}</p></div>
+          <div><h2 className="text-sm font-semibold text-foreground">{t("profile.personalInfo")}</h2><p className="mt-1 text-xs text-muted-foreground">{t(roleCopy.accountDescriptionKey)}</p></div>
           {profileError && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive">{profileError}</div>}
-          {profileLoading ? <p role="status" className="text-sm text-muted-foreground">Loading profile…</p> : profile && <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="profile-name" label="Full name" error={profileFieldErrors.fullname ?? profileFieldErrors.fullName}><Input id="profile-name" required maxLength={150} value={fullName} onChange={(event) => setFullName(event.target.value)} aria-invalid={Boolean(profileFieldErrors.fullname || profileFieldErrors.fullName)} /></Field>
-            <Field id="profile-email" label="Email address" error={profileFieldErrors.email}><Input id="profile-email" type="email" required maxLength={150} value={email} onChange={(event) => setEmail(event.target.value)} aria-invalid={Boolean(profileFieldErrors.email)} /></Field>
-            <Field id="profile-phone" label="Phone number" error={profileFieldErrors.phone}><Input id="profile-phone" type="tel" maxLength={15} pattern="[0-9+() -]{0,15}" value={phone} onChange={(event) => setPhone(event.target.value)} aria-invalid={Boolean(profileFieldErrors.phone)} /></Field>
-            <Field id="profile-account" label={roleCopy.idLabel}><Input id="profile-account" value={profile.userId} disabled /></Field>
+          {profileLoading ? <p role="status" className="text-sm text-muted-foreground">{t("profile.loadingProfile")}</p> : profile && <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="profile-name" label={t("common.fullName")} error={profileFieldErrors.fullname ?? profileFieldErrors.fullName}><Input id="profile-name" required maxLength={150} value={fullName} onChange={(event) => setFullName(event.target.value)} aria-invalid={Boolean(profileFieldErrors.fullname || profileFieldErrors.fullName)} /></Field>
+            <Field id="profile-email" label={t("auth.emailAddress")} error={profileFieldErrors.email}><Input id="profile-email" type="email" required maxLength={150} value={email} onChange={(event) => setEmail(event.target.value)} aria-invalid={Boolean(profileFieldErrors.email)} /></Field>
+            <Field id="profile-phone" label={t("profile.phoneNumber")} error={profileFieldErrors.phone}><Input id="profile-phone" type="tel" maxLength={15} pattern="[0-9+() -]{0,15}" value={phone} onChange={(event) => setPhone(event.target.value)} aria-invalid={Boolean(profileFieldErrors.phone)} /></Field>
+            <Field id="profile-account" label={t(roleCopy.idLabelKey)}><Input id="profile-account" value={profile.userId} disabled /></Field>
           </div>}
-          <div className="flex justify-end border-t border-border pt-4"><Button type="submit" disabled={!profile || profileLoading || profileSaving}>{profileSaving ? "Saving…" : "Save changes"}</Button></div>
+          <div className="flex justify-end border-t border-border pt-4"><Button type="submit" disabled={!profile || profileLoading || profileSaving}>{profileSaving ? t("common.saving") : t("common.saveChanges")}</Button></div>
         </form>
       </TabsContent>
       <TabsContent value="security">
         <form onSubmit={savePassword} className="panel max-w-2xl space-y-5 p-5 sm:p-6">
-          <div><h2 className="text-sm font-semibold text-foreground">Password</h2><p className="mt-1 text-xs text-muted-foreground">Enter your current password and choose a new password that meets the account policy.</p></div>
+          <div><h2 className="text-sm font-semibold text-foreground">{t("common.password")}</h2><p className="mt-1 text-xs text-muted-foreground">{t("profile.passwordDesc")}</p></div>
           {passwordError && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive">{passwordError}</div>}
           <div className="space-y-4">
-            <Field id="current-password" label="Current password"><PasswordInput id="current-password" required autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></Field>
-            <Field id="new-password" label="New password"><PasswordInput id="new-password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></Field>
-            <Field id="confirm-password" label="Confirm new password"><PasswordInput id="confirm-password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></Field>
+            <Field id="current-password" label={t("profile.currentPassword")}><PasswordInput id="current-password" required autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></Field>
+            <Field id="new-password" label={t("auth.newPassword")}><PasswordInput id="new-password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></Field>
+            <Field id="confirm-password" label={t("profile.confirmNewPassword")}><PasswordInput id="confirm-password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></Field>
           </div>
-          <div className="flex justify-end border-t border-border pt-4"><Button type="submit" disabled={passwordSaving}>{passwordSaving ? "Changing…" : "Change password"}</Button></div>
+          <div className="flex justify-end border-t border-border pt-4"><Button type="submit" disabled={passwordSaving}>{passwordSaving ? t("profile.changing") : t("profile.changePassword")}</Button></div>
         </form>
       </TabsContent>
       <TabsContent value="notifications">
         <form onSubmit={savePreferences} className="panel max-w-2xl divide-y divide-border p-5 sm:p-6">
-          <div className="pb-4"><h2 className="text-sm font-semibold text-foreground">Notification channels</h2><p className="mt-1 text-xs text-muted-foreground">Choose your email and SMS notification preferences. SMS delivery depends on configured messaging support.</p></div>
+          <div className="pb-4"><h2 className="text-sm font-semibold text-foreground">{t("profile.notificationChannels")}</h2><p className="mt-1 text-xs text-muted-foreground">{t("profile.notificationChannelsDesc")}</p></div>
           {preferencesError && <div role="alert" className="my-4 rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive">{preferencesError}</div>}
-          {preferencesLoading ? <p role="status" className="py-4 text-sm text-muted-foreground">Loading preferences…</p> : <>
-            <Preference label="Email notifications" description="Bills, payment reminders and service updates." checked={emailNotifications} onChange={setEmailNotifications} />
-            <Preference label="SMS notifications" description="Time-sensitive alerts sent to your phone." checked={smsNotifications} onChange={setSmsNotifications} />
+          {preferencesLoading ? <p role="status" className="py-4 text-sm text-muted-foreground">{t("profile.loadingPrefs")}</p> : <>
+            <Preference label={t("profile.emailNotifications")} description={t("profile.emailNotificationsDesc")} checked={emailNotifications} onChange={setEmailNotifications} />
+            <Preference label={t("profile.smsNotifications")} description={t("profile.smsNotificationsDesc")} checked={smsNotifications} onChange={setSmsNotifications} />
           </>}
-          <div className="flex justify-end pt-4"><Button type="submit" disabled={!preferencesReady || preferencesLoading || preferencesSaving}>{preferencesSaving ? "Saving…" : "Save preferences"}</Button></div>
+          <div className="flex justify-end pt-4"><Button type="submit" disabled={!preferencesReady || preferencesLoading || preferencesSaving}>{preferencesSaving ? t("common.saving") : t("profile.savePreferences")}</Button></div>
         </form>
       </TabsContent>
     </Tabs>

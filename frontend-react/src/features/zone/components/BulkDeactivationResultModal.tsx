@@ -1,4 +1,7 @@
+import { useTranslation } from "react-i18next";
+
 import { Button, Modal, StatusBadge } from "../../../shared/components";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import type { BulkMeterDeactivationResponse } from "../types/meter";
 
 export interface BulkDeactivationResultModalProps {
@@ -10,39 +13,40 @@ export function BulkDeactivationResultModal({
   result,
   onOpenChange,
 }: BulkDeactivationResultModalProps) {
+  const { t, i18n } = useTranslation();
   return (
     <Modal
       open={Boolean(result)}
       onOpenChange={onOpenChange}
-      title="Bulk Deactivation Summary"
-      description="Per-meter outcomes reported by the server."
+      title={t("zone.modals.bulkDeactivationTitle")}
+      description={t("zone.modals.bulkDeactivationDesc")}
       size="lg"
     >
       {result && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-border bg-surface p-3">
-              <p className="text-[11px] text-muted-foreground">Requested</p>
+              <p className="text-[11px] text-muted-foreground">{t("zone.modals.requested")}</p>
               <p className="num mt-0.5 text-lg font-semibold text-foreground">
-                {result.requestedCount}
+                {formatLocalizedNumber(result.requestedCount, undefined, i18n.language)}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface p-3">
-              <p className="text-[11px] text-muted-foreground">Deactivated</p>
+              <p className="text-[11px] text-muted-foreground">{t("status.deactivated")}</p>
               <p className="num mt-0.5 text-lg font-semibold text-success">
-                {result.succeededCount}
+                {formatLocalizedNumber(result.succeededCount, undefined, i18n.language)}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface p-3">
-              <p className="text-[11px] text-muted-foreground">Skipped</p>
+              <p className="text-[11px] text-muted-foreground">{t("zone.modals.skipped")}</p>
               <p className="num mt-0.5 text-lg font-semibold text-muted-foreground">
-                {result.skippedCount}
+                {formatLocalizedNumber(result.skippedCount, undefined, i18n.language)}
               </p>
             </div>
             <div className="rounded-xl border border-border bg-surface p-3">
-              <p className="text-[11px] text-muted-foreground">Failed</p>
+              <p className="text-[11px] text-muted-foreground">{t("status.failed")}</p>
               <p className="num mt-0.5 text-lg font-semibold text-destructive">
-                {result.failedCount}
+                {formatLocalizedNumber(result.failedCount, undefined, i18n.language)}
               </p>
             </div>
           </div>
@@ -51,9 +55,9 @@ export function BulkDeactivationResultModal({
             <table className="w-full border-collapse text-left text-xs">
               <thead className="sticky top-0 bg-surface text-muted-foreground">
                 <tr className="border-b border-border">
-                  <th className="px-3 py-2 font-medium">Meter</th>
-                  <th className="px-3 py-2 font-medium">Outcome</th>
-                  <th className="px-3 py-2 font-medium">Details</th>
+                  <th className="px-3 py-2 font-medium">{t("endUser.meterData.meter")}</th>
+                  <th className="px-3 py-2 font-medium">{t("zone.modals.outcome")}</th>
+                  <th className="px-3 py-2 font-medium">{t("zone.modals.details")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-card">
@@ -76,7 +80,7 @@ export function BulkDeactivationResultModal({
 
           <div className="flex justify-end">
             <Button type="button" onClick={() => onOpenChange(false)}>
-              Done
+              {t("zone.modals.done")}
             </Button>
           </div>
         </div>

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { useUiTranslator } from "../i18n/phrases";
 import { cn } from "../utils/cn";
 
 export interface PageHeaderProps {
@@ -20,7 +19,6 @@ export function PageHeader({
   actions,
   className,
 }: PageHeaderProps) {
-  const { trNode } = useUiTranslator();
   const resolvedSubtitle = subtitle ?? description;
 
   return (
@@ -31,13 +29,13 @@ export function PageHeader({
       )}
     >
       <div className="min-w-0">
-        {eyebrow && <div className="eyebrow mb-2">{trNode(eyebrow)}</div>}
+        {eyebrow && <div className="eyebrow mb-2">{eyebrow}</div>}
         <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.035em] text-foreground sm:text-[28px]">
-          {trNode(title)}
+          {title}
         </h1>
         {resolvedSubtitle && (
           <p className="mt-1.5 max-w-2xl text-[13.5px] text-muted-foreground">
-            {trNode(resolvedSubtitle)}
+            {resolvedSubtitle}
           </p>
         )}
       </div>

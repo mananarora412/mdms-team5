@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { MapPin } from "lucide-react";
+
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 
 export interface EnterpriseMapZone {
   zoneId: number;
@@ -154,7 +158,13 @@ function loadLeaflet(): Promise<LeafletApi> {
   return window.mdmsLeafletLoader;
 }
 
-function makeInfoContent(zone: EnterpriseMapZone, periodLabel: string | null, unit: string) {
+function makeInfoContent(
+  zone: EnterpriseMapZone,
+  periodLabel: string | null,
+  unit: string,
+  t: TFunction,
+  language: string,
+) {
   const content = document.createElement("div");
   content.className = "min-w-48 space-y-1 text-sm";
 
@@ -163,9 +173,14 @@ function makeInfoContent(zone: EnterpriseMapZone, periodLabel: string | null, un
   content.append(heading);
 
   const details = [
-    `${zone.userCount} users (${zone.customerCount} customers)`,
-    `${zone.hasConsumptionData ? new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(zone.currentMonthConsumptionKwh) : "No data"} ${unit} · ${periodLabel ?? "current month"}`,
-    `${zone.criticalAlertCount} unresolved critical alerts`,
+    t("enterprise.map.usersSummary", {
+      users: formatLocalizedNumber(zone.userCount, undefined, language),
+      customers: formatLocalizedNumber(zone.customerCount, undefined, language),
+    }),
+    `${zone.hasConsumptionData ? formatLocalizedNumber(zone.currentMonthConsumptionKwh, { maximumFractionDigits: 2 }, language) : t("enterprise.map.noData")} ${unit} · ${periodLabel ?? t("enterprise.dashboard.currentMonth").toLowerCase()}`,
+    t("enterprise.map.unresolvedCriticalAlerts", {
+      count: zone.criticalAlertCount,
+    }),
   ];
   for (const detail of details) {
     const line = document.createElement("div");
@@ -189,6 +204,7 @@ interface EnterpriseZoneMapProps {
 }
 
 export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, error = null }: EnterpriseZoneMapProps) {
+  const { t, i18n } = useTranslation();
   const mapElement = useRef<HTMLDivElement>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapProvider, setMapProvider] = useState<string | null>(null);
@@ -244,23 +260,23 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
               iconAnchor: [8, 8],
             }),
           }).addTo(leafletMap!);
-          marker.bindPopup(makeInfoContent(zone, periodLabel, unit));
+          marker.bindPopup(makeInfoContent(zone, periodLabel, unit, t, i18n.language));
           marker.on("mouseover", () => marker.openPopup());
         });
         if (bounds.length === 1) leafletMap.setView(bounds[0], 10);
         else leafletMap.fitBounds(bounds, { padding: [24, 24] });
         setMapProvider("OpenStreetMap");
-        setMapMessage(`${reason} Map data © OpenStreetMap contributors.`);
+        setMapMessage(`${reason} ${t("enterprise.map.osmAttribution")}`);
       } catch (fallbackError: unknown) {
-        if (!cancelled) setMapError(fallbackError instanceof Error ? fallbackError.message : "The map could not be loaded.");
+        if (!cancelled) setMapError(fallbackError instanceof Error ? fallbackError.message : t("enterprise.map.loadError"));
       }
     };
 
     const initializeMap = async () => {
       if (!apiKey || forceOpenStreetMap) {
         const reason = forceOpenStreetMap
-          ? "OpenStreetMap selected."
-          : "Google Maps key is not configured; showing the fallback map.";
+          ? t("enterprise.map.osmSelected")
+          : t("enterprise.map.googleKeyMissing");
         await renderOpenStreetMap(reason);
         return;
       }
@@ -290,7 +306,7 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
             icon: { path: 0, fillColor: "#dc2626", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 8 },
           });
           const openDetails = () => {
-            infoWindow.setContent(makeInfoContent(zone, periodLabel, unit));
+            infoWindow.setContent(makeInfoContent(zone, periodLabel, unit, t, i18n.language));
             infoWindow.open({ map, anchor: marker });
           };
           marker.addListener("mouseover", openDetails);
@@ -301,8 +317,8 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
         else map.fitBounds(bounds);
         setMapProvider("Google Maps");
       } catch (loadError: unknown) {
-        const reason = loadError instanceof Error ? loadError.message : "Google Maps failed to load.";
-        await renderOpenStreetMap(`Google Maps unavailable (${reason}); showing the fallback map.`);
+        const reason = loadError instanceof Error ? loadError.message : t("enterprise.map.googleFailed");
+        await renderOpenStreetMap(t("enterprise.map.googleUnavailableFallback", { reason }));
       }
     };
 
@@ -313,25 +329,30 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
       markers.forEach((marker) => marker.setMap(null));
       leafletMap?.remove();
     };
-  }, [apiKey, error, forceOpenStreetMap, loading, locatedZones, periodLabel, unit]);
+  }, [apiKey, error, forceOpenStreetMap, loading, locatedZones, periodLabel, unit, t, i18n.language]);
 
   return (
     <section className="panel space-y-4 p-5" aria-labelledby="enterprise-zone-map-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="eyebrow">Enterprise</p>
-          <h2 id="enterprise-zone-map-heading" className="text-base font-semibold text-foreground">Zone map</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Zone locations and current-month activity.</p>
+          <p className="eyebrow">{t("roles.enterprise.label")}</p>
+          <h2 id="enterprise-zone-map-heading" className="text-base font-semibold text-foreground">{t("enterprise.map.title")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("enterprise.map.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs text-muted-foreground">{locatedZones.length} mapped · {unlocatedZones.length} without coordinates</span>
+          <span className="text-xs text-muted-foreground">
+            {t("enterprise.map.mappedSummary", {
+              mapped: formatLocalizedNumber(locatedZones.length, undefined, i18n.language),
+              unmapped: formatLocalizedNumber(unlocatedZones.length, undefined, i18n.language),
+            })}
+          </span>
           {!loading && !error && locatedZones.length > 0 && (
             <button
               type="button"
               className="text-xs font-medium text-primary underline-offset-4 hover:underline"
               onClick={() => setForceOpenStreetMap((current) => !current)}
             >
-              {forceOpenStreetMap ? "Try Google Maps" : "Use OpenStreetMap"}
+              {forceOpenStreetMap ? t("enterprise.map.tryGoogleMaps") : t("enterprise.map.useOpenStreetMap")}
             </button>
           )}
         </div>
@@ -340,24 +361,24 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
       {error ? (
         <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-sm text-destructive">{error}</div>
       ) : loading ? (
-        <div className="h-[360px] animate-pulse rounded-xl bg-muted" aria-label="Loading zone map" />
+        <div className="h-[360px] animate-pulse rounded-xl bg-muted" aria-label={t("enterprise.map.loadingAria")} />
       ) : visibleZones.length === 0 ? (
         <div className="flex h-[300px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border text-center">
           <MapPin className="size-5 text-muted-foreground" aria-hidden="true" />
-          <p className="text-sm font-medium text-foreground">No zones available to map</p>
+          <p className="text-sm font-medium text-foreground">{t("enterprise.map.noZones")}</p>
         </div>
       ) : locatedZones.length === 0 ? (
-        <div role="status" className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">Zone coordinates are missing or invalid. Add latitude and longitude to the zone records to place markers.</div>
+        <div role="status" className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">{t("enterprise.map.missingCoordinates")}</div>
       ) : mapError ? (
         <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-sm text-destructive">{mapError}</div>
       ) : (
-        <div ref={mapElement} className="h-[360px] overflow-hidden rounded-xl border border-border bg-muted" role="region" aria-label={`Map showing ${locatedZones.length} zone markers. Select or hover a marker for details.`} />
+        <div ref={mapElement} className="h-[360px] overflow-hidden rounded-xl border border-border bg-muted" role="region" aria-label={t("enterprise.map.regionAria", { count: locatedZones.length })} />
       )}
 
       {mapMessage && !loading && !error && <p className="text-xs text-muted-foreground">{mapProvider}: {mapMessage}</p>}
 
       {unlocatedZones.length > 0 && !loading && !error && (
-        <p className="text-xs text-muted-foreground">Coordinates unavailable for: {unlocatedZones.map((zone) => zone.zoneName).join(", ")}.</p>
+        <p className="text-xs text-muted-foreground">{t("enterprise.map.coordinatesUnavailableFor", { zones: unlocatedZones.map((zone) => zone.zoneName).join(", ") })}</p>
       )}
     </section>
   );

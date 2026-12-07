@@ -1,6 +1,7 @@
 @model EndUserAlertsViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
-    ViewData["Title"] = "Alerts & Notifications";
+    ViewData["Title"] = L["EndUser_AlertsTitle"];
 }
 
 @section Styles {
@@ -22,25 +23,25 @@
     @if (Model.ErrorMessage is not null)
     {
         var errorModel = new ErrorStateViewModel(
-            "Notifications could not be loaded",
+            L["EndUser_NotificationsLoadErrorTitle"],
             Model.ErrorMessage,
-            "Retry",
+            L["Common_Retry"],
             Model.AllFilterUrl);
         <partial name="Components/_ErrorState" model="@errorModel" />
     }
     else
     {
         <div class="alerts-toolbar">
-            <nav class="alerts-filter-track" aria-label="Notification filter">
+            <nav class="alerts-filter-track" aria-label="@L["EndUser_NotificationFilterAria"]">
                 <a href="@Model.AllFilterUrl"
                    class="alerts-filter-btn @(Model.SelectedFilter == "All" ? "is-selected" : "")"
                    aria-current="@(Model.SelectedFilter == "All" ? "page" : null)">
-                    All
+                    @L["Common_All"]
                 </a>
                 <a href="@Model.UnreadFilterUrl"
                    class="alerts-filter-btn @(Model.SelectedFilter == "Unread" ? "is-selected" : "")"
                    aria-current="@(Model.SelectedFilter == "Unread" ? "page" : null)">
-                    Unread
+                    @L["Common_Unread"]
                     @if (Model.UnreadCount > 0)
                     {
                         <span class="alerts-unread-pill num">@Model.UnreadCount</span>
@@ -54,25 +55,25 @@
                     <form method="post" asp-controller="EndUser" asp-action="MarkAllNotificationsRead" style="display:inline;">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="filter" value="@Model.SelectedFilter" />
-                        <button type="submit" class="button button-secondary">Mark all read (@Model.UnreadCount)</button>
+                        <button type="submit" class="button button-secondary">@L["EndUser_MarkAllReadCount", Model.UnreadCount]</button>
                     </form>
                 }
-                <span class="alerts-count num">@Model.TotalCount @(Model.TotalCount == 1 ? "notification" : "notifications")</span>
+                <span class="alerts-count num">@(Model.TotalCount == 1 ? L["EndUser_NotificationCountOne", Model.TotalCount] : L["EndUser_NotificationCountOther", Model.TotalCount])</span>
             </div>
         </div>
 
         @if (Model.Items.Count == 0)
         {
             var emptyModel = Model.SelectedFilter == "Unread"
-                ? new EmptyStateViewModel("You're all caught up", "There are no unread notifications for your account.", "View all notifications", Model.AllFilterUrl)
-                : new EmptyStateViewModel("No notifications yet", "Your account notifications will appear here.");
+                ? new EmptyStateViewModel(L["EndUser_CaughtUpTitle"].Value, L["EndUser_CaughtUpDesc"].Value, L["Header_ViewAllNotifications"].Value, Model.AllFilterUrl)
+                : new EmptyStateViewModel(L["EndUser_NoNotificationsTitle"].Value, L["EndUser_NoNotificationsDesc"].Value);
             <div class="panel">
                 <partial name="Components/_EmptyState" model="@emptyModel" />
             </div>
         }
         else
         {
-            <div class="panel alerts-list-panel" role="list" aria-label="Notifications">
+            <div class="panel alerts-list-panel" role="list" aria-label="@L["Header_Notifications"]">
                 @foreach (var item in Model.Items)
                 {
                     <article class="alert-row @(item.IsRead ? "is-read" : "is-unread")" role="listitem">
@@ -107,7 +108,7 @@
                                 <h2 class="alert-row-title">@item.Title</h2>
                                 @if (!item.IsRead)
                                 {
-                                    <span class="alert-new-badge">New</span>
+                                    <span class="alert-new-badge">@L["EndUser_NewBadge"]</span>
                                 }
                                 <span class="alert-type-chip">@item.TypeLabel</span>
                             </div>
@@ -122,9 +123,9 @@
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="filter" value="@Model.SelectedFilter" />
                                     <input type="hidden" name="page" value="@(Model.Pagination?.CurrentPage ?? 1)" />
-                                    <button type="submit" class="button button-ghost">Mark read</button>
+                                    <button type="submit" class="button button-ghost">@L["Header_MarkRead"]</button>
                                 </form>
-                                <span class="alert-unread-dot" role="img" aria-label="Unread notification"></span>
+                                <span class="alert-unread-dot" role="img" aria-label="@L["EndUser_UnreadNotificationAria"]"></span>
                             </div>
                         }
                     </article>

@@ -1,8 +1,9 @@
 @using System.Globalization
 @using System.Text.Json
 @model EndUserMeterDataViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
-    ViewData["Title"] = "Meter Data";
+    ViewData["Title"] = L["Nav_MeterData"];
     var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
     var fromVal = Model.FromDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
     var toVal = Model.ToDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
@@ -23,9 +24,9 @@
     @if (Model.ErrorMessage is not null)
     {
         var errorModel = new ErrorStateViewModel(
-            "Meter data could not be loaded",
+            L["EndUser_MeterDataLoadErrorTitle"],
             Model.ErrorMessage,
-            "Retry",
+            L["Common_Retry"],
             Model.ResetUrl);
         <partial name="Components/_ErrorState" model="@errorModel" />
     }
@@ -54,7 +55,7 @@
                 @if (Model.MeterOptions.Count > 2)
                 {
                     <div class="meter-filter-group">
-                        <label for="meter-filter">Meter</label>
+                        <label for="meter-filter">@L["EndUser_MeterLabel"]</label>
                         <select id="meter-filter" name="meterId" class="form-select meter-select-input" data-meter-auto-submit>
                             @foreach (var option in Model.MeterOptions)
                             {
@@ -69,7 +70,7 @@
                 }
 
                 <div class="meter-filter-group">
-                    <label for="usage-from">From</label>
+                    <label for="usage-from">@L["Common_From"]</label>
                     <input id="usage-from"
                            name="from"
                            type="date"
@@ -78,7 +79,7 @@
                 </div>
 
                 <div class="meter-filter-group">
-                    <label for="usage-to">To</label>
+                    <label for="usage-to">@L["Common_To"]</label>
                     <input id="usage-to"
                            name="to"
                            type="date"
@@ -87,16 +88,16 @@
                 </div>
 
                 <div class="meter-filter-actions">
-                    <button type="submit" class="button button-secondary meter-filter-btn">Apply</button>
+                    <button type="submit" class="button button-secondary meter-filter-btn">@L["Common_Apply"]</button>
                     @if (Model.HasActiveFilters)
                     {
-                        <a href="@Model.ResetUrl" class="text-link meter-reset-link">Reset</a>
+                        <a href="@Model.ResetUrl" class="text-link meter-reset-link">@L["Common_Reset"]</a>
                     }
                 </div>
 
                 <div class="chart-legend meter-chart-legend" aria-hidden="true">
-                    <span class="chart-legend-item"><span class="legend-line legend-current"></span> Current period</span>
-                    <span class="chart-legend-item"><span class="legend-line legend-previous"></span> Previous period</span>
+                    <span class="chart-legend-item"><span class="legend-line legend-current"></span> @L["EndUser_CurrentPeriod"]</span>
+                    <span class="chart-legend-item"><span class="legend-line legend-previous"></span> @L["EndUser_PreviousPeriod"]</span>
                 </div>
             </form>
 
@@ -108,19 +109,19 @@
                 @if (Model.DateRangeError is not null)
                 {
                     <div class="dashboard-chart-state">
-                        <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("Invalid date range", Model.DateRangeError, "Reset filters", Model.ResetUrl))" />
+                        <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel(L["EndUser_InvalidDateRange"].Value, Model.DateRangeError, L["Common_ResetFilters"].Value, Model.ResetUrl))" />
                     </div>
                 }
                 else if (Model.ChartErrorMessage is not null)
                 {
                     <div class="dashboard-chart-state">
-                        <partial name="Components/_ErrorState" model="@(new ErrorStateViewModel("Comparison chart unavailable", Model.ChartErrorMessage, "Reset filters", Model.ResetUrl))" />
+                        <partial name="Components/_ErrorState" model="@(new ErrorStateViewModel(L["EndUser_ComparisonUnavailable"].Value, Model.ChartErrorMessage, L["Common_ResetFilters"].Value, Model.ResetUrl))" />
                     </div>
                 }
                 else if (!hasChartData)
                 {
                     <div class="dashboard-chart-state">
-                        <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No consumption data", "No consumption readings are available for this meter or date range.", Model.HasActiveFilters ? "Reset filters" : null, Model.HasActiveFilters ? Model.ResetUrl : null))" />
+                        <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel(L["EndUser_NoConsumptionData"].Value, L["EndUser_NoConsumptionForMeterOrRange"].Value, Model.HasActiveFilters ? L["Common_ResetFilters"].Value : null, Model.HasActiveFilters ? Model.ResetUrl : null))" />
                     </div>
                 }
                 else
@@ -141,40 +142,40 @@
                         <path d="M20.5 13a8.5 8.5 0 1 0-17 0v5.25A1.75 1.75 0 0 0 5.25 20h13.5a1.75 1.75 0 0 0 1.75-1.75Z" />
                         <path d="m12 13 4-4" />
                     </svg>
-                    <h2 id="recent-readings-heading">Recent readings</h2>
+                    <h2 id="recent-readings-heading">@L["EndUser_RecentReadings"]</h2>
                 </div>
                 <span class="status-pill num">
-                    @(Model.SelectedTimeRange == "Day" ? "Hourly" : "Daily") · @Model.TotalReadings records
+                    @(Model.SelectedTimeRange == "Day" ? L["Common_Hourly"].Value : L["Common_Daily"].Value) · @(Model.TotalReadings == 1 ? L["Common_RecordCountOne", Model.TotalReadings].Value : L["Common_RecordCountOther", Model.TotalReadings].Value)
                 </span>
             </div>
 
             @if (Model.DateRangeError is not null)
             {
-                <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("Fix date range to view readings", Model.DateRangeError))" />
+                <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel(L["EndUser_FixDateRangeTitle"].Value, Model.DateRangeError))" />
             }
             else if (Model.ReadingsErrorMessage is not null)
             {
-                <partial name="Components/_ErrorState" model="@(new ErrorStateViewModel("Readings could not be loaded", Model.ReadingsErrorMessage, "Retry", Model.ResetUrl))" />
+                <partial name="Components/_ErrorState" model="@(new ErrorStateViewModel(L["EndUser_ReadingsLoadErrorTitle"].Value, Model.ReadingsErrorMessage, L["Common_Retry"].Value, Model.ResetUrl))" />
             }
             else if (Model.Readings.Count == 0)
             {
-                <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel("No meter readings", "No meter readings match the selected meter or date range.", Model.HasActiveFilters ? "Reset filters" : null, Model.HasActiveFilters ? Model.ResetUrl : null))" />
+                <partial name="Components/_EmptyState" model="@(new EmptyStateViewModel(L["EndUser_NoMeterReadingsTitle"].Value, L["EndUser_NoMeterReadingsDesc"].Value, Model.HasActiveFilters ? L["Common_ResetFilters"].Value : null, Model.HasActiveFilters ? Model.ResetUrl : null))" />
             }
             else
             {
                 <div class="table-wrap">
                     <table class="data-table meter-readings-table">
-                        <caption class="visually-hidden">Meter readings for @Model.CustomerName</caption>
+                        <caption class="visually-hidden">@L["EndUser_ReadingsTableCaption", Model.CustomerName]</caption>
                         <thead>
                             <tr>
-                                <th scope="col">Date</th>
+                                <th scope="col">@L["Common_Date"]</th>
                                 @if (Model.ShowMeterColumn)
                                 {
-                                    <th scope="col">Meter</th>
+                                    <th scope="col">@L["EndUser_MeterLabel"]</th>
                                 }
-                                <th scope="col" class="is-right">Meter reading</th>
-                                <th scope="col" class="is-right">Difference</th>
-                                <th scope="col">Notes</th>
+                                <th scope="col" class="is-right">@L["EndUser_MeterReading"]</th>
+                                <th scope="col" class="is-right">@L["EndUser_Difference"]</th>
+                                <th scope="col">@L["EndUser_Notes"]</th>
                             </tr>
                         </thead>
                         <tbody>

@@ -1,5 +1,17 @@
+@using System.Globalization
+@using MDMS.Web
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<SharedResource> L
+@{
+    var uiLang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    var htmlLang = string.Equals(uiLang, "kn", StringComparison.OrdinalIgnoreCase)
+        ? "kn"
+        : string.Equals(uiLang, "hi", StringComparison.OrdinalIgnoreCase)
+            ? "hi"
+            : "en";
+}
 <!DOCTYPE html>
-<html lang="en" data-mdms-theme="light">
+<html lang="@htmlLang" data-mdms-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -40,7 +52,7 @@
 
     <div class="auth-shell">
         <div class="auth-theme-corner">
-            <button class="theme-switch" type="button" role="switch" aria-label="Toggle dark theme" aria-checked="false" data-theme-toggle>
+            <button class="theme-switch" type="button" role="switch" aria-label="@L["Header_ToggleDarkTheme"]" aria-checked="false" data-theme-toggle>
                 <span class="theme-thumb"></span>
                 <span class="theme-icon theme-icon-sun"><svg><use href="#icon-sun"></use></svg></span>
                 <span class="theme-icon theme-icon-moon"><svg><use href="#icon-moon"></use></svg></span>

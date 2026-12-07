@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Area,
   AreaChart,
@@ -9,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import { ChartTooltipCard, EmptyState } from "../../../shared/components";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import type { ZoneConsumptionPoint } from "../types/dashboard";
 
 export interface ZoneConsumptionChartProps {
@@ -25,6 +27,7 @@ interface CustomTooltipProps {
 }
 
 function ZoneChartTooltip({ active, payload }: CustomTooltipProps) {
+  const { t, i18n } = useTranslation();
   if (!active || !payload || payload.length === 0) {
     return null;
   }
@@ -34,20 +37,21 @@ function ZoneChartTooltip({ active, payload }: CustomTooltipProps) {
     return null;
   }
 
-  const title = point.isPartial ? `${point.label} (Partial)` : point.label;
+  const title = point.isPartial ? `${point.label} (${t("zone.meterDetails.partial")})` : point.label;
+  const unit = t("meters.unitKwh");
 
   return (
     <ChartTooltipCard
       title={title}
       rows={[
         {
-          label: "Current",
-          value: `${point.currentKwh.toFixed(1)} kWh`,
+          label: t("common.current"),
+          value: `${formatLocalizedNumber(point.currentKwh, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)} ${unit}`,
           color: "var(--chart-1)",
         },
         {
-          label: "Previous",
-          value: `${point.previousKwh.toFixed(1)} kWh`,
+          label: t("common.previous"),
+          value: `${formatLocalizedNumber(point.previousKwh, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)} ${unit}`,
           color: "var(--chart-4)",
           dashed: true,
         },
@@ -57,13 +61,14 @@ function ZoneChartTooltip({ active, payload }: CustomTooltipProps) {
 }
 
 export function ZoneConsumptionChart({ data }: ZoneConsumptionChartProps) {
+  const { t } = useTranslation();
   const gradientId = useId();
 
   if (data.length === 0) {
     return (
       <EmptyState
-        title="No consumption data available"
-        description="Zone consumption series records could not be found for the selected period."
+        title={t("zone.dashboard.noConsumptionAvailable")}
+        description={t("zone.charts.noZoneSeriesDesc")}
         className="py-10"
       />
     );
@@ -74,7 +79,7 @@ export function ZoneConsumptionChart({ data }: ZoneConsumptionChartProps) {
       <div
         className="h-[300px] w-full"
         role="img"
-        aria-label="Zone consumption chart comparing current and previous periods in kWh"
+        aria-label={t("zone.charts.zoneChartAria")}
       >
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
@@ -173,14 +178,14 @@ export function ZoneConsumptionChart({ data }: ZoneConsumptionChartProps) {
             className="h-0.5 w-4 rounded-full"
             style={{ background: "var(--chart-1)" }}
           />
-          Current period
+          {t("endUser.meterData.currentPeriod")}
         </span>
         <span className="inline-flex items-center gap-2">
           <span
             className="h-0.5 w-4 border-t-2 border-dashed"
             style={{ borderColor: "var(--chart-4)" }}
           />
-          Previous period
+          {t("endUser.meterData.previousPeriod")}
         </span>
       </div>
     </div>

@@ -1,17 +1,23 @@
 import * as React from "react";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { formatLocalizedNumber } from "../../i18n/format";
 
 import { cn } from "../../utils/cn";
 import { buttonVariants, type ButtonProps } from "./button";
 
-const Pagination = ({ className, ...props }: React.ComponentProps<"nav">) => (
-  <nav
-    role="navigation"
-    aria-label="pagination"
-    className={cn("mx-auto flex w-full justify-center", className)}
-    {...props}
-  />
-);
+const Pagination = ({ className, ...props }: React.ComponentProps<"nav">) => {
+  const { t } = useTranslation();
+  return (
+    <nav
+      role="navigation"
+      aria-label={t("table.pagination")}
+      className={cn("mx-auto flex w-full justify-center", className)}
+      {...props}
+    />
+  );
+};
 Pagination.displayName = "Pagination";
 
 const PaginationContent = React.forwardRef<HTMLUListElement, React.ComponentProps<"ul">>(
@@ -63,48 +69,57 @@ const PaginationPrevious = ({
   className,
   disabled,
   ...props
-}: PaginationButtonProps) => (
-  <PaginationLink
-    aria-label="Go to previous page"
-    size="default"
-    disabled={disabled}
-    className={cn("gap-1 pl-2.5", className)}
-    {...props}
-  >
-    <ChevronLeft className="h-4 w-4" />
-    <span>Previous</span>
-  </PaginationLink>
-);
+}: PaginationButtonProps) => {
+  const { t } = useTranslation();
+  return (
+    <PaginationLink
+      aria-label={t("table.previousPageAria")}
+      size="default"
+      disabled={disabled}
+      className={cn("gap-1 pl-2.5", className)}
+      {...props}
+    >
+      <ChevronLeft className="h-4 w-4" />
+      <span>{t("table.previous")}</span>
+    </PaginationLink>
+  );
+};
 PaginationPrevious.displayName = "PaginationPrevious";
 
 const PaginationNext = ({
   className,
   disabled,
   ...props
-}: PaginationButtonProps) => (
-  <PaginationLink
-    aria-label="Go to next page"
-    size="default"
-    disabled={disabled}
-    className={cn("gap-1 pr-2.5", className)}
-    {...props}
-  >
-    <span>Next</span>
-    <ChevronRight className="h-4 w-4" />
-  </PaginationLink>
-);
+}: PaginationButtonProps) => {
+  const { t } = useTranslation();
+  return (
+    <PaginationLink
+      aria-label={t("table.nextPageAria")}
+      size="default"
+      disabled={disabled}
+      className={cn("gap-1 pr-2.5", className)}
+      {...props}
+    >
+      <span>{t("table.next")}</span>
+      <ChevronRight className="h-4 w-4" />
+    </PaginationLink>
+  );
+};
 PaginationNext.displayName = "PaginationNext";
 
-const PaginationEllipsis = ({ className, ...props }: React.ComponentProps<"span">) => (
-  <span
-    aria-hidden
-    className={cn("flex h-8 w-8 items-center justify-center text-muted-foreground", className)}
-    {...props}
-  >
-    <MoreHorizontal className="h-4 w-4" />
-    <span className="sr-only">More pages</span>
-  </span>
-);
+const PaginationEllipsis = ({ className, ...props }: React.ComponentProps<"span">) => {
+  const { t } = useTranslation();
+  return (
+    <span
+      aria-hidden
+      className={cn("flex h-8 w-8 items-center justify-center text-muted-foreground", className)}
+      {...props}
+    >
+      <MoreHorizontal className="h-4 w-4" />
+      <span className="sr-only">{t("table.morePages")}</span>
+    </span>
+  );
+};
 PaginationEllipsis.displayName = "PaginationEllipsis";
 
 export interface PaginationBarProps {
@@ -128,6 +143,7 @@ export function PaginationBar({
   className,
   showRecordCount = true,
 }: PaginationBarProps) {
+  const { t, i18n } = useTranslation();
   if (totalPages <= 1 && (!totalRecords || totalRecords <= 0)) {
     return null;
   }
@@ -169,7 +185,12 @@ export function PaginationBar({
     >
       {showRecordCount && totalRecords !== undefined && recordStart !== undefined && (
         <div className="num font-medium">
-          Showing {totalRecords === 0 ? 0 : recordStart} to {recordEnd} of {totalRecords} records
+          {t("table.showingRecords", {
+            count: totalRecords,
+            from: formatLocalizedNumber(totalRecords === 0 ? 0 : recordStart, undefined, i18n.language),
+            to: formatLocalizedNumber(recordEnd ?? 0, undefined, i18n.language),
+            total: formatLocalizedNumber(totalRecords, undefined, i18n.language),
+          })}
         </div>
       )}
 

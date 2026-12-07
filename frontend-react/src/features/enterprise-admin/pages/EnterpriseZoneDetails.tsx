@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -24,6 +25,7 @@ import {
   TabsTrigger,
 } from "../../../shared/components";
 
+import { formatLocalizedDate, formatLocalizedNumber } from "../../../shared/i18n/format";
 import {
   ENTERPRISE_ZONE_ALERTS_PAGE_SIZE,
   ENTERPRISE_ZONE_METERS_PAGE_SIZE,
@@ -40,6 +42,7 @@ import type { Zone, User, Meter, Alert, ConsumptionSeries, MeterRow, AlertRow } 
 
 
 export default function EnterpriseZoneDetails() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { zoneId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -86,7 +89,7 @@ export default function EnterpriseZoneDetails() {
 
         const numericZoneId = Number(zoneId);
         if (!Number.isInteger(numericZoneId) || numericZoneId <= 0) {
-          throw new Error("The zone ID in this address is invalid.");
+          throw new Error(t("enterprise.zoneDetails.invalidZoneId"));
         }
         const result = await getEnterpriseZoneDetailsData(numericZoneId, {
           usersPage,
@@ -113,14 +116,14 @@ export default function EnterpriseZoneDetails() {
         setConsumptionSeries(result.consumptionSeries);
       } catch (err) {
         console.error("Failed to fetch zone details:", err);
-        setError("Unable to load zone details. Please check the API server.");
+        setError(t("enterprise.zoneDetails.loadError"));
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, [zoneId, usersPage, metersPage, alertsPage, usersSortBy, usersSortDir, metersSortBy, metersSortDir, alertsSortBy, alertsSortDir]);
+  }, [zoneId, usersPage, metersPage, alertsPage, usersSortBy, usersSortDir, metersSortBy, metersSortDir, alertsSortBy, alertsSortDir, t]);
 
   const selectedZone = useMemo(() => {
     return zones.find((zone) => zone.zoneId === Number(zoneId));
@@ -161,14 +164,14 @@ export default function EnterpriseZoneDetails() {
     return zoneMeters.map((meter) => {
       return {
         meterNumber: meter.meterNumber,
-        ownerName: meter.ownerName ?? "Unknown Consumer",
+        ownerName: meter.ownerName ?? t("enterprise.meters.unknownConsumer"),
         address: meter.address,
         tariffCategory: meter.tariffCategory ?? "—",
         lastReading: meter.lastReading ?? 0,
         status: meter.status,
       };
     });
-  }, [zoneMeters]);
+  }, [zoneMeters, t]);
 
   const alertRows: AlertRow[] = useMemo(() => {
     return zoneAlerts.map((alert) => ({
@@ -179,15 +182,15 @@ export default function EnterpriseZoneDetails() {
       severity: alert.severity,
       status: alert.status,
       createdAt: alert.createdAt
-        ? new Date(alert.createdAt).toLocaleDateString()
+        ? formatLocalizedDate(alert.createdAt, undefined, i18n.language)
         : "—",
     }));
-  }, [zoneAlerts]);
+  }, [zoneAlerts, i18n.language]);
 
   const meterColumns = [
     {
       key: "meterNumber",
-      header: "Meter Number",
+      header: t("enterprise.meters.meterNumber"),
       sortable: true,
       cell: (row: MeterRow) => (
         <span className="font-medium">{row.meterNumber}</span>
@@ -195,32 +198,32 @@ export default function EnterpriseZoneDetails() {
     },
     {
       key: "ownerName",
-      header: "Consumer",
+      header: t("enterprise.zoneDetails.consumer"),
       sortable: true,
       cell: (row: MeterRow) => row.ownerName,
     },
     {
       key: "address",
-      header: "Address",
+      header: t("enterprise.meters.address"),
       cell: (row: MeterRow) => row.address,
     },
     {
       key: "tariffCategory",
-      header: "Tariff",
+      header: t("zone.reports.tariff"),
       cell: (row: MeterRow) => row.tariffCategory,
     },
     {
       key: "lastReading",
-      header: "Last Reading",
+      header: t("meters.lastReading"),
       align: "right" as const,
       sortable: true,
       cell: (row: MeterRow) => (
-        <span className="num">{row.lastReading.toLocaleString()} kWh</span>
+        <span className="num">{formatLocalizedNumber(row.lastReading, undefined, i18n.language)} {t("meters.unitKwh")}</span>
       ),
     },
     {
       key: "status",
-      header: "Status",
+      header: t("common.status"),
       cell: (row: MeterRow) => <StatusBadge status={row.status} />,
     },
   ];
@@ -228,37 +231,37 @@ export default function EnterpriseZoneDetails() {
   const alertColumns = [
     {
       key: "title",
-      header: "Alert",
+      header: t("zone.alerts.alert"),
       sortable: true,
       cell: (row: AlertRow) => (
         <div>
           <div className="font-medium">{row.title}</div>
           <div className="text-xs text-muted-foreground">
-            Meter: {row.meterNumber}
+            {t("enterprise.zoneDetails.meterPrefix", { meter: row.meterNumber })}
           </div>
         </div>
       ),
     },
     {
       key: "description",
-      header: "Description",
+      header: t("enterprise.zones.description"),
       cell: (row: AlertRow) => row.description,
     },
     {
       key: "severity",
-      header: "Severity",
+      header: t("zone.alerts.severity"),
       sortable: true,
       cell: (row: AlertRow) => <StatusBadge status={row.severity} />,
     },
     {
       key: "status",
-      header: "Status",
+      header: t("common.status"),
       sortable: true,
       cell: (row: AlertRow) => <StatusBadge status={row.status} />,
     },
     {
       key: "createdAt",
-      header: "Date",
+      header: t("endUser.billDetails.date"),
       sortable: true,
       cell: (row: AlertRow) => row.createdAt,
     },
@@ -267,33 +270,33 @@ export default function EnterpriseZoneDetails() {
   const userColumns = [
     {
       key: "fullName",
-      header: "Name",
+      header: t("zone.users.name"),
       sortable: true,
       sortValue: (row: User) => row.fullName,
       cell: (row: User) => (
         <div>
           <div className="font-medium text-foreground">{row.fullName}</div>
           <div className="num text-xs text-muted-foreground">
-            ID: {row.userId}
+            {t("enterprise.users.idPrefix", { id: row.userId })}
           </div>
         </div>
       ),
     },
     {
       key: "email",
-      header: "Email",
+      header: t("common.email"),
       cell: (row: User) => row.email ?? "—",
     },
     {
       key: "phone",
-      header: "Phone",
+      header: t("common.phone"),
       cell: (row: User) => (
         <span className="num text-muted-foreground">{row.phone ?? "—"}</span>
       ),
     },
     {
       key: "role",
-      header: "Role",
+      header: t("common.role"),
       cell: (row: User) => (
         <StatusBadge tone="neutral" dot={false} size="sm">
           {row.role}
@@ -302,7 +305,7 @@ export default function EnterpriseZoneDetails() {
     },
     {
       key: "status",
-      header: "Status",
+      header: t("common.status"),
       cell: (row: User) => <StatusBadge status={row.status} />,
     },
   ];
@@ -351,13 +354,13 @@ export default function EnterpriseZoneDetails() {
           onClick={() => navigate("/enterprise/zones")}
         >
           <ArrowLeft className="mr-1.5 size-3.5" />
-          Back to Zones
+          {t("enterprise.zoneDetails.backToZones")}
         </Button>
 
         <div className="panel">
           <EmptyState
             icon={AlertTriangle}
-            title="Unable to load zone details"
+            title={t("enterprise.zoneDetails.unableToLoad")}
             description={error}
           />
         </div>
@@ -374,14 +377,14 @@ export default function EnterpriseZoneDetails() {
           onClick={() => navigate("/enterprise/zones")}
         >
           <ArrowLeft className="mr-1.5 size-3.5" />
-          Back to Zones
+          {t("enterprise.zoneDetails.backToZones")}
         </Button>
 
         <div className="panel">
           <EmptyState
             icon={Building2}
-            title="Zone Not Found"
-            description="The requested distribution zone could not be found."
+            title={t("enterprise.zoneDetails.notFoundTitle")}
+            description={t("enterprise.zoneDetails.notFoundDesc")}
           />
         </div>
       </div>
@@ -397,12 +400,12 @@ export default function EnterpriseZoneDetails() {
         onClick={() => navigate("/enterprise/zones")}
       >
         <ArrowLeft className="mr-1.5 size-3.5" />
-        Back to Zones
+        {t("enterprise.zoneDetails.backToZones")}
       </Button>
 
       {/* Header */}
       <PageHeader
-        eyebrow={`Zone ID: ${selectedZone.zoneId} · ${selectedZone.location}`}
+        eyebrow={`${t("enterprise.zones.zoneIdPrefix", { id: selectedZone.zoneId })} · ${selectedZone.location}`}
         title={selectedZone.zoneName}
         subtitle={selectedZone.description}
         actions={<StatusBadge status={selectedZone.status} size="md" />}
@@ -416,34 +419,34 @@ export default function EnterpriseZoneDetails() {
               <Building2 className="size-4" strokeWidth={1.75} />
             </span>
             <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
-              Zone Information
+              {t("enterprise.zoneDetails.zoneInfoTitle")}
             </h3>
           </div>
 
           <div className="space-y-3 text-[13px]">
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Zone Name</span>
+              <span className="text-muted-foreground">{t("enterprise.zones.zoneName")}</span>
               <span className="font-medium text-foreground">
                 {selectedZone.zoneName}
               </span>
             </div>
 
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Location</span>
+              <span className="text-muted-foreground">{t("enterprise.zones.location")}</span>
               <span className="font-medium text-foreground">
                 {selectedZone.location}
               </span>
             </div>
 
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">PIN Code</span>
+              <span className="text-muted-foreground">{t("enterprise.zones.pinCode")}</span>
               <span className="num font-medium text-foreground">
                 {selectedZone.pincode ?? "—"}
               </span>
             </div>
 
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Status</span>
+              <span className="text-muted-foreground">{t("common.status")}</span>
               <StatusBadge status={selectedZone.status} />
             </div>
           </div>
@@ -455,41 +458,41 @@ export default function EnterpriseZoneDetails() {
               <Users className="size-4" strokeWidth={1.75} />
             </span>
             <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-foreground">
-              Zone Administrator
+              {t("enterprise.zoneDetails.zoneAdminTitle")}
             </h3>
           </div>
 
           {zoneAdmin ? (
             <div className="space-y-3 text-[13px]">
               <div className="flex justify-between gap-4">
-                <span className="text-muted-foreground">Name</span>
+                <span className="text-muted-foreground">{t("zone.users.name")}</span>
                 <span className="font-medium text-foreground">
                   {zoneAdmin.fullName}
                 </span>
               </div>
 
               <div className="flex justify-between gap-4">
-                <span className="text-muted-foreground">Email</span>
+                <span className="text-muted-foreground">{t("common.email")}</span>
                 <span className="font-medium text-foreground">
                   {zoneAdmin.email ?? "—"}
                 </span>
               </div>
 
               <div className="flex justify-between gap-4">
-                <span className="text-muted-foreground">Phone</span>
+                <span className="text-muted-foreground">{t("common.phone")}</span>
                 <span className="num font-medium text-foreground">
                   {zoneAdmin.phone ?? "—"}
                 </span>
               </div>
 
               <div className="flex justify-between gap-4">
-                <span className="text-muted-foreground">Account Status</span>
+                <span className="text-muted-foreground">{t("enterprise.zoneDetails.accountStatus")}</span>
                 <StatusBadge status={zoneAdmin.status} />
               </div>
             </div>
           ) : (
             <p className="text-[13px] text-muted-foreground">
-              No Zone Administrator is currently assigned.
+              {t("enterprise.zoneDetails.noAdminAssigned")}
             </p>
           )}
         </div>
@@ -498,62 +501,62 @@ export default function EnterpriseZoneDetails() {
       {/* Statistics */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total Meters"
-          value={selectedZone.meterCount ?? tableTotals.meters}
+          label={t("enterprise.dashboard.totalMeters")}
+          value={formatLocalizedNumber(selectedZone.meterCount ?? tableTotals.meters, undefined, i18n.language)}
           icon={Gauge}
-          caption="Registered in this zone"
+          caption={t("enterprise.zoneDetails.registeredInZone")}
         />
 
         <StatCard
-          label="Active Meters"
-          value={activeMeters}
+          label={t("zone.dashboard.activeMeters")}
+          value={formatLocalizedNumber(activeMeters, undefined, i18n.language)}
           icon={Zap}
-          caption="Currently operational"
+          caption={t("enterprise.zones.activeZonesCaption")}
         />
 
         <StatCard
-          label="Consumers"
-          value={selectedZone.customerCount ?? 0}
+          label={t("enterprise.users.consumers")}
+          value={formatLocalizedNumber(selectedZone.customerCount ?? 0, undefined, i18n.language)}
           icon={Users}
-          caption="Registered consumer accounts"
+          caption={t("enterprise.zones.totalConsumersCaption")}
         />
 
         <StatCard
-          label="Zone Alerts"
-          value={tableTotals.alerts}
+          label={t("enterprise.zoneDetails.zoneAlerts")}
+          value={formatLocalizedNumber(tableTotals.alerts, undefined, i18n.language)}
           icon={AlertTriangle}
-          caption="Alerts associated with this zone"
+          caption={t("enterprise.zoneDetails.zoneAlertsCaption")}
         />
       </div>
 
       {/* Consumption */}
       <ChartCard
-        title="Consumption Overview"
-        description="Consumption data available for this zone"
+        title={t("endUser.dashboard.consumptionOverview")}
+        description={t("enterprise.zoneDetails.consumptionDesc")}
       >
         <div className="grid gap-6 md:grid-cols-3">
           <div>
-            <p className="eyebrow">Current Consumption</p>
+            <p className="eyebrow">{t("enterprise.reports.currentConsumption")}</p>
             <p className="num mt-1.5 text-[24px] font-semibold tracking-[-0.02em] text-foreground">
-              {currentConsumption.toLocaleString()}{" "}
+              {formatLocalizedNumber(currentConsumption, undefined, i18n.language)}{" "}
               <span className="text-[13px] font-medium text-subtle-foreground">
-                kWh
+                {t("meters.unitKwh")}
               </span>
             </p>
           </div>
 
           <div>
-            <p className="eyebrow">Previous Consumption</p>
+            <p className="eyebrow">{t("enterprise.reports.previousConsumption")}</p>
             <p className="num mt-1.5 text-[24px] font-semibold tracking-[-0.02em] text-foreground">
-              {previousConsumption.toLocaleString()}{" "}
+              {formatLocalizedNumber(previousConsumption, undefined, i18n.language)}{" "}
               <span className="text-[13px] font-medium text-subtle-foreground">
-                kWh
+                {t("meters.unitKwh")}
               </span>
             </p>
           </div>
 
           <div>
-            <p className="eyebrow">Consumption Change</p>
+            <p className="eyebrow">{t("enterprise.reports.consumptionChange")}</p>
             <p
               className={`num mt-1.5 text-[24px] font-semibold tracking-[-0.02em] ${
                 consumptionChange > 0
@@ -564,7 +567,7 @@ export default function EnterpriseZoneDetails() {
               }`}
             >
               {consumptionChange > 0 ? "+" : ""}
-              {consumptionChange.toFixed(1)}%
+              {formatLocalizedNumber(consumptionChange, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)}%
             </p>
           </div>
         </div>
@@ -574,20 +577,20 @@ export default function EnterpriseZoneDetails() {
       <Tabs defaultValue="meters" className="space-y-4">
         <TabsList>
           <TabsTrigger value="meters">
-            Meters ({tableTotals.meters})
+            {t("enterprise.zoneDetails.metersTab", { count: tableTotals.meters })}
           </TabsTrigger>
           <TabsTrigger value="users">
-            Users ({tableTotals.users})
+            {t("enterprise.zoneDetails.usersTab", { count: tableTotals.users })}
           </TabsTrigger>
           <TabsTrigger value="alerts">
-            Alerts ({tableTotals.alerts})
+            {t("enterprise.zoneDetails.alertsTab", { count: tableTotals.alerts })}
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="meters">
           <ChartCard
-            title="Zone Meters"
-            description={`${tableTotals.meters} meters registered in ${selectedZone.zoneName}`}
+            title={t("enterprise.zoneDetails.zoneMetersTitle")}
+            description={t("enterprise.zoneDetails.zoneMetersDesc", { count: tableTotals.meters, zone: selectedZone.zoneName })}
           >
             <DataTable
               columns={meterColumns}
@@ -604,8 +607,8 @@ export default function EnterpriseZoneDetails() {
               empty={
                 <EmptyState
                   icon={Gauge}
-                  title="No meters found"
-                  description="No smart meters are currently registered in this zone."
+                  title={t("enterprise.meters.emptyTitle")}
+                  description={t("enterprise.zoneDetails.noMetersDesc")}
                 />
               }
             />
@@ -614,8 +617,8 @@ export default function EnterpriseZoneDetails() {
 
         <TabsContent value="users">
           <ChartCard
-            title="Zone Users"
-            description={`${tableTotals.users} users assigned to ${selectedZone.zoneName}`}
+            title={t("enterprise.zoneDetails.zoneUsersTitle")}
+            description={t("enterprise.zoneDetails.zoneUsersDesc", { count: tableTotals.users, zone: selectedZone.zoneName })}
           >
             <DataTable
               columns={userColumns}
@@ -632,8 +635,8 @@ export default function EnterpriseZoneDetails() {
               empty={
                 <EmptyState
                   icon={Users}
-                  title="No users found"
-                  description="No users are currently assigned to this zone."
+                  title={t("enterprise.users.emptyTitle")}
+                  description={t("enterprise.zoneDetails.noUsersDesc")}
                 />
               }
             />
@@ -642,8 +645,8 @@ export default function EnterpriseZoneDetails() {
 
         <TabsContent value="alerts">
           <ChartCard
-            title="Zone Alerts"
-            description="Alerts and events associated with this distribution zone"
+            title={t("enterprise.zoneDetails.zoneAlerts")}
+            description={t("enterprise.zoneDetails.zoneAlertsDesc")}
           >
             <DataTable
               columns={alertColumns}
@@ -660,8 +663,8 @@ export default function EnterpriseZoneDetails() {
               empty={
                 <EmptyState
                   icon={AlertTriangle}
-                  title="No alerts found"
-                  description="No alerts or events have been recorded for this zone."
+                  title={t("enterprise.alerts.emptyTitle")}
+                  description={t("enterprise.zoneDetails.noAlertsDesc")}
                 />
               }
             />

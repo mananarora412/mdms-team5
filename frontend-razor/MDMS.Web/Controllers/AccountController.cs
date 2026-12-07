@@ -1,3 +1,4 @@
+using MDMS.Web;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.ViewModels;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 
 namespace MDMS.Web.Controllers;
 
@@ -13,7 +15,8 @@ namespace MDMS.Web.Controllers;
 public sealed class AccountController(
     IAuthApiClient authApiClient,
     IMdmsApiClient mdmsApiClient,
-    ICurrentUserAccessor currentUserAccessor) : Controller
+    ICurrentUserAccessor currentUserAccessor,
+    IStringLocalizer<SharedResource> L) : Controller
 {
     [HttpGet("/login")]
     public IActionResult Login(string? returnUrl = null)
@@ -60,7 +63,7 @@ public sealed class AccountController(
         if (!string.Equals(user.Status, "Active", StringComparison.OrdinalIgnoreCase) ||
             !MdmsRoles.IsValid(user.Role))
         {
-            ModelState.AddModelError(string.Empty, "Your account is not eligible to sign in. Contact your administrator.");
+            ModelState.AddModelError(string.Empty, L["Auth_AccountNotEligible"].Value);
             model.Password = string.Empty;
             return View(model);
         }
@@ -249,7 +252,7 @@ public sealed class AccountController(
 
         ModelState.AddModelError(
             string.Empty,
-            result.ErrorMessage ?? "The request could not be completed. Please try again.");
+            result.ErrorMessage ?? L["Common_RequestFailed"].Value);
     }
 
     private IActionResult RedirectAfterSignIn(string? role, string? returnUrl)

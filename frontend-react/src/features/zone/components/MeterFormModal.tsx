@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import {
   Button,
@@ -11,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../../shared/components";
+import { translateStatusLabel } from "../../../shared/i18n/format";
 import type { ZoneConsumerOption, ZoneMeterRow } from "../types/meter";
 
 export interface MeterFormValues {
@@ -91,11 +93,16 @@ export function MeterFormModal({
   onClearServerError,
   onValidatedSubmit,
 }: MeterFormModalProps) {
-  const title = mode === "add" ? "Add Meter" : "Edit Meter";
+  const { t } = useTranslation();
+  const title = mode === "add" ? t("zone.dashboard.addMeter") : t("zone.modals.editMeter");
   const description =
     mode === "add"
-      ? `Register a smart meter in ${zoneName ? `${zoneName} Zone` : "the current zone"}.`
-      : `Update meter details for ${initialMeter?.meterNumber ?? "this meter"}.`;
+      ? t("zone.modals.addMeterDesc", {
+          zone: zoneName ? t("zone.modals.zoneNamed", { zone: zoneName }) : t("zone.modals.currentZone"),
+        })
+      : t("zone.modals.editMeterDesc", {
+          meterNumber: initialMeter?.meterNumber ?? t("zone.modals.thisMeter"),
+        });
 
   const formKey = `${mode}-${initialMeter?.meterId ?? "new"}-${open ? "open" : "closed"}`;
 
@@ -152,6 +159,7 @@ function MeterFormContent({
   onCancel,
   onValidatedSubmit,
 }: MeterFormContentProps) {
+  const { t } = useTranslation();
   const [values, setValues] = useState<MeterFormValues>(() =>
     getInitialValues(mode, initialMeter),
   );
@@ -180,27 +188,25 @@ function MeterFormContent({
     const trimmedAddress = values.address.trim();
 
     if (!trimmedNumber) {
-      nextErrors.meterNumber = "Meter ID is required.";
+      nextErrors.meterNumber = t("zone.modals.validation.meterIdRequired");
     } else if (trimmedNumber.length < 4 || trimmedNumber.length > 24) {
-      nextErrors.meterNumber = "Meter ID must be between 4 and 24 characters.";
+      nextErrors.meterNumber = t("zone.modals.validation.meterIdLength");
     } else if (!METER_NUMBER_PATTERN.test(trimmedNumber)) {
-      nextErrors.meterNumber =
-        "Meter ID may only contain letters, numbers, and hyphens.";
+      nextErrors.meterNumber = t("zone.modals.validation.meterIdPattern");
     }
 
     const ownerIdNum = Number(values.ownerUserId);
     const ownerInZone = consumers.some((c) => c.userId === ownerIdNum);
     if (!values.ownerUserId) {
-      nextErrors.ownerUserId = "Please select a customer in this zone.";
+      nextErrors.ownerUserId = t("zone.modals.validation.ownerRequired");
     } else if (!ownerInZone) {
-      nextErrors.ownerUserId =
-        "Selected customer does not belong to the current zone.";
+      nextErrors.ownerUserId = t("zone.modals.validation.ownerNotInZone");
     }
 
     if (!trimmedAddress) {
-      nextErrors.address = "Installation address is required.";
+      nextErrors.address = t("zone.modals.validation.addressRequired");
     } else if (trimmedAddress.length < 5 || trimmedAddress.length > 200) {
-      nextErrors.address = "Address must be between 5 and 200 characters.";
+      nextErrors.address = t("zone.modals.validation.addressLength");
     }
 
     if (
@@ -208,7 +214,7 @@ function MeterFormContent({
         values.tariffCategory as (typeof ALLOWED_TARIFFS)[number],
       )
     ) {
-      nextErrors.tariffCategory = "Please select a valid tariff category.";
+      nextErrors.tariffCategory = t("zone.modals.validation.tariffInvalid");
     }
 
     if (
@@ -216,20 +222,20 @@ function MeterFormContent({
       values.status !== "Active" &&
       values.status !== "Deactivated"
     ) {
-      nextErrors.status = "Please select a valid status.";
+      nextErrors.status = t("zone.modals.validation.statusInvalid");
     }
 
     if (!values.installedDate) {
-      nextErrors.installedDate = "Installed date is required.";
+      nextErrors.installedDate = t("zone.modals.validation.installedDateRequired");
     } else if (values.installedDate > getTodayIsoDate()) {
-      nextErrors.installedDate = "Installed date cannot be in the future.";
+      nextErrors.installedDate = t("zone.modals.validation.installedDateFuture");
     }
 
     const readingNum = Number(values.lastReading);
     if (values.lastReading.trim() === "") {
-      nextErrors.lastReading = "Initial / last reading is required.";
+      nextErrors.lastReading = t("zone.modals.validation.readingRequired");
     } else if (!Number.isFinite(readingNum) || readingNum < 0) {
-      nextErrors.lastReading = "Reading must be a non-negative number.";
+      nextErrors.lastReading = t("zone.modals.validation.readingNonNegative");
     }
 
     return nextErrors;
@@ -267,10 +273,10 @@ function MeterFormContent({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="meter-number">Meter ID</Label>
+            <Label htmlFor="meter-number">{t("meters.meterId")}</Label>
             <Input
               id="meter-number"
-              placeholder="e.g. MDMS-00101"
+              placeholder={t("zone.modals.meterIdPlaceholder")}
               value={values.meterNumber}
               disabled={submitting}
               onChange={(e) => updateField("meterNumber", e.target.value)}
@@ -282,7 +288,7 @@ function MeterFormContent({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="meter-status">Status</Label>
+            <Label htmlFor="meter-status">{t("common.status")}</Label>
             <Select
               value={values.status}
               onValueChange={(val) => updateField("status", val)}
@@ -292,16 +298,16 @@ function MeterFormContent({
                 id="meter-status"
                 error={Boolean(getFieldError("status"))}
               >
-                <SelectValue placeholder="Select status" />
+                <SelectValue placeholder={t("zone.modals.selectStatus")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Active">Active</SelectItem>
-                <SelectItem value="Deactivated">Deactivated</SelectItem>
+                <SelectItem value="Active">{t("status.active")}</SelectItem>
+                <SelectItem value="Deactivated">{t("status.deactivated")}</SelectItem>
               </SelectContent>
             </Select>
             {mode === "edit" && (
               <p className="text-[11px] text-muted-foreground">
-                Use Activate or Deactivate in table actions to change status.
+                {t("zone.modals.statusEditHint")}
               </p>
             )}
             {getFieldError("status") && (
@@ -311,7 +317,7 @@ function MeterFormContent({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="meter-owner">Owner (Zone Customer)</Label>
+          <Label htmlFor="meter-owner">{t("zone.modals.ownerZoneCustomer")}</Label>
           <Select
             value={values.ownerUserId}
             onValueChange={(val) => updateField("ownerUserId", val)}
@@ -324,8 +330,8 @@ function MeterFormContent({
               <SelectValue
                 placeholder={
                   consumers.length === 0
-                    ? "No customers available in this zone"
-                    : "Select a customer"
+                    ? t("zone.modals.noConsumersInZone")
+                    : t("zone.modals.selectCustomer")
                 }
               />
             </SelectTrigger>
@@ -337,7 +343,7 @@ function MeterFormContent({
                 >
                   {consumer.status === "Active"
                     ? consumer.fullName
-                    : `${consumer.fullName} (${consumer.status})`}
+                    : `${consumer.fullName} (${translateStatusLabel(consumer.status, t)})`}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -348,10 +354,10 @@ function MeterFormContent({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="meter-address">Installation Address</Label>
+          <Label htmlFor="meter-address">{t("zone.meterDetails.installationAddress")}</Label>
           <Input
             id="meter-address"
-            placeholder="House / Plot number, Street, Area"
+            placeholder={t("zone.modals.addressPlaceholder")}
             value={values.address}
             disabled={submitting}
             onChange={(e) => updateField("address", e.target.value)}
@@ -364,7 +370,7 @@ function MeterFormContent({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
-            <Label htmlFor="meter-tariff">Tariff Category</Label>
+            <Label htmlFor="meter-tariff">{t("zone.meterDetails.tariffCategory")}</Label>
             <Select
               value={values.tariffCategory}
               onValueChange={(val) => updateField("tariffCategory", val)}
@@ -374,12 +380,12 @@ function MeterFormContent({
                 id="meter-tariff"
                 error={Boolean(getFieldError("tariffCategory"))}
               >
-                <SelectValue placeholder="Select tariff" />
+                <SelectValue placeholder={t("zone.modals.selectTariff")} />
               </SelectTrigger>
               <SelectContent>
                 {ALLOWED_TARIFFS.map((tariff) => (
                   <SelectItem key={tariff} value={tariff}>
-                    {tariff}
+                    {t(`zone.modals.tariffs.${tariff.toLowerCase()}`, { defaultValue: tariff })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -392,7 +398,7 @@ function MeterFormContent({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="meter-installed-date">Installed Date</Label>
+            <Label htmlFor="meter-installed-date">{t("zone.meterDetails.installedDate")}</Label>
             <Input
               id="meter-installed-date"
               type="date"
@@ -407,7 +413,7 @@ function MeterFormContent({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="meter-last-reading">Last Reading (kWh)</Label>
+            <Label htmlFor="meter-last-reading">{t("zone.modals.lastReadingKwh")}</Label>
             <Input
               id="meter-last-reading"
               type="number"
@@ -431,17 +437,17 @@ function MeterFormContent({
             disabled={submitting}
             onClick={onCancel}
           >
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button type="submit" disabled={submitting}>
             {submitting && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
             {submitting
               ? mode === "add"
-                ? "Registering..."
-                : "Saving..."
+                ? t("zone.modals.registering")
+                : t("common.saving")
               : mode === "add"
-                ? "Register Meter"
-                : "Save Changes"}
+                ? t("zone.modals.registerMeter")
+                : t("common.saveChanges")}
           </Button>
         </div>
       </form>

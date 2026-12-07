@@ -35,7 +35,7 @@ export function Sidebar({ role, currentPath, unreadNotificationCount, onNavigate
         </div>
       </div>
 
-      <nav aria-label="Main navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      <nav aria-label={t("nav.mainNavigation")} className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {nav.map((group) => (
           <div key={group.section}>
             <div className="px-2.5 pb-1.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-sidebar-muted">

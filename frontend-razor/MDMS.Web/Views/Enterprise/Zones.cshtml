@@ -1,5 +1,7 @@
 @using System.Globalization
+@using System.Text.Json
 @model EnterpriseZonesViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
@@ -8,10 +10,10 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Choose identity",
-        Url.Action("Index", "Home"));
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
+        Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else
@@ -24,7 +26,7 @@ else
     @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
     {
         <div class="notice mb-4" role="status" aria-live="polite">
-            <strong>Validation preview</strong>
+            <strong>@L["Enterprise_ValidationPreview"]</strong>
             <p class="mb-0">@Model.PreviewNotice</p>
         </div>
     }
@@ -34,12 +36,12 @@ else
             var zonesShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
             ErrorStateViewModel? zonesRegionError = Model.ZonesError is not null
                 ? new ErrorStateViewModel(
-                    "Zones could not be loaded",
+                    L["Enterprise_ZonesLoadErrorTitle"],
                     Model.ZonesError,
-                    "Retry",
+                    L["Common_Retry"],
                     Url.Action("Zones", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
                 : null;
-            var zonesBadgeText = zonesRegionError is null ? $"{Model.TotalCount} zones" : null;
+            var zonesBadgeText = zonesRegionError is null ? (Model.TotalCount == 1 ? L["Enterprise_ZoneCountOne", Model.TotalCount].Value : L["Enterprise_ZoneCountOther", Model.TotalCount].Value) : null;
             var zonesRegionModel = new AsyncTableRegionViewModel(
                 zonesRegionError is null ? Model.ZonesTable : null,
                 zonesRegionError,
@@ -54,8 +56,8 @@ else
                  data-async-table-url="@Url.Action("Zones", "Enterprise")">
             <div class="panel-heading">
                 <div>
-                    <h2 id="zones-table-heading">Distribution Zones</h2>
-                    <p class="stat-hint">View and manage distribution zones, assigned admins, and meter coverage.</p>
+                    <h2 id="zones-table-heading">@L["Enterprise_DistributionZonesHeading"]</h2>
+                    <p class="stat-hint">@L["Enterprise_DistributionZonesDesc"]</p>
                 </div>
                 <div data-async-table-badge>
                     @if (zonesBadgeText is not null)
@@ -76,11 +78,11 @@ else
                     <input type="hidden" name="sortDir" value="@Model.SortDir" />
                 }
                 <div class="filter-field filter-field-search">
-                    <label class="filter-label" for="zones-search">Search</label>
-                    <input class="form-control" id="zones-search" name="search" value="@Model.Search" placeholder="Search zone name, location, pincode, or admin" maxlength="100" />
+                    <label class="filter-label" for="zones-search">@L["Common_Search"]</label>
+                    <input class="form-control" id="zones-search" name="search" value="@Model.Search" placeholder="@L["Enterprise_SearchZonesPlaceholder"]" maxlength="100" />
                 </div>
                 <div class="filter-field filter-field-select">
-                    <label class="filter-label" for="zones-status">Status</label>
+                    <label class="filter-label" for="zones-status">@L["Common_Status"]</label>
                     <select class="form-select" id="zones-status" name="status">
                         @foreach (var option in Model.StatusOptions)
                         {
@@ -89,7 +91,7 @@ else
                     </select>
                 </div>
                 <div class="filter-field filter-field-rows">
-                    <label class="filter-label" for="zones-pagesize">Rows</label>
+                    <label class="filter-label" for="zones-pagesize">@L["Common_Rows"]</label>
                     <select class="form-select" id="zones-pagesize" name="pageSize" data-async-table-pagesize>
                         @foreach (var option in Model.PageSizeOptions)
                         {
@@ -98,15 +100,15 @@ else
                     </select>
                 </div>
                 <div class="filter-actions">
-                    <button class="button button-primary" type="submit">Apply</button>
-                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!zonesShowReset)">Reset</a>
+                    <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
+                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!zonesShowReset)">@L["Common_Reset"]</a>
                 </div>
             </form>
 
             <div class="async-table-region" data-async-table-region aria-busy="false">
                 <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
                     <partial name="Components/_Loader" />
-                    <span>Refreshing zones…</span>
+                    <span>@L["Enterprise_RefreshingZones"]</span>
                 </div>
                 <div class="async-table-content" data-async-table-content>
                     <partial name="Components/_AsyncTableRegion" model="@zonesRegionModel" />
@@ -128,31 +130,31 @@ else
             <input type="hidden" id="zone-form-id" name="FormInput.ZoneId" value="@Model.FormInput.ZoneId" />
 
             <div class="mdms-dialog-header">
-                <h2 id="zone-form-modal-title">@(Model.FormInput.ZoneId.HasValue ? "Edit Zone" : "Add Zone")</h2>
-                <button class="icon-button" type="button" data-close-zone-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-form-modal-title">@(Model.FormInput.ZoneId.HasValue ? L["Enterprise_EditZone"] : L["Enterprise_AddZone"])</h2>
+                <button class="icon-button" type="button" data-close-zone-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
 
             <div class="mdms-dialog-body">
-                <p class="supporting-copy mt-0 mb-3">Changes are validated and saved to the shared MDMS backend.</p>
+                <p class="supporting-copy mt-0 mb-3">@L["Enterprise_ChangesSavedBackend"]</p>
 
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.ZoneName", "Zone name", Model.FormInput.ZoneName, Placeholder: "e.g. Mangalore South", ErrorMessage: FieldError("ZoneName"), Required: true))' />
-                <div class="form-field" id="existing-zone-admin-field"><label for="field-FormInput.AdminUserId">Assigned Zone Admin</label><select class="form-select" id="field-FormInput.AdminUserId" name="FormInput.AdminUserId" aria-describedby="@(FieldError("AdminUserId") is not null ? "field-FormInput.AdminUserId-error" : null)" aria-invalid="@(FieldError("AdminUserId") is not null ? "true" : "false")"><option value="">Select a Zone Admin</option>@foreach (var admin in Model.ZoneAdminOptions){<option value="@admin.UserId" data-assigned-zone-id="@admin.ZoneId" selected="@admin.Selected">@(string.IsNullOrWhiteSpace(admin.ZoneName) ? admin.FullName : $"{admin.FullName} · Assigned to {admin.ZoneName}")</option>}</select>@if (FieldError("AdminUserId") is string adminError){<small id="field-FormInput.AdminUserId-error" class="field-error">@adminError</small>}<small class="field-help">For a new zone, choose an unassigned administrator. Editing also allows the zone’s currently assigned administrator.</small></div>
-                <label class="form-check mb-2" id="new-zone-admin-toggle"><input class="form-check-input" type="checkbox" id="zone-create-new-admin" name="FormInput.CreateNewAdmin" value="true" checked="@(Model.FormInput.CreateNewAdmin ? "checked" : null)" /><span class="form-check-label">Create and assign a new Zone Admin</span></label>
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.ZoneName", L["Enterprise_ZoneNameLabel"].Value, Model.FormInput.ZoneName, Placeholder: L["Enterprise_ZoneNamePlaceholder"].Value, ErrorMessage: FieldError("ZoneName"), Required: true))' />
+                <div class="form-field" id="existing-zone-admin-field"><label for="field-FormInput.AdminUserId">@L["Enterprise_AssignedZoneAdminLabel"]</label><select class="form-select" id="field-FormInput.AdminUserId" name="FormInput.AdminUserId" aria-describedby="@(FieldError("AdminUserId") is not null ? "field-FormInput.AdminUserId-error" : null)" aria-invalid="@(FieldError("AdminUserId") is not null ? "true" : "false")"><option value="">@L["Enterprise_SelectZoneAdmin"]</option>@foreach (var admin in Model.ZoneAdminOptions){<option value="@admin.UserId" data-assigned-zone-id="@admin.ZoneId" selected="@admin.Selected">@(string.IsNullOrWhiteSpace(admin.ZoneName) ? admin.FullName : L["Enterprise_AdminAssignedTo", admin.FullName, admin.ZoneName].Value)</option>}</select>@if (FieldError("AdminUserId") is string adminError){<small id="field-FormInput.AdminUserId-error" class="field-error">@adminError</small>}<small class="field-help">@L["Enterprise_ZoneAdminSelectHelp"]</small></div>
+                <label class="form-check mb-2" id="new-zone-admin-toggle"><input class="form-check-input" type="checkbox" id="zone-create-new-admin" name="FormInput.CreateNewAdmin" value="true" checked="@(Model.FormInput.CreateNewAdmin ? "checked" : null)" /><span class="form-check-label">@L["Enterprise_CreateNewZoneAdmin"]</span></label>
                 <div id="new-zone-admin-fields" hidden>
-                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminFullName", "Administrator full name", Model.FormInput.NewAdminFullName ?? string.Empty, ErrorMessage: FieldError("NewAdminFullName")) )' />
-                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminEmail", "Administrator email", Model.FormInput.NewAdminEmail ?? string.Empty, InputType: "email", ErrorMessage: FieldError("NewAdminEmail")) )' />
-                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminPhone", "Administrator phone (optional)", Model.FormInput.NewAdminPhone ?? string.Empty) )' />
-                    <p class="supporting-copy">The backend provisions a one-time setup link and returns safe email delivery status.</p>
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminFullName", L["Enterprise_NewAdminNameLabel"].Value, Model.FormInput.NewAdminFullName ?? string.Empty, ErrorMessage: FieldError("NewAdminFullName")) )' />
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminEmail", L["Enterprise_NewAdminEmailLabel"].Value, Model.FormInput.NewAdminEmail ?? string.Empty, InputType: "email", ErrorMessage: FieldError("NewAdminEmail")) )' />
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminPhone", L["Enterprise_NewAdminPhoneOptional"].Value, Model.FormInput.NewAdminPhone ?? string.Empty) )' />
+                    <p class="supporting-copy">@L["Enterprise_NewAdminEmailHint"]</p>
                 </div>
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Location", "Location", Model.FormInput.Location, Placeholder: "e.g. Mangalore, Karnataka", ErrorMessage: FieldError("Location"), Required: true))' />
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Pincode", "Pincode", Model.FormInput.Pincode, Placeholder: "6-digit pincode (e.g. 575001)", HelpText: "Must be a 6-digit numeric postal code.", ErrorMessage: FieldError("Pincode"), Required: true))' />
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Description", "Description", Model.FormInput.Description ?? string.Empty, InputType: "textarea", Placeholder: "Optional zone notes", ErrorMessage: FieldError("Description")))' />
-                <div class="row"><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Latitude", "Latitude (optional)", Model.FormInput.Latitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Longitude", "Longitude (optional)", Model.FormInput.Longitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div></div>
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Location", L["Enterprise_LocationLabel"].Value, Model.FormInput.Location, Placeholder: L["Enterprise_LocationPlaceholder"].Value, ErrorMessage: FieldError("Location"), Required: true))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Pincode", L["Enterprise_PinCodeLabel"].Value, Model.FormInput.Pincode, Placeholder: L["Enterprise_PinCodePlaceholder"].Value, HelpText: L["Enterprise_PinCodeHelp"].Value, ErrorMessage: FieldError("Pincode"), Required: true))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Description", L["Enterprise_Description"].Value, Model.FormInput.Description ?? string.Empty, InputType: "textarea", Placeholder: L["Enterprise_OptionalZoneNotes"].Value, ErrorMessage: FieldError("Description")))' />
+                <div class="row"><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Latitude", L["Enterprise_LatitudeOptional"].Value, Model.FormInput.Latitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Longitude", L["Enterprise_LongitudeOptional"].Value, Model.FormInput.Longitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div></div>
             </div>
 
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-zone-modal>Cancel</button>
-                <button class="button button-primary" type="submit">Save Zone</button>
+                <button class="button button-secondary" type="button" data-close-zone-modal>@L["Common_Cancel"]</button>
+                <button class="button button-primary" type="submit">@L["Enterprise_SaveZone"]</button>
             </div>
         </form>
     </dialog>
@@ -161,9 +163,9 @@ else
       <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="UpdateZoneStatus">
         @Html.AntiForgeryToken()<input type="hidden" name="userId" value="@Model.Identity.UserId" /><input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="zoneStatusFilter" value="@Model.Status" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" />
         <input type="hidden" id="zone-status-id" name="zoneId" /><input type="hidden" id="zone-status-value" name="status" />
-        <div class="mdms-dialog-header"><h2 id="zone-status-title">Confirm zone status change</h2><button class="icon-button" type="button" data-close-zone-status aria-label="Close dialog">×</button></div>
-        <div class="mdms-dialog-body"><p id="zone-status-impact" class="mb-0">Confirm this status change.</p></div>
-        <div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-zone-status>Cancel</button><button class="button button-destructive" type="submit" id="zone-status-submit">Confirm</button></div>
+        <div class="mdms-dialog-header"><h2 id="zone-status-title">@L["Enterprise_ConfirmZoneStatusChange"]</h2><button class="icon-button" type="button" data-close-zone-status aria-label="@L["Common_CloseDialog"]">×</button></div>
+        <div class="mdms-dialog-body"><p id="zone-status-impact" class="mb-0">@L["Enterprise_ConfirmStatusChange"]</p></div>
+        <div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-zone-status>@L["Common_Cancel"]</button><button class="button button-destructive" type="submit" id="zone-status-submit">@L["Common_Confirm"]</button></div>
       </form>
     </dialog>
 }
@@ -219,7 +221,7 @@ else
                     if (editId) {
                         if (newAdminToggleLabel) newAdminToggleLabel.hidden = true;
                         if (newAdminToggle) newAdminToggle.checked = false;
-                        if (titleEl) titleEl.textContent = "Edit Zone";
+                        if (titleEl) titleEl.textContent = @Html.Raw(JsonSerializer.Serialize(L["Enterprise_EditZone"].Value));
                         if (idInput) idInput.value = editId;
                         if (nameInput) nameInput.value = trigger.dataset.zoneName || "";
                         if (adminSelect) {
@@ -232,7 +234,7 @@ else
                     } else {
                         if (newAdminToggleLabel) newAdminToggleLabel.hidden = false;
                         if (newAdminToggle) newAdminToggle.checked = false;
-                        if (titleEl) titleEl.textContent = "Add Zone";
+                        if (titleEl) titleEl.textContent = @Html.Raw(JsonSerializer.Serialize(L["Enterprise_AddZone"].Value));
                         if (idInput) idInput.value = "";
                         if (nameInput) nameInput.value = "";
                         if (adminSelect) {
@@ -247,24 +249,28 @@ else
                 }
 
                 if (trigger.dataset.dialogTarget === "zone-status-confirm-dialog" && confirmDialog) {
-                    const zoneName = trigger.dataset.zoneToggleName || "this zone";
-                    const action = trigger.dataset.zoneToggleAction || "Update";
+                    const zoneName = trigger.dataset.zoneToggleName || @Html.Raw(JsonSerializer.Serialize(L["Zone_ThisZone"].Value));
+                    const status = trigger.dataset.zoneToggleStatus || "Active";
+                    const isDeactivate = status === "Deactivated";
+                    const actionLabel = isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Common_Deactivate"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Common_Activate"].Value));
                     const heading = confirmDialog.querySelector("h2");
                     const body = confirmDialog.querySelector("p");
                     const confirmBtn = confirmDialog.querySelector("button[value='confirm']");
                     const idInput = document.getElementById("zone-status-id");
                     const statusInput = document.getElementById("zone-status-value");
                     const impact = document.getElementById("zone-status-impact");
-                    if (heading) heading.textContent = `${action} ${zoneName}?`;
-                    const status = trigger.dataset.zoneToggleStatus || "Active";
+                    if (heading) heading.textContent = (isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Zone_DeactivateConfirmTitle", "__NAME__"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_ActivateConfirmTitle", "__NAME__"].Value))).replace("__NAME__", zoneName);
                     if (idInput) idInput.value = trigger.dataset.zoneToggleId || "";
                     if (statusInput) statusInput.value = status;
-                    const description = status === "Deactivated" ? `This will deactivate ${trigger.dataset.zoneActiveMeters || "0"} active meter(s) in ${zoneName}.` : `This will reactivate ${zoneName}.`;
+                    const activeMeters = trigger.dataset.zoneActiveMeters || "0";
+                    const description = isDeactivate
+                        ? (@Html.Raw(JsonSerializer.Serialize(L["Enterprise_DeactivateZoneImpactShort", "__COUNT__", "__NAME__"].Value))).replace("__COUNT__", activeMeters).replace("__NAME__", zoneName)
+                        : (@Html.Raw(JsonSerializer.Serialize(L["Enterprise_ReactivateZoneShort", "__NAME__"].Value))).replace("__NAME__", zoneName);
                     if (body) body.textContent = description;
                     if (impact) impact.textContent = description;
                     const submit = document.getElementById("zone-status-submit");
-                    if (submit) { submit.textContent = action; submit.className = action.toLowerCase() === "deactivate" ? "button button-destructive" : "button button-primary"; }
-                    if (confirmBtn) confirmBtn.textContent = action;
+                    if (submit) { submit.textContent = actionLabel; submit.className = isDeactivate ? "button button-destructive" : "button button-primary"; }
+                    if (confirmBtn) confirmBtn.textContent = actionLabel;
                 }
             });
 
@@ -275,7 +281,7 @@ else
 
             confirmDialog?.addEventListener("close", () => {
                 if (confirmDialog.returnValue === "confirm" && typeof window.mdmsToast === "function") {
-                    window.mdmsToast("Zone status request submitted.");
+                    window.mdmsToast(@Html.Raw(JsonSerializer.Serialize(L["Enterprise_ZoneStatusRequestSubmitted"].Value)));
                 }
             });
 

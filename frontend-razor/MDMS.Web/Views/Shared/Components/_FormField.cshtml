@@ -1,11 +1,10 @@
-@using MDMS.Web.Services.Localization
 @model FormFieldViewModel
 @{
     var inputId = $"field-{Model.Name}";
     var describedBy = Model.ErrorMessage is not null ? $"{inputId}-error" : Model.HelpText is not null ? $"{inputId}-help" : null;
     var isTextarea = string.Equals(Model.InputType, "textarea", StringComparison.OrdinalIgnoreCase);
 }
-<div class="form-field"><label for="@inputId">@MdmsUiText.T(Model.Label) @if (Model.Required) { <span class="required-mark" aria-hidden="true">*</span> }</label>
+<div class="form-field"><label for="@inputId">@Model.Label @if (Model.Required) { <span class="required-mark" aria-hidden="true">*</span> }</label>
     @if (isTextarea)
     {
         <textarea class="form-control" id="@inputId" name="@Model.Name" rows="3" placeholder="@Model.Placeholder" aria-describedby="@describedBy" aria-invalid="@(Model.ErrorMessage is not null ? "true" : "false")" required="@Model.Required" disabled="@Model.Disabled">@Model.Value</textarea>
