@@ -15,7 +15,32 @@
 }
 else
 {
-    <partial name="Components/_PageHeader" model="@Model.Header" />
+    <div class="mb-3">
+        <a class="button button-outline button-sm" href="@Model.BackToZonesUrl">
+            <svg class="btn-icon-sm" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+            Back to Zones
+        </a>
+    </div>
+
+    <section class="page-heading">
+        @if (!string.IsNullOrWhiteSpace(Model.Header.Eyebrow))
+        {
+            <p class="eyebrow">@Model.Header.Eyebrow</p>
+        }
+        <div class="page-heading-row">
+            <div>
+                <h1>@Model.Header.Title</h1>
+                @if (!string.IsNullOrWhiteSpace(Model.Header.Subtitle))
+                {
+                    <p class="lead">@Model.Header.Subtitle</p>
+                }
+            </div>
+            @if (Model.Zone is not null)
+            {
+                <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(Model.Zone.Status))" />
+            }
+        </div>
+    </section>
 
     @if (Model.IsNotFound || Model.ZoneError is not null || Model.Zone is null)
     {
@@ -29,6 +54,69 @@ else
     else
     {
         <div class="d-grid gap-4">
+            <div class="detail-grid-2">
+                <section class="panel" aria-labelledby="zone-info-heading">
+                    <div class="detail-card-head">
+                        <span class="detail-card-icon" aria-hidden="true">
+                            <svg><use href="#icon-building"></use></svg>
+                        </span>
+                        <h2 id="zone-info-heading">Zone Information</h2>
+                    </div>
+                    <div class="detail-kv-list">
+                        <div class="detail-kv-row">
+                            <span class="detail-kv-label">Zone Name</span>
+                            <span class="detail-kv-value">@Model.Zone.ZoneName</span>
+                        </div>
+                        <div class="detail-kv-row">
+                            <span class="detail-kv-label">Location</span>
+                            <span class="detail-kv-value">@(string.IsNullOrWhiteSpace(Model.Zone.Location) ? "—" : Model.Zone.Location)</span>
+                        </div>
+                        <div class="detail-kv-row">
+                            <span class="detail-kv-label">PIN Code</span>
+                            <span class="detail-kv-value num">@(string.IsNullOrWhiteSpace(Model.Zone.Pincode) ? "—" : Model.Zone.Pincode)</span>
+                        </div>
+                        <div class="detail-kv-row">
+                            <span class="detail-kv-label">Status</span>
+                            <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(Model.Zone.Status))" />
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel" aria-labelledby="zone-admin-heading">
+                    <div class="detail-card-head">
+                        <span class="detail-card-icon" aria-hidden="true">
+                            <svg><use href="#icon-users"></use></svg>
+                        </span>
+                        <h2 id="zone-admin-heading">Zone Administrator</h2>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Zone.AdminName))
+                    {
+                        <div class="detail-kv-list">
+                            <div class="detail-kv-row">
+                                <span class="detail-kv-label">Name</span>
+                                <span class="detail-kv-value">@Model.Zone.AdminName</span>
+                            </div>
+                            <div class="detail-kv-row">
+                                <span class="detail-kv-label">Email</span>
+                                <span class="detail-kv-value">@(string.IsNullOrWhiteSpace(Model.Zone.AdminEmail) ? "—" : Model.Zone.AdminEmail)</span>
+                            </div>
+                            <div class="detail-kv-row">
+                                <span class="detail-kv-label">Phone</span>
+                                <span class="detail-kv-value num">@(string.IsNullOrWhiteSpace(Model.AdminPhone) ? "—" : Model.AdminPhone)</span>
+                            </div>
+                            <div class="detail-kv-row">
+                                <span class="detail-kv-label">Account Status</span>
+                                <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(Model.AdminStatus ?? "Active"))" />
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="stat-hint mt-0">No Zone Administrator is currently assigned.</p>
+                    }
+                </section>
+            </div>
+
             <section class="stat-grid" aria-label="Zone summary metrics">
                 @foreach (var card in Model.SummaryCards)
                 {
@@ -36,36 +124,57 @@ else
                 }
             </section>
 
-            <section class="panel" aria-labelledby="zone-overview-heading">
+            <section class="panel" aria-labelledby="zone-consumption-overview-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="zone-overview-heading">Zone Overview</h2>
-                        <p class="stat-hint">Zone configuration, assigned administrator, and location details.</p>
+                        <h2 id="zone-consumption-overview-heading">Consumption Overview</h2>
+                        <p class="stat-hint">Consumption data available for this zone</p>
                     </div>
-                    <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(Model.Zone.Status))" />
                 </div>
-
-                <dl class="identity-card my-0">
-                    <dt>Zone ID</dt><dd>@Model.Zone.ZoneId</dd>
-                    <dt>Location</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.Location) ? "—" : Model.Zone.Location)</dd>
-                    <dt>Pincode</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.Pincode) ? "—" : Model.Zone.Pincode)</dd>
-                    <dt>Assigned Admin</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.AdminName) ? "Unassigned" : Model.Zone.AdminName)</dd>
-                    <dt>Admin Email</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.AdminEmail) ? "—" : Model.Zone.AdminEmail)</dd>
-                    <dt>Description</dt><dd>@(string.IsNullOrWhiteSpace(Model.Zone.Description) ? "—" : Model.Zone.Description)</dd>
-                    <dt>Created</dt><dd>@(Model.Zone.CreatedAt.HasValue ? Model.Zone.CreatedAt.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
-                </dl>
+                <div class="consumption-kpi-grid">
+                    <div>
+                        <p class="eyebrow">Current Consumption</p>
+                        <p class="consumption-kpi-value">
+                            @Model.CurrentConsumptionKwh.ToString("N2", CultureInfo.InvariantCulture)
+                            <span class="stat-unit">kWh</span>
+                        </p>
+                    </div>
+                    <div>
+                        <p class="eyebrow">Previous Consumption</p>
+                        <p class="consumption-kpi-value">
+                            @Model.PreviousConsumptionKwh.ToString("N2", CultureInfo.InvariantCulture)
+                            <span class="stat-unit">kWh</span>
+                        </p>
+                    </div>
+                    <div>
+                        <p class="eyebrow">Consumption Change</p>
+                        @{
+                            var changeClass = Model.ConsumptionChangePercent > 0 ? "is-up" : Model.ConsumptionChangePercent < 0 ? "is-down" : "";
+                            var changePrefix = Model.ConsumptionChangePercent > 0 ? "+" : "";
+                        }
+                        <p class="consumption-kpi-value @changeClass">
+                            @($"{changePrefix}{Model.ConsumptionChangePercent.ToString("0.0", CultureInfo.InvariantCulture)}%")
+                        </p>
+                    </div>
+                </div>
             </section>
 
             @{
+                var tabLabel = Model.ActiveTab switch
+                {
+                    "users" => "users",
+                    "alerts" => "alerts",
+                    _ => "meters"
+                };
                 var zdShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
                 ErrorStateViewModel? zdRegionError = Model.TabError is not null
                     ? new ErrorStateViewModel(
-                        $"Unable to load {(Model.ActiveTab == "users" ? "users" : "meters")}",
+                        $"Unable to load {tabLabel}",
                         Model.TabError,
                         "Retry",
                         Url.Action("ZoneDetails", "Enterprise", new { id = Model.Zone.ZoneId, userId = Model.Identity.UserId, tab = Model.ActiveTab, search = Model.Search, status = Model.Status, role = Model.Role, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, returnUrl = Model.ReturnUrl }))
                     : null;
-                var zdBadgeText = zdRegionError is null ? $"{Model.TotalCount} {(Model.ActiveTab == "users" ? "users" : "meters")}" : null;
+                var zdBadgeText = zdRegionError is null ? $"{Model.TotalCount} {tabLabel}" : null;
                 var zdRegionModel = new AsyncTableRegionViewModel(
                     zdRegionError is null ? Model.ActiveTable : null,
                     zdRegionError,
@@ -80,7 +189,7 @@ else
                      data-async-table-url="@Url.Action("ZoneDetails", "Enterprise", new { id = Model.Zone.ZoneId })">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="zone-scoped-resources-heading">Zone Resources</h2>
+                        <h2 id="zone-scoped-resources-heading">Zone @(Model.ActiveTab == "users" ? "Users" : Model.ActiveTab == "alerts" ? "Alerts" : "Meters")</h2>
                         <p class="stat-hint">Scoped to @Model.Zone.ZoneName (Zone #@Model.Zone.ZoneId).</p>
                     </div>
                     <div data-async-table-badge>
@@ -110,7 +219,7 @@ else
                     }
                     <div class="filter-field filter-field-search">
                         <label class="filter-label" for="zone-tab-search">Search</label>
-                        <input class="form-control" id="zone-tab-search" name="search" value="@Model.Search" placeholder="@(Model.ActiveTab == "users" ? "Search name, email, or phone" : "Search meter number or owner")" maxlength="100" />
+                        <input class="form-control" id="zone-tab-search" name="search" value="@Model.Search" placeholder="@(Model.ActiveTab == "users" ? "Search name, email, or phone" : Model.ActiveTab == "alerts" ? "Search alert title or description" : "Search meter number or owner")" maxlength="100" />
                     </div>
                     @if (Model.ActiveTab == "users")
                     {
@@ -151,7 +260,7 @@ else
                 <div class="async-table-region" data-async-table-region aria-busy="false">
                     <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
                         <partial name="Components/_Loader" />
-                        <span>Refreshing @(Model.ActiveTab == "users" ? "users" : "meters")…</span>
+                        <span>Refreshing @tabLabel…</span>
                     </div>
                     <div class="async-table-content" data-async-table-content>
                         <partial name="Components/_AsyncTableRegion" model="@zdRegionModel" />

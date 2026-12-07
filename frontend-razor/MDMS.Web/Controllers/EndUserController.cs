@@ -708,7 +708,8 @@ public sealed class EndUserController(
                 Hint: dashboard.LatestReadingDate is DateOnly readingDate
                     ? $"Latest day: {dashboard.LatestDayConsumptionKwh.ToString("N2", IndianCulture)} {dashboard.Unit} ({readingDate.ToString("dd MMM yyyy", IndianCulture)})"
                     : "No recent readings available",
-                Url: meterDataUrl),
+                Url: meterDataUrl,
+                Icon: "zap"),
             new(
                 Label: "Current Monthly Bill",
                 Value: dashboard.CurrentBillAmount is decimal billAmount
@@ -717,7 +718,8 @@ public sealed class EndUserController(
                 Hint: dashboard.CurrentBillDueDate is DateOnly dueDate
                     ? $"Due {dueDate.ToString("dd MMM yyyy", IndianCulture)} · {dashboard.CurrentBillStatus ?? "Pending"}"
                     : "No bill generated yet",
-                Url: billsUrl),
+                Url: billsUrl,
+                Icon: "file"),
             new(
                 Label: "Outstanding Balance",
                 Value: FormatCurrency(dashboard.OutstandingBalance, dashboard.Currency),
@@ -727,7 +729,9 @@ public sealed class EndUserController(
                     1 => "1 unpaid bill",
                     _ => $"{dashboard.UnpaidBillCount} unpaid bills",
                 },
-                Url: billsUrl),
+                Url: billsUrl,
+                Icon: "credit-card",
+                Tone: dashboard.UnpaidBillCount > 0 ? "alert" : null),
             new(
                 Label: "Last Payment",
                 Value: dashboard.LastPaymentAmount is decimal paidAmount
@@ -736,7 +740,8 @@ public sealed class EndUserController(
                 Hint: dashboard.LastPaidOn is DateOnly paidOn
                     ? $"Paid on {paidOn.ToString("dd MMM yyyy", IndianCulture)}"
                     : "No payments recorded",
-                Url: billsUrl),
+                Url: billsUrl,
+                Icon: "activity"),
         };
 
         var quickActions = new List<EndUserQuickActionViewModel>

@@ -12,18 +12,23 @@ public sealed record StatCardViewModel(
     string Label,
     string Value,
     string? Hint = null,
-    string? Url = null);
+    string? Url = null,
+    string? Icon = null,
+    string? Unit = null,
+    string? Tone = null);
 
 public sealed record StatusBadgeViewModel(string Label)
 {
     public string Variant => Label.Trim().ToLowerInvariant() switch
     {
-        "active" or "paid" or "resolved" or "acknowledged" or "success" => "success",
-        "pending" or "warning" or "open" or "high" => "warning",
-        "deactivated" or "overdue" or "critical" or "failed" => "danger",
+        "active" or "online" or "paid" or "resolved" or "acknowledged" or "success" => "success",
+        "pending" or "warning" or "open" or "high" or "maintenance" => "warning",
+        "overdue" or "critical" or "tamper" or "failed" => "danger",
         "info" or "processing" or "denied" or "medium" => "info",
         _ => "neutral",
     };
+
+    public bool IsPulsing => Label.Trim().ToLowerInvariant() is "critical" or "tamper";
 }
 
 public sealed record DataTableColumnViewModel(

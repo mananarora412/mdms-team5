@@ -188,12 +188,12 @@ else
                     </div>
                     @if (Model.MapSummary is not null)
                     {
-                        <span class="status-badge">@Model.MapSummary.Zones.Count zones</span>
+                        <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel($"{Model.MapSummary.Zones.Count} zones"))" />
                     }
                 </div>
                 @if (Model.MapError is not null)
                 {
-                    <div class="alert alert-danger" role="alert">@Model.MapError</div>
+                    <div class="notice notice-error" role="alert">@Model.MapError</div>
                 }
                 else if (Model.MapSummary is null || Model.MapSummary.Zones.Count == 0)
                 {

@@ -11,6 +11,12 @@ public sealed class EnterpriseZoneDetailsViewModel
     public string? TabError { get; init; }
 
     public ZoneDetailApiResponse? Zone { get; init; }
+    public string? AdminPhone { get; init; }
+    public string? AdminStatus { get; init; }
+    public int AlertsCount { get; init; }
+    public decimal CurrentConsumptionKwh { get; init; }
+    public decimal PreviousConsumptionKwh { get; init; }
+    public decimal ConsumptionChangePercent { get; init; }
     public PageHeaderViewModel Header { get; init; } = new("Zone Details");
     public IReadOnlyList<StatCardViewModel> SummaryCards { get; init; } = [];
     public string BackToZonesUrl { get; init; } = string.Empty;
