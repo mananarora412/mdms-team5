@@ -352,6 +352,21 @@ if (args.Contains("--seed", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
+if (args.Contains("--refresh-seed-readings", StringComparer.OrdinalIgnoreCase))
+{
+    if (app.Environment.IsProduction())
+    {
+        Console.Error.WriteLine("Refusing to refresh development seed readings in Production environment.");
+        return;
+    }
+
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+    var count = await MdmsDbSeeder.RefreshSeededMeterReadingsAsync(dbContext);
+    Console.WriteLine($"MDMS seeded meter readings refreshed: {count} rows.");
+    return;
+}
+
 if (args.Contains("--verify-seed", StringComparer.OrdinalIgnoreCase))
 {
     using var scope = app.Services.CreateScope();

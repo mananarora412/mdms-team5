@@ -326,8 +326,9 @@ public static class MdmsDbSeeder
         context.BillDays.AddRange(pendingBillDays.Select(x => x.Day));
         await context.SaveChangesAsync(cancellationToken);
 
-        // 8. MeterReadings: 393 days across all 60 meters + 7 days of hourly readings for 12 demo meters
-        var meterReadings = BuildMeterReadings(meters, existingKeys: null, out var latestByMeter);
+        // 8. MeterReadings: 393 days across all 60 meters + 120 days of hourly readings for 12 demo meters
+        var zoneNameById = zones.ToDictionary(z => z.ZoneId, z => z.ZoneName);
+        var meterReadings = BuildMeterReadings(meters, zoneNameById, existingKeys: null, out var latestByMeter);
         context.MeterReadings.AddRange(meterReadings);
         foreach (var meter in meters)
         {
@@ -338,7 +339,6 @@ public static class MdmsDbSeeder
         }
 
         // 9. 24 realistic alerts distributed evenly across all 4 zones (6 per zone)
-        var zoneNameById = zones.ToDictionary(z => z.ZoneId, z => z.ZoneName);
         var alertMeters = meters
             .GroupBy(m => m.ZoneId)
             .OrderBy(g => g.Key)
@@ -695,7 +695,10 @@ public static class MdmsDbSeeder
             .Select(r => (r.MeterId, r.ReadingTime))
             .ToHashSet();
 
-        var missingReadings = BuildMeterReadings(meters, existingReadingKeys, out _);
+        var zoneNameById = await context.Zones
+            .AsNoTracking()
+            .ToDictionaryAsync(z => z.ZoneId, z => z.ZoneName, cancellationToken);
+        var missingReadings = BuildMeterReadings(meters, zoneNameById, existingReadingKeys, out _);
         if (missingReadings.Count > 0)
         {
             context.MeterReadings.AddRange(missingReadings);
@@ -817,8 +820,69 @@ public static class MdmsDbSeeder
             .Select(m => m.MeterId)
             .ToHashSet();
 
+    /// <summary>
+    /// Regenerates seeded meter readings within the seed date window using the current consumption model
+    /// without altering users, bills, alerts, or any readings recorded after the seed window.
+    /// </summary>
+    public static async Task<int> RefreshSeededMeterReadingsAsync(
+        MdmsDbContext context,
+        CancellationToken cancellationToken = default)
+    {
+        var zones = await context.Zones
+            .AsNoTracking()
+            .ToDictionaryAsync(z => z.ZoneId, z => z.ZoneName, cancellationToken);
+        var meters = await context.Meters
+            .OrderBy(m => m.MeterId)
+            .ToListAsync(cancellationToken);
+
+        if (meters.Count == 0)
+        {
+            return 0;
+        }
+
+        var windowStartUtc = new DateTime(
+            ReadingStartDate.Year,
+            ReadingStartDate.Month,
+            ReadingStartDate.Day,
+            0, 0, 0, DateTimeKind.Utc);
+        var windowEndUtc = new DateTime(
+            SeedReferenceDate.Year,
+            SeedReferenceDate.Month,
+            SeedReferenceDate.Day,
+            23, 59, 59, DateTimeKind.Utc);
+
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+
+        await context.MeterReadings
+            .Where(r => r.ReadingTime >= windowStartUtc && r.ReadingTime <= windowEndUtc)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        var refreshedReadings = BuildMeterReadings(meters, zones, existingKeys: null, out var latestByMeter);
+        context.MeterReadings.AddRange(refreshedReadings);
+
+        var postWindowLatest = await context.MeterReadings
+            .AsNoTracking()
+            .Where(r => r.ReadingTime > windowEndUtc)
+            .GroupBy(r => r.MeterId)
+            .Select(g => new { MeterId = g.Key, MaxTime = g.Max(r => r.ReadingTime) })
+            .ToDictionaryAsync(x => x.MeterId, cancellationToken);
+
+        foreach (var meter in meters)
+        {
+            if (!postWindowLatest.ContainsKey(meter.MeterId) && latestByMeter.TryGetValue(meter.MeterId, out var latest))
+            {
+                meter.LastReading = latest;
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return refreshedReadings.Count;
+    }
+
     private static List<MeterReading> BuildMeterReadings(
         List<Meter> meters,
+        IReadOnlyDictionary<int, string> zoneNamesById,
         HashSet<(int MeterId, DateTime ReadingTime)>? existingKeys,
         out Dictionary<int, decimal> latestByMeter)
     {
@@ -831,10 +895,11 @@ public static class MdmsDbSeeder
         {
             var cumulative = 1000.0m + (meter.MeterId * 25m);
             var isHourlyMeter = hourlyMeterIds.Contains(meter.MeterId);
+            var zoneName = zoneNamesById.TryGetValue(meter.ZoneId, out var name) ? name : string.Empty;
 
             for (var date = ReadingStartDate; date <= SeedReferenceDate; date = date.AddDays(1))
             {
-                var dailyBase = 4.5m + ((meter.MeterId * 5 + date.Month * 3 + date.Day) % 110) / 10.0m;
+                var dailyBase = ComputeSeedDailyConsumption(meter.MeterId, meter.ZoneId, zoneName, date);
 
                 if (isHourlyMeter && date >= HourlyWindowStartDate)
                 {
@@ -896,5 +961,62 @@ public static class MdmsDbSeeder
         }
 
         return readings;
+    }
+
+    private static decimal ComputeSeedDailyConsumption(int meterId, int zoneId, string zoneName, DateOnly date)
+    {
+        var meterBase = 6.0m + ((meterId * 17 + date.Month * 5 + date.Day * 3) % 70) / 10.0m;
+
+        var zoneFactor = zoneName switch
+        {
+            "Mangalore" => 1.38m,
+            "Surathkal" => 1.16m,
+            "Udupi" => 0.90m,
+            "Mulki" => 0.62m,
+            _ => 1.00m
+        };
+
+        var monthFactor = date.Month switch
+        {
+            1 => 0.92m,
+            2 => 0.98m,
+            3 => 1.14m,
+            4 => 1.24m,
+            5 => 1.20m,
+            6 => 0.86m,
+            7 => 0.78m,
+            8 => 0.82m,
+            9 => 0.94m,
+            10 => 1.06m,
+            11 => 1.12m,
+            12 => 0.96m,
+            _ => 1.00m
+        };
+
+        var isUrbanOrIndustrial = zoneName is "Mangalore" or "Surathkal";
+        var dowFactor = date.DayOfWeek switch
+        {
+            DayOfWeek.Monday => isUrbanOrIndustrial ? 1.08m : 0.96m,
+            DayOfWeek.Tuesday => isUrbanOrIndustrial ? 1.12m : 0.94m,
+            DayOfWeek.Wednesday => isUrbanOrIndustrial ? 1.10m : 0.90m,
+            DayOfWeek.Thursday => isUrbanOrIndustrial ? 1.14m : 0.92m,
+            DayOfWeek.Friday => isUrbanOrIndustrial ? 1.06m : 1.08m,
+            DayOfWeek.Saturday => isUrbanOrIndustrial ? 0.88m : 1.10m,
+            DayOfWeek.Sunday => isUrbanOrIndustrial ? 0.74m : 0.84m,
+            _ => 1.00m
+        };
+
+        // Deterministic zone-day wave + occasional peak/dip days for realistic heatmap contrast
+        var hash = Math.Abs((zoneId * 73856093) ^ (date.Year * 19349663) ^ (date.Month * 83492791) ^ (date.Day * 297121507));
+        var bucket = hash % 100;
+        var dayWave = bucket switch
+        {
+            < 15 => 0.70m + (bucket % 9) * 0.01m,       // ~15% cooler days (0.70 - 0.78)
+            >= 85 => 1.22m + ((bucket - 85) % 11) * 0.01m, // ~15% peak days (1.22 - 1.32)
+            _ => 0.86m + ((bucket - 15) % 30) * 0.01m  // normal variation (0.86 - 1.15)
+        };
+
+        var scaled = meterBase * zoneFactor * monthFactor * dowFactor * dayWave;
+        return Math.Round(Math.Clamp(scaled, 1.50m, 24.50m), 2);
     }
 }
