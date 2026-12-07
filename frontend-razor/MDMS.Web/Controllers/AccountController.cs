@@ -234,7 +234,9 @@ public sealed class AccountController(
                     ? nameof(LoginViewModel.Email)
                     : field.Equals(nameof(LoginViewModel.Password), StringComparison.OrdinalIgnoreCase)
                         ? nameof(LoginViewModel.Password)
-                        : string.Empty;
+                        : field.Equals(nameof(ResetPasswordViewModel.NewPassword), StringComparison.OrdinalIgnoreCase)
+                            ? nameof(ResetPasswordViewModel.NewPassword)
+                            : string.Empty;
 
                 foreach (var message in messages)
                 {
@@ -247,7 +249,7 @@ public sealed class AccountController(
 
         ModelState.AddModelError(
             string.Empty,
-            result.ErrorMessage ?? "Sign in failed. Please check your credentials and try again.");
+            result.ErrorMessage ?? "The request could not be completed. Please try again.");
     }
 
     private IActionResult RedirectAfterSignIn(string? role, string? returnUrl)

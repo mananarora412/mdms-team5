@@ -46,10 +46,21 @@ function isTargetBackendRequest(config: InternalAxiosRequestConfig): boolean {
   return url.toLowerCase().startsWith(API_BASE_URL.toLowerCase());
 }
 
+function isPublicAuthEndpoint(url: string | undefined): boolean {
+  if (!url) return false;
+  const normalized = url.toLowerCase();
+  return (
+    normalized.includes("/api/auth/login") ||
+    normalized.includes("/api/auth/forgot-password") ||
+    normalized.includes("/api/auth/reset-password") ||
+    normalized.includes("/api/auth/setup-password")
+  );
+}
+
 function isAuthEndpointWithoutSessionRedirect(url: string | undefined): boolean {
   if (!url) return false;
   const normalized = url.toLowerCase();
-  return normalized.includes("/api/auth/login") || normalized.includes("/api/auth/logout");
+  return isPublicAuthEndpoint(normalized) || normalized.includes("/api/auth/logout");
 }
 
 function parseRetryAfterSeconds(headerValue: unknown): number | undefined {
@@ -168,7 +179,7 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   if (isTargetBackendRequest(config)) {
-    const token = getStoredAccessToken();
+    const token = isPublicAuthEndpoint(config.url) ? null : getStoredAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     } else if (config.headers.Authorization) {
