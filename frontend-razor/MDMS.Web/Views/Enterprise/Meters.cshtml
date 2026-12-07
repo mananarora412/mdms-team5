@@ -1,5 +1,7 @@
 @using System.Globalization
+@using System.Text.Json
 @model EnterpriseMetersViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
@@ -9,10 +11,10 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Choose identity",
-        Url.Action("Index", "Home"));
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
+        Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else
@@ -24,7 +26,7 @@ else
     @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
     {
         <div class="notice mb-4" role="status" aria-live="polite">
-            <strong>Validation preview</strong>
+            <strong>@L["Enterprise_ValidationPreview"]</strong>
             <p class="mb-0">@Model.PreviewNotice</p>
         </div>
     }
@@ -35,11 +37,11 @@ else
             <section class="panel" aria-labelledby="meters-chart-error-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="meters-chart-error-heading">Consumption by Zone</h2>
-                        <p class="stat-hint">Zone-level electricity consumption across the network.</p>
+                        <h2 id="meters-chart-error-heading">@L["Enterprise_ConsumptionByZone"]</h2>
+                        <p class="stat-hint">@L["Enterprise_ConsumptionByZoneNetworkDesc"]</p>
                     </div>
                 </div>
-                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumption chart unavailable", Model.ChartError, "Retry", Url.Action("Meters", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize })))' />
+                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Zone_ChartUnavailable"].Value, Model.ChartError, L["Common_Retry"].Value, Url.Action("Meters", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize })))' />
             </section>
         }
         else if (Model.HasConsumptionData && Model.ConsumptionChart is not null)
@@ -51,11 +53,11 @@ else
             <section class="panel" aria-labelledby="meters-chart-empty-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="meters-chart-empty-heading">Consumption by Zone</h2>
-                        <p class="stat-hint">Zone-level electricity consumption across the network.</p>
+                        <h2 id="meters-chart-empty-heading">@L["Enterprise_ConsumptionByZone"]</h2>
+                        <p class="stat-hint">@L["Enterprise_ConsumptionByZoneNetworkDesc"]</p>
                     </div>
                 </div>
-                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No consumption data available", "Zone consumption readings are not available for the current reporting period."))' />
+                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["EndUser_NoConsumptionData"].Value, L["Enterprise_NoConsumptionCurrentDesc"].Value))' />
             </section>
         }
 
@@ -63,12 +65,12 @@ else
             var metersShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
             ErrorStateViewModel? metersRegionError = Model.MetersError is not null
                 ? new ErrorStateViewModel(
-                    "Meters could not be loaded",
+                    L["Zone_MetersLoadErrorTitle"],
                     Model.MetersError,
-                    "Retry",
+                    L["Common_Retry"],
                     Url.Action("Meters", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
                 : null;
-            var metersBadgeText = metersRegionError is null ? $"{Model.TotalCount} meters" : null;
+            var metersBadgeText = metersRegionError is null ? (Model.TotalCount == 1 ? L["Common_MeterCountOne", Model.TotalCount].Value : L["Common_MeterCountOther", Model.TotalCount].Value) : null;
             var metersRegionModel = new AsyncTableRegionViewModel(
                 metersRegionError is null ? Model.MetersTable : null,
                 metersRegionError,
@@ -83,8 +85,8 @@ else
                  data-async-table-url="@Url.Action("Meters", "Enterprise")">
             <div class="panel-heading">
                 <div>
-                    <h2 id="meters-table-heading">Meter Inventory</h2>
-                    <p class="stat-hint">Smart meters registered across all distribution zones.</p>
+                    <h2 id="meters-table-heading">@L["Enterprise_MeterInventoryHeading"]</h2>
+                    <p class="stat-hint">@L["Enterprise_MeterInventoryDesc"]</p>
                 </div>
                 <div data-async-table-badge>
                     @if (metersBadgeText is not null)
@@ -105,11 +107,11 @@ else
                     <input type="hidden" name="sortDir" value="@Model.SortDir" />
                 }
                 <div class="filter-field filter-field-search">
-                    <label class="filter-label" for="meters-search">Search</label>
-                    <input class="form-control" id="meters-search" name="search" value="@Model.Search" placeholder="Search meter number or owner name" maxlength="100" />
+                    <label class="filter-label" for="meters-search">@L["Common_Search"]</label>
+                    <input class="form-control" id="meters-search" name="search" value="@Model.Search" placeholder="@L["Meters_SearchPlaceholder"]" maxlength="100" />
                 </div>
                 <div class="filter-field filter-field-select">
-                    <label class="filter-label" for="meters-zone">Zone</label>
+                    <label class="filter-label" for="meters-zone">@L["Common_Zone"]</label>
                     <select class="form-select" id="meters-zone" name="zoneId">
                         @foreach (var option in Model.ZoneOptions)
                         {
@@ -118,7 +120,7 @@ else
                     </select>
                 </div>
                 <div class="filter-field filter-field-select">
-                    <label class="filter-label" for="meters-status">Status</label>
+                    <label class="filter-label" for="meters-status">@L["Common_Status"]</label>
                     <select class="form-select" id="meters-status" name="status">
                         @foreach (var option in Model.StatusOptions)
                         {
@@ -127,7 +129,7 @@ else
                     </select>
                 </div>
                 <div class="filter-field filter-field-rows">
-                    <label class="filter-label" for="meters-pagesize">Rows</label>
+                    <label class="filter-label" for="meters-pagesize">@L["Common_Rows"]</label>
                     <select class="form-select" id="meters-pagesize" name="pageSize" data-async-table-pagesize>
                         @foreach (var option in Model.PageSizeOptions)
                         {
@@ -136,15 +138,15 @@ else
                     </select>
                 </div>
                 <div class="filter-actions">
-                    <button class="button button-primary" type="submit">Apply</button>
-                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!metersShowReset)">Reset</a>
+                    <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
+                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!metersShowReset)">@L["Common_Reset"]</a>
                 </div>
             </form>
 
             <div class="async-table-region" data-async-table-region aria-busy="false">
                 <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
                     <partial name="Components/_Loader" />
-                    <span>Refreshing meters…</span>
+                    <span>@L["Zone_RefreshingMeters"]</span>
                 </div>
                 <div class="async-table-content" data-async-table-content>
                     <partial name="Components/_AsyncTableRegion" model="@metersRegionModel" />
@@ -156,13 +158,13 @@ else
     <dialog class="mdms-dialog" id="meter-details-modal" aria-labelledby="meter-details-modal-title">
         <div class="mdms-dialog-form">
             <div class="mdms-dialog-header">
-                <h2 id="meter-details-modal-title">@(Model.SelectedMeterDetail is not null ? $"Meter {Model.SelectedMeterDetail.MeterNumber}" : "Meter Details")</h2>
-                <a class="icon-button" href="@Model.CloseDetailUrl" aria-label="Close dialog">×</a>
+                <h2 id="meter-details-modal-title">@(Model.SelectedMeterDetail is not null ? L["Zone_MeterTitleWithNumber", Model.SelectedMeterDetail.MeterNumber] : L["Zone_MeterDetailsTitle"])</h2>
+                <a class="icon-button" href="@Model.CloseDetailUrl" aria-label="@L["Common_CloseDialog"]">×</a>
             </div>
             <div class="mdms-dialog-body">
                 @if (Model.MeterDetailError is not null)
                 {
-                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Meter details unavailable", Model.MeterDetailError))' />
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Enterprise_MeterDetailsUnavailable"].Value, Model.MeterDetailError))' />
                 }
                 else if (Model.SelectedMeterDetail is { } meter)
                 {
@@ -170,22 +172,22 @@ else
                         <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(meter.Status))" />
                     </div>
                     <dl class="identity-card my-0">
-                        <dt>Meter ID</dt><dd>@meter.MeterId</dd>
-                        <dt>Meter Number</dt><dd>@meter.MeterNumber</dd>
-                        <dt>Zone</dt><dd>@meter.ZoneName</dd>
-                        <dt>Owner</dt><dd>@meter.OwnerName</dd>
-                        <dt>Owner Email</dt><dd>@meter.OwnerEmail</dd>
-                        <dt>Owner Phone</dt><dd>@(string.IsNullOrWhiteSpace(meter.OwnerPhone) ? "—" : meter.OwnerPhone)</dd>
-                        <dt>Address</dt><dd>@(string.IsNullOrWhiteSpace(meter.Address) ? "—" : meter.Address)</dd>
-                        <dt>Tariff Category</dt><dd>@(string.IsNullOrWhiteSpace(meter.TariffCategory) ? "—" : meter.TariffCategory)</dd>
-                        <dt>Installed Date</dt><dd>@(meter.InstalledDate.HasValue ? meter.InstalledDate.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
-                        <dt>Last Reading</dt><dd>@(meter.LastReading.HasValue ? $"{meter.LastReading.Value.ToString("N2", CultureInfo.InvariantCulture)} kWh" : "—")</dd>
-                        <dt>Reading Source</dt><dd>@(string.IsNullOrWhiteSpace(meter.LastReadingSource) ? "—" : meter.LastReadingSource)</dd>
+                        <dt>@L["Meters_MeterId"]</dt><dd>@meter.MeterId</dd>
+                        <dt>@L["Enterprise_MeterNumber"]</dt><dd>@meter.MeterNumber</dd>
+                        <dt>@L["Common_Zone"]</dt><dd>@meter.ZoneName</dd>
+                        <dt>@L["Meters_Owner"]</dt><dd>@meter.OwnerName</dd>
+                        <dt>@L["Zone_OwnerEmail"]</dt><dd>@meter.OwnerEmail</dd>
+                        <dt>@L["Zone_OwnerPhone"]</dt><dd>@(string.IsNullOrWhiteSpace(meter.OwnerPhone) ? "—" : meter.OwnerPhone)</dd>
+                        <dt>@L["Enterprise_Address"]</dt><dd>@(string.IsNullOrWhiteSpace(meter.Address) ? "—" : meter.Address)</dd>
+                        <dt>@L["Zone_TariffCategory"]</dt><dd>@(string.IsNullOrWhiteSpace(meter.TariffCategory) ? "—" : meter.TariffCategory)</dd>
+                        <dt>@L["Zone_InstalledDate"]</dt><dd>@(meter.InstalledDate.HasValue ? meter.InstalledDate.Value.ToString("dd MMM yyyy", CultureInfo.CurrentCulture) : "—")</dd>
+                        <dt>@L["Meters_LastReading"]</dt><dd>@(meter.LastReading.HasValue ? $"{meter.LastReading.Value.ToString("N2", CultureInfo.CurrentCulture)} kWh" : "—")</dd>
+                        <dt>@L["Zone_ReadingSource"]</dt><dd>@(string.IsNullOrWhiteSpace(meter.LastReadingSource) ? "—" : meter.LastReadingSource)</dd>
                     </dl>
                 }
             </div>
             <div class="mdms-dialog-footer">
-                <a class="button button-secondary" href="@Model.CloseDetailUrl">Close</a>
+                <a class="button button-secondary" href="@Model.CloseDetailUrl">@L["Common_Close"]</a>
             </div>
         </div>
     </dialog>
@@ -204,23 +206,23 @@ else
             <input type="hidden" id="meter-edit-id" name="FormInput.MeterId" value="@Model.FormInput.MeterId" />
 
             <div class="mdms-dialog-header">
-                <h2 id="meter-edit-modal-title">Edit Meter</h2>
-                <button class="icon-button" type="button" data-close-meter-modal aria-label="Close dialog">×</button>
+                <h2 id="meter-edit-modal-title">@L["Zone_EditMeter"]</h2>
+                <button class="icon-button" type="button" data-close-meter-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
-                <p class="supporting-copy mt-0 mb-3">Changes are validated and saved to the shared MDMS backend.</p>
+                <p class="supporting-copy mt-0 mb-3">@L["Enterprise_ChangesSavedBackend"]</p>
 
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.MeterNumber", "Meter number", Model.FormInput.MeterNumber, Placeholder: "e.g. KA-MNG-0021", ErrorMessage: FieldError("MeterNumber"), Required: true))' />
-                <div class="filter-field"><label class="filter-label" for="meter-edit-zone">Zone</label><select class="form-select" id="meter-edit-zone" name="FormInput.ZoneId" required><option value="">Select zone</option>@foreach(var option in Model.ZoneOptions.Where(option => !string.IsNullOrWhiteSpace(option.Value))){<option value="@option.Value">@option.Label</option>}</select></div>
-                <div class="filter-field"><label class="filter-label" for="meter-edit-owner">Consumer owner</label><select class="form-select" id="meter-edit-owner" name="FormInput.OwnerUserId" required><option value="">Select active consumer</option>@foreach(var consumer in Model.ConsumerOptions){<option value="@consumer.UserId" data-zone-id="@consumer.ZoneId">@consumer.FullName</option>}</select></div>
-                <partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.TariffCategory", "Tariff category", Model.TariffOptions, ErrorMessage: FieldError("TariffCategory"), Required: true))' />
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Address", "Service address", Model.FormInput.Address ?? string.Empty, InputType: "textarea", Placeholder: "Installation address", ErrorMessage: FieldError("Address")))' />
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.InstalledDate", "Installed date", Model.FormInput.InstalledDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty, InputType: "date"))' />
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.LastReading", "Last reading (kWh)", Model.FormInput.LastReading?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number", ErrorMessage: FieldError("LastReading")))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.MeterNumber", L["Enterprise_MeterNumber"].Value, Model.FormInput.MeterNumber, Placeholder: "e.g. KA-MNG-0021", ErrorMessage: FieldError("MeterNumber"), Required: true))' />
+                <div class="filter-field"><label class="filter-label" for="meter-edit-zone">@L["Common_Zone"]</label><select class="form-select" id="meter-edit-zone" name="FormInput.ZoneId" required><option value="">@L["Enterprise_SelectZone"]</option>@foreach(var option in Model.ZoneOptions.Where(option => !string.IsNullOrWhiteSpace(option.Value))){<option value="@option.Value">@option.Label</option>}</select></div>
+                <div class="filter-field"><label class="filter-label" for="meter-edit-owner">@L["Enterprise_ConsumerOwner"]</label><select class="form-select" id="meter-edit-owner" name="FormInput.OwnerUserId" required><option value="">@L["Enterprise_SelectActiveConsumer"]</option>@foreach(var consumer in Model.ConsumerOptions){<option value="@consumer.UserId" data-zone-id="@consumer.ZoneId">@consumer.FullName</option>}</select></div>
+                <partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.TariffCategory", L["Zone_TariffCategory"].Value, Model.TariffOptions, ErrorMessage: FieldError("TariffCategory"), Required: true))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Address", L["Zone_ServiceAddress"].Value, Model.FormInput.Address ?? string.Empty, InputType: "textarea", Placeholder: L["Zone_InstallationAddress"].Value, ErrorMessage: FieldError("Address")))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.InstalledDate", L["Zone_InstalledDate"].Value, Model.FormInput.InstalledDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty, InputType: "date"))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.LastReading", L["Zone_LastReadingKwh"].Value, Model.FormInput.LastReading?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number", ErrorMessage: FieldError("LastReading")))' />
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-meter-modal>Cancel</button>
-                <button class="button button-primary" type="submit">Save Meter</button>
+                <button class="button button-secondary" type="button" data-close-meter-modal>@L["Common_Cancel"]</button>
+                <button class="button button-primary" type="submit">@L["Enterprise_SaveMeter"]</button>
             </div>
         </form>
     </dialog>
@@ -228,7 +230,7 @@ else
     <dialog class="mdms-dialog" id="meter-status-confirm-dialog" aria-labelledby="meter-status-title">
       <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="UpdateMeterStatus">
         @Html.AntiForgeryToken()<input type="hidden" name="userId" value="@Model.Identity.UserId" /><input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="zoneId" value="@Model.ZoneId" /><input type="hidden" name="meterStatusFilter" value="@Model.Status" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" /><input type="hidden" id="meter-status-id" name="meterId" /><input type="hidden" id="meter-status-value" name="status" />
-        <div class="mdms-dialog-header"><h2 id="meter-status-title">Confirm meter status change</h2><button class="icon-button" type="button" data-close-meter-status aria-label="Close dialog">×</button></div><div class="mdms-dialog-body"><p id="meter-status-description" class="mb-0">Confirm this status change.</p></div><div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-meter-status>Cancel</button><button class="button button-destructive" type="submit" id="meter-status-submit">Confirm</button></div>
+        <div class="mdms-dialog-header"><h2 id="meter-status-title">@L["Zone_ConfirmMeterStatusChange"]</h2><button class="icon-button" type="button" data-close-meter-status aria-label="@L["Common_CloseDialog"]">×</button></div><div class="mdms-dialog-body"><p id="meter-status-description" class="mb-0">@L["Enterprise_ConfirmStatusChange"]</p></div><div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-meter-status>@L["Common_Cancel"]</button><button class="button button-destructive" type="submit" id="meter-status-submit">@L["Common_Confirm"]</button></div>
       </form>
     </dialog>
 }
@@ -279,22 +281,25 @@ else
                 }
 
                 if (trigger.dataset.dialogTarget === "meter-status-confirm-dialog" && confirmDialog) {
-                    const meterNumber = trigger.dataset.meterToggleNumber || "this meter";
-                    const action = trigger.dataset.meterToggleAction || "Update";
+                    const meterNumber = trigger.dataset.meterToggleNumber || @Html.Raw(JsonSerializer.Serialize(L["Zone_ThisMeter"].Value));
+                    const targetStatus = trigger.dataset.meterToggleStatus || "Active";
+                    const isDeactivate = targetStatus.toLowerCase() === "deactivated";
+                    const actionLabel = isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Common_Deactivate"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Common_Activate"].Value));
                     const heading = confirmDialog.querySelector("h2");
                     const body = confirmDialog.querySelector("p");
                     const confirmBtn = confirmDialog.querySelector("button[value='confirm']");
                     const idInput = document.getElementById("meter-status-id");
                     const statusInput = document.getElementById("meter-status-value");
                     const description = document.getElementById("meter-status-description");
-                    if (heading) heading.textContent = `${action} ${meterNumber}?`;
+                    if (heading) heading.textContent = (isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Zone_DeactivateConfirmTitle", "__NAME__"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_ActivateConfirmTitle", "__NAME__"].Value))).replace("__NAME__", meterNumber);
                     if (idInput) idInput.value = trigger.dataset.meterToggleId || "";
-                    if (statusInput) statusInput.value = trigger.dataset.meterToggleStatus || "Active";
-                    if (body) body.textContent = `${meterNumber} will be ${action.toLowerCase()}d.`;
-                    if (description) description.textContent = body?.textContent || "Confirm status change.";
+                    if (statusInput) statusInput.value = targetStatus;
+                    const bodyText = (isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Enterprise_MeterWillBeDeactivated", "__NAME__"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Enterprise_MeterWillBeActivated", "__NAME__"].Value))).replace("__NAME__", meterNumber);
+                    if (body) body.textContent = bodyText;
+                    if (description) description.textContent = bodyText;
                     const submit = document.getElementById("meter-status-submit");
-                    if (submit) { submit.textContent = action; submit.className = action.toLowerCase() === "deactivate" ? "button button-destructive" : "button button-primary"; }
-                    if (confirmBtn) confirmBtn.textContent = action;
+                    if (submit) { submit.textContent = actionLabel; submit.className = isDeactivate ? "button button-destructive" : "button button-primary"; }
+                    if (confirmBtn) confirmBtn.textContent = actionLabel;
                 }
             });
 
@@ -305,7 +310,7 @@ else
 
             confirmDialog?.addEventListener("close", () => {
                 if (confirmDialog.returnValue === "confirm" && typeof window.mdmsToast === "function") {
-                    window.mdmsToast("Meter status request submitted.");
+                    window.mdmsToast(@Html.Raw(JsonSerializer.Serialize(L["Enterprise_MeterStatusRequestSubmitted"].Value)));
                 }
             });
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Download, Gauge, Loader2, Plus, PowerOff, Upload } from "lucide-react";
 import {
@@ -44,6 +45,7 @@ interface ZoneMetersLocationState {
 }
 
 export default function ZoneMetersPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -154,7 +156,7 @@ export default function ZoneMetersPage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to load zone customer directory.",
+            : t("zone.meters.loadConsumersError"),
         );
         setSettledConsumersKey(consumersKey);
       });
@@ -162,7 +164,7 @@ export default function ZoneMetersPage() {
     return () => {
       active = false;
     };
-  }, [zoneId, consumersKey]);
+  }, [zoneId, consumersKey, t]);
 
   const queryKey = JSON.stringify({
     zoneId,
@@ -203,7 +205,7 @@ export default function ZoneMetersPage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to load meters for this zone.",
+            : t("zone.meters.loadMetersError"),
         );
         setSettledQueryKey(queryKey);
       });
@@ -221,6 +223,7 @@ export default function ZoneMetersPage() {
     sortDirection,
     currentPage,
     queryKey,
+    t,
   ]);
 
   const handleSearchChange = useCallback((value: string) => {
@@ -331,7 +334,7 @@ export default function ZoneMetersPage() {
           setFormOpen(false);
           setReloadTick((t) => t + 1);
           refreshZone();
-          toast.success(`Registered meter ${created.meterNumber}.`);
+          toast.success(t("zone.meters.registeredToast", { meterNumber: created.meterNumber }));
         } else if (editingMeter) {
           const updated = await updateZoneMeter(editingMeter.meterId, {
             meterNumber: values.meterNumber,
@@ -345,7 +348,7 @@ export default function ZoneMetersPage() {
           setFormOpen(false);
           setReloadTick((t) => t + 1);
           refreshZone();
-          toast.success(`Updated meter ${updated.meterNumber}.`);
+          toast.success(t("zone.meters.updatedToast", { meterNumber: updated.meterNumber }));
         }
       } catch (err: unknown) {
         const extracted = extractFormApiError<keyof MeterFormValues>(
@@ -360,8 +363,8 @@ export default function ZoneMetersPage() {
             lastReading: "lastReading",
           },
           mode === "add"
-            ? "Could not register smart meter."
-            : "Could not update smart meter.",
+            ? t("zone.meters.registerError")
+            : t("zone.meters.updateError"),
           {
             duplicate_meter_number: "meterNumber",
             owner_inactive: "ownerUserId",
@@ -382,6 +385,7 @@ export default function ZoneMetersPage() {
       setFormSubmitting,
       setReloadTick,
       zoneId,
+      t,
     ],
   );
 
@@ -399,12 +403,14 @@ export default function ZoneMetersPage() {
       setReloadTick((t) => t + 1);
       refreshZone();
       toast.success(
-        `${nextStatus === "Active" ? "Activated" : "Deactivated"} meter ${updated.meterNumber}.`,
+        nextStatus === "Active"
+          ? t("zone.meters.activatedToast", { meterNumber: updated.meterNumber })
+          : t("zone.meters.deactivatedToast", { meterNumber: updated.meterNumber }),
       );
     } catch (err: unknown) {
       setToggleTarget(null);
       toast.error(
-        getApiErrorMessage(err, "Unable to update meter status."),
+        getApiErrorMessage(err, t("zone.meters.toggleStatusError")),
       );
     } finally {
       setToggleSubmitting(false);
@@ -416,6 +422,7 @@ export default function ZoneMetersPage() {
     setToggleTarget,
     toggleSubmitting,
     toggleTarget,
+    t,
   ]);
 
   const handleExportCsv = useCallback(async () => {
@@ -429,9 +436,9 @@ export default function ZoneMetersPage() {
         sortColumn,
         sortDirection,
       });
-      toast.success(`Exported filtered meters to ${fileName}.`);
+      toast.success(t("zone.meters.exportSuccess", { fileName }));
     } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Unable to export meters CSV."));
+      toast.error(getApiErrorMessage(err, t("zone.meters.exportError")));
     } finally {
       setExportingCsv(false);
     }
@@ -443,6 +450,7 @@ export default function ZoneMetersPage() {
     sortDirection,
     statusFilter,
     zoneId,
+    t,
   ]);
 
   const handleConfirmBulkDeactivate = useCallback(async () => {
@@ -472,17 +480,26 @@ export default function ZoneMetersPage() {
 
       if (response.failedCount > 0) {
         toast.warning(
-          `Bulk deactivation: ${response.succeededCount} deactivated, ${response.skippedCount} skipped, ${response.failedCount} failed.`,
+          t("zone.meters.bulkPartialWarning", {
+            succeeded: response.succeededCount,
+            skipped: response.skippedCount,
+            failed: response.failedCount,
+          }),
         );
       } else {
         toast.success(
-          `Deactivated ${response.succeededCount} meter${response.succeededCount === 1 ? "" : "s"}${response.skippedCount > 0 ? ` (${response.skippedCount} already deactivated)` : ""}.`,
+          response.skippedCount > 0
+            ? t("zone.meters.bulkSuccessWithSkipped", {
+                count: response.succeededCount,
+                skipped: response.skippedCount,
+              })
+            : t("zone.meters.bulkSuccess", { count: response.succeededCount }),
         );
       }
     } catch (err: unknown) {
       setBulkConfirmOpen(false);
       toast.error(
-        getApiErrorMessage(err, "Unable to complete bulk meter deactivation."),
+        getApiErrorMessage(err, t("zone.meters.bulkError")),
       );
     } finally {
       setBulkSubmitting(false);
@@ -496,6 +513,7 @@ export default function ZoneMetersPage() {
     setBulkSubmitting,
     setReloadTick,
     setSelectedKeys,
+    t,
   ]);
 
   const combinedError = zoneError ?? error;
@@ -507,23 +525,23 @@ export default function ZoneMetersPage() {
     totalZoneMeters === 0 && !hasActiveFilters ? (
       <EmptyState
         icon={Gauge}
-        title="No meters in this zone"
-        description="There are currently no smart meters registered under this zone."
+        title={t("zone.meters.emptyZoneTitle")}
+        description={t("zone.meters.emptyZoneDesc")}
         action={
           <Button size="sm" onClick={handleOpenAdd}>
             <Plus className="mr-1.5 size-3.5" />
-            Add Meter
+            {t("zone.dashboard.addMeter")}
           </Button>
         }
       />
     ) : (
       <EmptyState
         icon={Gauge}
-        title="No matching meters"
-        description="No meters match your current search query or status filter."
+        title={t("zone.meters.emptyFilteredTitle")}
+        description={t("zone.meters.emptyFilteredDesc")}
         action={
           <Button variant="outline" size="sm" onClick={handleResetFilters}>
-            Clear filters
+            {t("zone.alerts.clearFilters")}
           </Button>
         }
       />
@@ -533,10 +551,12 @@ export default function ZoneMetersPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow={
-          zone ? `${zone.zoneName} Zone · ${zone.pincode}` : "Zone Administration"
+          zone
+            ? t("zone.dashboard.zoneEyebrow", { zone: zone.zoneName, pincode: zone.pincode })
+            : t("roles.zone-admin.subtitle")
         }
-        title="Meter Management"
-        subtitle="Inspect smart meters assigned to your zone, filter by operational status, and validate meter records."
+        title={t("pages.meterManagement")}
+        subtitle={t("zone.meters.subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -550,7 +570,7 @@ export default function ZoneMetersPage() {
               ) : (
                 <Download className="mr-1.5 size-3.5" />
               )}
-              {exportingCsv ? "Exporting..." : "Export CSV"}
+              {exportingCsv ? t("zone.meters.exporting") : t("zone.reports.exportCsv")}
             </Button>
             <Button
               variant="outline"
@@ -559,11 +579,11 @@ export default function ZoneMetersPage() {
               onClick={() => setImportOpen(true)}
             >
               <Upload className="mr-1.5 size-3.5" />
-              Import CSV
+              {t("zone.meters.importCsv")}
             </Button>
             <Button size="sm" onClick={handleOpenAdd} disabled={!zoneId}>
               <Plus className="mr-1.5 size-3.5" />
-              Add Meter
+              {t("zone.dashboard.addMeter")}
             </Button>
           </div>
         }
@@ -573,7 +593,7 @@ export default function ZoneMetersPage() {
         <div className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
           <div>
             <p className="text-sm font-medium text-foreground">
-              Unable to load Zone Meters
+              {t("zone.meters.unableToLoad")}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {combinedError}
@@ -587,7 +607,7 @@ export default function ZoneMetersPage() {
               setReloadTick((t) => t + 1);
             }}
           >
-            Retry
+            {t("common.retry")}
           </Button>
         </div>
       )}
@@ -595,12 +615,11 @@ export default function ZoneMetersPage() {
       {selectedKeys.length > 0 && (
         <div
           role="region"
-          aria-label="Bulk meter actions"
+          aria-label={t("zone.meters.bulkActionsAria")}
           className="panel flex flex-wrap items-center justify-between gap-3 border-primary/30 bg-primary/5 px-4 py-3"
         >
           <p className="text-xs font-medium text-foreground">
-            <span className="num font-semibold">{selectedKeys.length}</span>{" "}
-            meter{selectedKeys.length === 1 ? "" : "s"} selected
+            {t("zone.meters.selectedMetersCount", { count: selectedKeys.length })}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -609,7 +628,7 @@ export default function ZoneMetersPage() {
               disabled={bulkSubmitting}
               onClick={() => setSelectedKeys([])}
             >
-              Clear selection
+              {t("zone.meters.clearSelection")}
             </Button>
             <Button
               variant="destructive"
@@ -618,7 +637,7 @@ export default function ZoneMetersPage() {
               onClick={() => setBulkConfirmOpen(true)}
             >
               <PowerOff className="mr-1.5 size-3.5" />
-              Deactivate Selected ({selectedKeys.length})
+              {t("zone.meters.deactivateSelected", { count: selectedKeys.length })}
             </Button>
           </div>
         </div>
@@ -630,7 +649,7 @@ export default function ZoneMetersPage() {
         showZoneColumn={false}
         searchValue={searchInput}
         onSearchChange={handleSearchChange}
-        searchPlaceholder="Search by meter ID or owner..."
+        searchPlaceholder={t("meters.searchPlaceholder")}
         statusFilter={statusFilter}
         onStatusFilterChange={handleStatusFilterChange}
         sortColumn={sortColumn}
@@ -672,18 +691,24 @@ export default function ZoneMetersPage() {
         loading={toggleSubmitting}
         title={
           toggleTarget?.status === "Deactivated"
-            ? `Activate ${toggleTarget.meterNumber}?`
-            : `Deactivate ${toggleTarget?.meterNumber ?? "meter"}?`
+            ? t("zone.meters.activateConfirmTitle", { meterNumber: toggleTarget.meterNumber })
+            : t("zone.meters.deactivateConfirmTitle", { meterNumber: toggleTarget?.meterNumber ?? t("endUser.meterData.meter").toLowerCase() })
         }
         description={
           toggleTarget?.status === "Deactivated"
-            ? `Activating ${toggleTarget.meterNumber} (${toggleTarget.ownerName}) marks the meter as Active so it can resume operational reporting. Its owner must be Active.`
+            ? t("zone.meters.activateConfirmDesc", {
+                meterNumber: toggleTarget.meterNumber,
+                ownerName: toggleTarget.ownerName,
+              })
             : toggleTarget
-              ? `Deactivating ${toggleTarget.meterNumber} (${toggleTarget.ownerName}) pauses operational reporting for this meter while preserving its historical readings and bills.`
+              ? t("zone.meters.deactivateConfirmDesc", {
+                  meterNumber: toggleTarget.meterNumber,
+                  ownerName: toggleTarget.ownerName,
+                })
               : ""
         }
         confirmText={
-          toggleTarget?.status === "Deactivated" ? "Activate" : "Deactivate"
+          toggleTarget?.status === "Deactivated" ? t("common.activate") : t("common.deactivate")
         }
         variant={
           toggleTarget?.status === "Deactivated" ? "default" : "destructive"
@@ -697,9 +722,9 @@ export default function ZoneMetersPage() {
           if (!open && !bulkSubmitting) setBulkConfirmOpen(false);
         }}
         loading={bulkSubmitting}
-        title={`Deactivate ${selectedKeys.length} selected meter${selectedKeys.length === 1 ? "" : "s"}?`}
-        description={`This will deactivate up to ${selectedKeys.length} selected meter${selectedKeys.length === 1 ? "" : "s"} in your assigned zone while preserving historical readings and bills. Already-deactivated meters will be skipped cleanly and detailed per-meter outcomes will be reported.`}
-        confirmText={`Deactivate Selected (${selectedKeys.length})`}
+        title={t("zone.meters.bulkConfirmTitle", { count: selectedKeys.length })}
+        description={t("zone.meters.bulkConfirmDesc", { count: selectedKeys.length })}
+        confirmText={t("zone.meters.deactivateSelected", { count: selectedKeys.length })}
         variant="destructive"
         onConfirm={handleConfirmBulkDeactivate}
       />

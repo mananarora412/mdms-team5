@@ -1,4 +1,6 @@
+@using System.Text.Json
 @model ZoneAlertsViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
 }
@@ -6,18 +8,18 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Sign in",
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else if (Model.ZoneScopeError is not null)
 {
     var scopeError = new ErrorStateViewModel(
-        "Zone context unavailable",
+        L["Zone_ContextUnavailable"],
         Model.ZoneScopeError,
-        "Sign in",
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@scopeError" />
 }
@@ -28,7 +30,7 @@ else
     @if (!string.IsNullOrWhiteSpace(Model.StatusMessage))
     {
         <div class="notice notice-success mb-4" role="status" aria-live="polite">
-            <strong>Updated</strong>
+            <strong>@L["Common_Updated"]</strong>
             <p class="mb-0">@Model.StatusMessage</p>
         </div>
     }
@@ -36,7 +38,7 @@ else
     @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
     {
         <div class="notice notice-error mb-4" role="alert">
-            <strong>Alert update failed</strong>
+            <strong>@L["Zone_AlertUpdateFailed"]</strong>
             <p class="mb-0">@Model.ErrorMessage</p>
         </div>
     }
@@ -44,12 +46,12 @@ else
     var alertsShowReset = Model.HasActiveFilters || Model.PageSize != 10;
     ErrorStateViewModel? alertsRegionError = Model.AlertsError is not null
         ? new ErrorStateViewModel(
-            "Alerts could not be loaded",
+            L["Zone_AlertsLoadErrorTitle"],
             Model.AlertsError,
-            "Retry",
+            L["Common_Retry"],
             Url.Action("Alerts", "Zone", new { severity = Model.Severity, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
         : null;
-    var alertsBadgeText = alertsRegionError is null ? $"{Model.TotalCount} alerts" : null;
+    var alertsBadgeText = alertsRegionError is null ? (Model.TotalCount == 1 ? L["Zone_AlertCountOne", Model.TotalCount].Value : L["Zone_AlertCountOther", Model.TotalCount].Value) : null;
     var alertsRegionModel = new AsyncTableRegionViewModel(
         alertsRegionError is null ? Model.AlertsTable : null,
         alertsRegionError,
@@ -64,8 +66,8 @@ else
              data-async-table-url="@Url.Action("Alerts", "Zone")">
         <div class="panel-heading">
             <div>
-                <h2 id="zone-alerts-table-heading">Zone Operational Alerts</h2>
-                <p class="stat-hint">Alerts scoped exclusively to your assigned development zone.</p>
+                <h2 id="zone-alerts-table-heading">@L["Zone_OperationalAlertsHeading"]</h2>
+                <p class="stat-hint">@L["Zone_OperationalAlertsDesc"]</p>
             </div>
             <div data-async-table-badge>
                 @if (alertsBadgeText is not null)
@@ -85,7 +87,7 @@ else
                 <input type="hidden" name="sortDir" value="@Model.SortDir" />
             }
             <div class="filter-field filter-field-select">
-                <label class="filter-label" for="zone-alerts-severity">Severity</label>
+                <label class="filter-label" for="zone-alerts-severity">@L["Zone_Severity"]</label>
                 <select class="form-select" id="zone-alerts-severity" name="severity">
                     @foreach (var option in Model.SeverityOptions)
                     {
@@ -94,7 +96,7 @@ else
                 </select>
             </div>
             <div class="filter-field filter-field-select">
-                <label class="filter-label" for="zone-alerts-status">Status</label>
+                <label class="filter-label" for="zone-alerts-status">@L["Common_Status"]</label>
                 <select class="form-select" id="zone-alerts-status" name="status">
                     @foreach (var option in Model.StatusOptions)
                     {
@@ -103,7 +105,7 @@ else
                 </select>
             </div>
             <div class="filter-field filter-field-rows">
-                <label class="filter-label" for="zone-alerts-pagesize">Rows</label>
+                <label class="filter-label" for="zone-alerts-pagesize">@L["Common_Rows"]</label>
                 <select class="form-select" id="zone-alerts-pagesize" name="pageSize" data-async-table-pagesize>
                     @foreach (var option in Model.PageSizeOptions)
                     {
@@ -112,15 +114,15 @@ else
                 </select>
             </div>
             <div class="filter-actions">
-                <button class="button button-primary" type="submit">Apply</button>
-                <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!alertsShowReset)">Reset</a>
+                <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
+                <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!alertsShowReset)">@L["Common_Reset"]</a>
             </div>
         </form>
 
         <div class="async-table-region" data-async-table-region aria-busy="false">
             <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
                 <partial name="Components/_Loader" />
-                <span>Refreshing alerts…</span>
+                <span>@L["Zone_RefreshingAlerts"]</span>
             </div>
             <div class="async-table-content" data-async-table-content>
                 <partial name="Components/_AsyncTableRegion" model="@alertsRegionModel" />
@@ -141,24 +143,24 @@ else
             <input type="hidden" name="pageSize" value="@Model.PageSize" />
 
             <div class="mdms-dialog-header">
-                <h2 id="zone-alert-action-title">Update Alert Status</h2>
-                <button class="icon-button" type="button" data-close-alert-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-alert-action-title">@L["Zone_UpdateAlertStatus"]</h2>
+                <button class="icon-button" type="button" data-close-alert-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 <p class="supporting-copy mt-0 mb-3" id="zone-alert-action-summary"></p>
                 <div class="form-field mb-0">
-                    <label for="zone-alert-action-notes">Operator notes (optional)</label>
+                    <label for="zone-alert-action-notes">@L["Zone_OperatorNotesLabel"]</label>
                     <textarea class="form-control"
                               id="zone-alert-action-notes"
                               name="notes"
                               rows="3"
                               maxlength="300"
-                              placeholder="Add investigation or resolution notes (max 300 characters)..."></textarea>
+                              placeholder="@L["Zone_OperatorNotesPlaceholder"]"></textarea>
                 </div>
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-alert-modal>Cancel</button>
-                <button class="button button-primary" type="submit" id="zone-alert-action-submit">Confirm</button>
+                <button class="button button-secondary" type="button" data-close-alert-modal>@L["Common_Cancel"]</button>
+                <button class="button button-primary" type="submit" id="zone-alert-action-submit">@L["Common_Confirm"]</button>
             </div>
         </form>
     </dialog>
@@ -192,12 +194,15 @@ else
                 if (idInput) idInput.value = alertId;
                 if (statusInput) statusInput.value = targetStatus;
                 if (notesInput) notesInput.value = "";
-                if (titleEl) titleEl.textContent = isAck ? "Acknowledge Alert" : "Resolve Alert";
+                if (titleEl) titleEl.textContent = isAck ? @Html.Raw(JsonSerializer.Serialize(L["Zone_AcknowledgeAlertTitle"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_ResolveAlertTitle"].Value));
                 if (summaryEl) {
-                    summaryEl.textContent = `Update Alert #${alertId} (${alertTitle}) to ${targetStatus}.`;
+                    const summaryTpl = isAck
+                        ? @Html.Raw(JsonSerializer.Serialize(L["Zone_AcknowledgeAlertSummary", "__ID__", "__TITLE__"].Value))
+                        : @Html.Raw(JsonSerializer.Serialize(L["Zone_ResolveAlertSummary", "__ID__", "__TITLE__"].Value));
+                    summaryEl.textContent = summaryTpl.replace("__ID__", alertId).replace("__TITLE__", alertTitle);
                 }
                 if (submitBtn) {
-                    submitBtn.textContent = isAck ? "Confirm Acknowledge" : "Confirm Resolve";
+                    submitBtn.textContent = isAck ? @Html.Raw(JsonSerializer.Serialize(L["Zone_ConfirmAcknowledge"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_ConfirmResolve"].Value));
                 }
             });
         })();

@@ -1,6 +1,8 @@
 import { Eye, Pencil, Power, PowerOff } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
+import { formatLocalizedNumber } from "../i18n/format";
 import { DataTable, type Column, type RowActionItem } from "./DataTable";
 import { StatusBadge } from "./StatusBadge";
 import {
@@ -76,12 +78,6 @@ export interface MeterTableProps<T extends MeterTableRow = MeterTableRow> {
   onToggleStatus?: (meter: T) => void;
 }
 
-const DEFAULT_STATUS_OPTIONS: MeterFilterOption[] = [
-  { value: "all", label: "All statuses" },
-  { value: "Active", label: "Active" },
-  { value: "Deactivated", label: "Deactivated" },
-];
-
 export function MeterTable<T extends MeterTableRow = MeterTableRow>({
   rows,
   loading = false,
@@ -96,10 +92,10 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
 
   searchValue,
   onSearchChange,
-  searchPlaceholder = "Search by meter ID or owner...",
+  searchPlaceholder,
   statusFilter,
   onStatusFilterChange,
-  statusOptions = DEFAULT_STATUS_OPTIONS,
+  statusOptions,
   toolbar,
 
   sortColumn,
@@ -120,11 +116,22 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
   onEdit,
   onToggleStatus,
 }: MeterTableProps<T>) {
+  const { t, i18n } = useTranslation();
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t("meters.searchPlaceholder");
+  const resolvedStatusOptions = useMemo<MeterFilterOption[]>(
+    () =>
+      statusOptions ?? [
+        { value: "all", label: t("meters.allStatuses") },
+        { value: "Active", label: t("status.active") },
+        { value: "Deactivated", label: t("status.deactivated") },
+      ],
+    [statusOptions, t],
+  );
   const columns = useMemo<Column<T>[]>(() => {
     const baseColumns: Column<T>[] = [
       {
         key: "meterNumber",
-        header: "Meter ID",
+        header: t("meters.meterId"),
         sortable: true,
         width: "160px",
         cell: (row) => (
@@ -142,7 +149,7 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
       },
       {
         key: "ownerName",
-        header: "Owner",
+        header: t("meters.owner"),
         sortable: true,
         cell: (row) => (
           <span className="font-medium text-foreground">{row.ownerName}</span>
@@ -153,7 +160,7 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
     if (showZoneColumn) {
       baseColumns.push({
         key: "zoneName",
-        header: "Zone",
+        header: t("common.zone"),
         sortable: true,
         hideBelow: "md",
         cell: (row) => (
@@ -165,7 +172,7 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
     baseColumns.push(
       {
         key: "status",
-        header: "Status",
+        header: t("common.status"),
         sortable: true,
         align: "center",
         width: "140px",
@@ -173,18 +180,22 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
       },
       {
         key: "lastReading",
-        header: "Last Reading",
+        header: t("meters.lastReading"),
         sortable: true,
         align: "right",
         width: "160px",
         cell: (row) => (
           <span className="num font-medium text-foreground">
-            {row.lastReading.toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}{" "}
+            {formatLocalizedNumber(
+              row.lastReading,
+              {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              },
+              i18n.language,
+            )}{" "}
             <span className="text-xs font-normal text-muted-foreground">
-              kWh
+              {t("meters.unitKwh")}
             </span>
           </span>
         ),
@@ -192,7 +203,7 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
     );
 
     return baseColumns;
-  }, [showZoneColumn]);
+  }, [showZoneColumn, t, i18n.language]);
 
   const hasRowActions = Boolean(onViewDetails || onEdit || onToggleStatus);
 
@@ -204,7 +215,7 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
 
       if (onViewDetails) {
         actions.push({
-          label: "View details",
+          label: t("meters.viewDetails"),
           icon: Eye,
           onClick: () => onViewDetails(row),
         });
@@ -212,7 +223,7 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
 
       if (onEdit) {
         actions.push({
-          label: "Edit",
+          label: t("common.edit"),
           icon: Pencil,
           onClick: () => onEdit(row),
         });
@@ -221,7 +232,7 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
       if (onToggleStatus) {
         const isActive = row.status === "Active";
         actions.push({
-          label: isActive ? "Deactivate" : "Activate",
+          label: isActive ? t("common.deactivate") : t("common.activate"),
           icon: isActive ? PowerOff : Power,
           variant: isActive ? "destructive" : "default",
           separator: actions.length > 0,
@@ -231,19 +242,19 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
 
       return actions;
     };
-  }, [hasRowActions, onViewDetails, onEdit, onToggleStatus]);
+  }, [hasRowActions, onViewDetails, onEdit, onToggleStatus, t]);
 
   const filtersNode = (
     <div className="flex flex-wrap items-center gap-2">
       <Select value={statusFilter} onValueChange={onStatusFilterChange}>
         <SelectTrigger
-          aria-label="Filter by meter status"
+          aria-label={t("meters.filterByStatusAria")}
           className="h-8 w-[148px] bg-surface text-xs"
         >
-          <SelectValue placeholder="All statuses" />
+          <SelectValue placeholder={t("meters.allStatuses")} />
         </SelectTrigger>
         <SelectContent>
-          {statusOptions.map((option) => (
+          {resolvedStatusOptions.map((option) => (
             <SelectItem key={option.value} value={option.value} className="text-xs">
               {option.label}
             </SelectItem>
@@ -254,10 +265,10 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
       {onZoneFilterChange && zoneOptions && zoneOptions.length > 0 && (
         <Select value={zoneFilter} onValueChange={onZoneFilterChange}>
           <SelectTrigger
-            aria-label="Filter by zone"
+            aria-label={t("meters.filterByZoneAria")}
             className="h-8 w-[160px] bg-surface text-xs"
           >
-            <SelectValue placeholder="All zones" />
+            <SelectValue placeholder={t("meters.allZones")} />
           </SelectTrigger>
           <SelectContent>
             {zoneOptions.map((option) => (
@@ -287,7 +298,7 @@ export function MeterTable<T extends MeterTableRow = MeterTableRow>({
       onPageChange={onPageChange}
       searchValue={searchValue}
       onSearchChange={onSearchChange}
-      searchPlaceholder={searchPlaceholder}
+      searchPlaceholder={resolvedSearchPlaceholder}
       filters={filtersNode}
       toolbar={toolbar}
       selectable={selectable}

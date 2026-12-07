@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import { getStoredAccessToken } from "../../features/auth/services/authStorage";
 import { updateMyPreferences } from "../../features/auth/services/preferencesService";
-import { normalizeLanguageCode, setClientLanguage } from "../i18n/i18n";
+import { formatLocalizedDateTime } from "../i18n/format";
+import { normalizeLanguageCode, setClientLanguage, SUPPORTED_LANGUAGES } from "../i18n/i18n";
 
 import {
   DropdownMenu,
@@ -19,7 +20,6 @@ import { ThemeToggle } from "../theme/ThemeToggle";
 import { cn } from "../utils/cn";
 import { BrandMark } from "./BrandMark";
 import {
-  LANGUAGE_OPTIONS,
   ROLE_META,
   type LanguageCode,
   type RoleProfile,
@@ -41,18 +41,18 @@ export interface HeaderProps {
   onLogout?: () => void;
 }
 
-const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-function formatNotificationTime(iso: string | null): string {
+function formatNotificationTime(iso: string | null, language: string): string {
   if (!iso) return "";
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return TIMESTAMP_FORMATTER.format(parsed);
+  return formatLocalizedDateTime(
+    iso,
+    {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    },
+    language,
+  );
 }
 
 function getNotificationToneClass(type: string | null, isRead: boolean): string {
@@ -128,7 +128,7 @@ export function Header({
             onNavigate(meta.homePath);
           }
         }}
-        aria-label="MDMS home"
+        aria-label={t("header.homeAria")}
         className="flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
       >
         <BrandMark className="size-6" />
@@ -155,13 +155,13 @@ export function Header({
               {t("header.language")}
             </DropdownMenuLabel>
             <DropdownMenuSeparator className="bg-border" />
-            {LANGUAGE_OPTIONS.map((option) => (
+            {SUPPORTED_LANGUAGES.map((option) => (
               <DropdownMenuItem
                 key={option.code}
                 onSelect={() => handleLanguageChange(option.code)}
                 className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-[13px] focus:bg-surface-hover"
               >
-                <span>{t(`header.languages.${option.code}`, { defaultValue: option.label })}</span>
+                <span>{t(`header.languages.${option.code}`, { defaultValue: option.nativeLabel })}</span>
                 {language === option.code && (
                   <Check className="size-3.5 text-primary" strokeWidth={2} />
                 )}
@@ -174,7 +174,7 @@ export function Header({
 
         <DropdownMenu>
           <DropdownMenuTrigger
-            aria-label={`Notifications (${unreadCount} unread)`}
+            aria-label={t("header.notificationsAria", { count: unreadCount })}
             className="relative grid size-8 cursor-pointer place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-card outline-none transition-soft hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Bell className="size-4" strokeWidth={1.8} />
@@ -245,7 +245,7 @@ export function Header({
                 {notifications.map((item) => {
                   const metaParts = [
                     item.type,
-                    formatNotificationTime(item.createdAt),
+                    formatNotificationTime(item.createdAt, i18n.language),
                   ].filter(Boolean);
                   const isPending = pendingId === item.notificationId;
                   return (
@@ -280,7 +280,7 @@ export function Header({
                           </span>
                           {!item.isRead && (
                             <span className="shrink-0 text-[10px] font-medium text-primary">
-                              {isPending ? "..." : "Mark read"}
+                              {isPending ? "..." : t("header.markRead")}
                             </span>
                           )}
                         </span>

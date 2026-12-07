@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import {
   Button,
@@ -62,11 +63,16 @@ export function CustomerFormModal({
   onClearServerError,
   onValidatedSubmit,
 }: CustomerFormModalProps) {
-  const title = mode === "add" ? "Add Customer" : "Edit Customer";
+  const { t } = useTranslation();
+  const title = mode === "add" ? t("zone.users.addCustomer") : t("zone.modals.editCustomer");
   const description =
     mode === "add"
-      ? `Provision a new customer account in ${zoneName ? `${zoneName} Zone` : "your assigned zone"}.`
-      : `Update profile details for ${initialCustomer?.fullName ?? "this customer"}.`;
+      ? t("zone.modals.addCustomerDesc", {
+          zone: zoneName ? t("zone.modals.zoneNamed", { zone: zoneName }) : t("zone.modals.yourAssignedZone"),
+        })
+      : t("zone.modals.editCustomerDesc", {
+          name: initialCustomer?.fullName ?? t("zone.modals.thisCustomer"),
+        });
 
   const formKey = `${mode}-${initialCustomer?.userId ?? "new"}-${open ? "open" : "closed"}`;
 
@@ -120,6 +126,7 @@ function CustomerFormContent({
   onCancel,
   onValidatedSubmit,
 }: CustomerFormContentProps) {
+  const { t } = useTranslation();
   const [values, setValues] = useState<CustomerFormValues>(() =>
     getInitialValues(mode, initialCustomer),
   );
@@ -149,23 +156,23 @@ function CustomerFormContent({
     const trimmedPhone = values.phone.trim();
 
     if (!trimmedName) {
-      nextErrors.fullName = "Full name is required.";
+      nextErrors.fullName = t("zone.modals.validation.fullNameRequired");
     } else if (trimmedName.length < 2 || trimmedName.length > 150) {
-      nextErrors.fullName = "Full name must be between 2 and 150 characters.";
+      nextErrors.fullName = t("zone.modals.validation.fullNameLength");
     }
 
     if (mode === "add") {
       if (!trimmedEmail) {
-        nextErrors.email = "Email address is required.";
+        nextErrors.email = t("auth.validation.emailRequired");
       } else if (trimmedEmail.length > 150) {
-        nextErrors.email = "Email address cannot exceed 150 characters.";
+        nextErrors.email = t("zone.modals.validation.emailMaxLength");
       } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-        nextErrors.email = "Please enter a valid email address.";
+        nextErrors.email = t("auth.validation.emailInvalid");
       }
     }
 
     if (trimmedPhone.length > 15) {
-      nextErrors.phone = "Phone number cannot exceed 15 characters.";
+      nextErrors.phone = t("zone.modals.validation.phoneMaxLength");
     }
 
     return nextErrors;
@@ -203,10 +210,10 @@ function CustomerFormContent({
       )}
 
       <div className="space-y-1.5">
-        <Label htmlFor="customer-full-name">Full Name</Label>
+        <Label htmlFor="customer-full-name">{t("common.fullName")}</Label>
         <Input
           id="customer-full-name"
-          placeholder="e.g. Aarav Nair"
+          placeholder={t("zone.modals.fullNamePlaceholder")}
           value={values.fullName}
           disabled={submitting}
           onChange={(e) => updateField("fullName", e.target.value)}
@@ -218,11 +225,11 @@ function CustomerFormContent({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="customer-email">Email Address</Label>
+        <Label htmlFor="customer-email">{t("auth.emailAddress")}</Label>
         <Input
           id="customer-email"
           type="email"
-          placeholder="e.g. customer@example.com"
+          placeholder={t("zone.modals.emailPlaceholder")}
           value={values.email}
           disabled={submitting || mode === "edit"}
           readOnly={mode === "edit"}
@@ -231,7 +238,7 @@ function CustomerFormContent({
         />
         {mode === "edit" && (
           <p className="text-[11px] text-muted-foreground">
-            Customer email cannot be changed after account provisioning.
+            {t("zone.modals.emailImmutableHint")}
           </p>
         )}
         {getFieldError("email") && (
@@ -240,11 +247,11 @@ function CustomerFormContent({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="customer-phone">Phone Number (Optional)</Label>
+        <Label htmlFor="customer-phone">{t("zone.modals.phoneOptional")}</Label>
         <Input
           id="customer-phone"
           type="tel"
-          placeholder="e.g. +91-9876543210"
+          placeholder={t("zone.modals.phonePlaceholder")}
           value={values.phone}
           disabled={submitting}
           onChange={(e) => updateField("phone", e.target.value)}
@@ -257,10 +264,7 @@ function CustomerFormContent({
 
       {mode === "add" && (
         <p className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
-          The account will be provisioned as{" "}
-          <span className="font-medium text-foreground">Pending</span> in your
-          assigned zone with a secure, expiring single-use setup link sent to
-          the customer&apos;s email.
+          {t("zone.modals.pendingProvisioningNote", { status: t("status.pending") })}
         </p>
       )}
 
@@ -271,17 +275,17 @@ function CustomerFormContent({
           disabled={submitting}
           onClick={onCancel}
         >
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button type="submit" disabled={submitting}>
           {submitting && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
           {submitting
             ? mode === "add"
-              ? "Creating..."
-              : "Saving..."
+              ? t("zone.modals.creating")
+              : t("common.saving")
             : mode === "add"
-              ? "Add Customer"
-              : "Save Changes"}
+              ? t("zone.users.addCustomer")
+              : t("common.saveChanges")}
         </Button>
       </div>
     </form>

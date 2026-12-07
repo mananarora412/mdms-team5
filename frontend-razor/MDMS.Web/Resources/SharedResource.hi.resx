@@ -85,4 +85,807 @@
   <data name="Heatmap_ZeroConsumption" xml:space="preserve"><value>शून्य खपत</value></data>
   <data name="Heatmap_MissingData" xml:space="preserve"><value>कोई रीडिंग नहीं</value></data>
   <data name="Heatmap_FuturePeriod" xml:space="preserve"><value>भविष्य की अवधि</value></data>
+  <data name="Auth_AccountNotEligible" xml:space="preserve"><value>आपका खाता साइन इन करने के लिए पात्र नहीं है। अपने व्यवस्थापक से संपर्क करें।</value></data>
+  <data name="Auth_AccountSecurity" xml:space="preserve"><value>खाता सुरक्षा</value></data>
+  <data name="Auth_ActivateAccount" xml:space="preserve"><value>खाता सक्रिय करें</value></data>
+  <data name="Auth_AtLeast8Chars" xml:space="preserve"><value>कम से कम 8 वर्ण</value></data>
+  <data name="Auth_CheckEmailGeneric" xml:space="preserve"><value>यदि आपका ईमेल किसी सक्रिय खाते से मेल खाता है, तो पासवर्ड रीसेट निर्देश भेज दिए गए हैं।</value></data>
+  <data name="Auth_CheckEmailTitle" xml:space="preserve"><value>अपना ईमेल जांचें</value></data>
+  <data name="Auth_CheckEmailWithAddress" xml:space="preserve"><value>यदि {0} किसी सक्रिय खाते से मेल खाता है, तो पासवर्ड रीसेट निर्देश भेज दिए गए हैं।</value></data>
+  <data name="Auth_CompleteAccountSetup" xml:space="preserve"><value>खाता सेटअप पूरा करें</value></data>
+  <data name="Auth_CompleteSetupSubtitle" xml:space="preserve"><value>अपना MDMS खाता सक्रिय करने के लिए एक पासवर्ड चुनें।</value></data>
+  <data name="Auth_ConfirmPassword" xml:space="preserve"><value>पासवर्ड की पुष्टि करें</value></data>
+  <data name="Auth_CreateSecurePassword" xml:space="preserve"><value>अपने खाते के लिए एक सुरक्षित पासवर्ड बनाएं।</value></data>
+  <data name="Auth_EmailAddress" xml:space="preserve"><value>ईमेल पता</value></data>
+  <data name="Auth_EnterCredentials" xml:space="preserve"><value>नीचे अपने बिजली उपयोगिता क्रेडेंशियल दर्ज करें</value></data>
+  <data name="Auth_ForgotHeading" xml:space="preserve"><value>क्या आप अपना पासवर्ड भूल गए?</value></data>
+  <data name="Auth_ForgotPassword" xml:space="preserve"><value>पासवर्ड भूल गए?</value></data>
+  <data name="Auth_ForgotPasswordTitle" xml:space="preserve"><value>पासवर्ड भूल गए</value></data>
+  <data name="Auth_ForgotSubtitle" xml:space="preserve"><value>अपना पंजीकृत ईमेल पता दर्ज करें और हम आपको पासवर्ड रीसेट करने का लिंक भेजेंगे।</value></data>
+  <data name="Auth_ManagedByAdmin" xml:space="preserve"><value>खाते आपके व्यवस्थापक द्वारा प्रबंधित किए जाते हैं। कोई सार्वजनिक पंजीकरण नहीं है।</value></data>
+  <data name="Auth_NewPassword" xml:space="preserve"><value>नया पासवर्ड</value></data>
+  <data name="Auth_PasswordRecovery" xml:space="preserve"><value>पासवर्ड पुनर्प्राप्ति</value></data>
+  <data name="Auth_PasswordReqMatch" xml:space="preserve"><value>पुष्टिकरण पासवर्ड से मेल खाना चाहिए</value></data>
+  <data name="Auth_PasswordReqMin8" xml:space="preserve"><value>न्यूनतम 8 वर्ण</value></data>
+  <data name="Auth_PasswordRequirementsTitle" xml:space="preserve"><value>पासवर्ड आवश्यकताएं:</value></data>
+  <data name="Auth_PasswordUpdatedSubtitle" xml:space="preserve"><value>आपके खाते का पासवर्ड अपडेट कर दिया गया है। अब आप अपने नए क्रेडेंशियल्स से साइन इन कर सकते हैं।</value></data>
+  <data name="Auth_PasswordUpdatedTitle" xml:space="preserve"><value>पासवर्ड अपडेट हो गया</value></data>
+  <data name="Auth_ReenterPassword" xml:space="preserve"><value>अपना पासवर्ड पुनः दर्ज करें</value></data>
+  <data name="Auth_RememberMe30Days" xml:space="preserve"><value>30 दिनों के लिए मुझे याद रखें</value></data>
+  <data name="Auth_ResetPasswordTitle" xml:space="preserve"><value>पासवर्ड रीसेट करें</value></data>
+  <data name="Auth_SendResetLink" xml:space="preserve"><value>रीसेट लिंक भेजें</value></data>
+  <data name="Auth_Sending" xml:space="preserve"><value>भेजा जा रहा है...</value></data>
+  <data name="Auth_SetNewPassword" xml:space="preserve"><value>नया पासवर्ड सेट करें</value></data>
+  <data name="Auth_SignInToAccount" xml:space="preserve"><value>अपने खाते में साइन इन करें</value></data>
+  <data name="Auth_SystemName" xml:space="preserve"><value>मीटर डेटा प्रबंधन सिस्टम</value></data>
+  <data name="Auth_TryAnotherEmail" xml:space="preserve"><value>दूसरा ईमेल आज़माएं</value></data>
+  <data name="Auth_UpdatePassword" xml:space="preserve"><value>पासवर्ड अपडेट करें</value></data>
+  <data name="Chart_NoDataPlaceholder" xml:space="preserve"><value>इस चयन के लिए कोई चार्ट डेटा उपलब्ध नहीं है।</value></data>
+  <data name="Chart_TimeRangeAria" xml:space="preserve"><value>समय सीमा चुनें</value></data>
+  <data name="Header_AppControlsAria" xml:space="preserve"><value>एप्लिकेशन नियंत्रण</value></data>
+  <data name="Header_CloseNavigation" xml:space="preserve"><value>नेविगेशन बंद करें</value></data>
+  <data name="Header_HomeAria" xml:space="preserve"><value>होम डैशबोर्ड पर जाएं</value></data>
+  <data name="Header_LanguageSaveError" xml:space="preserve"><value>भाषा प्राथमिकता सहेजने में असमर्थ।</value></data>
+  <data name="Header_MarkRead" xml:space="preserve"><value>पढ़ा हुआ चिह्नित करें</value></data>
+  <data name="Header_NotificationsAria" xml:space="preserve"><value>सूचनाएं ({0} अपठित)</value></data>
+  <data name="Header_OpenNavigation" xml:space="preserve"><value>नेविगेशन खोलें</value></data>
+  <data name="Header_SelectLanguage" xml:space="preserve"><value>भाषा चुनें</value></data>
+  <data name="Header_ToggleDarkTheme" xml:space="preserve"><value>डार्क थीम बदलें</value></data>
+  <data name="Heatmap_PeriodAria" xml:space="preserve"><value>हीट-मैप रिपोर्टिंग अवधि</value></data>
+  <data name="Heatmap_UnavailableTitle" xml:space="preserve"><value>हीट-मैप उपलब्ध नहीं है</value></data>
+  <data name="Meters_AllStatuses" xml:space="preserve"><value>सभी स्थितियाँ</value></data>
+  <data name="Meters_FilterByZoneAria" xml:space="preserve"><value>ज़ोन के अनुसार फ़िल्टर करें</value></data>
+  <data name="Meters_LastReading" xml:space="preserve"><value>अंतिम रीडिंग</value></data>
+  <data name="Meters_MeterId" xml:space="preserve"><value>मीटर आईडी</value></data>
+  <data name="Meters_Owner" xml:space="preserve"><value>स्वामी</value></data>
+  <data name="Meters_SearchPlaceholder" xml:space="preserve"><value>मीटर आईडी या स्वामी खोजें...</value></data>
+  <data name="Meters_ViewDetails" xml:space="preserve"><value>विवरण देखें</value></data>
+  <data name="Nav_MainNavigationAria" xml:space="preserve"><value>मुख्य नेविगेशन</value></data>
+  <data name="Nav_SidebarAria" xml:space="preserve"><value>साइडबार नेविगेशन</value></data>
+  <data name="Pages_BillsPayments" xml:space="preserve"><value>बिल और भुगतान</value></data>
+  <data name="Pages_EnterpriseDashboard" xml:space="preserve"><value>एंटरप्राइज़ डैशबोर्ड</value></data>
+  <data name="Pages_EnterpriseDashboardSubtitle" xml:space="preserve"><value>वितरण ज़ोन, स्मार्ट मीटर, औसत खपत और गंभीर अलर्ट की निगरानी करें।</value></data>
+  <data name="Pages_EnterpriseOverview" xml:space="preserve"><value>एंटरप्राइज़ अवलोकन</value></data>
+  <data name="Pages_ProfileSettings" xml:space="preserve"><value>प्रोफ़ाइल और सेटिंग्स</value></data>
+  <data name="Pages_ZoneDashboard" xml:space="preserve"><value>ज़ोन डैशबोर्ड</value></data>
+  <data name="Role_EndUser" xml:space="preserve"><value>उपयोगकर्ता</value></data>
+  <data name="Role_Enterprise" xml:space="preserve"><value>एंटरप्राइज़</value></data>
+  <data name="Role_ZoneAdminSubtitle" xml:space="preserve"><value>ज़ोन प्रशासन</value></data>
+  <data name="Status_Valid" xml:space="preserve"><value>मान्य</value></data>
+  <data name="Status_Unpaid" xml:space="preserve"><value>अवैतनिक</value></data>
+  <data name="Status_High" xml:space="preserve"><value>उच्च</value></data>
+  <data name="Status_Medium" xml:space="preserve"><value>मध्यम</value></data>
+  <data name="Status_Low" xml:space="preserve"><value>कम</value></data>
+  <data name="Status_Info" xml:space="preserve"><value>जानकारी</value></data>
+  <data name="Status_Online" xml:space="preserve"><value>ऑनलाइन</value></data>
+  <data name="Status_Offline" xml:space="preserve"><value>ऑफ़लाइन</value></data>
+  <data name="Status_Maintenance" xml:space="preserve"><value>रखरखाव</value></data>
+  <data name="Status_Error" xml:space="preserve"><value>त्रुटि</value></data>
+  <data name="Status_Success" xml:space="preserve"><value>सफल</value></data>
+  <data name="Status_Failed" xml:space="preserve"><value>विफल</value></data>
+  <data name="Status_Ignored" xml:space="preserve"><value>अनदेखा</value></data>
+  <data name="Status_Rejected" xml:space="preserve"><value>अस्वीकृत</value></data>
+  <data name="Tariff_Residential" xml:space="preserve"><value>आवासीय</value></data>
+  <data name="Tariff_Commercial" xml:space="preserve"><value>वाणिज्यिक</value></data>
+  <data name="Tariff_Industrial" xml:space="preserve"><value>औद्योगिक</value></data>
+  <data name="Table_Actions" xml:space="preserve"><value>कार्रवाई</value></data>
+  <data name="Table_Next" xml:space="preserve"><value>अगला</value></data>
+  <data name="Table_PaginationAria" xml:space="preserve"><value>पृष्ठांकन</value></data>
+  <data name="Table_Previous" xml:space="preserve"><value>पिछला</value></data>
+  <data name="Table_RecordsCount_One" xml:space="preserve"><value>{0} रिकॉर्ड दिखाया जा रहा है</value></data>
+  <data name="Table_RecordsCount_Other" xml:space="preserve"><value>{0} रिकॉर्ड दिखाए जा रहे हैं</value></data>
+  <data name="Table_RowActions" xml:space="preserve"><value>पंक्ति कार्रवाई</value></data>
+  <data name="Table_SearchPlaceholder" xml:space="preserve"><value>खोजें...</value></data>
+  <data name="Table_SelectAllRows" xml:space="preserve"><value>सभी पंक्तियाँ चुनें</value></data>
+  <data name="Table_SelectRow" xml:space="preserve"><value>पंक्ति {0} चुनें</value></data>
+  <data name="Error_RequestFailed" xml:space="preserve"><value>आपके अनुरोध को संसाधित करते समय एक त्रुटि हुई।</value></data>
+  <data name="Error_RequestId" xml:space="preserve"><value>अनुरोध आईडी:</value></data>
+  <data name="Utility_Error500Eyebrow" xml:space="preserve"><value>त्रुटि 500</value></data>
+  <data name="Utility_ServerErrorTitle" xml:space="preserve"><value>सर्वर त्रुटि</value></data>
+  <data name="Utility_ServerErrorDesc" xml:space="preserve"><value>इस पृष्ठ को लोड करते समय एक अप्रत्याशित त्रुटि हुई। कृपया पुनः लोड करें या लॉगिन पर वापस जाएं।</value></data>
+  <data name="Utility_StatusEyebrow" xml:space="preserve"><value>स्थिति {0}</value></data>
+  <data name="Utility_StatusTitle" xml:space="preserve"><value>अनुरोध पूरा नहीं किया जा सका</value></data>
+  <data name="Utility_StatusDesc" xml:space="preserve"><value>अनुरोधित पृष्ठ प्रदर्शित नहीं किया जा सका। कृपया वापस जाएं या लॉगिन पर लौटें।</value></data>
+  <data name="Common_Action" xml:space="preserve"><value>कार्रवाई</value></data>
+  <data name="Common_Activate" xml:space="preserve"><value>सक्रिय करें</value></data>
+  <data name="Common_All" xml:space="preserve"><value>सभी</value></data>
+  <data name="Common_AllZones" xml:space="preserve"><value>सभी ज़ोन</value></data>
+  <data name="Common_Apply" xml:space="preserve"><value>लागू करें</value></data>
+  <data name="Common_BackToDashboard" xml:space="preserve"><value>डैशबोर्ड पर वापस जाएं</value></data>
+  <data name="Common_CheckValue" xml:space="preserve"><value>यह मान जांचें।</value></data>
+  <data name="Common_Close" xml:space="preserve"><value>बंद करें</value></data>
+  <data name="Common_CloseDialog" xml:space="preserve"><value>संवाद बंद करें</value></data>
+  <data name="Common_Confirm" xml:space="preserve"><value>पुष्टि करें</value></data>
+  <data name="Common_Current" xml:space="preserve"><value>वर्तमान</value></data>
+  <data name="Common_Customer" xml:space="preserve"><value>ग्राहक</value></data>
+  <data name="Common_Daily" xml:space="preserve"><value>दैनिक</value></data>
+  <data name="Common_Date" xml:space="preserve"><value>दिनांक</value></data>
+  <data name="Common_DayCountOne" xml:space="preserve"><value>{0} दिन</value></data>
+  <data name="Common_DayCountOther" xml:space="preserve"><value>{0} दिन</value></data>
+  <data name="Common_Deactivate" xml:space="preserve"><value>निष्क्रिय करें</value></data>
+  <data name="Common_DownloadPdf" xml:space="preserve"><value>PDF डाउनलोड करें</value></data>
+  <data name="Common_Edit" xml:space="preserve"><value>संपादित करें</value></data>
+  <data name="Common_Email" xml:space="preserve"><value>ईमेल</value></data>
+  <data name="Common_Error" xml:space="preserve"><value>त्रुटि</value></data>
+  <data name="Common_ErrorTitle" xml:space="preserve"><value>कुछ गलत हो गया</value></data>
+  <data name="Common_ExportCsv" xml:space="preserve"><value>CSV निर्यात करें</value></data>
+  <data name="Common_ExportFailed" xml:space="preserve"><value>निर्यात विफल रहा</value></data>
+  <data name="Common_ExportPdf" xml:space="preserve"><value>PDF निर्यात करें</value></data>
+  <data name="Common_From" xml:space="preserve"><value>से</value></data>
+  <data name="Common_FullName" xml:space="preserve"><value>पूरा नाम</value></data>
+  <data name="Common_Hourly" xml:space="preserve"><value>प्रति घंटा</value></data>
+  <data name="Common_IdentityLoadErrorTitle" xml:space="preserve"><value>पहचान लोड नहीं की जा सकी</value></data>
+  <data name="Common_IdentityNotReturned" xml:space="preserve"><value>बैकएंड ने कोई पहचान नहीं लौटाई।</value></data>
+  <data name="Common_Joined" xml:space="preserve"><value>शामिल हुए</value></data>
+  <data name="Common_MeterCountOne" xml:space="preserve"><value>{0} मीटर</value></data>
+  <data name="Common_MeterCountOther" xml:space="preserve"><value>{0} मीटर</value></data>
+  <data name="Common_Password" xml:space="preserve"><value>पासवर्ड</value></data>
+  <data name="Common_PerPage" xml:space="preserve"><value>{0} / पृष्ठ</value></data>
+  <data name="Common_Period" xml:space="preserve"><value>अवधि</value></data>
+  <data name="Common_Phone" xml:space="preserve"><value>फ़ोन</value></data>
+  <data name="Common_Previous" xml:space="preserve"><value>पिछला</value></data>
+  <data name="Common_Print" xml:space="preserve"><value>प्रिंट करें</value></data>
+  <data name="Common_RecordCountOne" xml:space="preserve"><value>{0} रिकॉर्ड</value></data>
+  <data name="Common_RecordCountOther" xml:space="preserve"><value>{0} रिकॉर्ड</value></data>
+  <data name="Common_Reload" xml:space="preserve"><value>पुनः लोड करें</value></data>
+  <data name="Common_RequestFailed" xml:space="preserve"><value>अनुरोध पूरा नहीं किया जा सका। कृपया पुनः प्रयास करें।</value></data>
+  <data name="Common_Reset" xml:space="preserve"><value>रीसेट करें</value></data>
+  <data name="Common_ResetFilters" xml:space="preserve"><value>फ़िल्टर रीसेट करें</value></data>
+  <data name="Common_Role" xml:space="preserve"><value>भूमिका</value></data>
+  <data name="Common_Rows" xml:space="preserve"><value>पंक्तियाँ</value></data>
+  <data name="Common_SaveChanges" xml:space="preserve"><value>बदलाव सहेजें</value></data>
+  <data name="Common_SaveFailed" xml:space="preserve"><value>सहेजना विफल रहा</value></data>
+  <data name="Common_SaveSettings" xml:space="preserve"><value>सेटिंग्स सहेजें</value></data>
+  <data name="Common_Saved" xml:space="preserve"><value>सहेजा गया</value></data>
+  <data name="Common_Saving" xml:space="preserve"><value>सहेजा जा रहा है...</value></data>
+  <data name="Common_Search" xml:space="preserve"><value>खोजें</value></data>
+  <data name="Common_ShowPassword" xml:space="preserve"><value>पासवर्ड दिखाएं</value></data>
+  <data name="Common_SignIn" xml:space="preserve"><value>साइन इन करें</value></data>
+  <data name="Common_Status" xml:space="preserve"><value>स्थिति</value></data>
+  <data name="Common_To" xml:space="preserve"><value>तक</value></data>
+  <data name="Common_Total" xml:space="preserve"><value>कुल</value></data>
+  <data name="Common_UnableToRefreshChart" xml:space="preserve"><value>अभी चार्ट डेटा रीफ़्रेश करने में असमर्थ।</value></data>
+  <data name="Common_Unknown" xml:space="preserve"><value>अज्ञात</value></data>
+  <data name="Common_Unread" xml:space="preserve"><value>अपठित</value></data>
+  <data name="Common_Updated" xml:space="preserve"><value>अपडेट किया गया</value></data>
+  <data name="Common_UpdatedAt" xml:space="preserve"><value>{0} को अपडेट किया गया</value></data>
+  <data name="Common_User" xml:space="preserve"><value>उपयोगकर्ता</value></data>
+  <data name="Common_ValidationFailed" xml:space="preserve"><value>सत्यापन विफल रहा</value></data>
+  <data name="Common_View" xml:space="preserve"><value>देखें</value></data>
+  <data name="Common_ViewDetails" xml:space="preserve"><value>विवरण देखें</value></data>
+  <data name="Common_Zone" xml:space="preserve"><value>ज़ोन</value></data>
+  <data name="Common_ZoneNumber" xml:space="preserve"><value>ज़ोन {0}</value></data>
+  <data name="Profile_ChangePassword" xml:space="preserve"><value>पासवर्ड बदलें</value></data>
+  <data name="Profile_ChangesApplyOnlyToYou" xml:space="preserve"><value>बदलाव केवल आपके खाते पर लागू होते हैं।</value></data>
+  <data name="Profile_ConfirmNewPassword" xml:space="preserve"><value>नए पासवर्ड की पुष्टि करें</value></data>
+  <data name="Profile_CurrentPassword" xml:space="preserve"><value>वर्तमान पासवर्ड</value></data>
+  <data name="Profile_CurrentPasswordVerified" xml:space="preserve"><value>नया पासवर्ड सहेजने से पहले आपका वर्तमान पासवर्ड सत्यापित किया जाता है।</value></data>
+  <data name="Profile_DetailsSaved" xml:space="preserve"><value>प्रोफ़ाइल विवरण सहेजे गए।</value></data>
+  <data name="Profile_DuplicateEmail" xml:space="preserve"><value>यह ईमेल पता पहले से उपयोग में है।</value></data>
+  <data name="Profile_EmailNotifications" xml:space="preserve"><value>ईमेल सूचनाएं</value></data>
+  <data name="Profile_EmailNotificationsDesc" xml:space="preserve"><value>बिल, भुगतान अनुस्मारक और सेवा अपडेट।</value></data>
+  <data name="Profile_IdConsumer" xml:space="preserve"><value>ग्राहक आईडी</value></data>
+  <data name="Profile_IdDefault" xml:space="preserve"><value>खाता आईडी</value></data>
+  <data name="Profile_IdEnterprise" xml:space="preserve"><value>एंटरप्राइज़ आईडी</value></data>
+  <data name="Profile_IdZoneAdmin" xml:space="preserve"><value>एडमिन आईडी</value></data>
+  <data name="Profile_InvalidCurrentPassword" xml:space="preserve"><value>वर्तमान पासवर्ड गलत है।</value></data>
+  <data name="Profile_LoadError" xml:space="preserve"><value>आपकी प्रोफ़ाइल लोड नहीं की जा सकी।</value></data>
+  <data name="Profile_NotificationChannels" xml:space="preserve"><value>सूचना चैनल</value></data>
+  <data name="Profile_NotificationChannelsDesc" xml:space="preserve"><value>चुनें कि बिलिंग और सेवा अपडेट कैसे वितरित किए जाएं।</value></data>
+  <data name="Profile_PasswordHint" xml:space="preserve"><value>कम से कम 8 वर्णों वाला एक नया पासवर्ड चुनें।</value></data>
+  <data name="Profile_PasswordPolicyViolation" xml:space="preserve"><value>नया पासवर्ड पासवर्ड नीति को पूरा नहीं करता है।</value></data>
+  <data name="Profile_PersonalInfo" xml:space="preserve"><value>व्यक्तिगत जानकारी</value></data>
+  <data name="Profile_PhoneNumber" xml:space="preserve"><value>फ़ोन नंबर</value></data>
+  <data name="Profile_PrefsLoadError" xml:space="preserve"><value>प्राथमिकताएं लोड नहीं की जा सकीं</value></data>
+  <data name="Profile_PrefsNotLoadedSaveError" xml:space="preserve"><value>आपकी प्राथमिकताएं लोड नहीं की जा सकीं, इसलिए उन्हें सहेजा नहीं गया।</value></data>
+  <data name="Profile_PrefsPreviewNote" xml:space="preserve"><value>API से लोड किया गया · प्राथमिकता अपडेट सहेजे जाते हैं</value></data>
+  <data name="Profile_PrefsSaved" xml:space="preserve"><value>सूचना प्राथमिकताएं सहेजी गईं।</value></data>
+  <data name="Profile_RoleDescConsumer" xml:space="preserve"><value>ये विवरण आपके ग्राहक खाते से जुड़े हैं।</value></data>
+  <data name="Profile_RoleDescDefault" xml:space="preserve"><value>ये विवरण आपके MDMS खाते से जुड़े हैं।</value></data>
+  <data name="Profile_RoleDescEnterprise" xml:space="preserve"><value>ये विवरण आपके एंटरप्राइज़ व्यवस्थापक खाते से जुड़े हैं।</value></data>
+  <data name="Profile_RoleDescZoneAdmin" xml:space="preserve"><value>ये विवरण आपके ज़ोन व्यवस्थापक खाते से जुड़े हैं।</value></data>
+  <data name="Profile_SavePreferences" xml:space="preserve"><value>प्राथमिकताएं सहेजें</value></data>
+  <data name="Profile_SavePrefsError" xml:space="preserve"><value>प्राथमिकताएं सहेजी नहीं जा सकीं।</value></data>
+  <data name="Profile_SectionsAria" xml:space="preserve"><value>प्रोफ़ाइल सेटिंग्स अनुभाग</value></data>
+  <data name="Profile_SharedPageEyebrow" xml:space="preserve"><value>साझा पृष्ठ</value></data>
+  <data name="Profile_SmsDeliveryNote" xml:space="preserve"><value>SMS वितरण कॉन्फ़िगर किए गए संदेश समर्थन पर निर्भर करता है।</value></data>
+  <data name="Profile_SmsNotifications" xml:space="preserve"><value>SMS सूचनाएं</value></data>
+  <data name="Profile_SmsNotificationsDesc" xml:space="preserve"><value>आपके फ़ोन पर भेजे गए समय-संवेदनशील अलर्ट।</value></data>
+  <data name="Profile_Subtitle" xml:space="preserve"><value>अपने खाते के विवरण, सुरक्षा और सूचना प्राथमिकताओं की समीक्षा करें।</value></data>
+  <data name="Profile_TabNotifications" xml:space="preserve"><value>सूचनाएं</value></data>
+  <data name="Profile_TabProfile" xml:space="preserve"><value>प्रोफ़ाइल</value></data>
+  <data name="Profile_TabSecurity" xml:space="preserve"><value>सुरक्षा</value></data>
+  <data name="Profile_Unavailable" xml:space="preserve"><value>प्रोफ़ाइल उपलब्ध नहीं है</value></data>
+  <data name="EndUser_AlertsConsumerOnly" xml:space="preserve"><value>अलर्ट और सूचनाएं केवल उपभोक्ता खातों के लिए उपलब्ध हैं।</value></data>
+  <data name="EndUser_AlertsSubtitleForCustomer" xml:space="preserve"><value>{0} के लिए बिलिंग अनुस्मारक, मीटर गतिविधि और सेवा अपडेट।</value></data>
+  <data name="EndUser_AlertsTitle" xml:space="preserve"><value>अलर्ट और सूचनाएं</value></data>
+  <data name="EndUser_AllAlreadyRead" xml:space="preserve"><value>सभी सूचनाएं पहले ही पढ़ी जा चुकी हैं।</value></data>
+  <data name="EndUser_AllBills" xml:space="preserve"><value>सभी बिल</value></data>
+  <data name="EndUser_AllBillsPaid" xml:space="preserve"><value>सभी बिलों का भुगतान हो गया</value></data>
+  <data name="EndUser_AllMeters" xml:space="preserve"><value>सभी मीटर</value></data>
+  <data name="EndUser_AllMetersCount" xml:space="preserve"><value>सभी मीटर ({0})</value></data>
+  <data name="EndUser_AllStatements" xml:space="preserve"><value>सभी विवरण</value></data>
+  <data name="EndUser_Amount" xml:space="preserve"><value>राशि</value></data>
+  <data name="EndUser_AssignedZoneCustomer" xml:space="preserve"><value>आवंटित ज़ोन · ग्राहक खाता</value></data>
+  <data name="EndUser_AvgPerBucket" xml:space="preserve"><value>औसत / दिन</value></data>
+  <data name="EndUser_AvgPerHour" xml:space="preserve"><value>औसत / घंटा</value></data>
+  <data name="EndUser_AvgPerMonth" xml:space="preserve"><value>औसत / माह</value></data>
+  <data name="EndUser_BillCountOne" xml:space="preserve"><value>{0} बिल</value></data>
+  <data name="EndUser_BillCountOther" xml:space="preserve"><value>{0} बिल</value></data>
+  <data name="EndUser_BillDetailsConsumerOnly" xml:space="preserve"><value>बिल विवरण केवल उपभोक्ता खातों के लिए उपलब्ध हैं।</value></data>
+  <data name="EndUser_BillDetailsLoadError" xml:space="preserve"><value>बिल विवरण लोड नहीं किए जा सके।</value></data>
+  <data name="EndUser_BillDetailsLoadErrorTitle" xml:space="preserve"><value>बिल विवरण लोड नहीं किए जा सके</value></data>
+  <data name="EndUser_BillDetailsPageTitle" xml:space="preserve"><value>बिल विवरण · {0}</value></data>
+  <data name="EndUser_BillDetailsTitle" xml:space="preserve"><value>बिल विवरण</value></data>
+  <data name="EndUser_BillDueCaption" xml:space="preserve"><value>देय तिथि {0} · {1}</value></data>
+  <data name="EndUser_BillNotFoundMessage" xml:space="preserve"><value>यह बिल मौजूद नहीं है या चयनित उपभोक्ता खाते से संबंधित नहीं है।</value></data>
+  <data name="EndUser_BillNotFoundTitle" xml:space="preserve"><value>बिल नहीं मिला</value></data>
+  <data name="EndUser_BillNumber" xml:space="preserve"><value>बिल #{0}</value></data>
+  <data name="EndUser_BillingMonth" xml:space="preserve"><value>बिलिंग माह</value></data>
+  <data name="EndUser_BillsFootnote" xml:space="preserve"><value>हर महीने की 1 तारीख को बिल जनरेट किए जाते हैं। इस रिलीज़ में ऑनलाइन बिल भुगतान उपलब्ध नहीं है।</value></data>
+  <data name="EndUser_BillsLoadError" xml:space="preserve"><value>बिल लोड नहीं किए जा सके।</value></data>
+  <data name="EndUser_BillsLoadErrorTitle" xml:space="preserve"><value>बिल लोड नहीं किए जा सके</value></data>
+  <data name="EndUser_BillsPanelAria" xml:space="preserve"><value>बिल और भुगतान इतिहास</value></data>
+  <data name="EndUser_BillsSubtitleForCustomer" xml:space="preserve"><value>{0} के लिए मासिक बिजली विवरण और भुगतान इतिहास।</value></data>
+  <data name="EndUser_BillsTableCaption" xml:space="preserve"><value>{0} के लिए मासिक बिजली बिल</value></data>
+  <data name="EndUser_CaughtUpDesc" xml:space="preserve"><value>आपके खाते के लिए कोई अपठित सूचना नहीं है।</value></data>
+  <data name="EndUser_CaughtUpTitle" xml:space="preserve"><value>सब कुछ देख लिया गया है</value></data>
+  <data name="EndUser_ChartLoadError" xml:space="preserve"><value>खपत श्रृंखला लोड नहीं की जा सकी।</value></data>
+  <data name="EndUser_ChartUnavailable" xml:space="preserve"><value>खपत चार्ट उपलब्ध नहीं है</value></data>
+  <data name="EndUser_CompareUsageSubtitle" xml:space="preserve"><value>पिछली अवधि के साथ अपने वर्तमान उपयोग की तुलना करें।</value></data>
+  <data name="EndUser_ComparisonChartAria" xml:space="preserve"><value>{0} बिजली खपत की तुलना</value></data>
+  <data name="EndUser_ComparisonDatesSubtitle" xml:space="preserve"><value>{0} – {1} पिछली अवधि की तुलना में</value></data>
+  <data name="EndUser_ComparisonDefaultSubtitle" xml:space="preserve"><value>पिछली अवधि की तुलना में वर्तमान उपयोग।</value></data>
+  <data name="EndUser_ComparisonTitle" xml:space="preserve"><value>खपत तुलना</value></data>
+  <data name="EndUser_ComparisonUnavailable" xml:space="preserve"><value>तुलना चार्ट उपलब्ध नहीं है</value></data>
+  <data name="EndUser_Consumption" xml:space="preserve"><value>खपत</value></data>
+  <data name="EndUser_ConsumptionChartAria" xml:space="preserve"><value>{0} सीमा के लिए उपयोगकर्ता बिजली खपत चार्ट</value></data>
+  <data name="EndUser_ConsumptionOverview" xml:space="preserve"><value>खपत अवलोकन</value></data>
+  <data name="EndUser_ConsumptionTrendSubtitle" xml:space="preserve"><value>{0} ऊर्जा खपत प्रवृत्ति</value></data>
+  <data name="EndUser_Cost" xml:space="preserve"><value>लागत</value></data>
+  <data name="EndUser_CurrentConsumption" xml:space="preserve"><value>वर्तमान खपत</value></data>
+  <data name="EndUser_CurrentMonthlyBill" xml:space="preserve"><value>वर्तमान मासिक बिल</value></data>
+  <data name="EndUser_CurrentPeriod" xml:space="preserve"><value>वर्तमान अवधि</value></data>
+  <data name="EndUser_DailyBreakdownCaption" xml:space="preserve"><value>{0} के लिए दैनिक खपत और लागत विवरण</value></data>
+  <data name="EndUser_DailyBreakdownDesc" xml:space="preserve"><value>दैनिक मीटर रीडिंग, ऊर्जा खपत और ऊर्जा लागत विवरण।</value></data>
+  <data name="EndUser_DailyBreakdownTitle" xml:space="preserve"><value>दैनिक खपत और शुल्क</value></data>
+  <data name="EndUser_DailyEnergySubtotal" xml:space="preserve"><value>दैनिक ऊर्जा उप-योग</value></data>
+  <data name="EndUser_DashboardEmptyDesc" xml:space="preserve"><value>इस उपभोक्ता खाते में अभी तक कोई मीटर, बिल या रीडिंग नहीं है।</value></data>
+  <data name="EndUser_DashboardEmptyTitle" xml:space="preserve"><value>कोई डैशबोर्ड डेटा उपलब्ध नहीं है</value></data>
+  <data name="EndUser_DashboardLoadError" xml:space="preserve"><value>उपयोगकर्ता डैशबोर्ड डेटा लोड नहीं किया जा सका।</value></data>
+  <data name="EndUser_DashboardLoadErrorTitle" xml:space="preserve"><value>डैशबोर्ड लोड नहीं किया जा सका</value></data>
+  <data name="EndUser_DateRangeBothRequired" xml:space="preserve"><value>कृपया प्रारंभ और अंतिम दोनों दिनांक एक साथ दर्ज करें, या दोनों को साफ़ करें।</value></data>
+  <data name="EndUser_DateRangeOrder" xml:space="preserve"><value>प्रारंभ दिनांक अंतिम दिनांक से बाद का नहीं हो सकता।</value></data>
+  <data name="EndUser_Difference" xml:space="preserve"><value>अंतर</value></data>
+  <data name="EndUser_DueDate" xml:space="preserve"><value>देय तिथि</value></data>
+  <data name="EndUser_FixDateRangeTitle" xml:space="preserve"><value>रीडिंग देखने के लिए दिनांक सीमा ठीक करें</value></data>
+  <data name="EndUser_HighConsumptionType" xml:space="preserve"><value>उच्च खपत</value></data>
+  <data name="EndUser_InvalidDateRange" xml:space="preserve"><value>अमान्य दिनांक सीमा</value></data>
+  <data name="EndUser_LastPayment" xml:space="preserve"><value>अंतिम भुगतान</value></data>
+  <data name="EndUser_LastSynced" xml:space="preserve"><value>अंतिम सिंक {0}</value></data>
+  <data name="EndUser_LatestDayCaptionWithDate" xml:space="preserve"><value>नवीनतम दिन: {0} {1} ({2})</value></data>
+  <data name="EndUser_ManageNotifications" xml:space="preserve"><value>सूचनाएं प्रबंधित करें</value></data>
+  <data name="EndUser_ManageNotificationsDesc" xml:space="preserve"><value>बिलिंग, उपयोग और रखरखाव अलर्ट देखें</value></data>
+  <data name="EndUser_MarkAllReadCount" xml:space="preserve"><value>सभी को पढ़ा हुआ चिह्नित करें ({0})</value></data>
+  <data name="EndUser_MarkAllReadError" xml:space="preserve"><value>सभी सूचनाओं को पढ़ा हुआ चिह्नित नहीं किया जा सका।</value></data>
+  <data name="EndUser_MarkReadError" xml:space="preserve"><value>सूचना को पढ़ा हुआ चिह्नित नहीं किया जा सका।</value></data>
+  <data name="EndUser_MarkedCountOne" xml:space="preserve"><value>{0} सूचना को पढ़ा हुआ चिह्नित किया गया।</value></data>
+  <data name="EndUser_MarkedCountOther" xml:space="preserve"><value>{0} सूचनाओं को पढ़ा हुआ चिह्नित किया गया।</value></data>
+  <data name="EndUser_MarkedReadSingle" xml:space="preserve"><value>सूचना को पढ़ा हुआ चिह्नित किया गया।</value></data>
+  <data name="EndUser_MeterDataConsumerOnly" xml:space="preserve"><value>मीटर डेटा केवल उपभोक्ता खातों के लिए उपलब्ध है।</value></data>
+  <data name="EndUser_MeterDataDefaultSubtitle" xml:space="preserve"><value>विस्तृत बिजली उपयोग और मीटर रीडिंग देखें।</value></data>
+  <data name="EndUser_MeterDataLoadErrorTitle" xml:space="preserve"><value>मीटर डेटा लोड नहीं किया जा सका</value></data>
+  <data name="EndUser_MeterDataSubtitle" xml:space="preserve"><value>{0} के लिए विस्तृत बिजली उपयोग और रीडिंग।</value></data>
+  <data name="EndUser_MeterLabel" xml:space="preserve"><value>मीटर</value></data>
+  <data name="EndUser_MeterNotFoundForAccount" xml:space="preserve"><value>चयनित मीटर इस उपभोक्ता खाते के लिए नहीं मिला।</value></data>
+  <data name="EndUser_MeterReading" xml:space="preserve"><value>मीटर रीडिंग</value></data>
+  <data name="EndUser_MeterSyncStatusAria" xml:space="preserve"><value>मीटर सिंक स्थिति</value></data>
+  <data name="EndUser_MetersLabel" xml:space="preserve"><value>मीटर</value></data>
+  <data name="EndUser_MoreMetersCount" xml:space="preserve"><value>+ {0} और</value></data>
+  <data name="EndUser_NewBadge" xml:space="preserve"><value>नया</value></data>
+  <data name="EndUser_NoAdditionalDetails" xml:space="preserve"><value>कोई अतिरिक्त विवरण नहीं।</value></data>
+  <data name="EndUser_NoBillAvailable" xml:space="preserve"><value>अभी तक कोई बिल जनरेट नहीं हुआ</value></data>
+  <data name="EndUser_NoBillsDesc" xml:space="preserve"><value>इस उपभोक्ता खाते में अभी तक कोई मासिक बिल नहीं है।</value></data>
+  <data name="EndUser_NoBillsFilterDesc" xml:space="preserve"><value>&quot;{0}&quot; स्थिति फ़िल्टर से कोई बिल मेल नहीं खाता।</value></data>
+  <data name="EndUser_NoBillsTitle" xml:space="preserve"><value>कोई बिल नहीं मिला</value></data>
+  <data name="EndUser_NoConsumptionData" xml:space="preserve"><value>कोई खपत डेटा नहीं</value></data>
+  <data name="EndUser_NoConsumptionForMeterOrRange" xml:space="preserve"><value>इस मीटर या दिनांक सीमा के लिए कोई खपत रीडिंग उपलब्ध नहीं है।</value></data>
+  <data name="EndUser_NoConsumptionReadings" xml:space="preserve"><value>इस अवधि के लिए कोई खपत रीडिंग उपलब्ध नहीं है।</value></data>
+  <data name="EndUser_NoDailyBreakdownDesc" xml:space="preserve"><value>इस बिल के लिए कोई दैनिक रीडिंग नहीं मिली।</value></data>
+  <data name="EndUser_NoDailyBreakdownTitle" xml:space="preserve"><value>कोई दैनिक विवरण नहीं</value></data>
+  <data name="EndUser_NoMeterAssigned" xml:space="preserve"><value>कोई मीटर आवंटित नहीं</value></data>
+  <data name="EndUser_NoMeterReadingsDesc" xml:space="preserve"><value>चयनित मीटर या दिनांक सीमा से कोई मीटर रीडिंग मेल नहीं खाती।</value></data>
+  <data name="EndUser_NoMeterReadingsTitle" xml:space="preserve"><value>कोई मीटर रीडिंग नहीं</value></data>
+  <data name="EndUser_NoNotificationsDesc" xml:space="preserve"><value>आपके खाते की सूचनाएं यहाँ दिखाई देंगी।</value></data>
+  <data name="EndUser_NoNotificationsTitle" xml:space="preserve"><value>अभी तक कोई सूचना नहीं</value></data>
+  <data name="EndUser_NoPaymentRecorded" xml:space="preserve"><value>कोई भुगतान दर्ज नहीं</value></data>
+  <data name="EndUser_NoRecentReadings" xml:space="preserve"><value>कोई हालिया रीडिंग उपलब्ध नहीं</value></data>
+  <data name="EndUser_NoteLabel" xml:space="preserve"><value>नोट:</value></data>
+  <data name="EndUser_Notes" xml:space="preserve"><value>टिप्पणियाँ</value></data>
+  <data name="EndUser_NotificationCountOne" xml:space="preserve"><value>{0} सूचना</value></data>
+  <data name="EndUser_NotificationCountOther" xml:space="preserve"><value>{0} सूचनाएं</value></data>
+  <data name="EndUser_NotificationFilterAria" xml:space="preserve"><value>सूचना फ़िल्टर</value></data>
+  <data name="EndUser_NotificationsLoadError" xml:space="preserve"><value>सूचनाएं लोड नहीं की जा सकीं।</value></data>
+  <data name="EndUser_NotificationsLoadErrorTitle" xml:space="preserve"><value>सूचनाएं लोड नहीं की जा सकीं</value></data>
+  <data name="EndUser_OutstandingBalance" xml:space="preserve"><value>बकाया राशि</value></data>
+  <data name="EndUser_PaidOn" xml:space="preserve"><value>{0} को भुगतान किया गया</value></data>
+  <data name="EndUser_PaidOnLabel" xml:space="preserve"><value>भुगतान तिथि</value></data>
+  <data name="EndUser_PayBill" xml:space="preserve"><value>बिल भुगतान करें</value></data>
+  <data name="EndUser_PayBillDesc" xml:space="preserve"><value>वर्तमान देय राशि और बिलिंग स्थिति की समीक्षा करें</value></data>
+  <data name="EndUser_PayNow" xml:space="preserve"><value>अभी भुगतान करें</value></data>
+  <data name="EndUser_PayPreview" xml:space="preserve"><value>भुगतान (पूर्वावलोकन)</value></data>
+  <data name="EndUser_PaymentFutureRelease" xml:space="preserve"><value>ऑनलाइन भुगतान प्रसंस्करण भविष्य के संस्करण के लिए निर्धारित है</value></data>
+  <data name="EndUser_Peak" xml:space="preserve"><value>अधिकतम</value></data>
+  <data name="EndUser_PreviousPeriod" xml:space="preserve"><value>पिछली अवधि</value></data>
+  <data name="EndUser_PrintBrand" xml:space="preserve"><value>MDMS · मीटर डेटा प्रबंधन सिस्टम</value></data>
+  <data name="EndUser_PrintStatementTitle" xml:space="preserve"><value>बिजली विवरण — {0}</value></data>
+  <data name="EndUser_QuickActions" xml:space="preserve"><value>त्वरित कार्रवाई</value></data>
+  <data name="EndUser_ReadingsLoadErrorTitle" xml:space="preserve"><value>रीडिंग लोड नहीं की जा सकीं</value></data>
+  <data name="EndUser_ReadingsTableCaption" xml:space="preserve"><value>{0} के लिए मीटर रीडिंग</value></data>
+  <data name="EndUser_RecentReadings" xml:space="preserve"><value>हालिया रीडिंग</value></data>
+  <data name="EndUser_ReturnToBills" xml:space="preserve"><value>बिलों पर वापस जाएं</value></data>
+  <data name="EndUser_ShowAllBills" xml:space="preserve"><value>सभी बिल दिखाएं</value></data>
+  <data name="EndUser_SourceLabel" xml:space="preserve"><value>स्रोत: {0}</value></data>
+  <data name="EndUser_StatementSubtitle" xml:space="preserve"><value>{0} विवरण</value></data>
+  <data name="EndUser_StatementSummaryAria" xml:space="preserve"><value>विवरण सारांश</value></data>
+  <data name="EndUser_SummaryMetricsAria" xml:space="preserve"><value>खाता सारांश मेट्रिक्स</value></data>
+  <data name="EndUser_TotalAmount" xml:space="preserve"><value>कुल राशि</value></data>
+  <data name="EndUser_TotalConsumption" xml:space="preserve"><value>कुल खपत</value></data>
+  <data name="EndUser_TotalForMonthWithCharges" xml:space="preserve"><value>{0} का कुल योग (निश्चित शुल्क और कर सहित)</value></data>
+  <data name="EndUser_Units" xml:space="preserve"><value>यूनिट</value></data>
+  <data name="EndUser_UnpaidBillsCountOne" xml:space="preserve"><value>{0} अवैतनिक बिल</value></data>
+  <data name="EndUser_UnpaidBillsCountOther" xml:space="preserve"><value>{0} अवैतनिक बिल</value></data>
+  <data name="EndUser_UnreadNotificationAria" xml:space="preserve"><value>अपठित सूचना</value></data>
+  <data name="EndUser_UpdateType" xml:space="preserve"><value>अपडेट</value></data>
+  <data name="EndUser_ViewBillHistory" xml:space="preserve"><value>बिल इतिहास देखें</value></data>
+  <data name="EndUser_ViewBillHistoryDesc" xml:space="preserve"><value>शामिल होने के बाद से सभी मासिक विवरण देखें</value></data>
+  <data name="EndUser_ViewDetailedUsage" xml:space="preserve"><value>विस्तृत उपयोग देखें</value></data>
+  <data name="EndUser_ViewDetailedUsageDesc" xml:space="preserve"><value>अपने मीटरों में अंतराल रीडिंग का निरीक्षण करें</value></data>
+  <data name="EndUser_Welcome" xml:space="preserve"><value>स्वागत है, {0}</value></data>
+  <data name="EndUser_ZoneCustomerAccount" xml:space="preserve"><value>{0} ज़ोन · ग्राहक खाता</value></data>
+  <data name="EndUser_ZoneNamed" xml:space="preserve"><value>{0} ज़ोन</value></data>
+  <data name="Zone_Acknowledge" xml:space="preserve"><value>स्वीकार करें</value></data>
+  <data name="Zone_AcknowledgeAlertSummary" xml:space="preserve"><value>अलर्ट #{0} ({1}) को स्वीकृत के रूप में अपडेट करें।</value></data>
+  <data name="Zone_AcknowledgeAlertTitle" xml:space="preserve"><value>अलर्ट स्वीकार करें</value></data>
+  <data name="Zone_ActivateConfirmTitle" xml:space="preserve"><value>{0} को सक्रिय करें?</value></data>
+  <data name="Zone_ActivateCustomerDesc" xml:space="preserve"><value>{0} ({1}) को सक्रिय करने से ग्राहक पोर्टल में साइन इन करने की उनकी क्षमता बहाल हो जाती है। आवंटित मीटर तब तक निष्क्रिय रहते हैं जब तक उन्हें अलग से पुनः सक्रिय न किया जाए।</value></data>
+  <data name="Zone_ActivateMeterDesc" xml:space="preserve"><value>{0}{1} को सक्रिय करने से मीटर सक्रिय के रूप में चिह्नित हो जाता है ताकि वह परिचालन रिपोर्टिंग फिर से शुरू कर सके। मीटर स्वामी सक्रिय होना चाहिए।</value></data>
+  <data name="Zone_ActiveMeters" xml:space="preserve"><value>सक्रिय मीटर</value></data>
+  <data name="Zone_ActiveMetersCaption" xml:space="preserve"><value>ज़ोन में कुल {0} · {1} निष्क्रिय</value></data>
+  <data name="Zone_AddCustomer" xml:space="preserve"><value>ग्राहक जोड़ें</value></data>
+  <data name="Zone_AddMeter" xml:space="preserve"><value>मीटर जोड़ें</value></data>
+  <data name="Zone_AlertColumn" xml:space="preserve"><value>अलर्ट</value></data>
+  <data name="Zone_AlertCountOne" xml:space="preserve"><value>{0} अलर्ट</value></data>
+  <data name="Zone_AlertCountOther" xml:space="preserve"><value>{0} अलर्ट</value></data>
+  <data name="Zone_AlertUpdateFailed" xml:space="preserve"><value>अलर्ट अपडेट विफल रहा</value></data>
+  <data name="Zone_AlertsLoadErrorTitle" xml:space="preserve"><value>अलर्ट लोड नहीं किए जा सके</value></data>
+  <data name="Zone_AssignedFallback" xml:space="preserve"><value>आवंटित</value></data>
+  <data name="Zone_AssociatedMetersDesc" xml:space="preserve"><value>आपके ज़ोन में {0} के लिए पंजीकृत स्मार्ट मीटर।</value></data>
+  <data name="Zone_AssociatedMetersHeading" xml:space="preserve"><value>संबद्ध मीटर</value></data>
+  <data name="Zone_AverageUsage" xml:space="preserve"><value>औसत उपयोग</value></data>
+  <data name="Zone_AvgPerDay" xml:space="preserve"><value>औसत / दिन</value></data>
+  <data name="Zone_BackToMeters" xml:space="preserve"><value>मीटर प्रबंधन पर वापस जाएं</value></data>
+  <data name="Zone_BackToUsers" xml:space="preserve"><value>उपयोगकर्ता प्रबंधन पर वापस जाएं</value></data>
+  <data name="Zone_BulkDeactivateBodyOne" xml:space="preserve"><value>क्या {0} चयनित मीटर निष्क्रिय करें? ऐतिहासिक रीडिंग और बिल सुरक्षित रहते हैं; पहले से निष्क्रिय मीटर छोड़ दिए जाएंगे।</value></data>
+  <data name="Zone_BulkDeactivateBodyOther" xml:space="preserve"><value>क्या {0} चयनित मीटर निष्क्रिय करें? ऐतिहासिक रीडिंग और बिल सुरक्षित रहते हैं; पहले से निष्क्रिय मीटर छोड़ दिए जाएंगे।</value></data>
+  <data name="Zone_BulkDeactivateTitle" xml:space="preserve"><value>थोक मीटर निष्क्रिय करें</value></data>
+  <data name="Zone_BulkDeactivationAria" xml:space="preserve"><value>थोक निष्क्रियकरण सारांश</value></data>
+  <data name="Zone_BulkDeactivationResultsTitle" xml:space="preserve"><value>थोक निष्क्रियकरण परिणाम</value></data>
+  <data name="Zone_BulkDeactivationSummary" xml:space="preserve"><value>अनुरोधित: {0} · निष्क्रिय: {1} · छोड़ा गया: {2} · विफल: {3}</value></data>
+  <data name="Zone_BulkReasonLabel" xml:space="preserve"><value>कारण (वैकल्पिक)</value></data>
+  <data name="Zone_BulkReasonPlaceholder" xml:space="preserve"><value>वैकल्पिक निष्क्रियकरण कारण</value></data>
+  <data name="Zone_ChartAria" xml:space="preserve"><value>ज़ोन खपत चार्ट</value></data>
+  <data name="Zone_ChartFooter" xml:space="preserve"><value>{1} ज़ोन के लिए ज़ोन-स्तरीय {0} खपत योग।</value></data>
+  <data name="Zone_ChartFooterWithDate" xml:space="preserve"><value>{2} तक {1} ज़ोन के लिए ज़ोन-स्तरीय {0} खपत योग।</value></data>
+  <data name="Zone_ChartUnavailable" xml:space="preserve"><value>खपत चार्ट उपलब्ध नहीं है</value></data>
+  <data name="Zone_CheckSmtp" xml:space="preserve"><value>SMTP सेटिंग्स जांचें।</value></data>
+  <data name="Zone_ClearSelection" xml:space="preserve"><value>चयन साफ़ करें</value></data>
+  <data name="Zone_ConfirmAcknowledge" xml:space="preserve"><value>स्वीकृति की पुष्टि करें</value></data>
+  <data name="Zone_ConfirmImportCount" xml:space="preserve"><value>आयात की पुष्टि करें ({0})</value></data>
+  <data name="Zone_ConfirmMeterStatusChange" xml:space="preserve"><value>मीटर स्थिति परिवर्तन की पुष्टि करें</value></data>
+  <data name="Zone_ConfirmResolve" xml:space="preserve"><value>समाधान की पुष्टि करें</value></data>
+  <data name="Zone_ConfirmStatusChange" xml:space="preserve"><value>स्थिति परिवर्तन की पुष्टि करें</value></data>
+  <data name="Zone_ConsumptionHeading" xml:space="preserve"><value>ज़ोन खपत</value></data>
+  <data name="Zone_ContextUnavailable" xml:space="preserve"><value>ज़ोन संदर्भ उपलब्ध नहीं है</value></data>
+  <data name="Zone_CreatedIst" xml:space="preserve"><value>निर्मित (IST)</value></data>
+  <data name="Zone_Creating" xml:space="preserve"><value>बनाया जा रहा है...</value></data>
+  <data name="Zone_CsvConfirmBlocked" xml:space="preserve"><value>{0} पंक्ति(याँ) सत्यापन में विफल होने के कारण पुष्टि अक्षम है। अपने CSV में उन पंक्तियों को ठीक करें और पुनः अपलोड करें।</value></data>
+  <data name="Zone_CsvPolicyDesc" xml:space="preserve"><value>अपलोड करने से केवल पंक्तियों का पूर्वावलोकन और सत्यापन होता है (अधिकतम 2 MB, 1,000 पंक्तियाँ)। जब तक आप पुष्टि नहीं करते कोई रिकॉर्ड नहीं लिखा जाता।</value></data>
+  <data name="Zone_CsvPolicyTitle" xml:space="preserve"><value>पूर्ण-या-शून्य आयात नीति</value></data>
+  <data name="Zone_CustomerCountOne" xml:space="preserve"><value>{0} ग्राहक</value></data>
+  <data name="Zone_CustomerCountOther" xml:space="preserve"><value>{0} ग्राहक</value></data>
+  <data name="Zone_CustomerCsvLabel" xml:space="preserve"><value>ग्राहक CSV फ़ाइल (FullName,Email,Phone)</value></data>
+  <data name="Zone_CustomerInfoDesc" xml:space="preserve"><value>{0} के लिए संपर्क विवरण और ज़ोन सदस्यता।</value></data>
+  <data name="Zone_CustomerInfoHeading" xml:space="preserve"><value>ग्राहक जानकारी</value></data>
+  <data name="Zone_CustomerLoadErrorTitle" xml:space="preserve"><value>ग्राहक विवरण लोड नहीं किए जा सके</value></data>
+  <data name="Zone_CustomerNamePlaceholder" xml:space="preserve"><value>उदा. अनन्या राव</value></data>
+  <data name="Zone_CustomerNotFound" xml:space="preserve"><value>ग्राहक नहीं मिला</value></data>
+  <data name="Zone_CustomerNotFoundDesc" xml:space="preserve"><value>अनुरोधित ग्राहक नहीं मिल सका।</value></data>
+  <data name="Zone_CustomerSummaryAria" xml:space="preserve"><value>ग्राहक मीटर सारांश</value></data>
+  <data name="Zone_CustomersDesc" xml:space="preserve"><value>आपके आवंटित ज़ोन में पंजीकृत बिजली ग्राहक।</value></data>
+  <data name="Zone_CustomersHeading" xml:space="preserve"><value>ज़ोन ग्राहक</value></data>
+  <data name="Zone_CustomersLoadErrorTitle" xml:space="preserve"><value>ग्राहक लोड नहीं किए जा सके</value></data>
+  <data name="Zone_DashboardChartSubtitle" xml:space="preserve"><value>चयनित अवधि के लिए ज़ोन-स्तरीय खपत श्रृंखला।</value></data>
+  <data name="Zone_DashboardLoadErrorTitle" xml:space="preserve"><value>ज़ोन डैशबोर्ड लोड नहीं किया जा सका</value></data>
+  <data name="Zone_DashboardSubtitle" xml:space="preserve"><value>सक्रिय स्मार्ट मीटर, ज़ोन खपत रुझान और लंबित परिचालन अलर्ट की निगरानी करें।</value></data>
+  <data name="Zone_DeactivateConfirmTitle" xml:space="preserve"><value>{0} को निष्क्रिय करें?</value></data>
+  <data name="Zone_DeactivateCustomerDescOne" xml:space="preserve"><value>{0} ({1}) को निष्क्रिय करने से उनका साइन-इन एक्सेस अवरुद्ध हो जाएगा और आपके ज़ोन में {2} आवंटित मीटर स्वचालित रूप से निष्क्रिय हो जाएगा। ऐतिहासिक बिल और रीडिंग सुरक्षित रहते हैं।</value></data>
+  <data name="Zone_DeactivateCustomerDescOther" xml:space="preserve"><value>{0} ({1}) को निष्क्रिय करने से उनका साइन-इन एक्सेस अवरुद्ध हो जाएगा और आपके ज़ोन में {2} आवंटित मीटर स्वचालित रूप से निष्क्रिय हो जाएंगे। ऐतिहासिक बिल और रीडिंग सुरक्षित रहते हैं।</value></data>
+  <data name="Zone_DeactivateMeterDesc" xml:space="preserve"><value>{0}{1} को निष्क्रिय करने से इस मीटर की ऐतिहासिक रीडिंग और बिल सुरक्षित रखते हुए परिचालन रिपोर्टिंग रुक जाती है।</value></data>
+  <data name="Zone_DeactivateSelected" xml:space="preserve"><value>चयनित निष्क्रिय करें</value></data>
+  <data name="Zone_DeactivateSelectedCount" xml:space="preserve"><value>चयनित निष्क्रिय करें ({0})</value></data>
+  <data name="Zone_Deactivating" xml:space="preserve"><value>निष्क्रिय किया जा रहा है...</value></data>
+  <data name="Zone_Details" xml:space="preserve"><value>विवरण</value></data>
+  <data name="Zone_DownloadTemplate" xml:space="preserve"><value>टेम्पलेट डाउनलोड करें</value></data>
+  <data name="Zone_EditCustomer" xml:space="preserve"><value>ग्राहक संपादित करें</value></data>
+  <data name="Zone_EditMeter" xml:space="preserve"><value>मीटर संपादित करें</value></data>
+  <data name="Zone_EmailImmutableHint" xml:space="preserve"><value>खाता बनने के बाद ग्राहक का ईमेल नहीं बदला जा सकता।</value></data>
+  <data name="Zone_EmailNotificationsHelp" xml:space="preserve"><value>आवंटित ज़ोन एडमिन ईमेल पर ज़ोन अलर्ट सारांश भेजें।</value></data>
+  <data name="Zone_EnergyUsageTrend" xml:space="preserve"><value>ऊर्जा उपयोग प्रवृत्ति</value></data>
+  <data name="Zone_ErrorsLabel" xml:space="preserve"><value>त्रुटियाँ</value></data>
+  <data name="Zone_FromDate" xml:space="preserve"><value>प्रारंभ दिनांक</value></data>
+  <data name="Zone_GenerateReport" xml:space="preserve"><value>रिपोर्ट बनाएं</value></data>
+  <data name="Zone_HighThresholdHelp" xml:space="preserve"><value>मीटर खपत इस सीमा से अधिक होने पर अलर्ट करें (0.01 – 1,000,000 kWh)।</value></data>
+  <data name="Zone_HighThresholdLabel" xml:space="preserve"><value>उच्च खपत सीमा (kWh)</value></data>
+  <data name="Zone_ImportCsv" xml:space="preserve"><value>CSV आयात करें</value></data>
+  <data name="Zone_ImportCustomersCsvTitle" xml:space="preserve"><value>CSV के माध्यम से ग्राहक आयात करें</value></data>
+  <data name="Zone_ImportMetersCsvTitle" xml:space="preserve"><value>CSV के माध्यम से मीटर आयात करें</value></data>
+  <data name="Zone_Importing" xml:space="preserve"><value>आयात हो रहा है...</value></data>
+  <data name="Zone_InactiveDurationHelp" xml:space="preserve"><value>निष्क्रिय मीटर को चिह्नित करने से पहले की अवधि (1 – 3,650)।</value></data>
+  <data name="Zone_InactiveDurationLabel" xml:space="preserve"><value>निष्क्रिय मीटर अवधि (मिनट)</value></data>
+  <data name="Zone_InitialStatus" xml:space="preserve"><value>प्रारंभिक स्थिति</value></data>
+  <data name="Zone_InstallationAddress" xml:space="preserve"><value>स्थापना पता</value></data>
+  <data name="Zone_InstalledDate" xml:space="preserve"><value>स्थापना दिनांक</value></data>
+  <data name="Zone_KpiAria" xml:space="preserve"><value>ज़ोन प्रमुख प्रदर्शन संकेतक</value></data>
+  <data name="Zone_LastReadingKwh" xml:space="preserve"><value>अंतिम रीडिंग (kWh)</value></data>
+  <data name="Zone_LifecycleSubtitleWithYear" xml:space="preserve"><value>{0} में सक्रिय बनाम निष्क्रिय मीटर।</value></data>
+  <data name="Zone_LifecycleTitleWithYear" xml:space="preserve"><value>मीटर जीवनचक्र वितरण ({0})</value></data>
+  <data name="Zone_LifecycleUnavailableTitle" xml:space="preserve"><value>मीटर जीवनचक्र एनालिटिक्स उपलब्ध नहीं है</value></data>
+  <data name="Zone_LowLessThanHigh" xml:space="preserve"><value>कम खपत सीमा उच्च खपत सीमा से कम होनी चाहिए।</value></data>
+  <data name="Zone_LowThresholdHelp" xml:space="preserve"><value>उच्च खपत सीमा से कम होनी चाहिए (0 – 1,000,000 kWh)।</value></data>
+  <data name="Zone_LowThresholdLabel" xml:space="preserve"><value>कम खपत सीमा (kWh)</value></data>
+  <data name="Zone_MeterConsumptionHistory" xml:space="preserve"><value>{0} के लिए खपत इतिहास।</value></data>
+  <data name="Zone_MeterCsv" xml:space="preserve"><value>मीटर CSV</value></data>
+  <data name="Zone_MeterCsvLabel" xml:space="preserve"><value>मीटर CSV फ़ाइल (MeterNumber,OwnerEmail,Address,InstalledDate,TariffCategory,Status,LastReading)</value></data>
+  <data name="Zone_MeterDetailsTitle" xml:space="preserve"><value>मीटर विवरण</value></data>
+  <data name="Zone_MeterInventoryDesc" xml:space="preserve"><value>आपके आवंटित ज़ोन में पंजीकृत स्मार्ट मीटर।</value></data>
+  <data name="Zone_MeterInventoryHeading" xml:space="preserve"><value>ज़ोन मीटर सूची</value></data>
+  <data name="Zone_MeterLoadErrorTitle" xml:space="preserve"><value>मीटर विवरण लोड नहीं किए जा सके</value></data>
+  <data name="Zone_MeterNotFound" xml:space="preserve"><value>मीटर नहीं मिला</value></data>
+  <data name="Zone_MeterNotFoundDesc" xml:space="preserve"><value>अनुरोधित मीटर नहीं मिल सका।</value></data>
+  <data name="Zone_MeterPdf" xml:space="preserve"><value>मीटर PDF</value></data>
+  <data name="Zone_MeterProfile" xml:space="preserve"><value>मीटर प्रोफ़ाइल</value></data>
+  <data name="Zone_MeterStatus" xml:space="preserve"><value>मीटर स्थिति</value></data>
+  <data name="Zone_MeterStatusEditHint" xml:space="preserve"><value>मीटर स्थिति बदलने के लिए तालिका कार्रवाई मेनू में सक्रिय करें या निष्क्रिय करें का उपयोग करें।</value></data>
+  <data name="Zone_MeterTitleWithNumber" xml:space="preserve"><value>मीटर {0}</value></data>
+  <data name="Zone_MeterUsageChartAria" xml:space="preserve"><value>मीटर {0} के लिए खपत चार्ट</value></data>
+  <data name="Zone_MeterUsageHeading" xml:space="preserve"><value>मीटर उपयोग</value></data>
+  <data name="Zone_MeterUsageSummaryDesc" xml:space="preserve"><value>{0} के लिए प्रति मीटर खपत योग।</value></data>
+  <data name="Zone_MeterUsageSummaryHeading" xml:space="preserve"><value>मीटर उपयोग सारांश</value></data>
+  <data name="Zone_MetersLoadErrorTitle" xml:space="preserve"><value>मीटर लोड नहीं किए जा सके</value></data>
+  <data name="Zone_MetersSubtitle" xml:space="preserve"><value>अपने ज़ोन में स्मार्ट मीटर पंजीकृत करें, आवंटन संपादित करें, रीडिंग देखें और मीटर स्थिति प्रबंधित करें।</value></data>
+  <data name="Zone_NameLabel" xml:space="preserve"><value>नाम</value></data>
+  <data name="Zone_NoConsumptionAvailable" xml:space="preserve"><value>कोई खपत डेटा उपलब्ध नहीं है</value></data>
+  <data name="Zone_NoConsumptionForRange" xml:space="preserve"><value>{0} के लिए कोई खपत डेटा नहीं</value></data>
+  <data name="Zone_NoConsumptionForRangeDesc" xml:space="preserve"><value>चयनित समय सीमा के लिए कोई ज़ोन खपत रीडिंग दर्ज नहीं की गई।</value></data>
+  <data name="Zone_NoCustomerDataReturned" xml:space="preserve"><value>बैकएंड ने कोई ग्राहक डेटा नहीं लौटाया।</value></data>
+  <data name="Zone_NoCustomersFoundDesc" xml:space="preserve"><value>अपने ज़ोन में सभी ग्राहकों को देखने के लिए खोज क्वेरी साफ़ करें।</value></data>
+  <data name="Zone_NoCustomersFoundTitle" xml:space="preserve"><value>कोई ग्राहक नहीं मिला</value></data>
+  <data name="Zone_NoLifecycleDataForYear" xml:space="preserve"><value>{0} के लिए कोई मीटर जीवनचक्र डेटा नहीं</value></data>
+  <data name="Zone_NoLifecycleDataForYearDesc" xml:space="preserve"><value>चयनित वर्ष के अंत तक आपके ज़ोन में कोई मीटर स्थापित नहीं किया गया था।</value></data>
+  <data name="Zone_NoMeterDataReturned" xml:space="preserve"><value>बैकएंड ने कोई मीटर डेटा नहीं लौटाया।</value></data>
+  <data name="Zone_NoMetersFoundDesc" xml:space="preserve"><value>अपने ज़ोन में सभी मीटर देखने के लिए खोज या स्थिति फ़िल्टर साफ़ करें।</value></data>
+  <data name="Zone_NoMetersFoundTitle" xml:space="preserve"><value>कोई मीटर नहीं मिला</value></data>
+  <data name="Zone_NoReadingsRecordedDesc" xml:space="preserve"><value>इस डिवाइस के लिए अभी तक कोई मीटर रीडिंग उपलब्ध नहीं है।</value></data>
+  <data name="Zone_NoReadingsRecordedTitle" xml:space="preserve"><value>कोई रीडिंग दर्ज नहीं</value></data>
+  <data name="Zone_NoTrendDataDesc" xml:space="preserve"><value>चयनित दिनांक सीमा और मीटर से कोई ऊर्जा उपयोग श्रृंखला रिकॉर्ड मेल नहीं खाता।</value></data>
+  <data name="Zone_NoTrendDataTitle" xml:space="preserve"><value>कोई प्रवृत्ति डेटा उपलब्ध नहीं है</value></data>
+  <data name="Zone_NoUsageDataDesc" xml:space="preserve"><value>चयनित समय सीमा के लिए कोई खपत रीडिंग नहीं मिली।</value></data>
+  <data name="Zone_NoUsageDataTitle" xml:space="preserve"><value>कोई उपयोग डेटा उपलब्ध नहीं है</value></data>
+  <data name="Zone_NoUsageRecordsDesc" xml:space="preserve"><value>दिनांक सीमा बढ़ाने या मीटर फ़िल्टर साफ़ करने का प्रयास करें।</value></data>
+  <data name="Zone_NoUsageRecordsTitle" xml:space="preserve"><value>कोई मीटर उपयोग रिकॉर्ड नहीं मिला</value></data>
+  <data name="Zone_NoZoneAssignedError" xml:space="preserve"><value>चयनित ज़ोन एडमिन को कोई ज़ोन आवंटित नहीं है।</value></data>
+  <data name="Zone_NotificationChannelsDesc" xml:space="preserve"><value>ज़ोन-स्तरीय परिचालन अलर्ट के लिए वितरण चैनल।</value></data>
+  <data name="Zone_OperationalAlertsDesc" xml:space="preserve"><value>केवल आपके आवंटित ज़ोन तक सीमित अलर्ट।</value></data>
+  <data name="Zone_OperationalAlertsHeading" xml:space="preserve"><value>ज़ोन परिचालन अलर्ट</value></data>
+  <data name="Zone_OperatorNotesLabel" xml:space="preserve"><value>ऑपरेटर नोट्स (वैकल्पिक)</value></data>
+  <data name="Zone_OperatorNotesPlaceholder" xml:space="preserve"><value>जांच या समाधान नोट्स जोड़ें (अधिकतम 300 वर्ण)...</value></data>
+  <data name="Zone_Outcome" xml:space="preserve"><value>परिणाम</value></data>
+  <data name="Zone_OwnerEmail" xml:space="preserve"><value>स्वामी ईमेल</value></data>
+  <data name="Zone_OwnerPhone" xml:space="preserve"><value>स्वामी फ़ोन</value></data>
+  <data name="Zone_OwnerZoneCustomersOnly" xml:space="preserve"><value>स्वामी (केवल ज़ोन ग्राहक)</value></data>
+  <data name="Zone_Partial" xml:space="preserve"><value>आंशिक</value></data>
+  <data name="Zone_PendingAlerts" xml:space="preserve"><value>लंबित अलर्ट</value></data>
+  <data name="Zone_PendingAlertsCaption" xml:space="preserve"><value>{0} खुले · {1} स्वीकृत</value></data>
+  <data name="Zone_PendingSetupHint" xml:space="preserve"><value>नए ग्राहक लंबित स्थिति में शुरू होते हैं और अपना पासवर्ड चुनने के लिए एक सुरक्षित एकल-उपयोग सेटअप लिंक प्राप्त करते हैं।</value></data>
+  <data name="Zone_PhoneOptionalLabel" xml:space="preserve"><value>फ़ोन नंबर (वैकल्पिक)</value></data>
+  <data name="Zone_PriorPeriod" xml:space="preserve"><value>पिछली अवधि</value></data>
+  <data name="Zone_RangeSubtitleDay" xml:space="preserve"><value>पिछले दिन की तुलना में दैनिक ज़ोन खपत</value></data>
+  <data name="Zone_RangeSubtitleMonth" xml:space="preserve"><value>पिछले महीने की तुलना में साप्ताहिक ज़ोन खपत</value></data>
+  <data name="Zone_RangeSubtitleWeek" xml:space="preserve"><value>पिछले सप्ताह की तुलना में दैनिक ज़ोन खपत</value></data>
+  <data name="Zone_RangeSubtitleYear" xml:space="preserve"><value>पिछले वर्ष की तुलना में मासिक ज़ोन खपत</value></data>
+  <data name="Zone_ReadingCountOne" xml:space="preserve"><value>{0} रीडिंग</value></data>
+  <data name="Zone_ReadingCountOther" xml:space="preserve"><value>{0} रीडिंग</value></data>
+  <data name="Zone_ReadingSource" xml:space="preserve"><value>रीडिंग स्रोत</value></data>
+  <data name="Zone_ReadingTimeIst" xml:space="preserve"><value>रीडिंग समय (IST)</value></data>
+  <data name="Zone_Readings" xml:space="preserve"><value>रीडिंग</value></data>
+  <data name="Zone_Ready" xml:space="preserve"><value>तैयार</value></data>
+  <data name="Zone_RecentReadingsDesc" xml:space="preserve"><value>कालानुक्रमिक क्रम में नवीनतम दर्ज मीटर रीडिंग।</value></data>
+  <data name="Zone_RefreshingAlerts" xml:space="preserve"><value>अलर्ट रीफ़्रेश हो रहे हैं…</value></data>
+  <data name="Zone_RefreshingCustomers" xml:space="preserve"><value>ग्राहक रीफ़्रेश हो रहे हैं…</value></data>
+  <data name="Zone_RefreshingMeters" xml:space="preserve"><value>मीटर रीफ़्रेश हो रहे हैं…</value></data>
+  <data name="Zone_RefreshingReadings" xml:space="preserve"><value>रीडिंग रीफ़्रेश हो रही हैं…</value></data>
+  <data name="Zone_RefreshingSummary" xml:space="preserve"><value>सारांश रीफ़्रेश हो रहा है…</value></data>
+  <data name="Zone_RegisterMeter" xml:space="preserve"><value>मीटर पंजीकृत करें</value></data>
+  <data name="Zone_Registering" xml:space="preserve"><value>पंजीकृत हो रहा है...</value></data>
+  <data name="Zone_ReportFiltersDesc" xml:space="preserve"><value>दिनांक सीमा और मीटर द्वारा ज़ोन खपत फ़िल्टर करें, या फ़िल्टर की गई CSV/PDF रिपोर्ट निर्यात करें।</value></data>
+  <data name="Zone_ReportFiltersHeading" xml:space="preserve"><value>रिपोर्ट फ़िल्टर</value></data>
+  <data name="Zone_ReportTotalsAria" xml:space="preserve"><value>ज़ोन रिपोर्ट योग</value></data>
+  <data name="Zone_ReportUnavailableTitle" xml:space="preserve"><value>ज़ोन उपयोग रिपोर्ट उपलब्ध नहीं है</value></data>
+  <data name="Zone_ReportsSubtitle" xml:space="preserve"><value>ज़ोन ऊर्जा खपत रुझान, मीटर जीवनचक्र वितरण का विश्लेषण करें और CSV या PDF रिपोर्ट निर्यात करें।</value></data>
+  <data name="Zone_ResendConfirmDesc" xml:space="preserve"><value>यह {0} के लिए एक नया एकल-उपयोग पासवर्ड सेटअप लिंक बनाता है और पिछले किसी भी अप्रयुक्त लिंक को अमान्य करता है।</value></data>
+  <data name="Zone_ResendConfirmTitle" xml:space="preserve"><value>{0} को सेटअप लिंक पुनः भेजें?</value></data>
+  <data name="Zone_ResendSetupLink" xml:space="preserve"><value>सेटअप लिंक पुनः भेजें</value></data>
+  <data name="Zone_ResendSetupTitle" xml:space="preserve"><value>सेटअप लिंक पुनः भेजें?</value></data>
+  <data name="Zone_Resolve" xml:space="preserve"><value>समाधान करें</value></data>
+  <data name="Zone_ResolveAlertSummary" xml:space="preserve"><value>अलर्ट #{0} ({1}) को समाधान हो गया के रूप में अपडेट करें।</value></data>
+  <data name="Zone_ResolveAlertTitle" xml:space="preserve"><value>अलर्ट समाधान करें</value></data>
+  <data name="Zone_Row" xml:space="preserve"><value>पंक्ति</value></data>
+  <data name="Zone_SearchCustomersPlaceholder" xml:space="preserve"><value>ग्राहक का नाम, ईमेल या फ़ोन खोजें</value></data>
+  <data name="Zone_SelectTariffCategory" xml:space="preserve"><value>टैरिफ श्रेणी चुनें</value></data>
+  <data name="Zone_SelectZoneCustomer" xml:space="preserve"><value>ज़ोन ग्राहक चुनें</value></data>
+  <data name="Zone_SelectedMetersOne" xml:space="preserve"><value>{0} मीटर चयनित</value></data>
+  <data name="Zone_SelectedMetersOther" xml:space="preserve"><value>{0} मीटर चयनित</value></data>
+  <data name="Zone_SeriesLoadError" xml:space="preserve"><value>खपत श्रृंखला लोड नहीं की जा सकी।</value></data>
+  <data name="Zone_ServiceAddress" xml:space="preserve"><value>सेवा पता</value></data>
+  <data name="Zone_SettingsLoadErrorTitle" xml:space="preserve"><value>ज़ोन सेटिंग्स लोड नहीं की जा सकीं</value></data>
+  <data name="Zone_SettingsSavedTitle" xml:space="preserve"><value>सेटिंग्स सहेजी गईं</value></data>
+  <data name="Zone_SetupEmailFailedCreated" xml:space="preserve"><value>ग्राहक &quot;{0}&quot; को लंबित स्थिति में बनाया गया था, लेकिन सेटअप ईमेल भेजने में विफल रहा ({1})। पुनः प्रयास करने के लिए सेटअप लिंक पुनः भेजें का उपयोग करें।</value></data>
+  <data name="Zone_SetupEmailFailedResent" xml:space="preserve"><value>&quot;{0}&quot; के लिए एक नया सेटअप लिंक बनाया गया था, लेकिन ईमेल वितरण विफल रहा ({1})।</value></data>
+  <data name="Zone_SetupEmailSentCreated" xml:space="preserve"><value>ग्राहक &quot;{0}&quot; बनाया गया। {1} पर खाता सेटअप ईमेल भेजा गया।</value></data>
+  <data name="Zone_SetupEmailSentResent" xml:space="preserve"><value>{0} पर खाता सेटअप लिंक भेजा गया।</value></data>
+  <data name="Zone_SetupEmailSimCreated" xml:space="preserve"><value>ग्राहक &quot;{0}&quot; बनाया गया ({1})। विकास में सिम्युलेटेड सेटअप लिंक।</value></data>
+  <data name="Zone_SetupEmailSimResent" xml:space="preserve"><value>&quot;{0}&quot; के लिए सेटअप लिंक रीफ़्रेश किया गया।</value></data>
+  <data name="Zone_Severity" xml:space="preserve"><value>गंभीरता</value></data>
+  <data name="Zone_SmsNotificationsHelp" xml:space="preserve"><value>SMS के माध्यम से तत्काल सीमा अलर्ट भेजें।</value></data>
+  <data name="Zone_SourceColumn" xml:space="preserve"><value>स्रोत</value></data>
+  <data name="Zone_Tariff" xml:space="preserve"><value>टैरिफ</value></data>
+  <data name="Zone_TariffCategory" xml:space="preserve"><value>टैरिफ श्रेणी</value></data>
+  <data name="Zone_ThisCustomer" xml:space="preserve"><value>यह ग्राहक</value></data>
+  <data name="Zone_ThisMeter" xml:space="preserve"><value>यह मीटर</value></data>
+  <data name="Zone_ThisZone" xml:space="preserve"><value>यह ज़ोन</value></data>
+  <data name="Zone_ThresholdsDesc" xml:space="preserve"><value>{0} ज़ोन परिचालन अलर्ट के लिए ट्रिगर सीमाएं।</value></data>
+  <data name="Zone_ThresholdsHeading" xml:space="preserve"><value>खपत और रीडिंग सीमाएं</value></data>
+  <data name="Zone_ToDate" xml:space="preserve"><value>अंतिम दिनांक</value></data>
+  <data name="Zone_TotalUsage" xml:space="preserve"><value>कुल उपयोग</value></data>
+  <data name="Zone_UpdateAlertStatus" xml:space="preserve"><value>अलर्ट स्थिति अपडेट करें</value></data>
+  <data name="Zone_Updating" xml:space="preserve"><value>अपडेट हो रहा है...</value></data>
+  <data name="Zone_UploadPreview" xml:space="preserve"><value>अपलोड और पूर्वावलोकन</value></data>
+  <data name="Zone_UsageChartUnavailable" xml:space="preserve"><value>उपयोग चार्ट उपलब्ध नहीं है</value></data>
+  <data name="Zone_UsagePerMeterValue" xml:space="preserve"><value>{0} {1}/मीटर</value></data>
+  <data name="Zone_UsersSubtitle" xml:space="preserve"><value>अपने आवंटित ज़ोन में ग्राहकों को प्रबंधित करें और उनके जुड़े स्मार्ट मीटर देखें।</value></data>
+  <data name="Zone_Validating" xml:space="preserve"><value>सत्यापित हो रहा है...</value></data>
+  <data name="Zone_ValidationNotes" xml:space="preserve"><value>सत्यापन नोट्स</value></data>
+  <data name="Zone_ViewMeter" xml:space="preserve"><value>मीटर देखें</value></data>
+  <data name="Zone_VsLabel" xml:space="preserve"><value>{0} की तुलना में</value></data>
+  <data name="Enterprise_AccountStatus" xml:space="preserve"><value>खाता स्थिति</value></data>
+  <data name="Enterprise_AcknowledgeAlertId" xml:space="preserve"><value>अलर्ट {0} स्वीकार करें</value></data>
+  <data name="Enterprise_AddZone" xml:space="preserve"><value>ज़ोन जोड़ें</value></data>
+  <data name="Enterprise_Address" xml:space="preserve"><value>पता</value></data>
+  <data name="Enterprise_AdminAssignedTo" xml:space="preserve"><value>{0} · {1} को आवंटित</value></data>
+  <data name="Enterprise_AdminRoleLabel" xml:space="preserve"><value>एडमिन भूमिका</value></data>
+  <data name="Enterprise_AdministratorRoleLabel" xml:space="preserve"><value>व्यवस्थापक भूमिका</value></data>
+  <data name="Enterprise_AlertDetailsTitle" xml:space="preserve"><value>अलर्ट विवरण</value></data>
+  <data name="Enterprise_AlertIdLabel" xml:space="preserve"><value>अलर्ट आईडी</value></data>
+  <data name="Enterprise_AlertUpdateFailed" xml:space="preserve"><value>अलर्ट अपडेट नहीं किया गया</value></data>
+  <data name="Enterprise_AlertUpdated" xml:space="preserve"><value>अलर्ट अपडेट किया गया</value></data>
+  <data name="Enterprise_AlertWithId" xml:space="preserve"><value>अलर्ट {0}</value></data>
+  <data name="Enterprise_AlertsLower" xml:space="preserve"><value>अलर्ट</value></data>
+  <data name="Enterprise_AllowedRangeDays1To3650" xml:space="preserve"><value>अनुमत सीमा: 1 से 3,650 दिन।</value></data>
+  <data name="Enterprise_AllowedRangeMinutes5To1440" xml:space="preserve"><value>अनुमत सीमा: 5 से 1,440 मिनट।</value></data>
+  <data name="Enterprise_AssignedZoneAdminLabel" xml:space="preserve"><value>आवंटित ज़ोन एडमिन</value></data>
+  <data name="Enterprise_AssignedZoneLabel" xml:space="preserve"><value>आवंटित ज़ोन</value></data>
+  <data name="Enterprise_AuditExportsAria" xml:space="preserve"><value>ऑडिट लॉग निर्यात</value></data>
+  <data name="Enterprise_AuditLogDetailsTitle" xml:space="preserve"><value>ऑडिट लॉग विवरण</value></data>
+  <data name="Enterprise_AuditLogRetentionFieldLabel" xml:space="preserve"><value>ऑडिट-लॉग प्रतिधारण (दिन)</value></data>
+  <data name="Enterprise_AuditLogWithId" xml:space="preserve"><value>ऑडिट लॉग {0}</value></data>
+  <data name="Enterprise_AuditLogsDesc" xml:space="preserve"><value>IST समयमुद्राओं के साथ केवल-पठन संगठन-व्यापी गतिविधि ट्रेल।</value></data>
+  <data name="Enterprise_AuditLogsHeading" xml:space="preserve"><value>संगठन ऑडिट लॉग</value></data>
+  <data name="Enterprise_AuditLogsLoadErrorTitle" xml:space="preserve"><value>ऑडिट लॉग लोड नहीं किए जा सके</value></data>
+  <data name="Enterprise_AuditStatusOverviewDesc" xml:space="preserve"><value>परिणाम स्थिति के अनुसार दर्ज गतिविधियों का वितरण।</value></data>
+  <data name="Enterprise_AuditStatusOverviewTitle" xml:space="preserve"><value>गतिविधि स्थिति अवलोकन</value></data>
+  <data name="Enterprise_AutoLogoutFieldLabel" xml:space="preserve"><value>स्वतः-लॉगआउट टाइमर (मिनट)</value></data>
+  <data name="Enterprise_BackToZoneManagement" xml:space="preserve"><value>ज़ोन प्रबंधन पर वापस जाएं</value></data>
+  <data name="Enterprise_BackToZones" xml:space="preserve"><value>ज़ोन पर वापस जाएं</value></data>
+  <data name="Enterprise_Change" xml:space="preserve"><value>परिवर्तन</value></data>
+  <data name="Enterprise_ChangesSavedBackend" xml:space="preserve"><value>बदलावों को सत्यापित कर साझा MDMS बैकएंड में सहेजा जाता है।</value></data>
+  <data name="Enterprise_ComparisonEmptyDesc" xml:space="preserve"><value>ज़ोन खपत तुलना डेटा यहाँ दिखाई देगा।</value></data>
+  <data name="Enterprise_ComparisonSubtitle" xml:space="preserve"><value>वर्तमान बनाम पिछली अवधि की खपत ({0})</value></data>
+  <data name="Enterprise_ComparisonSubtitleWithDates" xml:space="preserve"><value>वर्तमान बनाम पिछली अवधि ({0}) · {1} बनाम {2}</value></data>
+  <data name="Enterprise_ComparisonTableCaption" xml:space="preserve"><value>ज़ोन खपत तुलना तालिका</value></data>
+  <data name="Enterprise_ComparisonUnavailableTitle" xml:space="preserve"><value>तुलना डेटा उपलब्ध नहीं है</value></data>
+  <data name="Enterprise_ConfirmAccountStatusChange" xml:space="preserve"><value>खाता स्थिति परिवर्तन की पुष्टि करें।</value></data>
+  <data name="Enterprise_ConfirmStatusChange" xml:space="preserve"><value>इस स्थिति परिवर्तन की पुष्टि करें।</value></data>
+  <data name="Enterprise_ConfirmUpdate" xml:space="preserve"><value>अपडेट की पुष्टि करें</value></data>
+  <data name="Enterprise_ConfirmUserStatusChange" xml:space="preserve"><value>उपयोगकर्ता स्थिति परिवर्तन की पुष्टि करें</value></data>
+  <data name="Enterprise_ConfirmZoneStatusChange" xml:space="preserve"><value>ज़ोन स्थिति परिवर्तन की पुष्टि करें</value></data>
+  <data name="Enterprise_ConsumerCountOne" xml:space="preserve"><value>{0} उपभोक्ता</value></data>
+  <data name="Enterprise_ConsumerCountOther" xml:space="preserve"><value>{0} उपभोक्ता</value></data>
+  <data name="Enterprise_ConsumerDistEmptyDesc" xml:space="preserve"><value>ज़ोन उपलब्ध होने पर उपभोक्ता वितरण दिखाई देगा।</value></data>
+  <data name="Enterprise_ConsumerDistributionDesc" xml:space="preserve"><value>चयनित ज़ोन में वर्तमान पंजीकृत उपभोक्ता।</value></data>
+  <data name="Enterprise_ConsumerDistributionTitle" xml:space="preserve"><value>उपभोक्ता वितरण</value></data>
+  <data name="Enterprise_ConsumerDistributionUnavailable" xml:space="preserve"><value>उपभोक्ता वितरण उपलब्ध नहीं है</value></data>
+  <data name="Enterprise_ConsumerOwner" xml:space="preserve"><value>उपभोक्ता स्वामी</value></data>
+  <data name="Enterprise_ConsumerShareAria" xml:space="preserve"><value>{0} उपभोक्ता हिस्सा</value></data>
+  <data name="Enterprise_ConsumptionByZone" xml:space="preserve"><value>ज़ोन के अनुसार खपत</value></data>
+  <data name="Enterprise_ConsumptionByZoneNetworkDesc" xml:space="preserve"><value>पूरे नेटवर्क में ज़ोन-स्तरीय बिजली की खपत।</value></data>
+  <data name="Enterprise_ConsumptionChange" xml:space="preserve"><value>खपत परिवर्तन</value></data>
+  <data name="Enterprise_ConsumptionComparisonDesc" xml:space="preserve"><value>चयनित वितरण ज़ोन में विस्तृत खपत तुलना।</value></data>
+  <data name="Enterprise_ConsumptionComparisonTitle" xml:space="preserve"><value>खपत तुलना</value></data>
+  <data name="Enterprise_ConsumptionSubtitle" xml:space="preserve"><value>वर्तमान बनाम पिछली {0} अवधि · {1}</value></data>
+  <data name="Enterprise_CreateNewZoneAdmin" xml:space="preserve"><value>नया ज़ोन एडमिन बनाएं और आवंटित करें</value></data>
+  <data name="Enterprise_Created" xml:space="preserve"><value>निर्मित</value></data>
+  <data name="Enterprise_CriticalAlerts" xml:space="preserve"><value>गंभीर अलर्ट</value></data>
+  <data name="Enterprise_CriticalAlertsCaption" xml:space="preserve"><value>{0} लंबित ({1} खुले · {2} स्वीकृत)</value></data>
+  <data name="Enterprise_CurrencyLabel" xml:space="preserve"><value>मुद्रा</value></data>
+  <data name="Enterprise_CurrentConsumption" xml:space="preserve"><value>वर्तमान खपत</value></data>
+  <data name="Enterprise_CustomersColumn" xml:space="preserve"><value>ग्राहक</value></data>
+  <data name="Enterprise_DashboardLoadErrorTitle" xml:space="preserve"><value>एंटरप्राइज़ डैशबोर्ड लोड नहीं किया जा सका</value></data>
+  <data name="Enterprise_DashboardPeriodAria" xml:space="preserve"><value>डैशबोर्ड रिपोर्टिंग अवधि</value></data>
+  <data name="Enterprise_DataRetentionDesc" xml:space="preserve"><value>परिभाषित करें कि मीटर टेलीमेट्री और खपत रिकॉर्ड कितने समय तक रखे जाते हैं।</value></data>
+  <data name="Enterprise_DataRetentionFieldLabel" xml:space="preserve"><value>मीटर डेटा प्रतिधारण अवधि (दिन)</value></data>
+  <data name="Enterprise_DataRetentionHeading" xml:space="preserve"><value>डेटा प्रतिधारण</value></data>
+  <data name="Enterprise_DeactivateZoneImpactShort" xml:space="preserve"><value>यह {1} में {0} सक्रिय मीटर(ओं) को निष्क्रिय कर देगा।</value></data>
+  <data name="Enterprise_DefaultLanguageLabel" xml:space="preserve"><value>डिफ़ॉल्ट भाषा</value></data>
+  <data name="Enterprise_Description" xml:space="preserve"><value>विवरण</value></data>
+  <data name="Enterprise_DistributionZonesDesc" xml:space="preserve"><value>वितरण ज़ोन, आवंटित एडमिन और मीटर कवरेज देखें और प्रबंधित करें।</value></data>
+  <data name="Enterprise_DistributionZonesHeading" xml:space="preserve"><value>वितरण ज़ोन</value></data>
+  <data name="Enterprise_EditUser" xml:space="preserve"><value>उपयोगकर्ता संपादित करें</value></data>
+  <data name="Enterprise_EditZone" xml:space="preserve"><value>ज़ोन संपादित करें</value></data>
+  <data name="Enterprise_EmailNotificationsHelp" xml:space="preserve"><value>ईमेल के माध्यम से एंटरप्राइज़ सूचनाएं प्राप्त करें।</value></data>
+  <data name="Enterprise_ExactActionPlaceholder" xml:space="preserve"><value>सटीक कार्रवाई</value></data>
+  <data name="Enterprise_FilterResourcePlaceholder" xml:space="preserve"><value>संसाधन फ़िल्टर करें</value></data>
+  <data name="Enterprise_FixValidationErrors" xml:space="preserve"><value>कृपया हाइलाइट की गई सत्यापन त्रुटियों को ठीक करें।</value></data>
+  <data name="Enterprise_FromIst" xml:space="preserve"><value>से (IST)</value></data>
+  <data name="Enterprise_IdColumn" xml:space="preserve"><value>आईडी</value></data>
+  <data name="Enterprise_InvalidFiltersTitle" xml:space="preserve"><value>अमान्य फ़िल्टर पैरामीटर</value></data>
+  <data name="Enterprise_KpiAria" xml:space="preserve"><value>एंटरप्राइज़ प्रमुख प्रदर्शन संकेतक</value></data>
+  <data name="Enterprise_LatitudeOptional" xml:space="preserve"><value>अक्षांश (वैकल्पिक)</value></data>
+  <data name="Enterprise_LoadingMap" xml:space="preserve"><value>मानचित्र लोड हो रहा है…</value></data>
+  <data name="Enterprise_LocalisationDesc" xml:space="preserve"><value>डिफ़ॉल्ट क्षेत्रीय समय क्षेत्र, भाषा और बिलिंग मुद्रा सेट करें।</value></data>
+  <data name="Enterprise_LocalisationHeading" xml:space="preserve"><value>स्थानीयकरण</value></data>
+  <data name="Enterprise_LocationLabel" xml:space="preserve"><value>स्थान</value></data>
+  <data name="Enterprise_LocationPlaceholder" xml:space="preserve"><value>उदा. मंगलुरु, कर्नाटक</value></data>
+  <data name="Enterprise_LogCountOne" xml:space="preserve"><value>{0} लॉग</value></data>
+  <data name="Enterprise_LogCountOther" xml:space="preserve"><value>{0} लॉग</value></data>
+  <data name="Enterprise_LogId" xml:space="preserve"><value>लॉग आईडी</value></data>
+  <data name="Enterprise_LongitudeOptional" xml:space="preserve"><value>देशांतर (वैकल्पिक)</value></data>
+  <data name="Enterprise_MeterDetailsUnavailable" xml:space="preserve"><value>मीटर विवरण उपलब्ध नहीं है</value></data>
+  <data name="Enterprise_MeterDistEmptyDesc" xml:space="preserve"><value>ज़ोन उपलब्ध होने पर मीटर वितरण दिखाई देगा।</value></data>
+  <data name="Enterprise_MeterDistributionDesc" xml:space="preserve"><value>चयनित ज़ोन में वर्तमान तैनात मीटर।</value></data>
+  <data name="Enterprise_MeterDistributionTitle" xml:space="preserve"><value>मीटर वितरण</value></data>
+  <data name="Enterprise_MeterDistributionUnavailable" xml:space="preserve"><value>मीटर वितरण उपलब्ध नहीं है</value></data>
+  <data name="Enterprise_MeterInventoryDesc" xml:space="preserve"><value>सभी वितरण ज़ोन में पंजीकृत स्मार्ट मीटर।</value></data>
+  <data name="Enterprise_MeterInventoryHeading" xml:space="preserve"><value>मीटर सूची</value></data>
+  <data name="Enterprise_MeterNumber" xml:space="preserve"><value>मीटर संख्या</value></data>
+  <data name="Enterprise_MeterShareAria" xml:space="preserve"><value>{0} मीटर हिस्सा</value></data>
+  <data name="Enterprise_MeterStatusRequestSubmitted" xml:space="preserve"><value>मीटर स्थिति अनुरोध सबमिट किया गया।</value></data>
+  <data name="Enterprise_MeterWillBeActivated" xml:space="preserve"><value>{0} को सक्रिय किया जाएगा।</value></data>
+  <data name="Enterprise_MeterWillBeDeactivated" xml:space="preserve"><value>{0} को निष्क्रिय किया जाएगा।</value></data>
+  <data name="Enterprise_MetersLower" xml:space="preserve"><value>मीटर</value></data>
+  <data name="Enterprise_MissingDataZones" xml:space="preserve"><value>इस अवधि में इनके लिए कोई अंतराल रीडिंग दर्ज नहीं की गई: {0}।</value></data>
+  <data name="Enterprise_NewAdminEmailHint" xml:space="preserve"><value>बैकएंड एक बार का सेटअप लिंक प्रदान करता है और सुरक्षित ईमेल वितरण स्थिति लौटाता है।</value></data>
+  <data name="Enterprise_NewAdminEmailLabel" xml:space="preserve"><value>व्यवस्थापक ईमेल</value></data>
+  <data name="Enterprise_NewAdminNameLabel" xml:space="preserve"><value>व्यवस्थापक का पूरा नाम</value></data>
+  <data name="Enterprise_NewAdminPhoneOptional" xml:space="preserve"><value>व्यवस्थापक फ़ोन (वैकल्पिक)</value></data>
+  <data name="Enterprise_NoAdminAssigned" xml:space="preserve"><value>वर्तमान में कोई ज़ोन व्यवस्थापक आवंटित नहीं है।</value></data>
+  <data name="Enterprise_NoAuditLogsTitle" xml:space="preserve"><value>कोई ऑडिट लॉग नहीं मिला</value></data>
+  <data name="Enterprise_NoConsumptionCurrentDesc" xml:space="preserve"><value>वर्तमान रिपोर्टिंग अवधि के लिए ज़ोन खपत रीडिंग उपलब्ध नहीं हैं।</value></data>
+  <data name="Enterprise_NoConsumptionDataDesc" xml:space="preserve"><value>चयनित रिपोर्टिंग अवधि के लिए ज़ोन खपत रीडिंग उपलब्ध नहीं हैं।</value></data>
+  <data name="Enterprise_NoCriticalAlertsDesc" xml:space="preserve"><value>नेटवर्क में कोई हालिया गंभीर अलर्ट नहीं है।</value></data>
+  <data name="Enterprise_NoCriticalAlertsTitle" xml:space="preserve"><value>कोई गंभीर अलर्ट नहीं</value></data>
+  <data name="Enterprise_NoUserStatusHistory" xml:space="preserve"><value>{0} के लिए कोई उपयोगकर्ता स्थिति इतिहास नहीं</value></data>
+  <data name="Enterprise_NoUserStatusHistoryDesc" xml:space="preserve"><value>चयनित वर्ष के लिए ऐतिहासिक उपयोगकर्ता स्थिति रिकॉर्ड उपलब्ध नहीं हैं।</value></data>
+  <data name="Enterprise_NoZoneReadingsPeriodDesc" xml:space="preserve"><value>चयनित अवधि और ज़ोन के लिए कोई ज़ोन खपत रीडिंग दर्ज नहीं की गई।</value></data>
+  <data name="Enterprise_NoZonesAvailable" xml:space="preserve"><value>कोई ज़ोन उपलब्ध नहीं</value></data>
+  <data name="Enterprise_NoZonesToMapDesc" xml:space="preserve"><value>उपलब्ध होने पर ज़ोन स्थान डेटा यहाँ दिखाई देगा।</value></data>
+  <data name="Enterprise_NoZonesToMapTitle" xml:space="preserve"><value>मानचित्र के लिए कोई ज़ोन उपलब्ध नहीं</value></data>
+  <data name="Enterprise_NotesCharCounter" xml:space="preserve"><value>{0}/300 वर्ण</value></data>
+  <data name="Enterprise_NotificationDefaultsDesc" xml:space="preserve"><value>डिफ़ॉल्ट संगठन-व्यापी सूचना चैनल चुनें।</value></data>
+  <data name="Enterprise_NotificationDefaultsHeading" xml:space="preserve"><value>सूचना डिफ़ॉल्ट</value></data>
+  <data name="Enterprise_OptionalPhone" xml:space="preserve"><value>वैकल्पिक फ़ोन</value></data>
+  <data name="Enterprise_OptionalZoneNotes" xml:space="preserve"><value>वैकल्पिक ज़ोन नोट्स</value></data>
+  <data name="Enterprise_OrganizationAlertsDesc" xml:space="preserve"><value>सभी वितरण ज़ोन में सभी अलर्ट और घटनाएं।</value></data>
+  <data name="Enterprise_OrganizationAlertsHeading" xml:space="preserve"><value>संगठन अलर्ट</value></data>
+  <data name="Enterprise_OrganizationTotal" xml:space="preserve"><value>संगठन कुल: {0} {1}</value></data>
+  <data name="Enterprise_PercentOfActivities" xml:space="preserve"><value>सभी गतिविधियों का {0}%</value></data>
+  <data name="Enterprise_PinCodeHelp" xml:space="preserve"><value>6-अंकीय संख्यात्मक पोस्टल कोड होना चाहिए।</value></data>
+  <data name="Enterprise_PinCodeLabel" xml:space="preserve"><value>पिन कोड</value></data>
+  <data name="Enterprise_PinCodePlaceholder" xml:space="preserve"><value>6-अंकीय पिनकोड (उदा. 575001)</value></data>
+  <data name="Enterprise_PoliciesDesc" xml:space="preserve"><value>सत्र समय-समाप्ति और ऑडिट-लॉग प्रतिधारण नीतियां कॉन्फ़िगर करें।</value></data>
+  <data name="Enterprise_PoliciesHeading" xml:space="preserve"><value>नीतियां और नियम</value></data>
+  <data name="Enterprise_PreviousConsumption" xml:space="preserve"><value>पिछली खपत</value></data>
+  <data name="Enterprise_ReactivateZoneShort" xml:space="preserve"><value>यह {0} को पुनः सक्रिय कर देगा।</value></data>
+  <data name="Enterprise_RecentCriticalAlerts" xml:space="preserve"><value>हालिया गंभीर अलर्ट</value></data>
+  <data name="Enterprise_RecentCriticalAlertsDesc" xml:space="preserve"><value>सभी वितरण ज़ोन में नवीनतम गंभीर अलर्ट।</value></data>
+  <data name="Enterprise_RefreshingAuditLogs" xml:space="preserve"><value>ऑडिट लॉग रीफ़्रेश हो रहे हैं…</value></data>
+  <data name="Enterprise_RefreshingTab" xml:space="preserve"><value>{0} रीफ़्रेश हो रहा है…</value></data>
+  <data name="Enterprise_RefreshingUsers" xml:space="preserve"><value>उपयोगकर्ता रीफ़्रेश हो रहे हैं…</value></data>
+  <data name="Enterprise_RefreshingZones" xml:space="preserve"><value>ज़ोन रीफ़्रेश हो रहे हैं…</value></data>
+  <data name="Enterprise_ReportingPeriodAria" xml:space="preserve"><value>रिपोर्टिंग अवधि</value></data>
+  <data name="Enterprise_ReportsSummaryAria" xml:space="preserve"><value>एंटरप्राइज़ रिपोर्ट सारांश</value></data>
+  <data name="Enterprise_ResolveAlertId" xml:space="preserve"><value>अलर्ट {0} समाधान करें</value></data>
+  <data name="Enterprise_Resource" xml:space="preserve"><value>संसाधन</value></data>
+  <data name="Enterprise_SaveMeter" xml:space="preserve"><value>मीटर सहेजें</value></data>
+  <data name="Enterprise_SaveZone" xml:space="preserve"><value>ज़ोन सहेजें</value></data>
+  <data name="Enterprise_ScopedToZone" xml:space="preserve"><value>{0} तक सीमित (ज़ोन #{1})।</value></data>
+  <data name="Enterprise_SearchAlertsPlaceholder" xml:space="preserve"><value>अलर्ट शीर्षक, विवरण या मीटर खोजें</value></data>
+  <data name="Enterprise_SearchAlertsTabPlaceholder" xml:space="preserve"><value>अलर्ट शीर्षक या विवरण खोजें</value></data>
+  <data name="Enterprise_SearchAuditPlaceholder" xml:space="preserve"><value>उपयोगकर्ता, कार्रवाई या संसाधन खोजें</value></data>
+  <data name="Enterprise_SearchMetersTabPlaceholder" xml:space="preserve"><value>मीटर संख्या या स्वामी खोजें</value></data>
+  <data name="Enterprise_SearchUsersPlaceholder" xml:space="preserve"><value>पूरा नाम, ईमेल या फ़ोन खोजें</value></data>
+  <data name="Enterprise_SearchUsersTabPlaceholder" xml:space="preserve"><value>नाम, ईमेल या फ़ोन खोजें</value></data>
+  <data name="Enterprise_SearchZonesPlaceholder" xml:space="preserve"><value>ज़ोन नाम, स्थान, पिनकोड या एडमिन खोजें</value></data>
+  <data name="Enterprise_SelectActiveConsumer" xml:space="preserve"><value>सक्रिय उपभोक्ता चुनें</value></data>
+  <data name="Enterprise_SelectZone" xml:space="preserve"><value>ज़ोन चुनें</value></data>
+  <data name="Enterprise_SelectZoneAdmin" xml:space="preserve"><value>ज़ोन एडमिन चुनें</value></data>
+  <data name="Enterprise_SettingsLoadErrorTitle" xml:space="preserve"><value>एंटरप्राइज़ सेटिंग्स लोड नहीं की जा सकीं</value></data>
+  <data name="Enterprise_SettingsSaveFailedTitle" xml:space="preserve"><value>सेटिंग्स सहेजी नहीं जा सकीं</value></data>
+  <data name="Enterprise_ShareAria" xml:space="preserve"><value>{0} हिस्सा</value></data>
+  <data name="Enterprise_SmsNotificationsHelp" xml:space="preserve"><value>SMS के माध्यम से एंटरप्राइज़ सूचनाएं प्राप्त करें।</value></data>
+  <data name="Enterprise_SystemActor" xml:space="preserve"><value>सिस्टम</value></data>
+  <data name="Enterprise_TimeZoneLabel" xml:space="preserve"><value>समय क्षेत्र</value></data>
+  <data name="Enterprise_Timestamp" xml:space="preserve"><value>समयमुद्रा</value></data>
+  <data name="Enterprise_Title" xml:space="preserve"><value>शीर्षक</value></data>
+  <data name="Enterprise_ToIst" xml:space="preserve"><value>तक (IST)</value></data>
+  <data name="Enterprise_TotalConsumptionSeries" xml:space="preserve"><value>कुल खपत ({0})</value></data>
+  <data name="Enterprise_TotalMeters" xml:space="preserve"><value>कुल मीटर</value></data>
+  <data name="Enterprise_TotalMetersCaption" xml:space="preserve"><value>{0} सक्रिय · {1} लंबित · {2} निष्क्रिय</value></data>
+  <data name="Enterprise_TotalZones" xml:space="preserve"><value>कुल ज़ोन</value></data>
+  <data name="Enterprise_TotalZonesCaption" xml:space="preserve"><value>{0} सक्रिय · {1} निष्क्रिय</value></data>
+  <data name="Enterprise_UnableToLoadTab" xml:space="preserve"><value>{0} लोड करने में असमर्थ</value></data>
+  <data name="Enterprise_UserAnalyticsUnavailable" xml:space="preserve"><value>उपयोगकर्ता स्थिति एनालिटिक्स उपलब्ध नहीं है</value></data>
+  <data name="Enterprise_UserCountOne" xml:space="preserve"><value>{0} उपयोगकर्ता</value></data>
+  <data name="Enterprise_UserCountOther" xml:space="preserve"><value>{0} उपयोगकर्ता</value></data>
+  <data name="Enterprise_UserDetailsTitle" xml:space="preserve"><value>उपयोगकर्ता विवरण</value></data>
+  <data name="Enterprise_UserDetailsUnavailable" xml:space="preserve"><value>उपयोगकर्ता विवरण उपलब्ध नहीं है</value></data>
+  <data name="Enterprise_UserDirectoryDesc" xml:space="preserve"><value>पूरे संगठन में व्यवस्थापकों और उपभोक्ताओं को ब्राउज़ करें।</value></data>
+  <data name="Enterprise_UserDirectoryHeading" xml:space="preserve"><value>उपयोगकर्ता निर्देशिका</value></data>
+  <data name="Enterprise_UserId" xml:space="preserve"><value>उपयोगकर्ता आईडी</value></data>
+  <data name="Enterprise_UserMetersTotalActive" xml:space="preserve"><value>{0} कुल ({1} सक्रिय)</value></data>
+  <data name="Enterprise_UserStatusDistDesc" xml:space="preserve"><value>{0} के लिए सभी भूमिकाओं में ऐतिहासिक सक्रिय और निष्क्रिय उपयोगकर्ता संख्या।</value></data>
+  <data name="Enterprise_UserStatusDistTitle" xml:space="preserve"><value>उपयोगकर्ता स्थिति वितरण ({0})</value></data>
+  <data name="Enterprise_UserStatusToggleDesc" xml:space="preserve"><value>यह खाते की पहुंच स्थिति को अपडेट करता है। संरक्षित व्यवस्थापक खातों को निष्क्रिय नहीं किया जा सकता।</value></data>
+  <data name="Enterprise_UserWithId" xml:space="preserve"><value>उपयोगकर्ता #{0}</value></data>
+  <data name="Enterprise_UsersLoadErrorTitle" xml:space="preserve"><value>उपयोगकर्ता लोड नहीं किए जा सके</value></data>
+  <data name="Enterprise_UsersLower" xml:space="preserve"><value>उपयोगकर्ता</value></data>
+  <data name="Enterprise_ValidationAuditRetention" xml:space="preserve"><value>ऑडिट लॉग प्रतिधारण 1 और 3,650 दिनों के बीच होना चाहिए।</value></data>
+  <data name="Enterprise_ValidationAutoLogout" xml:space="preserve"><value>स्वतः-लॉगआउट टाइमर 5 और 1,440 मिनट के बीच होना चाहिए।</value></data>
+  <data name="Enterprise_ValidationDataRetention" xml:space="preserve"><value>डेटा प्रतिधारण 1 और 3,650 दिनों के बीच होना चाहिए।</value></data>
+  <data name="Enterprise_ValidationPreview" xml:space="preserve"><value>सत्यापन पूर्वावलोकन</value></data>
+  <data name="Enterprise_ViewAllAlerts" xml:space="preserve"><value>सभी अलर्ट देखें</value></data>
+  <data name="Enterprise_ZoneAdminSelectHelp" xml:space="preserve"><value>नए ज़ोन के लिए, एक अनावंटित व्यवस्थापक चुनें।</value></data>
+  <data name="Enterprise_ZoneAdminTitle" xml:space="preserve"><value>ज़ोन व्यवस्थापक</value></data>
+  <data name="Enterprise_ZoneAlertsTitle" xml:space="preserve"><value>ज़ोन अलर्ट</value></data>
+  <data name="Enterprise_ZoneConsumptionAvailableDesc" xml:space="preserve"><value>इस ज़ोन के लिए खपत डेटा उपलब्ध है</value></data>
+  <data name="Enterprise_ZoneCountOne" xml:space="preserve"><value>{0} ज़ोन</value></data>
+  <data name="Enterprise_ZoneCountOther" xml:space="preserve"><value>{0} ज़ोन</value></data>
+  <data name="Enterprise_ZoneDetailsLoadErrorTitle" xml:space="preserve"><value>ज़ोन विवरण लोड नहीं किए जा सके</value></data>
+  <data name="Enterprise_ZoneInfoTitle" xml:space="preserve"><value>ज़ोन जानकारी</value></data>
+  <data name="Enterprise_ZoneMap" xml:space="preserve"><value>ज़ोन मानचित्र</value></data>
+  <data name="Enterprise_ZoneMapAria" xml:space="preserve"><value>एंटरप्राइज़ ज़ोन मानचित्र</value></data>
+  <data name="Enterprise_ZoneMapSubtitle" xml:space="preserve"><value>ज़ोन स्थान और वर्तमान माह की गतिविधि।</value></data>
+  <data name="Enterprise_ZoneMetersTitle" xml:space="preserve"><value>ज़ोन मीटर</value></data>
+  <data name="Enterprise_ZoneNameLabel" xml:space="preserve"><value>ज़ोन का नाम</value></data>
+  <data name="Enterprise_ZoneNamePlaceholder" xml:space="preserve"><value>उदा. मंगलुरु दक्षिण</value></data>
+  <data name="Enterprise_ZoneNotFoundDesc" xml:space="preserve"><value>अनुरोधित ज़ोन नहीं मिल सका।</value></data>
+  <data name="Enterprise_ZoneNotFoundTitle" xml:space="preserve"><value>ज़ोन नहीं मिला</value></data>
+  <data name="Enterprise_ZoneStatusRequestSubmitted" xml:space="preserve"><value>ज़ोन स्थिति अनुरोध सबमिट किया गया।</value></data>
+  <data name="Enterprise_ZoneSummaryMetricsAria" xml:space="preserve"><value>ज़ोन सारांश मेट्रिक्स</value></data>
+  <data name="Enterprise_ZoneUsersTitle" xml:space="preserve"><value>ज़ोन उपयोगकर्ता</value></data>
+  <data name="Enterprise_ZoneWiseConsumption" xml:space="preserve"><value>ज़ोन-वार खपत</value></data>
+  <data name="Enterprise_ZonesLoadErrorTitle" xml:space="preserve"><value>ज़ोन लोड नहीं किए जा सके</value></data>
+  <data name="EndUser_VsPrevious" xml:space="preserve"><value>पिछले की तुलना में</value></data>
+  <data name="Zone_AbnormalFreqLabel" xml:space="preserve"><value>असामान्य रीडिंग आवृत्ति</value></data>
+  <data name="Zone_AbnormalFreqHelp" xml:space="preserve"><value>अलर्ट जारी करने से पहले असामान्य रीडिंग की न्यूनतम संख्या।</value></data>
 </root>

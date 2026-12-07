@@ -1,22 +1,24 @@
 using System.Globalization;
+using MDMS.Web;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 
 namespace MDMS.Web.Controllers;
 
 [Authorize(Policy = MdmsPolicies.ConsumerOnly)]
 public sealed class EndUserController(
     IMdmsApiClient apiClient,
-    ICurrentUserAccessor currentUserAccessor) : Controller
+    ICurrentUserAccessor currentUserAccessor,
+    IStringLocalizer<SharedResource> L) : Controller
 {
     private const string DefaultDashboardTimeRange = "Week";
     private const int BillsPageSize = 6;
     private const int DefaultListPageSize = 10;
-    private static readonly CultureInfo IndianCulture = CultureInfo.GetCultureInfo("en-IN");
     private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
 
     [HttpGet("/user/dashboard")]
@@ -24,7 +26,7 @@ public sealed class EndUserController(
         string? timeRange = null,
         CancellationToken cancellationToken = default)
     {
-        ViewData["Title"] = "Dashboard";
+        ViewData["Title"] = L["Nav_Dashboard"].Value;
         var selectedTimeRange = NormalizeDashboardTimeRange(timeRange);
 
         var authUser = currentUserAccessor.GetCurrentUser();
@@ -60,7 +62,7 @@ public sealed class EndUserController(
                 SelectedTimeRange = selectedTimeRange,
                 ChartCard = BuildDashboardChartCard(selectedTimeRange, chartResult.Value),
                 ConsumptionChart = MapChartSeries(chartResult.Value),
-                ErrorMessage = dashboardResult.ErrorMessage ?? "End-user dashboard data could not be loaded.",
+                ErrorMessage = dashboardResult.ErrorMessage ?? L["EndUser_DashboardLoadError"].Value,
                 ChartErrorMessage = chartResult.IsSuccess ? null : chartResult.ErrorMessage,
                 Navigation = navigation,
             });
@@ -90,7 +92,7 @@ public sealed class EndUserController(
         {
             return StatusCode(
                 StatusCodes.Status502BadGateway,
-                new { message = result.ErrorMessage ?? "Consumption chart data could not be loaded." });
+                new { message = result.ErrorMessage ?? L["EndUser_ChartLoadError"].Value });
         }
 
         return Json(MapChartSeries(result.Value));
@@ -104,7 +106,7 @@ public sealed class EndUserController(
         string? sortDir = null,
         CancellationToken cancellationToken = default)
     {
-        ViewData["Title"] = "Bills & Payments";
+        ViewData["Title"] = L["Pages_BillsPayments"].Value;
 
         var normalizedStatus = NormalizeBillStatus(status);
         var normalizedSortBy = NormalizeBillSortBy(sortBy);
@@ -137,10 +139,10 @@ public sealed class EndUserController(
         ViewData["RoleNavigation"] = navigation;
 
         var header = new PageHeaderViewModel(
-            Title: "Bills & Payments",
-            Subtitle: $"Monthly electricity statements and payment history for {currentUser.FullName}.",
-            Eyebrow: navigation?.RoleLabel ?? "End-user",
-            ActionLabel: "Back to dashboard",
+            Title: L["Pages_BillsPayments"].Value,
+            Subtitle: L["EndUser_BillsSubtitleForCustomer", currentUser.FullName].Value,
+            Eyebrow: L["Role_EndUser"].Value,
+            ActionLabel: L["Common_BackToDashboard"].Value,
             ActionUrl: Url.Action("Dashboard", "EndUser"));
 
         if (billsError is not null || pagedBills is null)
@@ -156,20 +158,21 @@ public sealed class EndUserController(
                 PageSize = BillsPageSize,
                 Header = header,
                 StatusOptions = BuildBillStatusOptions(normalizedStatus),
-                ErrorMessage = billsError ?? "Bills could not be loaded.",
+                ErrorMessage = billsError ?? L["EndUser_BillsLoadError"].Value,
                 Navigation = navigation,
             });
         }
 
+        var culture = CultureInfo.CurrentCulture;
         var columns = BuildBillColumns(normalizedStatus, normalizedSortBy, normalizedSortDir);
         var rows = pagedBills.Items
             .Select(bill => new EndUserBillRowViewModel(
                 BillId: bill.BillId,
-                BillingMonthLabel: bill.BillingMonth.ToString("MMMM yyyy", IndianCulture),
-                UnitsLabel: $"{bill.TotalConsumptionKwh.ToString("N2", IndianCulture)} kWh",
-                AmountLabel: $"₹{bill.TotalAmount.ToString("N2", IndianCulture)}",
-                DueDateLabel: bill.DueDate.ToString("dd MMM yyyy", IndianCulture),
-                PaidOnLabel: bill.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", IndianCulture) : null,
+                BillingMonthLabel: bill.BillingMonth.ToString("MMMM yyyy", culture),
+                UnitsLabel: $"{bill.TotalConsumptionKwh.ToString("N2", culture)} kWh",
+                AmountLabel: $"₹{bill.TotalAmount.ToString("N2", culture)}",
+                DueDateLabel: bill.DueDate.ToString("dd MMM yyyy", culture),
+                PaidOnLabel: bill.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", culture) : null,
                 Status: new StatusBadgeViewModel(bill.Status),
                 IsPayable: !string.Equals(bill.Status, "Paid", StringComparison.OrdinalIgnoreCase),
                 ViewUrl: Url.Action("BillDetails", "EndUser", new { billId = bill.BillId }) ?? $"/user/bills/{bill.BillId}"))
@@ -206,7 +209,7 @@ public sealed class EndUserController(
         int billId,
         CancellationToken cancellationToken = default)
     {
-        ViewData["Title"] = "Bill Details";
+        ViewData["Title"] = L["EndUser_BillDetailsTitle"].Value;
 
         var authUser = currentUserAccessor.GetCurrentUser();
         var currentUser = currentUserAccessor.ToUserApiResponse();
@@ -217,7 +220,7 @@ public sealed class EndUserController(
 
         var billResult = billId > 0
             ? await apiClient.GetBillDetailsAsync(billId, currentUser.UserId, cancellationToken: cancellationToken)
-            : ApiReadResult<BillDetailApiResponse>.Failure("The requested bill was not found.", StatusCodes.Status404NotFound);
+            : ApiReadResult<BillDetailApiResponse>.Failure(L["EndUser_BillNotFoundMessage"].Value, StatusCodes.Status404NotFound);
 
         var navigation = await BuildNavigationAsync(authUser, "bills", cancellationToken);
         ViewData["RoleNavigation"] = navigation;
@@ -231,7 +234,7 @@ public sealed class EndUserController(
                 UserId = currentUser.UserId,
                 BillId = billId,
                 BackToBillsUrl = backUrl,
-                ErrorMessage = "Bill details are available only for Consumer accounts.",
+                ErrorMessage = L["EndUser_BillDetailsConsumerOnly"].Value,
                 Navigation = navigation,
             });
         }
@@ -248,19 +251,20 @@ public sealed class EndUserController(
                 BillId = billId,
                 BackToBillsUrl = backUrl,
                 IsNotFound = notFound,
-                ErrorMessage = notFound ? null : (billResult.ErrorMessage ?? "Bill details could not be loaded."),
+                ErrorMessage = notFound ? null : (billResult.ErrorMessage ?? L["EndUser_BillDetailsLoadError"].Value),
                 Navigation = navigation,
             });
         }
 
+        var culture = CultureInfo.CurrentCulture;
         var detail = billResult.Value;
         var dailyCostSubtotal = detail.BillDays.Sum(d => d.Cost);
         var billDays = detail.BillDays
             .Select(day => new EndUserBillDayRowViewModel(
                 BillDayId: day.BillDayId,
-                ReadingDateLabel: day.ReadingDate.ToString("dd MMM yyyy", IndianCulture),
-                MeterReadingLabel: $"{day.MeterReading.ToString("N2", IndianCulture)} kWh",
-                ConsumptionLabel: $"{day.Consumption.ToString("N2", IndianCulture)} kWh",
+                ReadingDateLabel: day.ReadingDate.ToString("dd MMM yyyy", culture),
+                MeterReadingLabel: $"{day.MeterReading.ToString("N2", culture)} kWh",
+                ConsumptionLabel: $"{day.Consumption.ToString("N2", culture)} kWh",
                 CostLabel: FormatCurrency(day.Cost, detail.Currency)))
             .ToArray();
 
@@ -272,12 +276,12 @@ public sealed class EndUserController(
             CustomerEmail = detail.CustomerEmail,
             CustomerPhone = detail.CustomerPhone,
             ZoneName = detail.ZoneName,
-            BillingMonthLabel = detail.BillingMonth.ToString("MMMM yyyy", IndianCulture),
+            BillingMonthLabel = detail.BillingMonth.ToString("MMMM yyyy", culture),
             TotalAmountLabel = FormatCurrency(detail.TotalAmount, detail.Currency),
             DailyCostSubtotalLabel = FormatCurrency(dailyCostSubtotal, detail.Currency),
-            TotalConsumptionLabel = $"{detail.TotalConsumptionKwh.ToString("N2", IndianCulture)} kWh",
-            DueDateLabel = detail.DueDate.ToString("dd MMM yyyy", IndianCulture),
-            PaidOnLabel = detail.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", IndianCulture) : null,
+            TotalConsumptionLabel = $"{detail.TotalConsumptionKwh.ToString("N2", culture)} kWh",
+            DueDateLabel = detail.DueDate.ToString("dd MMM yyyy", culture),
+            PaidOnLabel = detail.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", culture) : null,
             Status = new StatusBadgeViewModel(detail.Status),
             MeterNumbers = detail.MeterNumbers,
             BillDays = billDays,
@@ -327,7 +331,7 @@ public sealed class EndUserController(
         int page = 1,
         CancellationToken cancellationToken = default)
     {
-        ViewData["Title"] = "Meter Data";
+        ViewData["Title"] = L["Nav_MeterData"].Value;
 
         var selectedRange = NormalizeMeterDataTimeRange(timeRange);
         var currentPage = Math.Max(1, page);
@@ -353,10 +357,10 @@ public sealed class EndUserController(
         ViewData["RoleNavigation"] = navigation;
 
         var header = new PageHeaderViewModel(
-            Title: "Meter Data",
-            Subtitle: $"Detailed electricity usage and readings for {currentUser.FullName}.",
-            Eyebrow: navigation?.RoleLabel ?? "End-user",
-            ActionLabel: "Back to dashboard",
+            Title: L["Nav_MeterData"].Value,
+            Subtitle: L["EndUser_MeterDataSubtitle", currentUser.FullName].Value,
+            Eyebrow: L["Role_EndUser"].Value,
+            ActionLabel: L["Common_BackToDashboard"].Value,
             ActionUrl: Url.Action("Dashboard", "EndUser"));
 
         if (!string.Equals(currentUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
@@ -365,7 +369,7 @@ public sealed class EndUserController(
                 selectedRange,
                 from,
                 to,
-                "Meter Data is available only for Consumer accounts.",
+                L["EndUser_MeterDataConsumerOnly"].Value,
                 currentUser.UserId,
                 navigation,
                 header));
@@ -387,7 +391,7 @@ public sealed class EndUserController(
                 ShowMeterColumn = ownedMeters.Count > 1,
                 ChartCard = BuildMeterDataChartCard(selectedRange, null),
                 ResetUrl = BuildMeterDataUrl(null, selectedRange, null, null, 1),
-                ErrorMessage = "The selected meter was not found for this consumer account.",
+                ErrorMessage = L["EndUser_MeterNotFoundForAccount"].Value,
                 Navigation = navigation,
             });
         }
@@ -395,11 +399,11 @@ public sealed class EndUserController(
         string? dateRangeError = null;
         if (from.HasValue != to.HasValue)
         {
-            dateRangeError = "Please provide both From and To dates together, or clear both.";
+            dateRangeError = L["EndUser_DateRangeBothRequired"].Value;
         }
         else if (from.HasValue && to.HasValue && from.Value > to.Value)
         {
-            dateRangeError = "From date cannot be later than To date.";
+            dateRangeError = L["EndUser_DateRangeOrder"].Value;
         }
 
         var meterOptions = BuildMeterOptions(ownedMeters, selectedMeterId);
@@ -453,14 +457,15 @@ public sealed class EndUserController(
         var chartResult = await chartTask;
         var readingsResult = await readingsTask;
 
+        var culture = CultureInfo.CurrentCulture;
         var readings = (readingsResult.Value?.Items ?? [])
             .Select(r => new EndUserMeterReadingRowViewModel(
                 ReadingId: r.ReadingId,
                 MeterNumber: r.MeterNumber,
                 ReadingTimeLabel: FormatIstDateTime(r.ReadingTime),
-                ReadingValueLabel: $"{r.ReadingValue.ToString("N2", IndianCulture)} kWh",
+                ReadingValueLabel: $"{r.ReadingValue.ToString("N2", culture)} kWh",
                 DifferenceLabel: r.Consumption is decimal diff
-                    ? $"{diff.ToString("N2", IndianCulture)} kWh"
+                    ? $"{diff.ToString("N2", culture)} kWh"
                     : "—",
                 NotesLabel: !string.IsNullOrWhiteSpace(r.Notes)
                     ? r.Notes
@@ -500,7 +505,7 @@ public sealed class EndUserController(
         int page = 1,
         CancellationToken cancellationToken = default)
     {
-        ViewData["Title"] = "Alerts & Notifications";
+        ViewData["Title"] = L["EndUser_AlertsTitle"].Value;
 
         var selectedFilter = NormalizeAlertsFilter(filter);
         var currentPage = Math.Max(1, page);
@@ -516,10 +521,10 @@ public sealed class EndUserController(
         ViewData["RoleNavigation"] = navigation;
 
         var header = new PageHeaderViewModel(
-            Title: "Alerts & notifications",
-            Subtitle: $"Billing reminders, meter activity, and service updates for {currentUser.FullName}.",
-            Eyebrow: navigation?.RoleLabel ?? "End-user",
-            ActionLabel: "Back to dashboard",
+            Title: L["EndUser_AlertsTitle"].Value,
+            Subtitle: L["EndUser_AlertsSubtitleForCustomer", currentUser.FullName].Value,
+            Eyebrow: L["Role_EndUser"].Value,
+            ActionLabel: L["Common_BackToDashboard"].Value,
             ActionUrl: Url.Action("Dashboard", "EndUser"));
 
         if (!string.Equals(currentUser.Role, "Consumer", StringComparison.OrdinalIgnoreCase))
@@ -530,7 +535,7 @@ public sealed class EndUserController(
                 CustomerName = currentUser.FullName,
                 SelectedFilter = selectedFilter,
                 Header = header,
-                ErrorMessage = "Alerts & Notifications is available only for Consumer accounts.",
+                ErrorMessage = L["EndUser_AlertsConsumerOnly"].Value,
                 Navigation = navigation,
             });
         }
@@ -563,7 +568,7 @@ public sealed class EndUserController(
                 AllFilterUrl = BuildAlertsUrl("All", 1),
                 UnreadFilterUrl = BuildAlertsUrl("Unread", 1),
                 Header = header,
-                ErrorMessage = listResult.ErrorMessage ?? "Notifications could not be loaded.",
+                ErrorMessage = listResult.ErrorMessage ?? L["EndUser_NotificationsLoadError"].Value,
                 Navigation = navigation,
             });
         }
@@ -580,7 +585,7 @@ public sealed class EndUserController(
             .Select(n => new EndUserNotificationItemViewModel(
                 NotificationId: n.NotificationId,
                 Title: n.Title,
-                Message: string.IsNullOrWhiteSpace(n.Message) ? "No additional details." : n.Message,
+                Message: string.IsNullOrWhiteSpace(n.Message) ? L["EndUser_NoAdditionalDetails"].Value : n.Message,
                 TypeLabel: FormatNotificationTypeLabel(n.Type),
                 IconKey: ResolveNotificationIconKey(n.Type),
                 IsRead: n.IsRead,
@@ -628,11 +633,11 @@ public sealed class EndUserController(
                 return Challenge();
             }
 
-            TempData["AlertErrorMessage"] = result.ErrorMessage ?? "Could not mark notification as read.";
+            TempData["AlertErrorMessage"] = result.ErrorMessage ?? L["EndUser_MarkReadError"].Value;
         }
         else
         {
-            TempData["AlertStatusMessage"] = "Notification marked as read.";
+            TempData["AlertStatusMessage"] = L["EndUser_MarkedReadSingle"].Value;
         }
 
         return RedirectToAction(nameof(Alerts), new
@@ -662,14 +667,17 @@ public sealed class EndUserController(
                 return Challenge();
             }
 
-            TempData["AlertErrorMessage"] = result.ErrorMessage ?? "Could not mark all notifications as read.";
+            TempData["AlertErrorMessage"] = result.ErrorMessage ?? L["EndUser_MarkAllReadError"].Value;
         }
         else
         {
             var marked = result.Value.MarkedCount;
-            TempData["AlertStatusMessage"] = marked > 0
-                ? $"Marked {marked} notification{(marked == 1 ? string.Empty : "s")} as read."
-                : "All notifications are already read.";
+            TempData["AlertStatusMessage"] = marked switch
+            {
+                0 => L["EndUser_AllAlreadyRead"].Value,
+                1 => L["EndUser_MarkedCountOne", marked].Value,
+                _ => L["EndUser_MarkedCountOther", marked].Value,
+            };
         }
 
         return RedirectToAction(nameof(Alerts), new
@@ -685,16 +693,17 @@ public sealed class EndUserController(
         string selectedTimeRange,
         RoleNavigationViewModel? navigation)
     {
-        var subtitleParts = new List<string> { $"Welcome back, {dashboard.CustomerName}" };
+        var culture = CultureInfo.CurrentCulture;
+        var subtitleParts = new List<string> { L["EndUser_Welcome", dashboard.CustomerName].Value };
         if (!string.IsNullOrWhiteSpace(dashboard.ZoneName))
         {
-            subtitleParts.Add($"{dashboard.ZoneName} Zone");
+            subtitleParts.Add(L["EndUser_ZoneNamed", dashboard.ZoneName].Value);
         }
 
         var header = new PageHeaderViewModel(
-            Title: "Dashboard",
+            Title: L["Nav_Dashboard"].Value,
             Subtitle: string.Join(" · ", subtitleParts),
-            Eyebrow: navigation?.RoleLabel ?? "End-user");
+            Eyebrow: L["Role_EndUser"].Value);
 
         var billsUrl = Url.Action("Bills", "EndUser") ?? "/user/bills";
         var meterDataUrl = Url.Action("MeterData", "EndUser") ?? "/user/meter-data";
@@ -703,53 +712,53 @@ public sealed class EndUserController(
         var summaryCards = new List<StatCardViewModel>
         {
             new(
-                Label: "Current Consumption",
-                Value: $"{dashboard.CurrentConsumptionKwh.ToString("N2", IndianCulture)} {dashboard.Unit}",
+                Label: L["EndUser_CurrentConsumption"].Value,
+                Value: $"{dashboard.CurrentConsumptionKwh.ToString("N2", culture)} {dashboard.Unit}",
                 Hint: dashboard.LatestReadingDate is DateOnly readingDate
-                    ? $"Latest day: {dashboard.LatestDayConsumptionKwh.ToString("N2", IndianCulture)} {dashboard.Unit} ({readingDate.ToString("dd MMM yyyy", IndianCulture)})"
-                    : "No recent readings available",
+                    ? L["EndUser_LatestDayCaptionWithDate", dashboard.LatestDayConsumptionKwh.ToString("N2", culture), dashboard.Unit, readingDate.ToString("dd MMM yyyy", culture)].Value
+                    : L["EndUser_NoRecentReadings"].Value,
                 Url: meterDataUrl,
                 Icon: "zap"),
             new(
-                Label: "Current Monthly Bill",
+                Label: L["EndUser_CurrentMonthlyBill"].Value,
                 Value: dashboard.CurrentBillAmount is decimal billAmount
                     ? FormatCurrency(billAmount, dashboard.Currency)
                     : "—",
                 Hint: dashboard.CurrentBillDueDate is DateOnly dueDate
-                    ? $"Due {dueDate.ToString("dd MMM yyyy", IndianCulture)} · {dashboard.CurrentBillStatus ?? "Pending"}"
-                    : "No bill generated yet",
+                    ? L["EndUser_BillDueCaption", dueDate.ToString("dd MMM yyyy", culture), L[$"Status_{dashboard.CurrentBillStatus ?? "Pending"}"].Value].Value
+                    : L["EndUser_NoBillAvailable"].Value,
                 Url: billsUrl,
                 Icon: "file"),
             new(
-                Label: "Outstanding Balance",
+                Label: L["EndUser_OutstandingBalance"].Value,
                 Value: FormatCurrency(dashboard.OutstandingBalance, dashboard.Currency),
                 Hint: dashboard.UnpaidBillCount switch
                 {
-                    0 => "All bills paid",
-                    1 => "1 unpaid bill",
-                    _ => $"{dashboard.UnpaidBillCount} unpaid bills",
+                    0 => L["EndUser_AllBillsPaid"].Value,
+                    1 => L["EndUser_UnpaidBillsCountOne", dashboard.UnpaidBillCount].Value,
+                    _ => L["EndUser_UnpaidBillsCountOther", dashboard.UnpaidBillCount].Value,
                 },
                 Url: billsUrl,
                 Icon: "credit-card",
                 Tone: dashboard.UnpaidBillCount > 0 ? "alert" : null),
             new(
-                Label: "Last Payment",
+                Label: L["EndUser_LastPayment"].Value,
                 Value: dashboard.LastPaymentAmount is decimal paidAmount
                     ? FormatCurrency(paidAmount, dashboard.Currency)
                     : "—",
                 Hint: dashboard.LastPaidOn is DateOnly paidOn
-                    ? $"Paid on {paidOn.ToString("dd MMM yyyy", IndianCulture)}"
-                    : "No payments recorded",
+                    ? L["EndUser_PaidOn", paidOn.ToString("dd MMM yyyy", culture)].Value
+                    : L["EndUser_NoPaymentRecorded"].Value,
                 Url: billsUrl,
                 Icon: "activity"),
         };
 
         var quickActions = new List<EndUserQuickActionViewModel>
         {
-            new("pay-bill", "Pay Bill", "Review current due amount and billing status", billsUrl),
-            new("bill-history", "View Bill History", "Browse all monthly statements since joining", billsUrl),
-            new("meter-data", "View Detailed Usage", "Inspect interval readings across your meters", meterDataUrl),
-            new("alerts", "Manage Notifications", "View billing, usage, and maintenance alerts", alertsUrl),
+            new("pay-bill", L["EndUser_PayBill"].Value, L["EndUser_PayBillDesc"].Value, billsUrl),
+            new("bill-history", L["EndUser_ViewBillHistory"].Value, L["EndUser_ViewBillHistoryDesc"].Value, billsUrl),
+            new("meter-data", L["EndUser_ViewDetailedUsage"].Value, L["EndUser_ViewDetailedUsageDesc"].Value, meterDataUrl),
+            new("alerts", L["EndUser_ManageNotifications"].Value, L["EndUser_ManageNotificationsDesc"].Value, alertsUrl),
         };
 
         var meters = dashboard.Meters
@@ -804,31 +813,33 @@ public sealed class EndUserController(
         };
     }
 
-    private static ChartCardViewModel BuildDashboardChartCard(string selectedTimeRange, ChartSeriesApiResponse? chart)
+    private ChartCardViewModel BuildDashboardChartCard(string selectedTimeRange, ChartSeriesApiResponse? chart)
     {
+        var culture = CultureInfo.CurrentCulture;
         var subtitle = chart is not null
-            ? $"{chart.From.ToString("dd MMM yyyy", IndianCulture)} – {chart.To.ToString("dd MMM yyyy", IndianCulture)} ({chart.Granularity})"
-            : $"{selectedTimeRange} energy consumption trend";
+            ? $"{chart.From.ToString("dd MMM yyyy", culture)} – {chart.To.ToString("dd MMM yyyy", culture)} ({chart.Granularity})"
+            : L["EndUser_ConsumptionTrendSubtitle", selectedTimeRange].Value;
 
         return new ChartCardViewModel(
             CanvasId: "end-user-consumption-chart",
-            Title: "Consumption overview",
+            Title: L["EndUser_ConsumptionOverview"].Value,
             Subtitle: subtitle,
-            AccessibleDescription: $"End-user electricity consumption chart for {selectedTimeRange} range",
+            AccessibleDescription: L["EndUser_ConsumptionChartAria", selectedTimeRange].Value,
             TimeRange: new TimeRangeToggleViewModel("end-user-consumption", selectedTimeRange));
     }
 
-    private static ChartCardViewModel BuildMeterDataChartCard(string selectedRange, ChartSeriesApiResponse? chart)
+    private ChartCardViewModel BuildMeterDataChartCard(string selectedRange, ChartSeriesApiResponse? chart)
     {
+        var culture = CultureInfo.CurrentCulture;
         var subtitle = chart is not null
-            ? $"{chart.From.ToString("dd MMM yyyy", IndianCulture)} – {chart.To.ToString("dd MMM yyyy", IndianCulture)} compared with previous period"
-            : "Current usage compared with the previous period.";
+            ? L["EndUser_ComparisonDatesSubtitle", chart.From.ToString("dd MMM yyyy", culture), chart.To.ToString("dd MMM yyyy", culture)].Value
+            : L["EndUser_ComparisonDefaultSubtitle"].Value;
 
         return new ChartCardViewModel(
             CanvasId: "meter-data-comparison-chart",
-            Title: "Consumption comparison",
+            Title: L["EndUser_ComparisonTitle"].Value,
             Subtitle: subtitle,
-            AccessibleDescription: $"{selectedRange} comparison of electricity consumption",
+            AccessibleDescription: L["EndUser_ComparisonChartAria", selectedRange].Value,
             TimeRange: new TimeRangeToggleViewModel("end-user-meter-data", selectedRange, ["Day", "Week", "Month"]));
     }
 
@@ -889,11 +900,11 @@ public sealed class EndUserController(
 
         return
         [
-            MakeCol("billingMonth", "Billing month"),
-            new("units", "Units", string.Empty, null, "right"),
-            MakeCol("totalAmount", "Amount", "right"),
-            MakeCol("dueDate", "Due date"),
-            MakeCol("status", "Status", "center"),
+            MakeCol("billingMonth", L["EndUser_BillingMonth"].Value),
+            new("units", L["EndUser_Units"].Value, string.Empty, null, "right"),
+            MakeCol("totalAmount", L["EndUser_Amount"].Value, "right"),
+            MakeCol("dueDate", L["EndUser_DueDate"].Value),
+            MakeCol("status", L["Common_Status"].Value, "center"),
         ];
     }
 
@@ -1028,21 +1039,21 @@ public sealed class EndUserController(
         return navigation;
     }
 
-    private static IReadOnlyList<SelectOptionViewModel> BuildBillStatusOptions(string selectedStatus) =>
+    private IReadOnlyList<SelectOptionViewModel> BuildBillStatusOptions(string selectedStatus) =>
     [
-        new("All", "All bills", selectedStatus == "All"),
-        new("Pending", "Pending", selectedStatus == "Pending"),
-        new("Paid", "Paid", selectedStatus == "Paid"),
-        new("Overdue", "Overdue", selectedStatus == "Overdue"),
+        new("All", L["EndUser_AllBills"].Value, selectedStatus == "All"),
+        new("Pending", L["Status_Pending"].Value, selectedStatus == "Pending"),
+        new("Paid", L["Status_Paid"].Value, selectedStatus == "Paid"),
+        new("Overdue", L["Status_Overdue"].Value, selectedStatus == "Overdue"),
     ];
 
-    private static IReadOnlyList<SelectOptionViewModel> BuildMeterOptions(
+    private IReadOnlyList<SelectOptionViewModel> BuildMeterOptions(
         IReadOnlyList<MeterListItemApiResponse> meters,
         int? selectedMeterId)
     {
         var options = new List<SelectOptionViewModel>
         {
-            new("", meters.Count > 1 ? $"All meters ({meters.Count})" : "All meters", !selectedMeterId.HasValue),
+            new("", meters.Count > 1 ? L["EndUser_AllMetersCount", meters.Count].Value : L["EndUser_AllMeters"].Value, !selectedMeterId.HasValue),
         };
 
         foreach (var meter in meters.OrderBy(m => m.MeterId))
@@ -1056,7 +1067,7 @@ public sealed class EndUserController(
         return options;
     }
 
-    private static EndUserDashboardViewModel BuildDashboardErrorModel(string selectedTimeRange, string errorMessage) =>
+    private EndUserDashboardViewModel BuildDashboardErrorModel(string selectedTimeRange, string errorMessage) =>
         new()
         {
             SelectedTimeRange = selectedTimeRange,
@@ -1064,7 +1075,7 @@ public sealed class EndUserController(
             ErrorMessage = errorMessage,
         };
 
-    private static EndUserBillsViewModel BuildBillsErrorModel(
+    private EndUserBillsViewModel BuildBillsErrorModel(
         string status,
         string sortBy,
         string sortDir,
@@ -1085,7 +1096,7 @@ public sealed class EndUserController(
             Navigation = navigation,
         };
 
-    private static EndUserMeterDataViewModel BuildMeterDataErrorModel(
+    private EndUserMeterDataViewModel BuildMeterDataErrorModel(
         string selectedRange,
         DateOnly? from,
         DateOnly? to,
@@ -1099,7 +1110,7 @@ public sealed class EndUserController(
             SelectedTimeRange = selectedRange,
             FromDate = from,
             ToDate = to,
-            Header = header ?? new PageHeaderViewModel("Meter Data", "Explore detailed electricity usage and meter readings.", "End-user"),
+            Header = header ?? new PageHeaderViewModel(L["Nav_MeterData"].Value, L["EndUser_MeterDataDefaultSubtitle"].Value, L["Role_EndUser"].Value),
             ChartCard = BuildMeterDataChartCard(selectedRange, null),
             ErrorMessage = errorMessage,
             Navigation = navigation,
@@ -1168,23 +1179,23 @@ public sealed class EndUserController(
         return "gauge";
     }
 
-    private static string FormatNotificationTypeLabel(string? type) =>
+    private string FormatNotificationTypeLabel(string? type) =>
         type?.Trim() switch
         {
-            "HighConsumption" => "High consumption",
-            null or "" => "Update",
+            "HighConsumption" => L["EndUser_HighConsumptionType"].Value,
+            null or "" => L["EndUser_UpdateType"].Value,
             var t => t,
         };
 
     private static string FormatCurrency(decimal amount, string currency) =>
         string.Equals(currency, "INR", StringComparison.OrdinalIgnoreCase)
-            ? $"₹{amount.ToString("N2", IndianCulture)}"
-            : $"{currency} {amount.ToString("N2", IndianCulture)}";
+            ? $"₹{amount.ToString("N2", CultureInfo.CurrentCulture)}"
+            : $"{currency} {amount.ToString("N2", CultureInfo.CurrentCulture)}";
 
     private static string FormatIstTodayLabel()
     {
         var istNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, IstTimeZone);
-        return istNow.ToString("dddd, dd MMMM yyyy", IndianCulture);
+        return istNow.ToString("dddd, dd MMMM yyyy", CultureInfo.CurrentCulture);
     }
 
     private static string FormatIstDateTime(DateTime? utcTime)
@@ -1198,7 +1209,7 @@ public sealed class EndUserController(
             ? utcTime.Value
             : DateTime.SpecifyKind(utcTime.Value, DateTimeKind.Utc);
         var istTime = TimeZoneInfo.ConvertTimeFromUtc(normalizedUtc, IstTimeZone);
-        return istTime.ToString("dd MMM yyyy, hh:mm tt", IndianCulture);
+        return istTime.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.CurrentCulture);
     }
 
     private static TimeZoneInfo ResolveIstTimeZone()

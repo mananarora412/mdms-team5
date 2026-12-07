@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Download, FileBarChart, FileSpreadsheet, Gauge, RefreshCw, Zap } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -19,6 +20,7 @@ import {
   toast,
   type Column,
 } from "../../../shared/components";
+import { formatLocalizedDateTime, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { useZone } from "../context/zoneContext";
 import { ZoneMeterLifecycleChart } from "../components/ZoneMeterLifecycleChart";
 import { ZoneUsageTrendChart } from "../components/ZoneUsageTrendChart";
@@ -56,6 +58,7 @@ function validPage(value: string | null): number {
 }
 
 export default function ZoneReportsPage() {
+  const { t, i18n } = useTranslation();
   const { zoneId, zone, isLoading: isZoneLoading, error: zoneError, refresh } = useZone();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchParamsRef = useRef(searchParams);
@@ -131,7 +134,7 @@ export default function ZoneReportsPage() {
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setBoundsError(error instanceof Error ? error.message : "Unable to load report options.");
+        setBoundsError(error instanceof Error ? error.message : t("zone.reports.boundsError"));
       })
       .finally(() => {
         if (active) setSettledBoundsKey(boundsKey);
@@ -161,7 +164,7 @@ export default function ZoneReportsPage() {
       .catch((error: unknown) => {
         if (!active) return;
         setData(null);
-        setReportError(error instanceof Error ? error.message : "Unable to load the report.");
+        setReportError(error instanceof Error ? error.message : t("zone.reports.reportError"));
       })
       .finally(() => { if (active) setSettledReportKey(reportKey); });
     return () => { active = false; };
@@ -182,7 +185,7 @@ export default function ZoneReportsPage() {
         setLifecycleError(
           error instanceof Error
             ? error.message
-            : "Unable to load meter lifecycle distribution.",
+            : t("zone.reports.lifecycleError"),
         );
       })
       .finally(() => {
@@ -194,8 +197,8 @@ export default function ZoneReportsPage() {
   }, [zoneId, selectedYear, reloadTick, lifecycleKey]);
 
   const validateRange = (start: string, end: string) => {
-    if (!start || !end) return "Both start date and end date are required.";
-    if (start > end) return "Start date cannot be later than end date.";
+    if (!start || !end) return t("zone.reports.datesRequired");
+    if (start > end) return t("zone.reports.startBeforeEnd");
     return null;
   };
 
@@ -214,12 +217,12 @@ export default function ZoneReportsPage() {
         sortDirection,
         format,
       });
-      toast.success(`Zone usage report exported as ${format.toUpperCase()}.`);
+      toast.success(t("zone.reports.zoneExportSuccess", { format: format.toUpperCase() }));
     } catch (error: unknown) {
       toast.error(
         error instanceof Error
           ? error.message
-          : `Failed to export ${format.toUpperCase()} report.`,
+          : t("zone.reports.zoneExportError", { format: format.toUpperCase() }),
       );
     } finally {
       setExportingKey(null);
@@ -237,12 +240,12 @@ export default function ZoneReportsPage() {
         endDate: to || undefined,
         format,
       });
-      toast.success(`Meter usage report exported as ${format.toUpperCase()}.`);
+      toast.success(t("zone.reports.meterExportSuccess", { format: format.toUpperCase() }));
     } catch (error: unknown) {
       toast.error(
         error instanceof Error
           ? error.message
-          : `Failed to export meter ${format.toUpperCase()} report.`,
+          : t("zone.reports.meterExportError", { format: format.toUpperCase() }),
       );
     } finally {
       setExportingKey(null);
@@ -255,19 +258,19 @@ export default function ZoneReportsPage() {
     setFilterError(validation);
     if (validation) return;
     updateParams({ from: startInput, to: endInput, meterId: meterInput === "all" ? null : meterInput, page: null });
-    toast.success("Zone report filters applied.");
+    toast.success(t("zone.reports.filtersApplied"));
   };
 
   const columns = useMemo<Column<ZoneReportMeterSummary>[]>(() => [
-    { key: "meterNumber", header: "Meter", sortable: true, cell: (row) => <span className="num font-medium">{row.meterNumber}</span> },
-    { key: "ownerName", header: "Customer", sortable: true, cell: (row) => row.ownerName },
-    { key: "status", header: "Status", sortable: true, cell: (row) => row.status },
-    { key: "tariffCategory", header: "Tariff", sortable: true, cell: (row) => row.tariffCategory ?? "—" },
-    { key: "totalConsumptionKwh", header: "Consumption", sortable: true, align: "right", cell: (row) => <span className="num font-semibold">{row.totalConsumptionKwh.toLocaleString(undefined, { maximumFractionDigits: 2 })} kWh</span> },
-    { key: "averageDailyKwh", header: "Daily average", sortable: true, align: "right", hideBelow: "md", cell: (row) => <span className="num">{row.averageDailyKwh.toLocaleString(undefined, { maximumFractionDigits: 2 })} kWh</span> },
-    { key: "readingCount", header: "Readings", sortable: true, align: "right", hideBelow: "sm", cell: (row) => <span className="num">{row.readingCount}</span> },
-    { key: "lastReadingAt", header: "Latest reading", sortable: true, hideBelow: "lg", cell: (row) => row.lastReadingAt ? new Date(row.lastReadingAt).toLocaleString() : "—" },
-  ], []);
+    { key: "meterNumber", header: t("endUser.meterData.meter"), sortable: true, cell: (row) => <span className="num font-medium">{row.meterNumber}</span> },
+    { key: "ownerName", header: t("zone.reports.customer"), sortable: true, cell: (row) => row.ownerName },
+    { key: "status", header: t("common.status"), sortable: true, cell: (row) => translateStatusLabel(row.status, t) },
+    { key: "tariffCategory", header: t("zone.reports.tariff"), sortable: true, cell: (row) => row.tariffCategory ?? "—" },
+    { key: "totalConsumptionKwh", header: t("endUser.billDetails.consumption"), sortable: true, align: "right", cell: (row) => <span className="num font-semibold">{formatLocalizedNumber(row.totalConsumptionKwh, { maximumFractionDigits: 2 }, i18n.language)} {t("meters.unitKwh")}</span> },
+    { key: "averageDailyKwh", header: t("zone.reports.dailyAverage"), sortable: true, align: "right", hideBelow: "md", cell: (row) => <span className="num">{formatLocalizedNumber(row.averageDailyKwh, { maximumFractionDigits: 2 }, i18n.language)} {t("meters.unitKwh")}</span> },
+    { key: "readingCount", header: t("zone.reports.readings"), sortable: true, align: "right", hideBelow: "sm", cell: (row) => <span className="num">{formatLocalizedNumber(row.readingCount, undefined, i18n.language)}</span> },
+    { key: "lastReadingAt", header: t("zone.reports.latestReading"), sortable: true, hideBelow: "lg", cell: (row) => row.lastReadingAt ? formatLocalizedDateTime(row.lastReadingAt, undefined, i18n.language) : "—" },
+  ], [t, i18n.language]);
 
   const selectedMeter = bounds?.meters.find((meter) => meter.meterId === Number(meterIdParam));
   const combinedError = zoneError ?? boundsError ?? reportError;
@@ -278,9 +281,9 @@ export default function ZoneReportsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={zone ? `${zone.zoneName} Zone · ${zone.pincode}` : "Zone Administration"}
-        title="Reports & Analytics"
-        subtitle="Review API-calculated consumption trends and meter summaries for your zone."
+        eyebrow={zone ? t("zone.dashboard.zoneEyebrow", { zone: zone.zoneName, pincode: zone.pincode }) : t("roles.zone-admin.subtitle")}
+        title={t("pages.reportsAnalytics")}
+        subtitle={t("zone.reports.subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -290,7 +293,7 @@ export default function ZoneReportsPage() {
               onClick={() => handleZoneExport("csv")}
             >
               <FileSpreadsheet className="mr-1.5 size-3.5" />
-              {exportingKey === "zone-csv" ? "Exporting CSV..." : "Export CSV"}
+              {exportingKey === "zone-csv" ? t("zone.reports.exportingCsv") : t("zone.reports.exportCsv")}
             </Button>
             <Button
               size="sm"
@@ -298,7 +301,7 @@ export default function ZoneReportsPage() {
               onClick={() => handleZoneExport("pdf")}
             >
               <Download className="mr-1.5 size-3.5" />
-              {exportingKey === "zone-pdf" ? "Exporting PDF..." : "Export PDF"}
+              {exportingKey === "zone-pdf" ? t("zone.reports.exportingPdf") : t("zone.reports.exportPdf")}
             </Button>
             {hasSelectedMeter && (
               <>
@@ -309,7 +312,7 @@ export default function ZoneReportsPage() {
                   onClick={() => handleMeterExport("csv")}
                 >
                   <Download className="mr-1.5 size-3.5" />
-                  {exportingKey === "meter-csv" ? "Meter CSV..." : "Meter CSV"}
+                  {exportingKey === "meter-csv" ? t("zone.reports.meterCsvLoading") : t("zone.reports.meterCsv")}
                 </Button>
                 <Button
                   variant="outline"
@@ -318,7 +321,7 @@ export default function ZoneReportsPage() {
                   onClick={() => handleMeterExport("pdf")}
                 >
                   <Download className="mr-1.5 size-3.5" />
-                  {exportingKey === "meter-pdf" ? "Meter PDF..." : "Meter PDF"}
+                  {exportingKey === "meter-pdf" ? t("zone.reports.meterPdfLoading") : t("zone.reports.meterPdf")}
                 </Button>
               </>
             )}
@@ -327,16 +330,16 @@ export default function ZoneReportsPage() {
       />
 
       {combinedError && <div className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
-        <div><p className="text-sm font-medium">Unable to load Zone Report</p><p className="mt-0.5 text-xs text-muted-foreground">{combinedError}</p></div>
-        <Button variant="outline" size="sm" onClick={() => { refresh(); setReloadTick((tick) => tick + 1); }}><RefreshCw className="mr-1.5 size-3.5" />Retry</Button>
+        <div><p className="text-sm font-medium">{t("zone.reports.unableToLoad")}</p><p className="mt-0.5 text-xs text-muted-foreground">{combinedError}</p></div>
+        <Button variant="outline" size="sm" onClick={() => { refresh(); setReloadTick((tick) => tick + 1); }}><RefreshCw className="mr-1.5 size-3.5" />{t("common.retry")}</Button>
       </div>}
 
       <form onSubmit={submitFilters} noValidate className="panel p-4 sm:p-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-          <div className="space-y-1.5"><Label htmlFor="report-start-date">Start date</Label><Input id="report-start-date" type="date" value={startInput} onChange={(event) => setStartInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
-          <div className="space-y-1.5"><Label htmlFor="report-end-date">End date</Label><Input id="report-end-date" type="date" value={endInput} onChange={(event) => setEndInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
-          <div className="space-y-1.5"><Label htmlFor="report-meter">Meter scope</Label><Select value={meterInput} onValueChange={setMeterInput} disabled={boundsLoading}><SelectTrigger id="report-meter"><SelectValue placeholder="All zone meters" /></SelectTrigger><SelectContent><SelectItem value="all">All zone meters</SelectItem>{(bounds?.meters ?? []).map((meter) => <SelectItem key={meter.meterId} value={String(meter.meterId)}>{meter.meterNumber} · {meter.tariffCategory}</SelectItem>)}</SelectContent></Select></div>
-          <Button type="submit" className="w-full lg:w-auto" disabled={isBusy}><FileBarChart className="mr-1.5 size-4" />Generate report</Button>
+          <div className="space-y-1.5"><Label htmlFor="report-start-date">{t("zone.reports.startDate")}</Label><Input id="report-start-date" type="date" value={startInput} onChange={(event) => setStartInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="report-end-date">{t("zone.reports.endDate")}</Label><Input id="report-end-date" type="date" value={endInput} onChange={(event) => setEndInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="report-meter">{t("zone.reports.meterScope")}</Label><Select value={meterInput} onValueChange={setMeterInput} disabled={boundsLoading}><SelectTrigger id="report-meter"><SelectValue placeholder={t("zone.reports.allZoneMeters")} /></SelectTrigger><SelectContent><SelectItem value="all">{t("zone.reports.allZoneMeters")}</SelectItem>{(bounds?.meters ?? []).map((meter) => <SelectItem key={meter.meterId} value={String(meter.meterId)}>{meter.meterNumber} · {meter.tariffCategory}</SelectItem>)}</SelectContent></Select></div>
+          <Button type="submit" className="w-full lg:w-auto" disabled={isBusy}><FileBarChart className="mr-1.5 size-4" />{t("zone.dashboard.generateReport")}</Button>
         </div>
         {filterError && <p className="mt-3 text-xs text-destructive">{filterError}</p>}
       </form>
@@ -351,36 +354,36 @@ export default function ZoneReportsPage() {
       ) : data ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            label="Total Consumption"
-            value={data.totalConsumptionKwh.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            label={t("endUser.billDetails.totalConsumption")}
+            value={formatLocalizedNumber(data.totalConsumptionKwh, { maximumFractionDigits: 2 }, i18n.language)}
             unit={data.unit}
             icon={Zap}
-            caption={`${data.from} to ${data.to}`}
+            caption={t("zone.reports.dateRangeCaption", { from: data.from, to: data.to })}
           />
           <StatCard
-            label="Average Daily Usage"
-            value={data.averageDailyConsumptionKwh.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-            unit={`${data.unit}/day`}
+            label={t("zone.reports.averageDailyUsage")}
+            value={formatLocalizedNumber(data.averageDailyConsumptionKwh, { maximumFractionDigits: 2 }, i18n.language)}
+            unit={`${data.unit}/${t("common.day").toLowerCase()}`}
             icon={FileBarChart}
-            caption={selectedMeter?.meterNumber ?? `${zone?.zoneName ?? "Zone"} aggregate`}
+            caption={selectedMeter?.meterNumber ?? t("zone.reports.zoneAggregate", { zone: zone?.zoneName ?? t("common.zone") })}
           />
           <StatCard
-            label="Active Meters"
-            value={data.activeMeterCount.toLocaleString()}
+            label={t("zone.dashboard.activeMeters")}
+            value={formatLocalizedNumber(data.activeMeterCount, undefined, i18n.language)}
             icon={Gauge}
-            caption={`${data.meterCount.toLocaleString()} meters in report`}
+            caption={t("zone.reports.metersInReport", { count: data.meterCount })}
           />
           <StatCard
-            label="Readings Included"
-            value={data.readingCount.toLocaleString()}
+            label={t("zone.reports.readingsIncluded")}
+            value={formatLocalizedNumber(data.readingCount, undefined, i18n.language)}
             icon={FileBarChart}
-            caption={`${data.totalCount.toLocaleString()} meter summary rows`}
+            caption={t("zone.reports.meterSummaryRows", { count: data.totalCount })}
           />
         </div>
       ) : null}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <ChartCard title="Energy usage trend" description={`${selectedMeter?.meterNumber ?? `All meters in ${zone?.zoneName ?? "current"} zone`} · ${data?.from ?? from} to ${data?.to ?? to}`} footer={data && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Source: secured zone usage report · {data.readingCount} readings</span><span className="num font-medium text-foreground">Total: {data.totalConsumptionKwh.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {data.unit}</span></div>}>
+        <ChartCard title={t("zone.reports.energyUsageTrend")} description={`${selectedMeter?.meterNumber ?? t("zone.reports.allMetersInZone", { zone: zone?.zoneName ?? t("zone.reports.currentZone") })} · ${data?.from ?? from} ${t("common.to").toLowerCase()} ${data?.to ?? to}`} footer={data && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{t("zone.reports.securedSource", { count: data.readingCount })}</span><span className="num font-medium text-foreground">{t("common.total")}: {formatLocalizedNumber(data.totalConsumptionKwh, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)} {data.unit}</span></div>}>
           {isBusy ? <Skeleton className="h-[300px] w-full rounded-xl" /> : <ZoneUsageTrendChart data={data?.buckets ?? []} granularity="daily" />}
         </ChartCard>
 
@@ -394,8 +397,8 @@ export default function ZoneReportsPage() {
         />
       </div>
 
-      <section className="space-y-3" aria-label="Meter consumption summary">
-        <div><h2 className="text-sm font-semibold text-foreground">Meter consumption summary</h2><p className="text-xs text-muted-foreground">Server-paged consumption totals for the selected report period.</p></div>
+      <section className="space-y-3" aria-label={t("zone.reports.summaryTitle")}>
+        <div><h2 className="text-sm font-semibold text-foreground">{t("zone.reports.summaryTitle")}</h2><p className="text-xs text-muted-foreground">{t("zone.reports.summaryDesc")}</p></div>
         <DataTable<ZoneReportMeterSummary>
           columns={columns}
           rows={data?.meterSummaries ?? []}
@@ -411,9 +414,9 @@ export default function ZoneReportsPage() {
           onSortChange={(column, direction) => updateParams({ sortBy: direction ? column : null, sortDir: direction, page: null })}
           searchValue={search}
           onSearchChange={(value) => updateParams({ search: value || null, page: null }, true)}
-          searchPlaceholder="Search meters or customers..."
-          footer={data && <div className="flex justify-between border-t border-border bg-surface px-5 py-2.5 text-xs"><span className="text-muted-foreground">{data.activeMeterCount} active of {data.meterCount} meters</span><span className="num font-semibold">{data.averageDailyConsumptionKwh.toLocaleString(undefined, { maximumFractionDigits: 2 })} kWh daily average</span></div>}
-          empty={<EmptyState icon={FileBarChart} title="No meter summaries" description="Adjust the date range or meter selection and generate the report again." />}
+          searchPlaceholder={t("zone.reports.searchPlaceholder")}
+          footer={data && <div className="flex justify-between border-t border-border bg-surface px-5 py-2.5 text-xs"><span className="text-muted-foreground">{t("zone.reports.activeOfMeters", { active: data.activeMeterCount, total: data.meterCount })}</span><span className="num font-semibold">{formatLocalizedNumber(data.averageDailyConsumptionKwh, { maximumFractionDigits: 2 }, i18n.language)} {t("zone.reports.kwhDailyAverage")}</span></div>}
+          empty={<EmptyState icon={FileBarChart} title={t("zone.reports.emptyTitle")} description={t("zone.reports.emptyDesc")} />}
         />
       </section>
     </div>

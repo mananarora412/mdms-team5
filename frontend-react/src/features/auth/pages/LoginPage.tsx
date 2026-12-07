@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ROUTES } from "../../../app/routePaths";
 import { Button } from "../../../shared/components/ui/button";
@@ -8,7 +9,6 @@ import { Input } from "../../../shared/components/ui/input";
 import { Label } from "../../../shared/components/ui/label";
 import { PasswordInput } from "../../../shared/components/ui/password-input";
 import { BrandMark } from "../../../shared/layout/BrandMark";
-import { useUiTranslator } from "../../../shared/i18n/phrases";
 import { ThemeToggle } from "../../../shared/theme";
 import { isApiError } from "../../../shared/types/api";
 import { useAuth } from "../context/useAuth";
@@ -30,7 +30,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
-  const { tr } = useUiTranslator();
+  const { t } = useTranslation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -45,13 +45,13 @@ export default function LoginPage() {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!email.trim()) {
-      newErrors.email = "Email address is required.";
+      newErrors.email = t("auth.validation.emailRequired");
     } else if (!emailRegex.test(email.trim())) {
-      newErrors.email = "Please enter a valid email address.";
+      newErrors.email = t("auth.validation.emailInvalid");
     }
 
     if (!password) {
-      newErrors.password = "Password is required.";
+      newErrors.password = t("auth.validation.passwordRequired");
     }
 
     setErrors(newErrors);
@@ -107,12 +107,12 @@ export default function LoginPage() {
             <BrandMark className="size-8" />
             <span className="text-xl font-semibold tracking-[-0.025em] text-foreground">MDMS</span>
           </div>
-          <span className="eyebrow">{tr("Meter Data Management System")}</span>
+          <span className="eyebrow">{t("auth.systemName")}</span>
           <h1 className="mt-2.5 text-[24px] font-semibold leading-tight tracking-[-0.035em] text-foreground sm:text-[26px]">
-            {tr("Sign in to your account")}
+            {t("auth.signInToAccount")}
           </h1>
           <p className="mt-1.5 text-[13.5px] text-muted-foreground">
-            {tr("Enter your electricity utility credentials below")}
+            {t("auth.enterCredentials")}
           </p>
         </div>
 
@@ -129,12 +129,12 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="login-email">{tr("Email address")}</Label>
+              <Label htmlFor="login-email">{t("auth.emailAddress")}</Label>
               <Input
                 id="login-email"
                 type="email"
                 autoComplete="email"
-                placeholder="name@example.com"
+                placeholder={t("auth.emailPlaceholder")}
                 value={email}
                 disabled={isSubmitting}
                 error={Boolean(errors.email)}
@@ -156,12 +156,12 @@ export default function LoginPage() {
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="login-password">{tr("Password")}</Label>
+                <Label htmlFor="login-password">{t("common.password")}</Label>
                 <Link
                   to={ROUTES.FORGOT_PASSWORD}
                   className="rounded-sm text-xs font-medium text-primary transition-soft hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {tr("Forgot password?")}
+                  {t("auth.forgotPassword")}
                 </Link>
               </div>
               <PasswordInput
@@ -198,7 +198,7 @@ export default function LoginPage() {
                 htmlFor="remember-me"
                 className="cursor-pointer select-none text-[13px] font-medium text-muted-foreground transition-soft hover:text-foreground"
               >
-                {tr("Remember me on this device")}
+                {t("auth.rememberDevice")}
               </label>
             </div>
 
@@ -206,10 +206,10 @@ export default function LoginPage() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
-                  {tr("Signing In...")}
+                  {t("auth.signingIn")}
                 </>
               ) : (
-                tr("Sign In")
+                t("common.signIn")
               )}
             </Button>
           </form>
@@ -244,7 +244,7 @@ export default function LoginPage() {
         </div>
 
         <p className="text-center text-xs text-muted-foreground">
-          Accounts are managed by your administrator. No public registration.
+          {t("auth.managedByAdmin")}
         </p>
       </main>
     </div>

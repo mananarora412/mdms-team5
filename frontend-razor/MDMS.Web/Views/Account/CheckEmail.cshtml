@@ -1,39 +1,40 @@
 @model CheckEmailViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     Layout = "_AuthLayout";
-    ViewData["Title"] = "Check your email";
+    ViewData["Title"] = L["Auth_CheckEmailTitle"];
 }
 
 <section class="auth-stack auth-stack-narrow" aria-labelledby="check-email-heading">
-    <partial name="_AuthBrandHeader" model="@("Password Recovery")" />
+    <partial name="_AuthBrandHeader" model="@L["Auth_PasswordRecovery"].Value" />
 
     <div class="panel auth-panel auth-center-panel">
         <div class="auth-icon-badge tone-primary" aria-hidden="true">
             <svg><use href="#icon-mail"></use></svg>
         </div>
 
-        <h1 id="check-email-heading" class="auth-panel-title">Check your email</h1>
+        <h1 id="check-email-heading" class="auth-panel-title">@L["Auth_CheckEmailTitle"]</h1>
         <p class="auth-panel-subtitle">
             @if (!string.IsNullOrWhiteSpace(Model.Email))
             {
-                <text>If <strong class="auth-highlight-text">@Model.Email</strong> matches an active account, password reset instructions have been sent.</text>
+                @L["Auth_CheckEmailWithAddress", Model.Email]
             }
             else
             {
-                <text>If your email matches an active account, password reset instructions have been sent.</text>
+                @L["Auth_CheckEmailGeneric"]
             }
         </p>
 
         <div class="auth-center-actions">
             <a href="/forgot-password" class="button button-secondary auth-submit-btn">
-                Try another email
+                @L["Auth_TryAnotherEmail"]
             </a>
         </div>
 
         <div class="auth-divider-footer">
             <a href="/login" class="auth-back-link">
                 <svg class="btn-icon" aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
-                Back to login
+                @L["Common_BackToLogin"]
             </a>
         </div>
     </div>

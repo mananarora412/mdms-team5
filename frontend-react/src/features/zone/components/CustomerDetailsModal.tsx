@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Gauge, Mail, Phone } from "lucide-react";
 import {
   Button,
@@ -7,6 +8,7 @@ import {
   Skeleton,
   StatusBadge,
 } from "../../../shared/components";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { getZoneCustomerMeters } from "../services/zoneUserService";
 import type { ZoneCustomerRow } from "../types/user";
 import type { ZoneMeter } from "../types/zone";
@@ -26,6 +28,7 @@ export function CustomerDetailsModal({
   customer,
   onViewMeter,
 }: CustomerDetailsModalProps) {
+  const { t, i18n } = useTranslation();
   const [meters, setMeters] = useState<ZoneMeter[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [settledKey, setSettledKey] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export function CustomerDetailsModal({
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to load associated meters.",
+            : t("zone.modals.loadAssociatedMetersError"),
         );
         setSettledKey(requestKey);
       });
@@ -60,22 +63,22 @@ export function CustomerDetailsModal({
     return () => {
       active = false;
     };
-  }, [open, zoneId, customer, requestKey]);
+  }, [open, zoneId, customer, requestKey, t]);
 
   return (
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title={customer ? customer.fullName : "Customer Details"}
+      title={customer ? customer.fullName : t("zone.modals.customerDetailsTitle")}
       description={
         customer
-          ? `Customer #${customer.userId} · Zone consumer profile and assigned meters`
+          ? t("zone.modals.customerDetailsDesc", { id: customer.userId })
           : undefined
       }
       size="lg"
       footer={
         <Button variant="outline" onClick={() => onOpenChange(false)}>
-          Close
+          {t("common.close")}
         </Button>
       }
     >
@@ -87,7 +90,7 @@ export function CustomerDetailsModal({
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-xs text-muted-foreground">
-                    ID #{customer.userId}
+                    {t("zone.modals.idNumber", { id: customer.userId })}
                   </span>
                   <StatusBadge status={customer.status} size="sm" />
                 </div>
@@ -97,10 +100,10 @@ export function CustomerDetailsModal({
               </div>
               <div className="text-right">
                 <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Assigned Meters
+                  {t("zone.modals.assignedMeters")}
                 </p>
                 <p className="num text-lg font-semibold text-foreground">
-                  {customer.meterCount}
+                  {formatLocalizedNumber(customer.meterCount, undefined, i18n.language)}
                 </p>
               </div>
             </div>
@@ -120,7 +123,7 @@ export function CustomerDetailsModal({
           {/* Associated Meters */}
           <div className="space-y-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Associated Meters
+              {t("zone.modals.associatedMeters")}
             </h3>
 
             {error && (
@@ -131,7 +134,7 @@ export function CustomerDetailsModal({
                   size="sm"
                   onClick={() => setReloadTick((t) => t + 1)}
                 >
-                  Retry
+                  {t("common.retry")}
                 </Button>
               </div>
             )}
@@ -145,8 +148,8 @@ export function CustomerDetailsModal({
               <div className="rounded-xl border border-border">
                 <EmptyState
                   icon={Gauge}
-                  title="No associated meters"
-                  description="This customer does not currently have any smart meters assigned in this zone."
+                  title={t("zone.modals.noAssociatedMetersTitle")}
+                  description={t("zone.modals.noAssociatedMetersDesc")}
                   className="py-6"
                 />
               </div>
@@ -175,14 +178,15 @@ export function CustomerDetailsModal({
                     <div className="flex items-center gap-3">
                       <div className="text-right">
                         <p className="text-[11px] text-muted-foreground">
-                          Last reading
+                          {t("meters.lastReading")}
                         </p>
                         <p className="num text-xs font-medium text-foreground">
-                          {meter.lastReading.toLocaleString(undefined, {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}{" "}
-                          kWh
+                          {formatLocalizedNumber(
+                            meter.lastReading,
+                            { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+                            i18n.language,
+                          )}{" "}
+                          {t("meters.unitKwh")}
                         </p>
                       </div>
                       <Button
@@ -190,7 +194,7 @@ export function CustomerDetailsModal({
                         size="sm"
                         onClick={() => onViewMeter(meter.meterId)}
                       >
-                        Meter Details
+                        {t("zone.meterDetails.title")}
                         <ArrowUpRight className="ml-1 size-3.5" />
                       </Button>
                     </div>

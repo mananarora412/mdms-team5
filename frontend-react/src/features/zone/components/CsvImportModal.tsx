@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from "react";
+import { useTranslation } from "react-i18next";
 import {
   AlertCircle,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
   StatusBadge,
   toast,
 } from "../../../shared/components";
+import { formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import {
   confirmCustomerImport,
   downloadCustomerImportTemplate,
@@ -44,12 +46,14 @@ export function CsvImportModal({
   zoneName,
   onImported,
 }: CsvImportModalProps) {
+  const { t } = useTranslation();
   const title =
-    kind === "customers" ? "Import Customers via CSV" : "Import Meters via CSV";
+    kind === "customers" ? t("zone.modals.importCustomersTitle") : t("zone.modals.importMetersTitle");
+  const zoneTarget = zoneName ? t("zone.modals.zoneNamed", { zone: zoneName }) : t("zone.modals.yourAssignedZone");
   const description =
     kind === "customers"
-      ? `Validate and import consumer accounts into ${zoneName ? `${zoneName} Zone` : "your assigned zone"}.`
-      : `Validate and register smart meters into ${zoneName ? `${zoneName} Zone` : "your assigned zone"}.`;
+      ? t("zone.modals.importCustomersDesc", { zone: zoneTarget })
+      : t("zone.modals.importMetersDesc", { zone: zoneTarget });
 
   return (
     <Modal
@@ -82,6 +86,7 @@ function CsvImportContent({
   onClose,
   onImported,
 }: CsvImportContentProps) {
+  const { t, i18n } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
@@ -102,13 +107,13 @@ function CsvImportContent({
     try {
       if (kind === "customers") {
         await downloadCustomerImportTemplate();
-        toast.success("Downloaded customer-import-template.csv.");
+        toast.success(t("zone.modals.downloadedTemplate", { fileName: "customer-import-template.csv" }));
       } else {
         await downloadMeterImportTemplate();
-        toast.success("Downloaded meter-import-template.csv.");
+        toast.success(t("zone.modals.downloadedTemplate", { fileName: "meter-import-template.csv" }));
       }
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err, "Unable to download CSV template."));
+      setError(getApiErrorMessage(err, t("zone.modals.downloadTemplateError")));
     } finally {
       setDownloadingTemplate(false);
     }
@@ -127,19 +132,19 @@ function CsvImportContent({
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setSelectedFile(null);
-      setError("Please select a valid .csv file.");
+      setError(t("zone.modals.csvInvalidFile"));
       return;
     }
 
     if (file.size === 0) {
       setSelectedFile(null);
-      setError("The selected CSV file is empty.");
+      setError(t("zone.modals.csvEmptyFile"));
       return;
     }
 
     if (file.size > MAX_CSV_BYTES) {
       setSelectedFile(null);
-      setError("CSV file exceeds the 2 MB upload limit.");
+      setError(t("zone.modals.csvTooLarge"));
       return;
     }
 
@@ -175,7 +180,7 @@ function CsvImportContent({
       setError(
         getApiErrorMessage(
           err,
-          "Could not validate CSV file. Check column headers and format.",
+          t("zone.modals.csvValidateError"),
         ),
       );
     } finally {
@@ -206,11 +211,16 @@ function CsvImportContent({
         onImported();
         if (result.emailFailureCount > 0) {
           toast.warning(
-            `Imported ${result.importedCount} customer(s), but ${result.emailFailureCount} setup email(s) failed to send. Use Resend Setup Link to retry.`,
+            t("zone.modals.csvImportCustomersPartial", {
+              imported: result.importedCount,
+              failed: result.emailFailureCount,
+            }),
           );
         } else {
           toast.success(
-            `Imported ${result.importedCount} customer(s) in Pending status with setup links issued.`,
+            t("zone.modals.csvImportCustomersSuccess", {
+              count: result.importedCount,
+            }),
           );
         }
       } else if (kind === "meters" && meterPreview) {
@@ -229,13 +239,13 @@ function CsvImportContent({
         const result = await confirmMeterImport(validRows);
         onClose();
         onImported();
-        toast.success(`Imported ${result.importedCount} meter(s) successfully.`);
+        toast.success(t("zone.modals.csvImportMetersSuccess", { count: result.importedCount }));
       }
     } catch (err: unknown) {
       setError(
         getApiErrorMessage(
           err,
-          "Import could not be confirmed. No records were saved.",
+          t("zone.modals.csvConfirmError"),
         ),
       );
     } finally {
@@ -248,11 +258,10 @@ function CsvImportContent({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3.5">
         <div className="space-y-0.5 text-xs">
           <p className="font-medium text-foreground">
-            All-or-Nothing Import Policy
+            {t("zone.modals.csvPolicyTitle")}
           </p>
           <p className="text-muted-foreground">
-            Uploading only previews and validates rows (max 2 MB, 1,000 rows). No
-            records are written until you confirm, and every row must be valid.
+            {t("zone.modals.csvPolicyDesc")}
           </p>
         </div>
         <Button
@@ -267,7 +276,7 @@ function CsvImportContent({
           ) : (
             <Download className="mr-1.5 size-3.5" />
           )}
-          Download Template
+          {t("zone.modals.downloadTemplate")}
         </Button>
       </div>
 
@@ -286,12 +295,12 @@ function CsvImportContent({
           <FileSpreadsheet className="mx-auto size-8 text-muted-foreground" />
           <div className="space-y-1">
             <p className="text-sm font-medium text-foreground">
-              Select a `.csv` file to validate
+              {t("zone.modals.selectCsvTitle")}
             </p>
             <p className="text-xs text-muted-foreground">
               {kind === "customers"
-                ? "Required headers: FullName, Email (optional: Phone)"
-                : "Headers: MeterNumber, OwnerEmail, Address, InstalledDate, TariffCategory, Status, LastReading"}
+                ? t("zone.modals.customerHeadersHint")
+                : t("zone.modals.meterHeadersHint")}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -301,14 +310,15 @@ function CsvImportContent({
               accept=".csv,text/csv"
               disabled={busy}
               onChange={handleFileChange}
-              aria-label="Select CSV file"
+              aria-label={t("zone.modals.selectCsvAria")}
               className="block max-w-xs text-xs text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground hover:file:bg-muted"
             />
           </div>
           {selectedFile && (
             <p className="text-xs text-muted-foreground">
-              Selected: <span className="font-mono text-foreground">{selectedFile.name}</span>{" "}
-              ({(selectedFile.size / 1024).toFixed(1)} KB)
+              {t("zone.modals.selectedFileLabel")}{" "}
+              <span className="font-mono text-foreground">{selectedFile.name}</span>{" "}
+              ({formatLocalizedNumber(selectedFile.size / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)} KB)
             </p>
           )}
         </div>
@@ -319,11 +329,11 @@ function CsvImportContent({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-3">
               <span className="num font-medium text-foreground">
-                Total: {preview.totalRows}
+                {t("zone.modals.totalRows", { count: preview.totalRows })}
               </span>
               <span className="inline-flex items-center gap-1 num font-medium text-success">
                 <CheckCircle2 className="size-3.5" />
-                Valid: {preview.validCount}
+                {t("zone.modals.validRows", { count: preview.validCount })}
               </span>
               <span
                 className={
@@ -332,7 +342,7 @@ function CsvImportContent({
                     : "num text-muted-foreground"
                 }
               >
-                Errors: {preview.errorCount}
+                {t("zone.modals.errorRows", { count: preview.errorCount })}
               </span>
             </div>
             <Button
@@ -342,7 +352,7 @@ function CsvImportContent({
               disabled={busy}
               onClick={handleResetSelection}
             >
-              Upload Different File
+              {t("zone.modals.uploadDifferentFile")}
             </Button>
           </div>
 
@@ -351,9 +361,7 @@ function CsvImportContent({
               role="alert"
               className="rounded-lg border border-destructive/30 bg-destructive-soft/40 px-3 py-2 text-xs text-destructive"
             >
-              Confirm is blocked because {preview.errorCount} row
-              {preview.errorCount === 1 ? "" : "s"} failed validation. Fix the
-              errors in your CSV and re-upload.
+              {t("zone.modals.confirmBlocked", { count: preview.errorCount })}
             </div>
           )}
 
@@ -361,23 +369,23 @@ function CsvImportContent({
             <table className="w-full border-collapse text-left text-xs">
               <thead className="sticky top-0 bg-surface text-muted-foreground">
                 <tr className="border-b border-border">
-                  <th className="px-3 py-2 font-medium">Row</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-3 py-2 font-medium">{t("zone.modals.row")}</th>
+                  <th className="px-3 py-2 font-medium">{t("common.status")}</th>
                   {kind === "customers" ? (
                     <>
-                      <th className="px-3 py-2 font-medium">Full Name</th>
-                      <th className="px-3 py-2 font-medium">Email</th>
-                      <th className="px-3 py-2 font-medium">Phone</th>
+                      <th className="px-3 py-2 font-medium">{t("common.fullName")}</th>
+                      <th className="px-3 py-2 font-medium">{t("common.email")}</th>
+                      <th className="px-3 py-2 font-medium">{t("common.phone")}</th>
                     </>
                   ) : (
                     <>
-                      <th className="px-3 py-2 font-medium">Meter ID</th>
-                      <th className="px-3 py-2 font-medium">Owner Email</th>
-                      <th className="px-3 py-2 font-medium">Tariff</th>
-                      <th className="px-3 py-2 font-medium">Meter Status</th>
+                      <th className="px-3 py-2 font-medium">{t("meters.meterId")}</th>
+                      <th className="px-3 py-2 font-medium">{t("zone.modals.ownerEmail")}</th>
+                      <th className="px-3 py-2 font-medium">{t("zone.reports.tariff")}</th>
+                      <th className="px-3 py-2 font-medium">{t("zone.modals.meterStatus")}</th>
                     </>
                   )}
-                  <th className="px-3 py-2 font-medium">Validation Notes</th>
+                  <th className="px-3 py-2 font-medium">{t("zone.modals.validationNotes")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-card">
@@ -400,7 +408,7 @@ function CsvImportContent({
                         {row.phone || "—"}
                       </td>
                       <td className="px-3 py-2 text-destructive">
-                        {row.errors.length > 0 ? row.errors.join(" ") : "Ready"}
+                        {row.errors.length > 0 ? row.errors.join(" ") : t("zone.modals.ready")}
                       </td>
                     </tr>
                   ))}
@@ -422,9 +430,9 @@ function CsvImportContent({
                       </td>
                       <td className="px-3 py-2">{row.ownerEmail || "—"}</td>
                       <td className="px-3 py-2">{row.tariffCategory || "—"}</td>
-                      <td className="px-3 py-2">{row.status || "Active"}</td>
+                      <td className="px-3 py-2">{translateStatusLabel(row.status || "Active", t)}</td>
                       <td className="px-3 py-2 text-destructive">
-                        {row.errors.length > 0 ? row.errors.join(" ") : "Ready"}
+                        {row.errors.length > 0 ? row.errors.join(" ") : t("zone.modals.ready")}
                       </td>
                     </tr>
                   ))}
@@ -441,7 +449,7 @@ function CsvImportContent({
           disabled={busy}
           onClick={onClose}
         >
-          Cancel
+          {t("common.cancel")}
         </Button>
 
         {!preview ? (
@@ -455,7 +463,7 @@ function CsvImportContent({
             ) : (
               <Upload className="mr-1.5 size-3.5" />
             )}
-            {previewing ? "Validating..." : "Upload & Preview"}
+            {previewing ? t("zone.modals.validating") : t("zone.modals.uploadPreview")}
           </Button>
         ) : (
           <Button
@@ -465,8 +473,8 @@ function CsvImportContent({
           >
             {confirming && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
             {confirming
-              ? "Importing..."
-              : `Confirm Import (${preview.validCount})`}
+              ? t("zone.modals.importing")
+              : t("zone.modals.confirmImport", { count: preview.validCount })}
           </Button>
         )}
       </div>

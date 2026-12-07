@@ -57,15 +57,16 @@ public sealed class UtilityController(IStringLocalizer<SharedResource> localizer
     public IActionResult ServerError()
     {
         Response.StatusCode = StatusCodes.Status500InternalServerError;
-        ViewData["Title"] = "Server error";
+        ViewData["Title"] = localizer["Utility_ServerErrorTitle"].Value;
         return View("UtilityPage", new UtilityPageViewModel(
-            Eyebrow: "Error 500",
-            Title: "Something went wrong",
-            Description: "An unexpected error occurred while loading this page. Please try reloading or return to login.",
+            Eyebrow: localizer["Utility_Error500Eyebrow"].Value,
+            Title: localizer["Common_ErrorTitle"].Value,
+            Description: localizer["Utility_ServerErrorDesc"].Value,
             Icon: "alert-triangle",
             IconTone: "destructive",
             EyebrowTone: "destructive",
-            ShowReloadButton: true));
+            ShowReloadButton: true,
+            PrimaryActionLabel: localizer["Common_BackToLogin"].Value));
     }
 
     [Route("/status/{statusCode:int}")]
@@ -76,24 +77,25 @@ public sealed class UtilityController(IStringLocalizer<SharedResource> localizer
 
         if (statusCode == StatusCodes.Status404NotFound)
         {
-            ViewData["Title"] = "Page not found";
+            ViewData["Title"] = localizer["Utility_NotFoundTitle"].Value;
             return View("UtilityPage", BuildNotFoundModel());
         }
 
         if (statusCode == StatusCodes.Status403Forbidden)
         {
-            ViewData["Title"] = "Access denied";
+            ViewData["Title"] = localizer["Utility_AccessDeniedTitle"].Value;
             return View("UtilityPage", BuildAccessDeniedModel());
         }
 
-        ViewData["Title"] = $"Status {statusCode}";
+        ViewData["Title"] = localizer["Utility_StatusEyebrow", statusCode].Value;
         return View("UtilityPage", new UtilityPageViewModel(
-            Eyebrow: $"Status {statusCode}",
-            Title: "Request could not be completed",
-            Description: "The requested page could not be displayed. Please go back or return to login.",
+            Eyebrow: localizer["Utility_StatusEyebrow", statusCode].Value,
+            Title: localizer["Utility_StatusTitle"].Value,
+            Description: localizer["Utility_StatusDesc"].Value,
             Icon: "alert-circle",
             IconTone: "neutral",
-            ShowBackButton: true));
+            ShowBackButton: true,
+            PrimaryActionLabel: localizer["Common_BackToLogin"].Value));
     }
 
     private UtilityPageViewModel BuildNotFoundModel() => new(

@@ -1,5 +1,7 @@
 @using System.Text.Json
-@using MDMS.Web.Services.Localization
+@using MDMS.Web
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<SharedResource> L
 @model ChartCardViewModel
 @{
     var hasChartData = Model.Chart is not null && Model.Chart.Datasets.Count > 0;
@@ -7,7 +9,7 @@
         ? JsonSerializer.Serialize(Model.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
         : null;
 }
-<section class="panel chart-card"><div class="panel-heading"><div><h2>@MdmsUiText.T(Model.Title)</h2>@if (Model.Subtitle is not null) { <p class="stat-hint">@MdmsUiText.T(Model.Subtitle)</p> }</div>
+<section class="panel chart-card"><div class="panel-heading"><div><h2>@Model.Title</h2>@if (Model.Subtitle is not null) { <p class="stat-hint">@Model.Subtitle</p> }</div>
     @if (Model.TimeRange is not null) { <partial name="Components/_TimeRangeToggle" model="Model.TimeRange" /> }
-    </div><div class="chart-placeholder"><canvas id="@Model.CanvasId" role="img" aria-label="@(Model.AccessibleDescription ?? Model.Title)" data-mdms-chart="@chartJson"></canvas>@if (!hasChartData) { <p class="chart-empty-note">Chart data will appear when this feature is connected to its API.</p> }</div>
+    </div><div class="chart-placeholder"><canvas id="@Model.CanvasId" role="img" aria-label="@(Model.AccessibleDescription ?? Model.Title)" data-mdms-chart="@chartJson"></canvas>@if (!hasChartData) { <p class="chart-empty-note">@L["Chart_NoDataPlaceholder"]</p> }</div>
 </section>

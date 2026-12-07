@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Building2,
@@ -35,6 +36,7 @@ import {
 import { getZoneManagementData, type EnterpriseZoneAdminDto, type EnterpriseZoneListItemDto, type EnterpriseOverviewCounts } from "../services/enterpriseZoneService";
 import type { ZoneRow, ZoneFormValues, ZoneFormErrors } from "../types/EnterpriseZones";
 import { createZone, getZoneDeactivationImpact, updateZone, updateZoneStatus, type ZoneDeactivationImpact } from "../services/enterpriseManagementService";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { isApiError } from "../../../shared/types/api";
 
 
@@ -58,6 +60,7 @@ const EMPTY_FORM: ZoneFormValues = {
 };
 
 export default function EnterpriseZones() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -126,7 +129,7 @@ export default function EnterpriseZones() {
       } catch (err) {
         console.error("Failed to fetch zone management data:", err);
         setError(
-          "Unable to load zone information. Please check the API server.",
+          t("enterprise.zones.loadError"),
         );
       } finally {
         setLoading(false);
@@ -134,7 +137,7 @@ export default function EnterpriseZones() {
     };
 
     fetchData();
-  }, [currentPage, search, statusFilter, sortColumn, sortDirection]);
+  }, [currentPage, search, statusFilter, sortColumn, sortDirection, t]);
 
   const zoneRows: ZoneRow[] = useMemo(() => {
     return zones.map((zone) => {
@@ -146,7 +149,7 @@ export default function EnterpriseZones() {
         pincode: zone.pincode ?? "",
         description: zone.description ?? "",
         adminUserId: zone.adminUserId ? String(zone.adminUserId) : "",
-        adminName: zone.adminName ?? "Not assigned",
+        adminName: zone.adminName ?? t("enterprise.zones.notAssigned"),
         meterCount: zone.meterCount,
         consumerCount: zone.customerCount,
         status: zone.status,
@@ -154,7 +157,7 @@ export default function EnterpriseZones() {
         longitude: zone.longitude,
       };
     });
-  }, [zones]);
+  }, [zones, t]);
 
   const openAddModal = () => {
     setEditingZone(null);
@@ -189,23 +192,23 @@ export default function EnterpriseZones() {
     const errors: ZoneFormErrors = {};
 
     if (!formValues.zoneName.trim()) {
-      errors.zoneName = "Zone name is required.";
+      errors.zoneName = t("enterprise.zones.validation.zoneNameRequired");
     }
     if (formValues.adminMode === "existing" && !formValues.adminUserId) {
-      errors.adminUserId = "Please assign a Zone Admin.";
+      errors.adminUserId = t("enterprise.zones.validation.adminRequired");
     }
     if (!editingZone && formValues.adminMode === "new") {
-      if (formValues.newAdminFullName.trim().length < 2) errors.newAdminFullName = "Enter the administrator’s full name.";
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formValues.newAdminEmail.trim())) errors.newAdminEmail = "Enter a valid administrator email.";
+      if (formValues.newAdminFullName.trim().length < 2) errors.newAdminFullName = t("enterprise.zones.validation.newAdminNameRequired");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formValues.newAdminEmail.trim())) errors.newAdminEmail = t("enterprise.zones.validation.newAdminEmailInvalid");
     }
     if (!formValues.location.trim()) {
-      errors.location = "Location is required.";
+      errors.location = t("enterprise.zones.validation.locationRequired");
     }
     if (!/^\d{6}$/.test(formValues.pincode.trim())) {
-      errors.pincode = "Enter a valid 6-digit PIN code.";
+      errors.pincode = t("enterprise.zones.validation.pincodeInvalid");
     }
     if (!formValues.description.trim()) {
-      errors.description = "Description is required.";
+      errors.description = t("enterprise.zones.validation.descriptionRequired");
     }
 
     setFormErrors(errors);
@@ -228,19 +231,23 @@ export default function EnterpriseZones() {
         ? await updateZone(editingZone.zoneId, body)
         : await createZone(body);
       setModalOpen(false);
-      toast.success(editingZone ? "Zone updated." : "Zone created.");
-      if (response.data.adminEmailDeliveryStatus) toast.info(response.data.adminEmailDeliveryMessage ?? `Administrator setup email: ${response.data.adminEmailDeliveryStatus}.`);
+      toast.success(
+        editingZone
+          ? t("enterprise.zones.updatedToast", { name: body.zoneName })
+          : t("enterprise.zones.createdToast", { name: body.zoneName }),
+      );
+      if (response.data.adminEmailDeliveryStatus) toast.info(response.data.adminEmailDeliveryMessage ?? t("enterprise.zones.adminEmailStatus", { status: response.data.adminEmailDeliveryStatus }));
       const refreshed = await getZoneManagementData({ page: currentPage, pageSize: 8, search, status: statusFilter === "All" ? undefined : statusFilter, sortBy: sortColumn ?? undefined, sortDir: sortDirection ?? undefined });
       setZones(refreshed.zones.items); setTotalZones(refreshed.zones.totalCount); setZoneAdmins(refreshed.zoneAdmins); setOverview(refreshed.overview); setTotalConsumers(refreshed.totalConsumers);
     } catch (err) {
       if (isApiError(err)) {
         const fieldErrors = Object.fromEntries(Object.entries(err.fieldErrors).map(([key, messages]) => {
           const field = key.split(".").at(-1) ?? key;
-          return [field.charAt(0).toLowerCase() + field.slice(1), messages[0] ?? "Check this value."];
+          return [field.charAt(0).toLowerCase() + field.slice(1), messages[0] ?? t("common.checkValue")];
         })) as ZoneFormErrors;
         setFormErrors((current) => ({ ...current, ...fieldErrors }));
       }
-      toast.error(err instanceof Error ? err.message : "Unable to save zone. Check the entered values and try again.");
+      toast.error(err instanceof Error ? err.message : t("enterprise.zones.saveError"));
     } finally { setSaving(false); }
   };
 
@@ -248,42 +255,42 @@ export default function EnterpriseZones() {
     setToggleTarget(zone); setDeactivationImpact(null);
     if (zone.status === "Active") {
       try { setDeactivationImpact((await getZoneDeactivationImpact(zone.zoneId)).data); }
-      catch (err) { toast.error(err instanceof Error ? err.message : "Could not load deactivation impact."); }
+      catch (err) { toast.error(err instanceof Error ? err.message : t("enterprise.zones.impactLoadError")); }
     }
   };
 
   const handleConfirmToggle = async () => {
     if (!toggleTarget) return;
-    if (toggleTarget.status === "Active" && !deactivationImpact) { toast.error("Zone impact is not available yet. Wait for it to load before confirming."); return; }
+    if (toggleTarget.status === "Active" && !deactivationImpact) { toast.error(t("enterprise.zones.impactNotReady")); return; }
     setStatusSaving(true);
     try {
       const response = await updateZoneStatus(toggleTarget.zoneId, toggleTarget.status === "Active" ? "Deactivated" : "Active", "Changed by Enterprise Admin");
-      toast.success(`Zone status updated. ${response.data.affectedMeterCount} meter(s) affected.`);
+      toast.success(t("enterprise.zones.statusUpdatedToast", { count: response.data.affectedMeterCount }));
       setToggleTarget(null); setDeactivationImpact(null);
       const refreshed = await getZoneManagementData({ page: currentPage, pageSize: 8, search, status: statusFilter === "All" ? undefined : statusFilter, sortBy: sortColumn ?? undefined, sortDir: sortDirection ?? undefined });
       setZones(refreshed.zones.items); setTotalZones(refreshed.zones.totalCount); setZoneAdmins(refreshed.zoneAdmins); setOverview(refreshed.overview); setTotalConsumers(refreshed.totalConsumers);
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Unable to update zone status."); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : t("enterprise.zones.statusUpdateError")); }
     finally { setStatusSaving(false); }
   };
 
   const columns = [
     {
       key: "zoneName",
-      header: "Zone",
+      header: t("common.zone"),
       sortable: true,
       sortValue: (row: ZoneRow) => row.zoneName,
       cell: (row: ZoneRow) => (
         <div>
           <div className="font-medium text-foreground">{row.zoneName}</div>
           <div className="num text-xs text-muted-foreground">
-            Zone ID: {row.zoneId}
+            {t("enterprise.zones.zoneIdPrefix", { id: row.zoneId })}
           </div>
         </div>
       ),
     },
     {
       key: "location",
-      header: "Location",
+      header: t("enterprise.zones.location"),
       sortable: true,
       sortValue: (row: ZoneRow) => row.location,
       cell: (row: ZoneRow) => (
@@ -295,49 +302,49 @@ export default function EnterpriseZones() {
     },
     {
       key: "adminName",
-      header: "Zone Admin",
+      header: t("roles.zone-admin.label"),
       cell: (row: ZoneRow) => row.adminName,
     },
     {
       key: "meterCount",
-      header: "Meters",
+      header: t("endUser.billDetails.meters"),
       align: "right" as const,
       sortable: true,
       sortValue: (row: ZoneRow) => row.meterCount,
       cell: (row: ZoneRow) => (
-        <span className="num font-medium">{row.meterCount}</span>
+        <span className="num font-medium">{formatLocalizedNumber(row.meterCount, undefined, i18n.language)}</span>
       ),
     },
     {
       key: "customerCount",
-      header: "Consumers",
+      header: t("enterprise.users.consumers"),
       align: "right" as const,
       sortable: true,
       sortValue: (row: ZoneRow) => row.consumerCount,
       cell: (row: ZoneRow) => (
-        <span className="num font-medium">{row.consumerCount}</span>
+        <span className="num font-medium">{formatLocalizedNumber(row.consumerCount, undefined, i18n.language)}</span>
       ),
     },
     {
       key: "status",
-      header: "Status",
+      header: t("common.status"),
       cell: (row: ZoneRow) => <StatusBadge status={row.status} />,
     },
   ];
 
   const getRowActions = (row: ZoneRow): RowActionItem[] => [
     {
-      label: "View details",
+      label: t("meters.viewDetails"),
       icon: Eye,
       onClick: () => navigate(`/enterprise/zones/${row.zoneId}`),
     },
     {
-      label: "Edit zone",
+      label: t("enterprise.zones.editZone"),
       icon: Pencil,
       onClick: () => openEditModal(row),
     },
     {
-      label: row.status === "Active" ? "Deactivate" : "Activate",
+      label: row.status === "Active" ? t("common.deactivate") : t("common.activate"),
       icon: row.status === "Active" ? PowerOff : Power,
       variant: row.status === "Active" ? "destructive" : "default",
       separator: true,
@@ -348,13 +355,13 @@ export default function EnterpriseZones() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Enterprise"
-        title="Zone Management"
-        subtitle="Manage electricity distribution zones, administrators, and regional coverage."
+        eyebrow={t("roles.enterprise.label")}
+        title={t("pages.zoneManagement")}
+        subtitle={t("enterprise.zones.subtitle")}
         actions={
           <Button size="sm" onClick={openAddModal}>
             <Plus className="mr-1.5 size-3.5" />
-            Add zone
+            {t("enterprise.zones.addZone")}
           </Button>
         }
       />
@@ -368,31 +375,31 @@ export default function EnterpriseZones() {
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total Zones"
-          value={totalZones}
+          label={t("enterprise.dashboard.totalZones")}
+          value={formatLocalizedNumber(totalZones, undefined, i18n.language)}
           icon={Building2}
-          caption="Distribution zones"
+          caption={t("enterprise.zones.totalZonesCaption")}
         />
 
         <StatCard
-          label="Active Zones"
-          value={overview?.activeZones ?? 0}
+          label={t("enterprise.zones.activeZones")}
+          value={formatLocalizedNumber(overview?.activeZones ?? 0, undefined, i18n.language)}
           icon={Building2}
-          caption="Currently operational"
+          caption={t("enterprise.zones.activeZonesCaption")}
         />
 
         <StatCard
-          label="Total Meters"
-          value={overview?.totalMeters ?? 0}
+          label={t("enterprise.dashboard.totalMeters")}
+          value={formatLocalizedNumber(overview?.totalMeters ?? 0, undefined, i18n.language)}
           icon={Gauge}
-          caption="Across all zones"
+          caption={t("enterprise.meters.totalMetersCaption")}
         />
 
         <StatCard
-          label="Total Consumers"
-          value={totalConsumers}
+          label={t("enterprise.reports.totalConsumers")}
+          value={formatLocalizedNumber(totalConsumers, undefined, i18n.language)}
           icon={Users}
-          caption="Registered consumer accounts"
+          caption={t("enterprise.zones.totalConsumersCaption")}
         />
       </div>
 
@@ -411,26 +418,26 @@ export default function EnterpriseZones() {
         onSortChange={(column, direction) => updateTableParams({ sortBy: direction ? column : null, sortDir: direction, page: null })}
         searchValue={search}
         onSearchChange={(value) => updateTableParams({ search: value || null, page: null }, true)}
-        searchPlaceholder="Search zones, locations, admins..."
+        searchPlaceholder={t("enterprise.zones.searchPlaceholder")}
         onRowClick={(row) => navigate(`/enterprise/zones/${row.zoneId}`)}
         rowActions={getRowActions}
         filters={
             <Select value={statusFilter} onValueChange={(value) => updateTableParams({ status: value === "All" ? null : value, page: null })}>
-            <SelectTrigger className="w-[150px]" aria-label="Filter by status">
-              <SelectValue placeholder="All statuses" />
+            <SelectTrigger className="w-[150px]" aria-label={t("zone.alerts.filterByStatusAria")}>
+              <SelectValue placeholder={t("meters.allStatuses")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="All">All statuses</SelectItem>
-              <SelectItem value="Active">Active</SelectItem>
-              <SelectItem value="Deactivated">Deactivated</SelectItem>
+              <SelectItem value="All">{t("meters.allStatuses")}</SelectItem>
+              <SelectItem value="Active">{t("status.active")}</SelectItem>
+              <SelectItem value="Deactivated">{t("status.deactivated")}</SelectItem>
             </SelectContent>
           </Select>
         }
         empty={
           <EmptyState
             icon={Building2}
-            title="No zones found"
-            description="No distribution zones match your current search or status filter."
+            title={t("enterprise.zones.emptyTitle")}
+            description={t("enterprise.zones.emptyDesc")}
           />
         }
       />
@@ -439,16 +446,16 @@ export default function EnterpriseZones() {
       <Modal
         open={modalOpen}
         onOpenChange={setModalOpen}
-        title={editingZone ? `Edit ${editingZone.zoneName}` : "Add new zone"}
-        description="Configure distribution zone details and assign a Zone Administrator."
+        title={editingZone ? t("enterprise.zones.editZoneTitle", { name: editingZone.zoneName }) : t("enterprise.zones.addZoneTitle")}
+        description={t("enterprise.zones.modalDesc")}
         size="md"
       >
         <form onSubmit={handleFormSubmit} noValidate className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="zone-name">Zone name</Label>
+            <Label htmlFor="zone-name">{t("enterprise.zones.zoneName")}</Label>
             <Input
               id="zone-name"
-              placeholder="e.g. Mangalore North"
+              placeholder={t("enterprise.zones.zoneNamePlaceholder")}
               value={formValues.zoneName}
               error={formErrors.zoneName}
               onChange={(e) => handleFieldChange("zoneName", e.target.value)}
@@ -459,16 +466,16 @@ export default function EnterpriseZones() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="zone-admin">Assigned Zone Admin</Label>
+            <Label htmlFor="zone-admin">{t("enterprise.zones.assignedZoneAdmin")}</Label>
             <Select
               value={formValues.adminMode === "new" ? "__new__" : formValues.adminUserId}
               onValueChange={(value) => value === "__new__" && !editingZone ? setFormValues((prev) => ({ ...prev, adminMode: "new", adminUserId: "" })) : setFormValues((prev) => ({ ...prev, adminMode: "existing", adminUserId: value }))}
             >
               <SelectTrigger id="zone-admin" error={formErrors.adminUserId}>
-                <SelectValue placeholder="Select a Zone Admin" />
+                <SelectValue placeholder={t("enterprise.zones.selectZoneAdmin")} />
               </SelectTrigger>
               <SelectContent>
-                {!editingZone && <SelectItem value="__new__">Create a new Zone Admin…</SelectItem>}
+                {!editingZone && <SelectItem value="__new__">{t("enterprise.zones.createNewAdmin")}</SelectItem>}
                 {zoneAdmins.filter((admin) => admin.status === "Active" && (admin.zoneId === null || admin.zoneId === undefined || admin.zoneId === editingZone?.zoneId)).map((admin) => (
                   <SelectItem key={admin.userId} value={String(admin.userId)}>
                     {admin.fullName}
@@ -477,10 +484,10 @@ export default function EnterpriseZones() {
               </SelectContent>
             </Select>
             {formValues.adminMode === "new" && !editingZone && <div className="mt-3 space-y-3 rounded-lg border border-border p-3">
-              <div className="space-y-1.5"><Label htmlFor="new-admin-name">New admin full name</Label><Input id="new-admin-name" required value={formValues.newAdminFullName} onChange={(e) => handleFieldChange("newAdminFullName", e.target.value)} />{formErrors.newAdminFullName && <p className="text-xs text-destructive">{formErrors.newAdminFullName}</p>}</div>
-              <div className="space-y-1.5"><Label htmlFor="new-admin-email">New admin email</Label><Input id="new-admin-email" type="email" required value={formValues.newAdminEmail} onChange={(e) => handleFieldChange("newAdminEmail", e.target.value)} />{formErrors.newAdminEmail && <p className="text-xs text-destructive">{formErrors.newAdminEmail}</p>}</div>
-              <div className="space-y-1.5"><Label htmlFor="new-admin-phone">Phone (optional)</Label><Input id="new-admin-phone" value={formValues.newAdminPhone} onChange={(e) => handleFieldChange("newAdminPhone", e.target.value)} /></div>
-              <p className="text-xs text-muted-foreground">The backend provisions the account and reports whether the setup email was delivered.</p>
+              <div className="space-y-1.5"><Label htmlFor="new-admin-name">{t("enterprise.zones.newAdminName")}</Label><Input id="new-admin-name" required value={formValues.newAdminFullName} onChange={(e) => handleFieldChange("newAdminFullName", e.target.value)} />{formErrors.newAdminFullName && <p className="text-xs text-destructive">{formErrors.newAdminFullName}</p>}</div>
+              <div className="space-y-1.5"><Label htmlFor="new-admin-email">{t("enterprise.zones.newAdminEmail")}</Label><Input id="new-admin-email" type="email" required value={formValues.newAdminEmail} onChange={(e) => handleFieldChange("newAdminEmail", e.target.value)} />{formErrors.newAdminEmail && <p className="text-xs text-destructive">{formErrors.newAdminEmail}</p>}</div>
+              <div className="space-y-1.5"><Label htmlFor="new-admin-phone">{t("zone.modals.phoneOptional")}</Label><Input id="new-admin-phone" value={formValues.newAdminPhone} onChange={(e) => handleFieldChange("newAdminPhone", e.target.value)} /></div>
+              <p className="text-xs text-muted-foreground">{t("enterprise.zones.newAdminEmailHint")}</p>
             </div>}
             {formErrors.adminUserId && (
               <p className="text-xs text-destructive">
@@ -489,14 +496,14 @@ export default function EnterpriseZones() {
             )}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="zone-latitude">Latitude (optional)</Label><Input id="zone-latitude" type="number" min="-90" max="90" step="any" value={formValues.latitude} onChange={(e) => handleFieldChange("latitude", e.target.value)} /></div><div className="space-y-1.5"><Label htmlFor="zone-longitude">Longitude (optional)</Label><Input id="zone-longitude" type="number" min="-180" max="180" step="any" value={formValues.longitude} onChange={(e) => handleFieldChange("longitude", e.target.value)} /></div></div>
+          <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="zone-latitude">{t("enterprise.zones.latitudeOptional")}</Label><Input id="zone-latitude" type="number" min="-90" max="90" step="any" value={formValues.latitude} onChange={(e) => handleFieldChange("latitude", e.target.value)} /></div><div className="space-y-1.5"><Label htmlFor="zone-longitude">{t("enterprise.zones.longitudeOptional")}</Label><Input id="zone-longitude" type="number" min="-180" max="180" step="any" value={formValues.longitude} onChange={(e) => handleFieldChange("longitude", e.target.value)} /></div></div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="zone-location">Location</Label>
+              <Label htmlFor="zone-location">{t("enterprise.zones.location")}</Label>
               <Input
                 id="zone-location"
-                placeholder="e.g. Mangalore, KA"
+                placeholder={t("enterprise.zones.locationPlaceholder")}
                 value={formValues.location}
                 error={formErrors.location}
                 onChange={(e) => handleFieldChange("location", e.target.value)}
@@ -509,10 +516,10 @@ export default function EnterpriseZones() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="zone-pincode">PIN code</Label>
+              <Label htmlFor="zone-pincode">{t("enterprise.zones.pinCode")}</Label>
               <Input
                 id="zone-pincode"
-                placeholder="e.g. 575001"
+                placeholder={t("enterprise.zones.pinCodePlaceholder")}
                 value={formValues.pincode}
                 error={formErrors.pincode}
                 onChange={(e) => handleFieldChange("pincode", e.target.value)}
@@ -524,10 +531,10 @@ export default function EnterpriseZones() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="zone-description">Description</Label>
+            <Label htmlFor="zone-description">{t("enterprise.zones.description")}</Label>
             <Input
               id="zone-description"
-              placeholder="Brief coverage description"
+              placeholder={t("enterprise.zones.descriptionPlaceholder")}
               value={formValues.description}
               error={formErrors.description}
               onChange={(e) =>
@@ -547,10 +554,10 @@ export default function EnterpriseZones() {
               variant="outline"
               onClick={() => setModalOpen(false)}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Saving…" : editingZone ? "Save changes" : "Create zone"}
+              {saving ? t("common.saving") : editingZone ? t("common.saveChanges") : t("enterprise.zones.createZone")}
             </Button>
           </div>
         </form>
@@ -564,12 +571,12 @@ export default function EnterpriseZones() {
         }}
         title={
           toggleTarget?.status === "Active"
-            ? `Deactivate ${toggleTarget.zoneName}?`
-            : `Activate ${toggleTarget?.zoneName}?`
+            ? t("zone.users.deactivateConfirmTitle", { name: toggleTarget.zoneName })
+            : t("zone.users.activateConfirmTitle", { name: toggleTarget?.zoneName ?? "" })
         }
-        description={toggleTarget?.status === "Active" ? (deactivationImpact ? `Deactivating this zone will deactivate ${deactivationImpact.activeMeters} active meter(s). ${deactivationImpact.activeConsumers} active consumer(s) are in this zone.` : "Loading the zone impact…") : "Reactivate this zone?"}
+        description={toggleTarget?.status === "Active" ? (deactivationImpact ? t("enterprise.zones.deactivateImpactDesc", { meters: deactivationImpact.activeMeters, consumers: deactivationImpact.activeConsumers }) : t("enterprise.zones.loadingImpact")) : t("enterprise.zones.reactivateConfirmDesc")}
         confirmText={
-          toggleTarget?.status === "Active" ? "Deactivate" : "Activate"
+          toggleTarget?.status === "Active" ? t("common.deactivate") : t("common.activate")
         }
         variant={toggleTarget?.status === "Active" ? "destructive" : "default"}
         loading={statusSaving}

@@ -1,4 +1,5 @@
 import { Gauge, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import {
   Cell,
   Pie,
@@ -18,6 +19,7 @@ import {
   SelectValue,
   Skeleton,
 } from "../../../shared/components";
+import { formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import type { MeterLifecycleAnalytics } from "../types/reports";
 
 interface ZoneMeterLifecycleChartProps {
@@ -43,6 +45,7 @@ export function ZoneMeterLifecycleChart({
   onYearChange,
   onRetry,
 }: ZoneMeterLifecycleChartProps) {
+  const { t, i18n } = useTranslation();
   const effectiveYear =
     selectedYear ??
     analytics?.year ??
@@ -57,6 +60,7 @@ export function ZoneMeterLifecycleChart({
     .filter((item) => item.count > 0 || item.status !== "Pending")
     .map((item) => ({
       name: item.status,
+      label: translateStatusLabel(item.status, t),
       value: item.count,
       percentage: item.percentage,
       color: STATUS_COLOR_MAP[item.status] ?? "var(--chart-1)",
@@ -65,21 +69,21 @@ export function ZoneMeterLifecycleChart({
   const chartSegments = segments.filter((segment) => segment.value > 0);
   const summaryParts = analytics
     ? [
-        `${analytics.activeMeters.toLocaleString()} active`,
-        `${analytics.deactivatedMeters.toLocaleString()} deactivated`,
+        t("zone.charts.lifecycleActive", { count: formatLocalizedNumber(analytics.activeMeters, undefined, i18n.language) }),
+        t("zone.charts.lifecycleDeactivated", { count: formatLocalizedNumber(analytics.deactivatedMeters, undefined, i18n.language) }),
         ...(analytics.pendingMeters > 0
-          ? [`${analytics.pendingMeters.toLocaleString()} pending`]
+          ? [t("zone.charts.lifecyclePending", { count: formatLocalizedNumber(analytics.pendingMeters, undefined, i18n.language) })]
           : []),
       ]
     : [];
 
   return (
     <ChartCard
-      title={`Meter Lifecycle Distribution (${effectiveYear})`}
+      title={t("zone.charts.lifecycleTitle", { year: effectiveYear })}
       description={
         analytics && analytics.hasData
-          ? `${analytics.totalMeters.toLocaleString()} meters tracked · ${summaryParts.join(" · ")}`
-          : `Active vs deactivated meters in ${effectiveYear}.`
+          ? `${t("zone.charts.metersTracked", { count: analytics.totalMeters })} · ${summaryParts.join(" · ")}`
+          : t("zone.charts.lifecycleFallbackDesc", { year: effectiveYear })
       }
       controls={
         <div className="w-[116px]">
@@ -91,8 +95,8 @@ export function ZoneMeterLifecycleChart({
             }}
             disabled={loading && !analytics}
           >
-            <SelectTrigger aria-label="Select meter lifecycle year">
-              <SelectValue placeholder="Year" />
+            <SelectTrigger aria-label={t("zone.charts.selectLifecycleYearAria")}>
+              <SelectValue placeholder={t("common.year")} />
             </SelectTrigger>
             <SelectContent>
               {yearOptions.map((year) => (
@@ -118,22 +122,22 @@ export function ZoneMeterLifecycleChart({
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/30 bg-destructive-soft/40 p-4">
           <div>
             <p className="text-sm font-medium text-foreground">
-              Meter lifecycle analytics unavailable
+              {t("zone.charts.lifecycleUnavailable")}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">{error}</p>
           </div>
           {onRetry && (
             <Button variant="outline" size="sm" onClick={onRetry}>
               <RefreshCw className="mr-1.5 size-3.5" />
-              Retry
+              {t("common.retry")}
             </Button>
           )}
         </div>
       ) : !analytics || !analytics.hasData || chartSegments.length === 0 ? (
         <EmptyState
           icon={Gauge}
-          title={`No meter lifecycle data for ${effectiveYear}`}
-          description="No meters were installed by the end of the selected year."
+          title={t("zone.charts.noLifecycleDataTitle", { year: effectiveYear })}
+          description={t("zone.charts.noLifecycleDataDesc")}
         />
       ) : (
         <div className="flex flex-col items-center gap-6 md:flex-row md:justify-around">
@@ -161,11 +165,11 @@ export function ZoneMeterLifecycleChart({
                     const matched = chartSegments.find((s) => s.name === name);
                     return (
                       <ChartTooltipCard
-                        title={name}
+                        title={matched?.label ?? name}
                         rows={[
                           {
-                            label: "Meters",
-                            value: `${Number(item.value ?? 0).toLocaleString()} (${matched?.percentage.toFixed(1) ?? "0.0"}%)`,
+                            label: t("endUser.billDetails.meters"),
+                            value: `${formatLocalizedNumber(Number(item.value ?? 0), undefined, i18n.language)} (${formatLocalizedNumber(matched?.percentage ?? 0, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)}%)`,
                             color: matched?.color ?? "var(--chart-1)",
                           },
                         ]}
@@ -188,14 +192,14 @@ export function ZoneMeterLifecycleChart({
                     className="size-2.5 rounded-full"
                     style={{ background: entry.color }}
                   />
-                  {entry.name}
+                  {entry.label}
                 </div>
                 <div className="mt-1.5 flex items-baseline justify-between gap-2">
                   <span className="num text-2xl font-semibold text-foreground">
-                    {entry.value.toLocaleString()}
+                    {formatLocalizedNumber(entry.value, undefined, i18n.language)}
                   </span>
                   <span className="num text-xs text-muted-foreground">
-                    {entry.percentage.toFixed(1)}%
+                    {formatLocalizedNumber(entry.percentage, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)}%
                   </span>
                 </div>
               </div>

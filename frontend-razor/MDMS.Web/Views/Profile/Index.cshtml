@@ -1,6 +1,7 @@
 @model SharedProfileViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
-    ViewData["Title"] = "Profile & Settings";
+    ViewData["Title"] = L["Pages_ProfileSettings"];
     var fullNameError = ViewData.ModelState["ProfileForm.FullName"]?.Errors.FirstOrDefault()?.ErrorMessage;
     var emailError = ViewData.ModelState["ProfileForm.Email"]?.Errors.FirstOrDefault()?.ErrorMessage;
     var phoneError = ViewData.ModelState["ProfileForm.Phone"]?.Errors.FirstOrDefault()?.ErrorMessage;
@@ -25,9 +26,9 @@
     @if (Model.ErrorMessage is not null || Model.Identity is null)
     {
         var errorModel = new ErrorStateViewModel(
-            "Profile unavailable",
-            Model.ErrorMessage ?? "Your account profile could not be loaded.",
-            "Retry",
+            L["Profile_Unavailable"],
+            Model.ErrorMessage ?? L["Profile_LoadError"],
+            L["Common_Retry"],
             Url.Action("Index", "Profile"));
         <partial name="Components/_ErrorState" model="@errorModel" />
     }
@@ -41,7 +42,7 @@
         @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
         {
             <div class="notice profile-success-notice" role="status">
-                <strong>Saved</strong>
+                <strong>@L["Common_Saved"]</strong>
                 <p>@Model.SuccessMessage</p>
             </div>
         }
@@ -62,7 +63,7 @@
 
                 <div class="profile-panel-head">
                     <div>
-                        <h2>Personal information</h2>
+                        <h2>@L["Profile_PersonalInfo"]</h2>
                         <p class="stat-hint">@Model.RoleAccountDescription</p>
                     </div>
                     <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(Model.Identity.Status))" />
@@ -70,7 +71,7 @@
 
                 <div class="profile-form-grid">
                     <div class="form-field">
-                        <label asp-for="ProfileForm.FullName">Full name <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label asp-for="ProfileForm.FullName">@L["Common_FullName"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <input asp-for="ProfileForm.FullName"
                                id="profile-name"
                                class="form-control @(fullNameError is not null ? "is-input-error" : "")"
@@ -82,7 +83,7 @@
                     </div>
 
                     <div class="form-field">
-                        <label asp-for="ProfileForm.Email">Email address <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label asp-for="ProfileForm.Email">@L["Auth_EmailAddress"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <input asp-for="ProfileForm.Email"
                                id="profile-email"
                                type="email"
@@ -95,7 +96,7 @@
                     </div>
 
                     <div class="form-field">
-                        <label asp-for="ProfileForm.Phone">Phone number <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label asp-for="ProfileForm.Phone">@L["Profile_PhoneNumber"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <input asp-for="ProfileForm.Phone"
                                id="profile-phone"
                                type="tel"
@@ -115,8 +116,8 @@
                 </div>
 
                 <div class="profile-form-footer">
-                    <span class="supporting-copy">Changes apply only to your account.</span>
-                    <button type="submit" class="button button-primary">Save changes</button>
+                    <span class="supporting-copy">@L["Profile_ChangesApplyOnlyToYou"]</span>
+                    <button type="submit" class="button button-primary">@L["Common_SaveChanges"]</button>
                 </div>
             </form>
         }
@@ -131,14 +132,14 @@
 
                 <div class="profile-panel-head">
                     <div>
-                        <h2>Password</h2>
-                        <p class="stat-hint">Choose a new password with at least 8 characters.</p>
+                        <h2>@L["Common_Password"]</h2>
+                        <p class="stat-hint">@L["Profile_PasswordHint"]</p>
                     </div>
                 </div>
 
                 <div class="profile-security-fields">
                     <div class="form-field">
-                        <label asp-for="SecurityForm.CurrentPassword">Current password <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label asp-for="SecurityForm.CurrentPassword">@L["Profile_CurrentPassword"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <div class="profile-password-wrap">
                             <input asp-for="SecurityForm.CurrentPassword"
                                    id="current-password"
@@ -149,7 +150,7 @@
                                    aria-required="true"
                                    aria-invalid="@(currentPasswordError is not null ? "true" : "false")"
                                    aria-describedby="@(currentPasswordError is not null ? "current-password-error" : null)" />
-                            <button type="button" class="profile-password-toggle" data-password-toggle="current-password" aria-label="Show password" aria-pressed="false">
+                            <button type="button" class="profile-password-toggle" data-password-toggle="current-password" aria-label="@L["Common_ShowPassword"]" aria-pressed="false">
                                 <svg class="profile-eye-icon" data-icon-show aria-hidden="true"><use href="#icon-eye"></use></svg>
                                 <svg class="profile-eye-icon d-none" data-icon-hide aria-hidden="true"><use href="#icon-eye-off"></use></svg>
                             </button>
@@ -158,7 +159,7 @@
                     </div>
 
                     <div class="form-field">
-                        <label asp-for="SecurityForm.NewPassword">New password <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label asp-for="SecurityForm.NewPassword">@L["Auth_NewPassword"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <div class="profile-password-wrap">
                             <input asp-for="SecurityForm.NewPassword"
                                    id="new-password"
@@ -170,7 +171,7 @@
                                    aria-required="true"
                                    aria-invalid="@(newPasswordError is not null ? "true" : "false")"
                                    aria-describedby="@(newPasswordError is not null ? "new-password-error" : null)" />
-                            <button type="button" class="profile-password-toggle" data-password-toggle="new-password" aria-label="Show password" aria-pressed="false">
+                            <button type="button" class="profile-password-toggle" data-password-toggle="new-password" aria-label="@L["Common_ShowPassword"]" aria-pressed="false">
                                 <svg class="profile-eye-icon" data-icon-show aria-hidden="true"><use href="#icon-eye"></use></svg>
                                 <svg class="profile-eye-icon d-none" data-icon-hide aria-hidden="true"><use href="#icon-eye-off"></use></svg>
                             </button>
@@ -179,7 +180,7 @@
                     </div>
 
                     <div class="form-field">
-                        <label asp-for="SecurityForm.ConfirmPassword">Confirm new password <span class="required-mark" aria-hidden="true">*</span></label>
+                        <label asp-for="SecurityForm.ConfirmPassword">@L["Profile_ConfirmNewPassword"] <span class="required-mark" aria-hidden="true">*</span></label>
                         <div class="profile-password-wrap">
                             <input asp-for="SecurityForm.ConfirmPassword"
                                    id="confirm-password"
@@ -191,7 +192,7 @@
                                    aria-required="true"
                                    aria-invalid="@(confirmPasswordError is not null ? "true" : "false")"
                                    aria-describedby="@(confirmPasswordError is not null ? "confirm-password-error" : null)" />
-                            <button type="button" class="profile-password-toggle" data-password-toggle="confirm-password" aria-label="Show password" aria-pressed="false">
+                            <button type="button" class="profile-password-toggle" data-password-toggle="confirm-password" aria-label="@L["Common_ShowPassword"]" aria-pressed="false">
                                 <svg class="profile-eye-icon" data-icon-show aria-hidden="true"><use href="#icon-eye"></use></svg>
                                 <svg class="profile-eye-icon d-none" data-icon-hide aria-hidden="true"><use href="#icon-eye-off"></use></svg>
                             </button>
@@ -201,8 +202,8 @@
                 </div>
 
                 <div class="profile-form-footer">
-                    <span class="supporting-copy">Your current password is verified before saving the new one.</span>
-                    <button type="submit" class="button button-primary">Change password</button>
+                    <span class="supporting-copy">@L["Profile_CurrentPasswordVerified"]</span>
+                    <button type="submit" class="button button-primary">@L["Profile_ChangePassword"]</button>
                 </div>
             </form>
         }
@@ -216,19 +217,19 @@
 
                 <div class="profile-panel-head">
                     <div>
-                        <h2>Notification channels</h2>
-                        <p class="stat-hint">Choose how billing and service updates are delivered.</p>
+                        <h2>@L["Profile_NotificationChannels"]</h2>
+                        <p class="stat-hint">@L["Profile_NotificationChannelsDesc"]</p>
                     </div>
                     @if (!string.IsNullOrWhiteSpace(Model.NotificationsForm.LastUpdatedLabel))
                     {
-                        <span class="status-pill num">Updated @Model.NotificationsForm.LastUpdatedLabel</span>
+                        <span class="status-pill num">@L["Common_UpdatedAt", Model.NotificationsForm.LastUpdatedLabel]</span>
                     }
                 </div>
 
                 @if (Model.PreferencesErrorMessage is not null)
                 {
                     <div class="notice notice-error" role="alert">
-                    <strong>Preferences could not be loaded</strong>
+                    <strong>@L["Profile_PrefsLoadError"]</strong>
                         <p>@Model.PreferencesErrorMessage</p>
                     </div>
                 }
@@ -236,8 +237,8 @@
                 <div class="profile-toggles-list">
                     <div class="profile-toggle-row">
                         <div class="profile-toggle-copy">
-                            <label for="pref-email">Email notifications</label>
-                            <small class="field-help">Bills, payment reminders and service updates.</small>
+                            <label for="pref-email">@L["Profile_EmailNotifications"]</label>
+                            <small class="field-help">@L["Profile_EmailNotificationsDesc"]</small>
                         </div>
                         <input asp-for="NotificationsForm.EmailNotifications"
                                id="pref-email"
@@ -248,8 +249,8 @@
 
                     <div class="profile-toggle-row">
                         <div class="profile-toggle-copy">
-                            <label for="pref-sms">SMS notifications</label>
-                            <small class="field-help">Time-sensitive alerts sent to your phone.</small>
+                            <label for="pref-sms">@L["Profile_SmsNotifications"]</label>
+                            <small class="field-help">@L["Profile_SmsNotificationsDesc"]</small>
                         </div>
                         <input asp-for="NotificationsForm.SmsNotifications"
                                id="pref-sms"
@@ -260,9 +261,9 @@
                 </div>
 
                 <div class="profile-form-footer">
-                    <span class="supporting-copy">Loaded from API · preference updates are preview only</span>
-                    <span class="supporting-copy">SMS delivery depends on configured messaging support.</span>
-                    <button type="submit" class="button button-primary" disabled="@(!Model.PreferencesAvailable)">Save preferences</button>
+                    <span class="supporting-copy">@L["Profile_PrefsPreviewNote"]</span>
+                    <span class="supporting-copy">@L["Profile_SmsDeliveryNote"]</span>
+                    <button type="submit" class="button button-primary" disabled="@(!Model.PreferencesAvailable)">@L["Profile_SavePreferences"]</button>
                 </div>
             </form>
         }

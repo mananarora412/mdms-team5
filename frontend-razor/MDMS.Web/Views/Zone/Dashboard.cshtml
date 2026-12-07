@@ -1,20 +1,21 @@
 @using System.Text.Json
 @model ZoneDashboardViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     var activeChartJson = Model.HasChartData && Model.ActiveChart?.Chart is not null
         ? JsonSerializer.Serialize(Model.ActiveChart.Chart, new JsonSerializerOptions(JsonSerializerDefaults.Web))
         : null;
     var canvasId = Model.ActiveChart?.CanvasId ?? "zone-dashboard-consumption-chart";
-    var chartSubtitle = Model.ActiveChart?.Subtitle ?? "Zone-level consumption series for the selected period.";
+    var chartSubtitle = Model.ActiveChart?.Subtitle ?? L["Zone_DashboardChartSubtitle"].Value;
 }
 
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Sign in",
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
@@ -36,8 +37,8 @@ else
             @if (Model.DashboardError is null)
             {
                 <div class="d-flex flex-wrap gap-2">
-                    <a class="button button-secondary" href="@Model.GenerateReportUrl">Generate Report</a>
-                    <a class="button button-primary" href="@Model.AddMeterUrl">Add Meter</a>
+                    <a class="button button-secondary" href="@Model.GenerateReportUrl">@L["Zone_GenerateReport"]</a>
+                    <a class="button button-primary" href="@Model.AddMeterUrl">@L["Zone_AddMeter"]</a>
                 </div>
             }
         </div>
@@ -46,16 +47,16 @@ else
     @if (Model.DashboardError is not null)
     {
         var dashboardError = new ErrorStateViewModel(
-            "Zone dashboard could not be loaded",
+            L["Zone_DashboardLoadErrorTitle"],
             Model.DashboardError,
-            "Retry",
+            L["Common_Retry"],
             Url.Action("Dashboard", "Zone", new { range = Model.SelectedRange }));
         <partial name="Components/_ErrorState" model="@dashboardError" />
     }
     else
     {
         <div class="d-grid gap-4">
-            <section class="stat-grid" aria-label="Zone key performance indicators">
+            <section class="stat-grid" aria-label="@L["Zone_KpiAria"]">
                 @foreach (var card in Model.KpiCards)
                 {
                     <partial name="Components/_StatCard" model="card" />
@@ -65,7 +66,7 @@ else
             <section class="panel chart-card" id="zone-dashboard-section" aria-labelledby="zone-consumption-heading" data-canvas-id="@canvasId">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="zone-consumption-heading">Zone Consumption</h2>
+                        <h2 id="zone-consumption-heading">@L["Zone_ConsumptionHeading"]</h2>
                         <p class="stat-hint" id="zone-dashboard-subtitle">@chartSubtitle</p>
                     </div>
                     <partial name="Components/_TimeRangeToggle" model='@(new TimeRangeToggleViewModel("zone-dashboard-range", Model.SelectedRange, new[] { "Day", "Week", "Month", "Year" }))' />
@@ -73,17 +74,17 @@ else
                 <div id="zone-dashboard-body">
                     @if (Model.ChartError is not null)
                     {
-                        <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("Consumption chart unavailable", Model.ChartError, "Retry", Url.Action("Dashboard", "Zone", new { range = Model.SelectedRange })))' />
+                        <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Zone_ChartUnavailable"].Value, Model.ChartError, L["Common_Retry"].Value, Url.Action("Dashboard", "Zone", new { range = Model.SelectedRange })))' />
                     }
                     else if (activeChartJson is not null)
                     {
                         <div class="chart-placeholder">
-                            <canvas id="@canvasId" role="img" aria-label="@(Model.ActiveChart?.AccessibleDescription ?? "Zone consumption chart")" data-mdms-chart="@activeChartJson"></canvas>
+                            <canvas id="@canvasId" role="img" aria-label="@(Model.ActiveChart?.AccessibleDescription ?? L["Zone_ChartAria"].Value)" data-mdms-chart="@activeChartJson"></canvas>
                         </div>
                     }
                     else
                     {
-                        <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel($"No consumption data for {Model.SelectedRange}", "No zone consumption readings were recorded for the selected time range."))' />
+                        <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["Zone_NoConsumptionForRange", Model.SelectedRange].Value, L["Zone_NoConsumptionForRangeDesc"].Value))' />
                     }
                 </div>
                 <p class="stat-hint mt-2 mb-0" id="zone-dashboard-chart-footer">@Model.ChartFooter</p>
@@ -154,12 +155,13 @@ else
                     }
 
                     if (payload.error) {
-                        renderNotice("Consumption chart unavailable", payload.error, true);
+                        renderNotice(@Html.Raw(JsonSerializer.Serialize(L["Zone_ChartUnavailable"].Value)), payload.error, true);
                         return;
                     }
 
                     if (!payload.hasData || !payload.chart) {
-                        renderNotice(`No consumption data for ${detail.range}`, "No zone consumption readings were recorded for the selected time range.", false);
+                        const noDataTitle = (@Html.Raw(JsonSerializer.Serialize(L["Zone_NoConsumptionForRange", "__RANGE__"].Value))).replace("__RANGE__", detail.range);
+                        renderNotice(noDataTitle, @Html.Raw(JsonSerializer.Serialize(L["Zone_NoConsumptionForRangeDesc"].Value)), false);
                         return;
                     }
 
@@ -172,7 +174,7 @@ else
                         canvas = document.createElement("canvas");
                         canvas.id = canvasId;
                         canvas.setAttribute("role", "img");
-                        canvas.setAttribute("aria-label", `Zone consumption ${detail.range.toLowerCase()} comparison chart`);
+                        canvas.setAttribute("aria-label", @Html.Raw(JsonSerializer.Serialize(L["Zone_ChartAria"].Value)));
                         placeholder.append(canvas);
                         body.replaceChildren(placeholder);
                         window.mdmsCharts?.init(canvas, payload.chart);
@@ -181,7 +183,7 @@ else
                     }
                 } catch (err) {
                     if (err && err.name === "AbortError") return;
-                    renderNotice("Consumption chart unavailable", "Unable to refresh chart data right now.", true);
+                    renderNotice(@Html.Raw(JsonSerializer.Serialize(L["Zone_ChartUnavailable"].Value)), @Html.Raw(JsonSerializer.Serialize(L["Common_UnableToRefreshChart"].Value)), true);
                 }
             });
         })();

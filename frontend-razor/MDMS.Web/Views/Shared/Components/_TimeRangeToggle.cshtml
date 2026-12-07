@@ -1,4 +1,19 @@
+@using MDMS.Web
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<SharedResource> L
 @model TimeRangeToggleViewModel
-<fieldset class="time-range" data-time-range="@Model.Name"><legend class="visually-hidden">Chart time range</legend>
-    @foreach (var range in Model.Options) { <button class="range-button @(range == Model.SelectedRange ? "is-selected" : "")" type="button" data-range="@range" aria-pressed="@(range == Model.SelectedRange ? "true" : "false")">@range</button> }
+<fieldset class="time-range" data-time-range="@Model.Name"><legend class="visually-hidden">@L["Chart_TimeRangeAria"]</legend>
+    @foreach (var range in Model.Options)
+    {
+        var rangeKey = range.Trim().ToLowerInvariant() switch
+        {
+            "week" => "Common_Week",
+            "month" => "Common_Month",
+            "year" => "Common_Year",
+            "day" => "Common_Day",
+            _ => null
+        };
+        var rangeLabel = rangeKey is not null ? L[rangeKey].Value : range;
+        <button class="range-button @(range == Model.SelectedRange ? "is-selected" : "")" type="button" data-range="@range" aria-pressed="@(range == Model.SelectedRange ? "true" : "false")">@rangeLabel</button>
+    }
 </fieldset>

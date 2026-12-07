@@ -114,12 +114,12 @@
     @if (roleNavigation is not null)
     {
         <div class="app-frame">
-            <aside class="role-sidebar" id="role-sidebar" aria-label="@roleNavigation.RoleLabel navigation">
-                <a class="sidebar-brand" asp-controller="@homeController" asp-action="@homeAction" aria-label="MDMS home">
+            <aside class="role-sidebar" id="role-sidebar" aria-label="@L["Nav_SidebarAria"]">
+                <a class="sidebar-brand" asp-controller="@homeController" asp-action="@homeAction" aria-label="@L["Header_HomeAria"]">
                     <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92"/><rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg>
                     <span class="sidebar-brand-copy"><strong>MDMS</strong><small>@localizedSubtitle</small></span>
                 </a>
-                <nav class="sidebar-nav" aria-label="@roleNavigation.RoleLabel pages">
+                <nav class="sidebar-nav" aria-label="@L["Nav_MainNavigationAria"]">
                     @foreach (var group in roleNavigation.Groups)
                     {
                         var sectionKey = group.Section switch
@@ -175,29 +175,29 @@
                     }
                 </nav>
             </aside>
-            <button class="sidebar-backdrop" type="button" aria-label="Close navigation" data-sidebar-close></button>
+            <button class="sidebar-backdrop" type="button" aria-label="@L["Header_CloseNavigation"]" data-sidebar-close></button>
             <div class="app-main">
                 <header class="site-header">
                     <div class="site-header-inner">
-                        <button class="sidebar-toggle" type="button" aria-label="Open navigation" aria-controls="role-sidebar" aria-expanded="false" data-sidebar-toggle><svg class="header-icon"><use href="#icon-menu"></use></svg></button>
-                        <a class="mobile-brand" asp-controller="@homeController" asp-action="@homeAction" aria-label="MDMS home">
+                        <button class="sidebar-toggle" type="button" aria-label="@L["Header_OpenNavigation"]" aria-controls="role-sidebar" aria-expanded="false" data-sidebar-toggle><svg class="header-icon"><use href="#icon-menu"></use></svg></button>
+                        <a class="mobile-brand" asp-controller="@homeController" asp-action="@homeAction" aria-label="@L["Header_HomeAria"]">
                             <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x=".5" y=".5" width="27" height="27" rx="7.5" fill="var(--foreground)"/><g fill="var(--background)"><rect x="7" y="7" width="6" height="6" rx="1.6" opacity=".92"/><rect x="15" y="15" width="6" height="6" rx="1.6" opacity=".92"/><rect x="7" y="15" width="6" height="6" rx="1.6" opacity=".38"/></g><rect x="15" y="7" width="6" height="6" rx="1.6" fill="var(--primary)"/></svg><span>MDMS</span>
                         </a>
-                        <nav class="header-actions" aria-label="Application controls">
-                            <details class="header-menu language-menu">
-                                <summary aria-label="Select language"><svg class="header-icon"><use href="#icon-globe"></use></svg><span data-current-language>@activeLanguageCode</span><svg class="menu-chevron"><use href="#icon-chevron"></use></svg></summary>
+                        <nav class="header-actions" aria-label="@L["Header_AppControlsAria"]">
+                            <details class="header-menu language-menu" data-language-select-label="@L["Header_SelectLanguage"]" data-language-error="@L["Header_LanguageSaveError"]">
+                                <summary aria-label="@L["Header_SelectLanguage"]"><svg class="header-icon"><use href="#icon-globe"></use></svg><span data-current-language>@activeLanguageCode</span><svg class="menu-chevron"><use href="#icon-chevron"></use></svg></summary>
                                 <div class="header-popover language-popover" role="group" aria-label="@L["Header_Language"]">
                                     <span class="popover-label">@L["Header_Language"]</span>
-                                    <button type="button" aria-pressed="@(activeLanguageCode == "EN" ? "true" : "false")" data-language-option="EN" data-language-label="English">@L["Header_English"] <svg class="language-check"><use href="#icon-check"></use></svg></button>
-                                    <button type="button" aria-pressed="@(activeLanguageCode == "HI" ? "true" : "false")" data-language-option="HI" data-language-label="Hindi">@L["Header_Hindi"] <svg class="language-check"><use href="#icon-check"></use></svg></button>
-                                    <button type="button" aria-pressed="@(activeLanguageCode == "KN" ? "true" : "false")" data-language-option="KN" data-language-label="Kannada">@L["Header_Kannada"] <svg class="language-check"><use href="#icon-check"></use></svg></button>
+                                    <button type="button" aria-pressed="@(activeLanguageCode == "EN" ? "true" : "false")" data-language-option="EN" data-language-label="@L["Header_English"]">@L["Header_English"] <svg class="language-check"><use href="#icon-check"></use></svg></button>
+                                    <button type="button" aria-pressed="@(activeLanguageCode == "HI" ? "true" : "false")" data-language-option="HI" data-language-label="@L["Header_Hindi"]">@L["Header_Hindi"] <svg class="language-check"><use href="#icon-check"></use></svg></button>
+                                    <button type="button" aria-pressed="@(activeLanguageCode == "KN" ? "true" : "false")" data-language-option="KN" data-language-label="@L["Header_Kannada"]">@L["Header_Kannada"] <svg class="language-check"><use href="#icon-check"></use></svg></button>
                                 </div>
                             </details>
-                            <button class="theme-switch" type="button" role="switch" aria-label="Toggle dark theme" aria-checked="false" data-theme-toggle>
+                            <button class="theme-switch" type="button" role="switch" aria-label="@L["Header_ToggleDarkTheme"]" aria-checked="false" data-theme-toggle>
                                 <span class="theme-thumb"></span><span class="theme-icon theme-icon-sun"><svg><use href="#icon-sun"></use></svg></span><span class="theme-icon theme-icon-moon"><svg><use href="#icon-moon"></use></svg></span>
                             </button>
                             <details class="header-menu notification-menu" data-notification-menu>
-                                <summary class="notification-trigger" aria-label="Notifications (@roleNavigation.UnreadCount unread)" data-notification-trigger>
+                                <summary class="notification-trigger" aria-label="@L["Header_NotificationsAria", roleNavigation.UnreadCount]" data-notification-trigger>
                                     <svg class="header-icon"><use href="#icon-bell"></use></svg>
                                     <span class="notification-count" data-notification-count hidden="@(roleNavigation.UnreadCount == 0)">@roleNavigation.UnreadCount</span>
                                 </summary>

@@ -1,15 +1,17 @@
-@using MDMS.Web.Services.Localization
+@using MDMS.Web
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<SharedResource> L
 @model StatCardViewModel
 <article class="stat-card">
-    <p class="stat-label">@MdmsUiText.T(Model.Label)</p>
+    <p class="stat-label">@Model.Label</p>
     <p class="stat-value">@Model.Value</p>
     @if (!string.IsNullOrWhiteSpace(Model.Hint))
     {
-        <p class="stat-hint">@MdmsUiText.T(Model.Hint)</p>
+        <p class="stat-hint">@Model.Hint</p>
     }
     @if (!string.IsNullOrWhiteSpace(Model.Url))
     {
-        <a class="text-link" href="@Model.Url">@MdmsUiText.T("View details")
+        <a class="text-link" href="@Model.Url">@L["Common_ViewDetails"]
             <span aria-hidden="true">→</span></a>
     }
 </article>

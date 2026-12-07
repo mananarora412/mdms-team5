@@ -1,9 +1,12 @@
+@using MDMS.Web
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<SharedResource> L
 @model ModalViewModel
 <dialog class="mdms-dialog" id="@Model.Id" aria-labelledby="@Model.Id-title">
     <form class="mdms-dialog-form" method="dialog">
         <div class="mdms-dialog-header">
             <h2 id="@Model.Id-title">@Model.Title</h2>
-            <button class="icon-button" value="cancel" aria-label="Close dialog">×</button>
+            <button class="icon-button" value="cancel" aria-label="@L["Common_CloseDialog"]">×</button>
         </div>
         <div class="mdms-dialog-body">
             <p class="mb-0">@Model.Body</p>

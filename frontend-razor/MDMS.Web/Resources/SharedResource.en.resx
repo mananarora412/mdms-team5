@@ -37,7 +37,7 @@
   <data name="Header_Notifications" xml:space="preserve"><value>Notifications</value></data>
   <data name="Header_Unread" xml:space="preserve"><value>unread</value></data>
   <data name="Header_MarkAllRead" xml:space="preserve"><value>Mark all read</value></data>
-  <data name="Header_NoNotifications" xml:space="preserve"><value>You're all caught up — no notifications yet.</value></data>
+  <data name="Header_NoNotifications" xml:space="preserve"><value>You&apos;re all caught up — no notifications yet.</value></data>
   <data name="Header_ViewAllNotifications" xml:space="preserve"><value>View all notifications</value></data>
   <data name="Header_ViewOperationalAlerts" xml:space="preserve"><value>View operational alerts</value></data>
   <data name="Header_SignedInAs" xml:space="preserve"><value>Signed in as</value></data>
@@ -71,7 +71,7 @@
   <data name="Utility_AccessDeniedDesc" xml:space="preserve"><value>You do not have permission to view this page. Contact your administrator if you need access.</value></data>
   <data name="Utility_NotFoundEyebrow" xml:space="preserve"><value>Error 404</value></data>
   <data name="Utility_NotFoundTitle" xml:space="preserve"><value>Page not found</value></data>
-  <data name="Utility_NotFoundDesc" xml:space="preserve"><value>The page you are looking for doesn't exist or may have been moved.</value></data>
+  <data name="Utility_NotFoundDesc" xml:space="preserve"><value>The page you are looking for doesn&apos;t exist or may have been moved.</value></data>
   <data name="Utility_MaintenanceEyebrow" xml:space="preserve"><value>System Notice</value></data>
   <data name="Utility_MaintenanceTitle" xml:space="preserve"><value>Scheduled maintenance</value></data>
   <data name="Utility_MaintenanceDesc" xml:space="preserve"><value>MDMS is currently undergoing routine maintenance and will be back online shortly. Thank you for your patience.</value></data>
@@ -85,4 +85,807 @@
   <data name="Heatmap_ZeroConsumption" xml:space="preserve"><value>Zero consumption</value></data>
   <data name="Heatmap_MissingData" xml:space="preserve"><value>No readings</value></data>
   <data name="Heatmap_FuturePeriod" xml:space="preserve"><value>Future period</value></data>
+  <data name="Auth_AccountNotEligible" xml:space="preserve"><value>Your account is not eligible to sign in. Contact your administrator.</value></data>
+  <data name="Auth_AccountSecurity" xml:space="preserve"><value>Account Security</value></data>
+  <data name="Auth_ActivateAccount" xml:space="preserve"><value>Activate account</value></data>
+  <data name="Auth_AtLeast8Chars" xml:space="preserve"><value>At least 8 characters</value></data>
+  <data name="Auth_CheckEmailGeneric" xml:space="preserve"><value>If your email matches an active account, password reset instructions have been sent.</value></data>
+  <data name="Auth_CheckEmailTitle" xml:space="preserve"><value>Check your email</value></data>
+  <data name="Auth_CheckEmailWithAddress" xml:space="preserve"><value>If {0} matches an active account, password reset instructions have been sent.</value></data>
+  <data name="Auth_CompleteAccountSetup" xml:space="preserve"><value>Complete account setup</value></data>
+  <data name="Auth_CompleteSetupSubtitle" xml:space="preserve"><value>Choose a password to activate your MDMS account.</value></data>
+  <data name="Auth_ConfirmPassword" xml:space="preserve"><value>Confirm password</value></data>
+  <data name="Auth_CreateSecurePassword" xml:space="preserve"><value>Create a secure password for your account.</value></data>
+  <data name="Auth_EmailAddress" xml:space="preserve"><value>Email address</value></data>
+  <data name="Auth_EnterCredentials" xml:space="preserve"><value>Enter your electricity utility credentials below</value></data>
+  <data name="Auth_ForgotHeading" xml:space="preserve"><value>Forgot your password?</value></data>
+  <data name="Auth_ForgotPassword" xml:space="preserve"><value>Forgot password?</value></data>
+  <data name="Auth_ForgotPasswordTitle" xml:space="preserve"><value>Forgot password</value></data>
+  <data name="Auth_ForgotSubtitle" xml:space="preserve"><value>Enter your registered email address and we will send you a link to reset your password.</value></data>
+  <data name="Auth_ManagedByAdmin" xml:space="preserve"><value>Accounts are managed by your administrator. No public registration.</value></data>
+  <data name="Auth_NewPassword" xml:space="preserve"><value>New password</value></data>
+  <data name="Auth_PasswordRecovery" xml:space="preserve"><value>Password Recovery</value></data>
+  <data name="Auth_PasswordReqMatch" xml:space="preserve"><value>Must match confirm password</value></data>
+  <data name="Auth_PasswordReqMin8" xml:space="preserve"><value>Minimum 8 characters</value></data>
+  <data name="Auth_PasswordRequirementsTitle" xml:space="preserve"><value>Password requirements:</value></data>
+  <data name="Auth_PasswordUpdatedSubtitle" xml:space="preserve"><value>Your account password has been updated. You can now sign in with your new credentials.</value></data>
+  <data name="Auth_PasswordUpdatedTitle" xml:space="preserve"><value>Password updated</value></data>
+  <data name="Auth_ReenterPassword" xml:space="preserve"><value>Re-enter your password</value></data>
+  <data name="Auth_RememberMe30Days" xml:space="preserve"><value>Remember me for 30 days</value></data>
+  <data name="Auth_ResetPasswordTitle" xml:space="preserve"><value>Reset password</value></data>
+  <data name="Auth_SendResetLink" xml:space="preserve"><value>Send reset link</value></data>
+  <data name="Auth_Sending" xml:space="preserve"><value>Sending...</value></data>
+  <data name="Auth_SetNewPassword" xml:space="preserve"><value>Set new password</value></data>
+  <data name="Auth_SignInToAccount" xml:space="preserve"><value>Sign in to your account</value></data>
+  <data name="Auth_SystemName" xml:space="preserve"><value>Meter Data Management System</value></data>
+  <data name="Auth_TryAnotherEmail" xml:space="preserve"><value>Try another email</value></data>
+  <data name="Auth_UpdatePassword" xml:space="preserve"><value>Update password</value></data>
+  <data name="Chart_NoDataPlaceholder" xml:space="preserve"><value>No chart data available for this selection.</value></data>
+  <data name="Chart_TimeRangeAria" xml:space="preserve"><value>Select time range</value></data>
+  <data name="Header_AppControlsAria" xml:space="preserve"><value>Application controls</value></data>
+  <data name="Header_CloseNavigation" xml:space="preserve"><value>Close navigation</value></data>
+  <data name="Header_HomeAria" xml:space="preserve"><value>Go to home dashboard</value></data>
+  <data name="Header_LanguageSaveError" xml:space="preserve"><value>Unable to save language preference.</value></data>
+  <data name="Header_MarkRead" xml:space="preserve"><value>Mark read</value></data>
+  <data name="Header_NotificationsAria" xml:space="preserve"><value>Notifications ({0} unread)</value></data>
+  <data name="Header_OpenNavigation" xml:space="preserve"><value>Open navigation</value></data>
+  <data name="Header_SelectLanguage" xml:space="preserve"><value>Select language</value></data>
+  <data name="Header_ToggleDarkTheme" xml:space="preserve"><value>Toggle dark theme</value></data>
+  <data name="Heatmap_PeriodAria" xml:space="preserve"><value>Heat-map reporting period</value></data>
+  <data name="Heatmap_UnavailableTitle" xml:space="preserve"><value>Heat-map unavailable</value></data>
+  <data name="Meters_AllStatuses" xml:space="preserve"><value>All statuses</value></data>
+  <data name="Meters_FilterByZoneAria" xml:space="preserve"><value>Filter by zone</value></data>
+  <data name="Meters_LastReading" xml:space="preserve"><value>Last Reading</value></data>
+  <data name="Meters_MeterId" xml:space="preserve"><value>Meter ID</value></data>
+  <data name="Meters_Owner" xml:space="preserve"><value>Owner</value></data>
+  <data name="Meters_SearchPlaceholder" xml:space="preserve"><value>Search meter ID or owner...</value></data>
+  <data name="Meters_ViewDetails" xml:space="preserve"><value>View Details</value></data>
+  <data name="Nav_MainNavigationAria" xml:space="preserve"><value>Main navigation</value></data>
+  <data name="Nav_SidebarAria" xml:space="preserve"><value>Sidebar navigation</value></data>
+  <data name="Pages_BillsPayments" xml:space="preserve"><value>Bills &amp; Payments</value></data>
+  <data name="Pages_EnterpriseDashboard" xml:space="preserve"><value>Enterprise Dashboard</value></data>
+  <data name="Pages_EnterpriseDashboardSubtitle" xml:space="preserve"><value>Monitor distribution zones, smart meters, average consumption, and critical alerts.</value></data>
+  <data name="Pages_EnterpriseOverview" xml:space="preserve"><value>Enterprise Overview</value></data>
+  <data name="Pages_ProfileSettings" xml:space="preserve"><value>Profile &amp; Settings</value></data>
+  <data name="Pages_ZoneDashboard" xml:space="preserve"><value>Zone Dashboard</value></data>
+  <data name="Role_EndUser" xml:space="preserve"><value>End-user</value></data>
+  <data name="Role_Enterprise" xml:space="preserve"><value>Enterprise</value></data>
+  <data name="Role_ZoneAdminSubtitle" xml:space="preserve"><value>Zone Administration</value></data>
+  <data name="Status_Valid" xml:space="preserve"><value>Valid</value></data>
+  <data name="Status_Unpaid" xml:space="preserve"><value>Unpaid</value></data>
+  <data name="Status_High" xml:space="preserve"><value>High</value></data>
+  <data name="Status_Medium" xml:space="preserve"><value>Medium</value></data>
+  <data name="Status_Low" xml:space="preserve"><value>Low</value></data>
+  <data name="Status_Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Status_Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Status_Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Status_Maintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="Status_Error" xml:space="preserve"><value>Error</value></data>
+  <data name="Status_Success" xml:space="preserve"><value>Success</value></data>
+  <data name="Status_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Status_Ignored" xml:space="preserve"><value>Ignored</value></data>
+  <data name="Status_Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Tariff_Residential" xml:space="preserve"><value>Residential</value></data>
+  <data name="Tariff_Commercial" xml:space="preserve"><value>Commercial</value></data>
+  <data name="Tariff_Industrial" xml:space="preserve"><value>Industrial</value></data>
+  <data name="Table_Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Table_Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Table_PaginationAria" xml:space="preserve"><value>Pagination</value></data>
+  <data name="Table_Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Table_RecordsCount_One" xml:space="preserve"><value>Showing {0} record</value></data>
+  <data name="Table_RecordsCount_Other" xml:space="preserve"><value>Showing {0} records</value></data>
+  <data name="Table_RowActions" xml:space="preserve"><value>Row actions</value></data>
+  <data name="Table_SearchPlaceholder" xml:space="preserve"><value>Search...</value></data>
+  <data name="Table_SelectAllRows" xml:space="preserve"><value>Select all rows</value></data>
+  <data name="Table_SelectRow" xml:space="preserve"><value>Select row {0}</value></data>
+  <data name="Error_RequestFailed" xml:space="preserve"><value>An error occurred while processing your request.</value></data>
+  <data name="Error_RequestId" xml:space="preserve"><value>Request ID:</value></data>
+  <data name="Utility_Error500Eyebrow" xml:space="preserve"><value>Error 500</value></data>
+  <data name="Utility_ServerErrorTitle" xml:space="preserve"><value>Server error</value></data>
+  <data name="Utility_ServerErrorDesc" xml:space="preserve"><value>An unexpected error occurred while loading this page. Please try reloading or return to login.</value></data>
+  <data name="Utility_StatusEyebrow" xml:space="preserve"><value>Status {0}</value></data>
+  <data name="Utility_StatusTitle" xml:space="preserve"><value>Request could not be completed</value></data>
+  <data name="Utility_StatusDesc" xml:space="preserve"><value>The requested page could not be displayed. Please go back or return to login.</value></data>
+  <data name="Common_Action" xml:space="preserve"><value>Action</value></data>
+  <data name="Common_Activate" xml:space="preserve"><value>Activate</value></data>
+  <data name="Common_All" xml:space="preserve"><value>All</value></data>
+  <data name="Common_AllZones" xml:space="preserve"><value>All zones</value></data>
+  <data name="Common_Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Common_BackToDashboard" xml:space="preserve"><value>Back to dashboard</value></data>
+  <data name="Common_CheckValue" xml:space="preserve"><value>Check this value.</value></data>
+  <data name="Common_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Common_CloseDialog" xml:space="preserve"><value>Close dialog</value></data>
+  <data name="Common_Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Common_Current" xml:space="preserve"><value>Current</value></data>
+  <data name="Common_Customer" xml:space="preserve"><value>Customer</value></data>
+  <data name="Common_Daily" xml:space="preserve"><value>Daily</value></data>
+  <data name="Common_Date" xml:space="preserve"><value>Date</value></data>
+  <data name="Common_DayCountOne" xml:space="preserve"><value>{0} day</value></data>
+  <data name="Common_DayCountOther" xml:space="preserve"><value>{0} days</value></data>
+  <data name="Common_Deactivate" xml:space="preserve"><value>Deactivate</value></data>
+  <data name="Common_DownloadPdf" xml:space="preserve"><value>Download PDF</value></data>
+  <data name="Common_Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Common_Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Common_Error" xml:space="preserve"><value>Error</value></data>
+  <data name="Common_ErrorTitle" xml:space="preserve"><value>Something went wrong</value></data>
+  <data name="Common_ExportCsv" xml:space="preserve"><value>Export CSV</value></data>
+  <data name="Common_ExportFailed" xml:space="preserve"><value>Export failed</value></data>
+  <data name="Common_ExportPdf" xml:space="preserve"><value>Export PDF</value></data>
+  <data name="Common_From" xml:space="preserve"><value>From</value></data>
+  <data name="Common_FullName" xml:space="preserve"><value>Full name</value></data>
+  <data name="Common_Hourly" xml:space="preserve"><value>Hourly</value></data>
+  <data name="Common_IdentityLoadErrorTitle" xml:space="preserve"><value>Identity could not be loaded</value></data>
+  <data name="Common_IdentityNotReturned" xml:space="preserve"><value>The backend returned no identity.</value></data>
+  <data name="Common_Joined" xml:space="preserve"><value>Joined</value></data>
+  <data name="Common_MeterCountOne" xml:space="preserve"><value>{0} meter</value></data>
+  <data name="Common_MeterCountOther" xml:space="preserve"><value>{0} meters</value></data>
+  <data name="Common_Password" xml:space="preserve"><value>Password</value></data>
+  <data name="Common_PerPage" xml:space="preserve"><value>{0} / page</value></data>
+  <data name="Common_Period" xml:space="preserve"><value>Period</value></data>
+  <data name="Common_Phone" xml:space="preserve"><value>Phone</value></data>
+  <data name="Common_Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Common_Print" xml:space="preserve"><value>Print</value></data>
+  <data name="Common_RecordCountOne" xml:space="preserve"><value>{0} record</value></data>
+  <data name="Common_RecordCountOther" xml:space="preserve"><value>{0} records</value></data>
+  <data name="Common_Reload" xml:space="preserve"><value>Reload</value></data>
+  <data name="Common_RequestFailed" xml:space="preserve"><value>The request could not be completed. Please try again.</value></data>
+  <data name="Common_Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Common_ResetFilters" xml:space="preserve"><value>Reset filters</value></data>
+  <data name="Common_Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Common_Rows" xml:space="preserve"><value>Rows</value></data>
+  <data name="Common_SaveChanges" xml:space="preserve"><value>Save changes</value></data>
+  <data name="Common_SaveFailed" xml:space="preserve"><value>Save failed</value></data>
+  <data name="Common_SaveSettings" xml:space="preserve"><value>Save Settings</value></data>
+  <data name="Common_Saved" xml:space="preserve"><value>Saved</value></data>
+  <data name="Common_Saving" xml:space="preserve"><value>Saving...</value></data>
+  <data name="Common_Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Common_ShowPassword" xml:space="preserve"><value>Show password</value></data>
+  <data name="Common_SignIn" xml:space="preserve"><value>Sign in</value></data>
+  <data name="Common_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Common_To" xml:space="preserve"><value>To</value></data>
+  <data name="Common_Total" xml:space="preserve"><value>Total</value></data>
+  <data name="Common_UnableToRefreshChart" xml:space="preserve"><value>Unable to refresh chart data right now.</value></data>
+  <data name="Common_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Common_Unread" xml:space="preserve"><value>Unread</value></data>
+  <data name="Common_Updated" xml:space="preserve"><value>Updated</value></data>
+  <data name="Common_UpdatedAt" xml:space="preserve"><value>Updated {0}</value></data>
+  <data name="Common_User" xml:space="preserve"><value>User</value></data>
+  <data name="Common_ValidationFailed" xml:space="preserve"><value>Validation failed</value></data>
+  <data name="Common_View" xml:space="preserve"><value>View</value></data>
+  <data name="Common_ViewDetails" xml:space="preserve"><value>View details</value></data>
+  <data name="Common_Zone" xml:space="preserve"><value>Zone</value></data>
+  <data name="Common_ZoneNumber" xml:space="preserve"><value>Zone {0}</value></data>
+  <data name="Profile_ChangePassword" xml:space="preserve"><value>Change password</value></data>
+  <data name="Profile_ChangesApplyOnlyToYou" xml:space="preserve"><value>Changes apply only to your account.</value></data>
+  <data name="Profile_ConfirmNewPassword" xml:space="preserve"><value>Confirm new password</value></data>
+  <data name="Profile_CurrentPassword" xml:space="preserve"><value>Current password</value></data>
+  <data name="Profile_CurrentPasswordVerified" xml:space="preserve"><value>Your current password is verified before saving the new one.</value></data>
+  <data name="Profile_DetailsSaved" xml:space="preserve"><value>Profile details saved.</value></data>
+  <data name="Profile_DuplicateEmail" xml:space="preserve"><value>This email address is already in use.</value></data>
+  <data name="Profile_EmailNotifications" xml:space="preserve"><value>Email notifications</value></data>
+  <data name="Profile_EmailNotificationsDesc" xml:space="preserve"><value>Bills, payment reminders and service updates.</value></data>
+  <data name="Profile_IdConsumer" xml:space="preserve"><value>Customer ID</value></data>
+  <data name="Profile_IdDefault" xml:space="preserve"><value>Account ID</value></data>
+  <data name="Profile_IdEnterprise" xml:space="preserve"><value>Enterprise ID</value></data>
+  <data name="Profile_IdZoneAdmin" xml:space="preserve"><value>Admin ID</value></data>
+  <data name="Profile_InvalidCurrentPassword" xml:space="preserve"><value>The current password is incorrect.</value></data>
+  <data name="Profile_LoadError" xml:space="preserve"><value>Your profile could not be loaded.</value></data>
+  <data name="Profile_NotificationChannels" xml:space="preserve"><value>Notification channels</value></data>
+  <data name="Profile_NotificationChannelsDesc" xml:space="preserve"><value>Choose how billing and service updates are delivered.</value></data>
+  <data name="Profile_PasswordHint" xml:space="preserve"><value>Choose a new password with at least 8 characters.</value></data>
+  <data name="Profile_PasswordPolicyViolation" xml:space="preserve"><value>The new password does not meet the password policy.</value></data>
+  <data name="Profile_PersonalInfo" xml:space="preserve"><value>Personal information</value></data>
+  <data name="Profile_PhoneNumber" xml:space="preserve"><value>Phone number</value></data>
+  <data name="Profile_PrefsLoadError" xml:space="preserve"><value>Preferences could not be loaded</value></data>
+  <data name="Profile_PrefsNotLoadedSaveError" xml:space="preserve"><value>Your preferences could not be loaded, so they were not saved.</value></data>
+  <data name="Profile_PrefsPreviewNote" xml:space="preserve"><value>Loaded from API · preference updates are persisted</value></data>
+  <data name="Profile_PrefsSaved" xml:space="preserve"><value>Notification preferences saved.</value></data>
+  <data name="Profile_RoleDescConsumer" xml:space="preserve"><value>These details are linked to your customer account.</value></data>
+  <data name="Profile_RoleDescDefault" xml:space="preserve"><value>These details are linked to your MDMS account.</value></data>
+  <data name="Profile_RoleDescEnterprise" xml:space="preserve"><value>These details are linked to your enterprise administrator account.</value></data>
+  <data name="Profile_RoleDescZoneAdmin" xml:space="preserve"><value>These details are linked to your zone administrator account.</value></data>
+  <data name="Profile_SavePreferences" xml:space="preserve"><value>Save preferences</value></data>
+  <data name="Profile_SavePrefsError" xml:space="preserve"><value>Could not save preferences.</value></data>
+  <data name="Profile_SectionsAria" xml:space="preserve"><value>Profile settings sections</value></data>
+  <data name="Profile_SharedPageEyebrow" xml:space="preserve"><value>Shared page</value></data>
+  <data name="Profile_SmsDeliveryNote" xml:space="preserve"><value>SMS delivery depends on configured messaging support.</value></data>
+  <data name="Profile_SmsNotifications" xml:space="preserve"><value>SMS notifications</value></data>
+  <data name="Profile_SmsNotificationsDesc" xml:space="preserve"><value>Time-sensitive alerts sent to your phone.</value></data>
+  <data name="Profile_Subtitle" xml:space="preserve"><value>Review your account details, security and notification preferences.</value></data>
+  <data name="Profile_TabNotifications" xml:space="preserve"><value>Notifications</value></data>
+  <data name="Profile_TabProfile" xml:space="preserve"><value>Profile</value></data>
+  <data name="Profile_TabSecurity" xml:space="preserve"><value>Security</value></data>
+  <data name="Profile_Unavailable" xml:space="preserve"><value>Profile unavailable</value></data>
+  <data name="EndUser_AlertsConsumerOnly" xml:space="preserve"><value>Alerts &amp; Notifications is available only for Consumer accounts.</value></data>
+  <data name="EndUser_AlertsSubtitleForCustomer" xml:space="preserve"><value>Billing reminders, meter activity, and service updates for {0}.</value></data>
+  <data name="EndUser_AlertsTitle" xml:space="preserve"><value>Alerts &amp; Notifications</value></data>
+  <data name="EndUser_AllAlreadyRead" xml:space="preserve"><value>All notifications are already read.</value></data>
+  <data name="EndUser_AllBills" xml:space="preserve"><value>All bills</value></data>
+  <data name="EndUser_AllBillsPaid" xml:space="preserve"><value>All bills paid</value></data>
+  <data name="EndUser_AllMeters" xml:space="preserve"><value>All meters</value></data>
+  <data name="EndUser_AllMetersCount" xml:space="preserve"><value>All meters ({0})</value></data>
+  <data name="EndUser_AllStatements" xml:space="preserve"><value>All statements</value></data>
+  <data name="EndUser_Amount" xml:space="preserve"><value>Amount</value></data>
+  <data name="EndUser_AssignedZoneCustomer" xml:space="preserve"><value>Assigned zone · Customer account</value></data>
+  <data name="EndUser_AvgPerBucket" xml:space="preserve"><value>Avg / day</value></data>
+  <data name="EndUser_AvgPerHour" xml:space="preserve"><value>Avg / hour</value></data>
+  <data name="EndUser_AvgPerMonth" xml:space="preserve"><value>Avg / month</value></data>
+  <data name="EndUser_BillCountOne" xml:space="preserve"><value>{0} bill</value></data>
+  <data name="EndUser_BillCountOther" xml:space="preserve"><value>{0} bills</value></data>
+  <data name="EndUser_BillDetailsConsumerOnly" xml:space="preserve"><value>Bill details are available only for Consumer accounts.</value></data>
+  <data name="EndUser_BillDetailsLoadError" xml:space="preserve"><value>Bill details could not be loaded.</value></data>
+  <data name="EndUser_BillDetailsLoadErrorTitle" xml:space="preserve"><value>Bill details could not be loaded</value></data>
+  <data name="EndUser_BillDetailsPageTitle" xml:space="preserve"><value>Bill Details · {0}</value></data>
+  <data name="EndUser_BillDetailsTitle" xml:space="preserve"><value>Bill Details</value></data>
+  <data name="EndUser_BillDueCaption" xml:space="preserve"><value>Due {0} · {1}</value></data>
+  <data name="EndUser_BillNotFoundMessage" xml:space="preserve"><value>This bill does not exist or does not belong to the selected consumer account.</value></data>
+  <data name="EndUser_BillNotFoundTitle" xml:space="preserve"><value>Bill not found</value></data>
+  <data name="EndUser_BillNumber" xml:space="preserve"><value>Bill #{0}</value></data>
+  <data name="EndUser_BillingMonth" xml:space="preserve"><value>Billing month</value></data>
+  <data name="EndUser_BillsFootnote" xml:space="preserve"><value>Bills are generated on the 1st of every month. Online bill payment is not available in this release.</value></data>
+  <data name="EndUser_BillsLoadError" xml:space="preserve"><value>Bills could not be loaded.</value></data>
+  <data name="EndUser_BillsLoadErrorTitle" xml:space="preserve"><value>Bills could not be loaded</value></data>
+  <data name="EndUser_BillsPanelAria" xml:space="preserve"><value>Bills and payment history</value></data>
+  <data name="EndUser_BillsSubtitleForCustomer" xml:space="preserve"><value>Monthly electricity statements and payment history for {0}.</value></data>
+  <data name="EndUser_BillsTableCaption" xml:space="preserve"><value>Monthly electricity bills for {0}</value></data>
+  <data name="EndUser_CaughtUpDesc" xml:space="preserve"><value>There are no unread notifications for your account.</value></data>
+  <data name="EndUser_CaughtUpTitle" xml:space="preserve"><value>You&apos;re all caught up</value></data>
+  <data name="EndUser_ChartLoadError" xml:space="preserve"><value>Could not load consumption series.</value></data>
+  <data name="EndUser_ChartUnavailable" xml:space="preserve"><value>Consumption chart unavailable</value></data>
+  <data name="EndUser_CompareUsageSubtitle" xml:space="preserve"><value>Compare your current use with the previous period.</value></data>
+  <data name="EndUser_ComparisonChartAria" xml:space="preserve"><value>{0} comparison of electricity consumption</value></data>
+  <data name="EndUser_ComparisonDatesSubtitle" xml:space="preserve"><value>{0} – {1} compared with previous period</value></data>
+  <data name="EndUser_ComparisonDefaultSubtitle" xml:space="preserve"><value>Current usage compared with the previous period.</value></data>
+  <data name="EndUser_ComparisonTitle" xml:space="preserve"><value>Consumption comparison</value></data>
+  <data name="EndUser_ComparisonUnavailable" xml:space="preserve"><value>Comparison chart unavailable</value></data>
+  <data name="EndUser_Consumption" xml:space="preserve"><value>Consumption</value></data>
+  <data name="EndUser_ConsumptionChartAria" xml:space="preserve"><value>End-user electricity consumption chart for {0} range</value></data>
+  <data name="EndUser_ConsumptionOverview" xml:space="preserve"><value>Consumption overview</value></data>
+  <data name="EndUser_ConsumptionTrendSubtitle" xml:space="preserve"><value>{0} energy consumption trend</value></data>
+  <data name="EndUser_Cost" xml:space="preserve"><value>Cost</value></data>
+  <data name="EndUser_CurrentConsumption" xml:space="preserve"><value>Current Consumption</value></data>
+  <data name="EndUser_CurrentMonthlyBill" xml:space="preserve"><value>Current Monthly Bill</value></data>
+  <data name="EndUser_CurrentPeriod" xml:space="preserve"><value>Current period</value></data>
+  <data name="EndUser_DailyBreakdownCaption" xml:space="preserve"><value>Daily consumption and cost breakdown for {0}</value></data>
+  <data name="EndUser_DailyBreakdownDesc" xml:space="preserve"><value>Daily meter reading, energy consumption, and energy cost breakdown.</value></data>
+  <data name="EndUser_DailyBreakdownTitle" xml:space="preserve"><value>Daily consumption and charges</value></data>
+  <data name="EndUser_DailyEnergySubtotal" xml:space="preserve"><value>Daily energy subtotal</value></data>
+  <data name="EndUser_DashboardEmptyDesc" xml:space="preserve"><value>This consumer account does not have any meters, bills, or readings yet.</value></data>
+  <data name="EndUser_DashboardEmptyTitle" xml:space="preserve"><value>No dashboard data available</value></data>
+  <data name="EndUser_DashboardLoadError" xml:space="preserve"><value>End-user dashboard data could not be loaded.</value></data>
+  <data name="EndUser_DashboardLoadErrorTitle" xml:space="preserve"><value>Dashboard could not be loaded</value></data>
+  <data name="EndUser_DateRangeBothRequired" xml:space="preserve"><value>Please provide both From and To dates together, or clear both.</value></data>
+  <data name="EndUser_DateRangeOrder" xml:space="preserve"><value>From date cannot be later than To date.</value></data>
+  <data name="EndUser_Difference" xml:space="preserve"><value>Difference</value></data>
+  <data name="EndUser_DueDate" xml:space="preserve"><value>Due date</value></data>
+  <data name="EndUser_FixDateRangeTitle" xml:space="preserve"><value>Fix date range to view readings</value></data>
+  <data name="EndUser_HighConsumptionType" xml:space="preserve"><value>High consumption</value></data>
+  <data name="EndUser_InvalidDateRange" xml:space="preserve"><value>Invalid date range</value></data>
+  <data name="EndUser_LastPayment" xml:space="preserve"><value>Last Payment</value></data>
+  <data name="EndUser_LastSynced" xml:space="preserve"><value>Last synced {0}</value></data>
+  <data name="EndUser_LatestDayCaptionWithDate" xml:space="preserve"><value>Latest day: {0} {1} ({2})</value></data>
+  <data name="EndUser_ManageNotifications" xml:space="preserve"><value>Manage Notifications</value></data>
+  <data name="EndUser_ManageNotificationsDesc" xml:space="preserve"><value>View billing, usage, and maintenance alerts</value></data>
+  <data name="EndUser_MarkAllReadCount" xml:space="preserve"><value>Mark all read ({0})</value></data>
+  <data name="EndUser_MarkAllReadError" xml:space="preserve"><value>Could not mark all notifications as read.</value></data>
+  <data name="EndUser_MarkReadError" xml:space="preserve"><value>Could not mark notification as read.</value></data>
+  <data name="EndUser_MarkedCountOne" xml:space="preserve"><value>Marked {0} notification as read.</value></data>
+  <data name="EndUser_MarkedCountOther" xml:space="preserve"><value>Marked {0} notifications as read.</value></data>
+  <data name="EndUser_MarkedReadSingle" xml:space="preserve"><value>Notification marked as read.</value></data>
+  <data name="EndUser_MeterDataConsumerOnly" xml:space="preserve"><value>Meter Data is available only for Consumer accounts.</value></data>
+  <data name="EndUser_MeterDataDefaultSubtitle" xml:space="preserve"><value>Explore detailed electricity usage and meter readings.</value></data>
+  <data name="EndUser_MeterDataLoadErrorTitle" xml:space="preserve"><value>Meter data could not be loaded</value></data>
+  <data name="EndUser_MeterDataSubtitle" xml:space="preserve"><value>Detailed electricity usage and readings for {0}.</value></data>
+  <data name="EndUser_MeterLabel" xml:space="preserve"><value>Meter</value></data>
+  <data name="EndUser_MeterNotFoundForAccount" xml:space="preserve"><value>The selected meter was not found for this consumer account.</value></data>
+  <data name="EndUser_MeterReading" xml:space="preserve"><value>Meter reading</value></data>
+  <data name="EndUser_MeterSyncStatusAria" xml:space="preserve"><value>Meter sync status</value></data>
+  <data name="EndUser_MetersLabel" xml:space="preserve"><value>Meters</value></data>
+  <data name="EndUser_MoreMetersCount" xml:space="preserve"><value>+ {0} more</value></data>
+  <data name="EndUser_NewBadge" xml:space="preserve"><value>New</value></data>
+  <data name="EndUser_NoAdditionalDetails" xml:space="preserve"><value>No additional details.</value></data>
+  <data name="EndUser_NoBillAvailable" xml:space="preserve"><value>No bill generated yet</value></data>
+  <data name="EndUser_NoBillsDesc" xml:space="preserve"><value>This consumer account does not have any monthly bills yet.</value></data>
+  <data name="EndUser_NoBillsFilterDesc" xml:space="preserve"><value>No bills match the &quot;{0}&quot; status filter.</value></data>
+  <data name="EndUser_NoBillsTitle" xml:space="preserve"><value>No bills found</value></data>
+  <data name="EndUser_NoConsumptionData" xml:space="preserve"><value>No consumption data</value></data>
+  <data name="EndUser_NoConsumptionForMeterOrRange" xml:space="preserve"><value>No consumption readings are available for this meter or date range.</value></data>
+  <data name="EndUser_NoConsumptionReadings" xml:space="preserve"><value>No consumption readings are available for this period.</value></data>
+  <data name="EndUser_NoDailyBreakdownDesc" xml:space="preserve"><value>No daily readings were found for this bill.</value></data>
+  <data name="EndUser_NoDailyBreakdownTitle" xml:space="preserve"><value>No daily breakdown</value></data>
+  <data name="EndUser_NoMeterAssigned" xml:space="preserve"><value>No meter assigned</value></data>
+  <data name="EndUser_NoMeterReadingsDesc" xml:space="preserve"><value>No meter readings match the selected meter or date range.</value></data>
+  <data name="EndUser_NoMeterReadingsTitle" xml:space="preserve"><value>No meter readings</value></data>
+  <data name="EndUser_NoNotificationsDesc" xml:space="preserve"><value>Your account notifications will appear here.</value></data>
+  <data name="EndUser_NoNotificationsTitle" xml:space="preserve"><value>No notifications yet</value></data>
+  <data name="EndUser_NoPaymentRecorded" xml:space="preserve"><value>No payments recorded</value></data>
+  <data name="EndUser_NoRecentReadings" xml:space="preserve"><value>No recent readings available</value></data>
+  <data name="EndUser_NoteLabel" xml:space="preserve"><value>Note:</value></data>
+  <data name="EndUser_Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="EndUser_NotificationCountOne" xml:space="preserve"><value>{0} notification</value></data>
+  <data name="EndUser_NotificationCountOther" xml:space="preserve"><value>{0} notifications</value></data>
+  <data name="EndUser_NotificationFilterAria" xml:space="preserve"><value>Notification filter</value></data>
+  <data name="EndUser_NotificationsLoadError" xml:space="preserve"><value>Notifications could not be loaded.</value></data>
+  <data name="EndUser_NotificationsLoadErrorTitle" xml:space="preserve"><value>Notifications could not be loaded</value></data>
+  <data name="EndUser_OutstandingBalance" xml:space="preserve"><value>Outstanding Balance</value></data>
+  <data name="EndUser_PaidOn" xml:space="preserve"><value>Paid on {0}</value></data>
+  <data name="EndUser_PaidOnLabel" xml:space="preserve"><value>Paid on</value></data>
+  <data name="EndUser_PayBill" xml:space="preserve"><value>Pay Bill</value></data>
+  <data name="EndUser_PayBillDesc" xml:space="preserve"><value>Review current due amount and billing status</value></data>
+  <data name="EndUser_PayNow" xml:space="preserve"><value>Pay now</value></data>
+  <data name="EndUser_PayPreview" xml:space="preserve"><value>Pay (Preview)</value></data>
+  <data name="EndUser_PaymentFutureRelease" xml:space="preserve"><value>Online payment processing is scheduled for a future release</value></data>
+  <data name="EndUser_Peak" xml:space="preserve"><value>Peak</value></data>
+  <data name="EndUser_PreviousPeriod" xml:space="preserve"><value>Previous period</value></data>
+  <data name="EndUser_PrintBrand" xml:space="preserve"><value>MDMS · Meter Data Management System</value></data>
+  <data name="EndUser_PrintStatementTitle" xml:space="preserve"><value>Electricity Statement — {0}</value></data>
+  <data name="EndUser_QuickActions" xml:space="preserve"><value>Quick actions</value></data>
+  <data name="EndUser_ReadingsLoadErrorTitle" xml:space="preserve"><value>Readings could not be loaded</value></data>
+  <data name="EndUser_ReadingsTableCaption" xml:space="preserve"><value>Meter readings for {0}</value></data>
+  <data name="EndUser_RecentReadings" xml:space="preserve"><value>Recent readings</value></data>
+  <data name="EndUser_ReturnToBills" xml:space="preserve"><value>Return to bills</value></data>
+  <data name="EndUser_ShowAllBills" xml:space="preserve"><value>Show all bills</value></data>
+  <data name="EndUser_SourceLabel" xml:space="preserve"><value>Source: {0}</value></data>
+  <data name="EndUser_StatementSubtitle" xml:space="preserve"><value>{0} statement</value></data>
+  <data name="EndUser_StatementSummaryAria" xml:space="preserve"><value>Statement summary</value></data>
+  <data name="EndUser_SummaryMetricsAria" xml:space="preserve"><value>Account summary metrics</value></data>
+  <data name="EndUser_TotalAmount" xml:space="preserve"><value>Total amount</value></data>
+  <data name="EndUser_TotalConsumption" xml:space="preserve"><value>Total consumption</value></data>
+  <data name="EndUser_TotalForMonthWithCharges" xml:space="preserve"><value>Total for {0} (incl. fixed charges &amp; tax)</value></data>
+  <data name="EndUser_Units" xml:space="preserve"><value>Units</value></data>
+  <data name="EndUser_UnpaidBillsCountOne" xml:space="preserve"><value>{0} unpaid bill</value></data>
+  <data name="EndUser_UnpaidBillsCountOther" xml:space="preserve"><value>{0} unpaid bills</value></data>
+  <data name="EndUser_UnreadNotificationAria" xml:space="preserve"><value>Unread notification</value></data>
+  <data name="EndUser_UpdateType" xml:space="preserve"><value>Update</value></data>
+  <data name="EndUser_ViewBillHistory" xml:space="preserve"><value>View Bill History</value></data>
+  <data name="EndUser_ViewBillHistoryDesc" xml:space="preserve"><value>Browse all monthly statements since joining</value></data>
+  <data name="EndUser_ViewDetailedUsage" xml:space="preserve"><value>View Detailed Usage</value></data>
+  <data name="EndUser_ViewDetailedUsageDesc" xml:space="preserve"><value>Inspect interval readings across your meters</value></data>
+  <data name="EndUser_Welcome" xml:space="preserve"><value>Welcome, {0}</value></data>
+  <data name="EndUser_ZoneCustomerAccount" xml:space="preserve"><value>{0} Zone · Customer account</value></data>
+  <data name="EndUser_ZoneNamed" xml:space="preserve"><value>{0} Zone</value></data>
+  <data name="Zone_Acknowledge" xml:space="preserve"><value>Acknowledge</value></data>
+  <data name="Zone_AcknowledgeAlertSummary" xml:space="preserve"><value>Update Alert #{0} ({1}) to Acknowledged.</value></data>
+  <data name="Zone_AcknowledgeAlertTitle" xml:space="preserve"><value>Acknowledge Alert</value></data>
+  <data name="Zone_ActivateConfirmTitle" xml:space="preserve"><value>Activate {0}?</value></data>
+  <data name="Zone_ActivateCustomerDesc" xml:space="preserve"><value>Activating {0} ({1}) restores their ability to sign in to the customer portal. Assigned meters remain deactivated unless reactivated individually.</value></data>
+  <data name="Zone_ActivateMeterDesc" xml:space="preserve"><value>Activating {0}{1} marks the meter as Active so it can resume operational reporting. The meter owner must be Active.</value></data>
+  <data name="Zone_ActiveMeters" xml:space="preserve"><value>Active Meters</value></data>
+  <data name="Zone_ActiveMetersCaption" xml:space="preserve"><value>{0} total in zone · {1} deactivated</value></data>
+  <data name="Zone_AddCustomer" xml:space="preserve"><value>Add Customer</value></data>
+  <data name="Zone_AddMeter" xml:space="preserve"><value>Add Meter</value></data>
+  <data name="Zone_AlertColumn" xml:space="preserve"><value>Alert</value></data>
+  <data name="Zone_AlertCountOne" xml:space="preserve"><value>{0} alert</value></data>
+  <data name="Zone_AlertCountOther" xml:space="preserve"><value>{0} alerts</value></data>
+  <data name="Zone_AlertUpdateFailed" xml:space="preserve"><value>Alert update failed</value></data>
+  <data name="Zone_AlertsLoadErrorTitle" xml:space="preserve"><value>Alerts could not be loaded</value></data>
+  <data name="Zone_AssignedFallback" xml:space="preserve"><value>assigned</value></data>
+  <data name="Zone_AssociatedMetersDesc" xml:space="preserve"><value>Smart meters registered to {0} in your zone.</value></data>
+  <data name="Zone_AssociatedMetersHeading" xml:space="preserve"><value>Associated Meters</value></data>
+  <data name="Zone_AverageUsage" xml:space="preserve"><value>Average Usage</value></data>
+  <data name="Zone_AvgPerDay" xml:space="preserve"><value>Avg / Day</value></data>
+  <data name="Zone_BackToMeters" xml:space="preserve"><value>Back to Meter Management</value></data>
+  <data name="Zone_BackToUsers" xml:space="preserve"><value>Back to User Management</value></data>
+  <data name="Zone_BulkDeactivateBodyOne" xml:space="preserve"><value>Deactivate {0} selected meter? Historical readings and bills are preserved; already-deactivated meters will be skipped cleanly.</value></data>
+  <data name="Zone_BulkDeactivateBodyOther" xml:space="preserve"><value>Deactivate {0} selected meters? Historical readings and bills are preserved; already-deactivated meters will be skipped cleanly.</value></data>
+  <data name="Zone_BulkDeactivateTitle" xml:space="preserve"><value>Bulk Deactivate Meters</value></data>
+  <data name="Zone_BulkDeactivationAria" xml:space="preserve"><value>Bulk deactivation summary</value></data>
+  <data name="Zone_BulkDeactivationResultsTitle" xml:space="preserve"><value>Bulk Deactivation Results</value></data>
+  <data name="Zone_BulkDeactivationSummary" xml:space="preserve"><value>Requested: {0} · Deactivated: {1} · Skipped: {2} · Failed: {3}</value></data>
+  <data name="Zone_BulkReasonLabel" xml:space="preserve"><value>Reason (optional)</value></data>
+  <data name="Zone_BulkReasonPlaceholder" xml:space="preserve"><value>Optional deactivation reason</value></data>
+  <data name="Zone_ChartAria" xml:space="preserve"><value>Zone consumption chart</value></data>
+  <data name="Zone_ChartFooter" xml:space="preserve"><value>Zone-scoped {0} consumption aggregate for {1} zone.</value></data>
+  <data name="Zone_ChartFooterWithDate" xml:space="preserve"><value>Zone-scoped {0} consumption aggregate for {1} zone through {2}.</value></data>
+  <data name="Zone_ChartUnavailable" xml:space="preserve"><value>Consumption chart unavailable</value></data>
+  <data name="Zone_CheckSmtp" xml:space="preserve"><value>Check SMTP settings.</value></data>
+  <data name="Zone_ClearSelection" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="Zone_ConfirmAcknowledge" xml:space="preserve"><value>Confirm Acknowledge</value></data>
+  <data name="Zone_ConfirmImportCount" xml:space="preserve"><value>Confirm Import ({0})</value></data>
+  <data name="Zone_ConfirmMeterStatusChange" xml:space="preserve"><value>Confirm meter status change</value></data>
+  <data name="Zone_ConfirmResolve" xml:space="preserve"><value>Confirm Resolve</value></data>
+  <data name="Zone_ConfirmStatusChange" xml:space="preserve"><value>Confirm status change</value></data>
+  <data name="Zone_ConsumptionHeading" xml:space="preserve"><value>Zone Consumption</value></data>
+  <data name="Zone_ContextUnavailable" xml:space="preserve"><value>Zone context unavailable</value></data>
+  <data name="Zone_CreatedIst" xml:space="preserve"><value>Created (IST)</value></data>
+  <data name="Zone_Creating" xml:space="preserve"><value>Creating...</value></data>
+  <data name="Zone_CsvConfirmBlocked" xml:space="preserve"><value>Confirm is disabled because {0} row(s) failed validation. Fix those rows in your CSV and re-upload.</value></data>
+  <data name="Zone_CsvPolicyDesc" xml:space="preserve"><value>Uploading only previews and validates rows (max 2 MB, 1,000 rows). Zero records are written until you confirm, and every row must be valid.</value></data>
+  <data name="Zone_CsvPolicyTitle" xml:space="preserve"><value>All-or-Nothing Import Policy</value></data>
+  <data name="Zone_CustomerCountOne" xml:space="preserve"><value>{0} customer</value></data>
+  <data name="Zone_CustomerCountOther" xml:space="preserve"><value>{0} customers</value></data>
+  <data name="Zone_CustomerCsvLabel" xml:space="preserve"><value>Customer CSV file (FullName,Email,Phone)</value></data>
+  <data name="Zone_CustomerInfoDesc" xml:space="preserve"><value>Contact details and zone membership for {0}.</value></data>
+  <data name="Zone_CustomerInfoHeading" xml:space="preserve"><value>Customer Information</value></data>
+  <data name="Zone_CustomerLoadErrorTitle" xml:space="preserve"><value>Customer details could not be loaded</value></data>
+  <data name="Zone_CustomerNamePlaceholder" xml:space="preserve"><value>e.g. Ananya Rao</value></data>
+  <data name="Zone_CustomerNotFound" xml:space="preserve"><value>Customer not found</value></data>
+  <data name="Zone_CustomerNotFoundDesc" xml:space="preserve"><value>The requested customer could not be found.</value></data>
+  <data name="Zone_CustomerSummaryAria" xml:space="preserve"><value>Customer meter summary</value></data>
+  <data name="Zone_CustomersDesc" xml:space="preserve"><value>Electricity customers registered in your assigned zone.</value></data>
+  <data name="Zone_CustomersHeading" xml:space="preserve"><value>Zone Customers</value></data>
+  <data name="Zone_CustomersLoadErrorTitle" xml:space="preserve"><value>Customers could not be loaded</value></data>
+  <data name="Zone_DashboardChartSubtitle" xml:space="preserve"><value>Zone-level consumption series for the selected period.</value></data>
+  <data name="Zone_DashboardLoadErrorTitle" xml:space="preserve"><value>Zone dashboard could not be loaded</value></data>
+  <data name="Zone_DashboardSubtitle" xml:space="preserve"><value>Monitor active smart meters, zone consumption trends, and pending operational alerts.</value></data>
+  <data name="Zone_DeactivateConfirmTitle" xml:space="preserve"><value>Deactivate {0}?</value></data>
+  <data name="Zone_DeactivateCustomerDescOne" xml:space="preserve"><value>Deactivating {0} ({1}) will block their sign-in access and automatically deactivate {2} assigned meter in your zone. Historical bills and readings are preserved.</value></data>
+  <data name="Zone_DeactivateCustomerDescOther" xml:space="preserve"><value>Deactivating {0} ({1}) will block their sign-in access and automatically deactivate {2} assigned meters in your zone. Historical bills and readings are preserved.</value></data>
+  <data name="Zone_DeactivateMeterDesc" xml:space="preserve"><value>Deactivating {0}{1} pauses operational reporting for this meter while preserving its historical readings and bills.</value></data>
+  <data name="Zone_DeactivateSelected" xml:space="preserve"><value>Deactivate Selected</value></data>
+  <data name="Zone_DeactivateSelectedCount" xml:space="preserve"><value>Deactivate Selected ({0})</value></data>
+  <data name="Zone_Deactivating" xml:space="preserve"><value>Deactivating...</value></data>
+  <data name="Zone_Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Zone_DownloadTemplate" xml:space="preserve"><value>Download Template</value></data>
+  <data name="Zone_EditCustomer" xml:space="preserve"><value>Edit Customer</value></data>
+  <data name="Zone_EditMeter" xml:space="preserve"><value>Edit Meter</value></data>
+  <data name="Zone_EmailImmutableHint" xml:space="preserve"><value>Customer email cannot be changed after account provisioning.</value></data>
+  <data name="Zone_EmailNotificationsHelp" xml:space="preserve"><value>Send zone alert summaries to the assigned Zone Admin email.</value></data>
+  <data name="Zone_EnergyUsageTrend" xml:space="preserve"><value>Energy Usage Trend</value></data>
+  <data name="Zone_ErrorsLabel" xml:space="preserve"><value>Errors</value></data>
+  <data name="Zone_FromDate" xml:space="preserve"><value>From date</value></data>
+  <data name="Zone_GenerateReport" xml:space="preserve"><value>Generate Report</value></data>
+  <data name="Zone_HighThresholdHelp" xml:space="preserve"><value>Alert when meter consumption exceeds this threshold (0.01 – 1,000,000 kWh).</value></data>
+  <data name="Zone_HighThresholdLabel" xml:space="preserve"><value>High consumption threshold (kWh)</value></data>
+  <data name="Zone_ImportCsv" xml:space="preserve"><value>Import CSV</value></data>
+  <data name="Zone_ImportCustomersCsvTitle" xml:space="preserve"><value>Import Customers via CSV</value></data>
+  <data name="Zone_ImportMetersCsvTitle" xml:space="preserve"><value>Import Meters via CSV</value></data>
+  <data name="Zone_Importing" xml:space="preserve"><value>Importing...</value></data>
+  <data name="Zone_InactiveDurationHelp" xml:space="preserve"><value>Duration before flagging a silent meter (1 – 3,650).</value></data>
+  <data name="Zone_InactiveDurationLabel" xml:space="preserve"><value>Inactive-meter duration (minutes)</value></data>
+  <data name="Zone_InitialStatus" xml:space="preserve"><value>Initial status</value></data>
+  <data name="Zone_InstallationAddress" xml:space="preserve"><value>Installation Address</value></data>
+  <data name="Zone_InstalledDate" xml:space="preserve"><value>Installed Date</value></data>
+  <data name="Zone_KpiAria" xml:space="preserve"><value>Zone key performance indicators</value></data>
+  <data name="Zone_LastReadingKwh" xml:space="preserve"><value>Last reading (kWh)</value></data>
+  <data name="Zone_LifecycleSubtitleWithYear" xml:space="preserve"><value>Active vs deactivated meters in {0}.</value></data>
+  <data name="Zone_LifecycleTitleWithYear" xml:space="preserve"><value>Meter Lifecycle Distribution ({0})</value></data>
+  <data name="Zone_LifecycleUnavailableTitle" xml:space="preserve"><value>Meter lifecycle analytics unavailable</value></data>
+  <data name="Zone_LowLessThanHigh" xml:space="preserve"><value>Low consumption threshold must be less than high consumption threshold.</value></data>
+  <data name="Zone_LowThresholdHelp" xml:space="preserve"><value>Must be lower than the high consumption threshold (0 – 1,000,000 kWh).</value></data>
+  <data name="Zone_LowThresholdLabel" xml:space="preserve"><value>Low consumption threshold (kWh)</value></data>
+  <data name="Zone_MeterConsumptionHistory" xml:space="preserve"><value>Consumption history for {0}.</value></data>
+  <data name="Zone_MeterCsv" xml:space="preserve"><value>Meter CSV</value></data>
+  <data name="Zone_MeterCsvLabel" xml:space="preserve"><value>Meter CSV file (MeterNumber,OwnerEmail,Address,InstalledDate,TariffCategory,Status,LastReading)</value></data>
+  <data name="Zone_MeterDetailsTitle" xml:space="preserve"><value>Meter Details</value></data>
+  <data name="Zone_MeterInventoryDesc" xml:space="preserve"><value>Smart meters registered in your assigned zone.</value></data>
+  <data name="Zone_MeterInventoryHeading" xml:space="preserve"><value>Zone Meter Inventory</value></data>
+  <data name="Zone_MeterLoadErrorTitle" xml:space="preserve"><value>Meter details could not be loaded</value></data>
+  <data name="Zone_MeterNotFound" xml:space="preserve"><value>Meter not found</value></data>
+  <data name="Zone_MeterNotFoundDesc" xml:space="preserve"><value>The requested meter could not be found.</value></data>
+  <data name="Zone_MeterPdf" xml:space="preserve"><value>Meter PDF</value></data>
+  <data name="Zone_MeterProfile" xml:space="preserve"><value>Meter Profile</value></data>
+  <data name="Zone_MeterStatus" xml:space="preserve"><value>Meter Status</value></data>
+  <data name="Zone_MeterStatusEditHint" xml:space="preserve"><value>Use Activate or Deactivate in the table actions menu to change meter status.</value></data>
+  <data name="Zone_MeterTitleWithNumber" xml:space="preserve"><value>Meter {0}</value></data>
+  <data name="Zone_MeterUsageChartAria" xml:space="preserve"><value>Consumption chart for meter {0}</value></data>
+  <data name="Zone_MeterUsageHeading" xml:space="preserve"><value>Meter Usage</value></data>
+  <data name="Zone_MeterUsageSummaryDesc" xml:space="preserve"><value>Reconciled consumption totals per meter for {0}.</value></data>
+  <data name="Zone_MeterUsageSummaryHeading" xml:space="preserve"><value>Meter Usage Summary</value></data>
+  <data name="Zone_MetersLoadErrorTitle" xml:space="preserve"><value>Meters could not be loaded</value></data>
+  <data name="Zone_MetersSubtitle" xml:space="preserve"><value>Register smart meters, edit assignments, inspect readings, and manage meter status in your zone.</value></data>
+  <data name="Zone_NameLabel" xml:space="preserve"><value>Name</value></data>
+  <data name="Zone_NoConsumptionAvailable" xml:space="preserve"><value>No consumption data available</value></data>
+  <data name="Zone_NoConsumptionForRange" xml:space="preserve"><value>No consumption data for {0}</value></data>
+  <data name="Zone_NoConsumptionForRangeDesc" xml:space="preserve"><value>No zone consumption readings were recorded for the selected time range.</value></data>
+  <data name="Zone_NoCustomerDataReturned" xml:space="preserve"><value>The backend returned no customer data.</value></data>
+  <data name="Zone_NoCustomersFoundDesc" xml:space="preserve"><value>Try clearing the search query to view all customers in your zone.</value></data>
+  <data name="Zone_NoCustomersFoundTitle" xml:space="preserve"><value>No customers found</value></data>
+  <data name="Zone_NoLifecycleDataForYear" xml:space="preserve"><value>No meter lifecycle data for {0}</value></data>
+  <data name="Zone_NoLifecycleDataForYearDesc" xml:space="preserve"><value>No meters were installed in your zone by the end of the selected year.</value></data>
+  <data name="Zone_NoMeterDataReturned" xml:space="preserve"><value>The backend returned no meter data.</value></data>
+  <data name="Zone_NoMetersFoundDesc" xml:space="preserve"><value>Try clearing the search or status filter to view all meters in your zone.</value></data>
+  <data name="Zone_NoMetersFoundTitle" xml:space="preserve"><value>No meters found</value></data>
+  <data name="Zone_NoReadingsRecordedDesc" xml:space="preserve"><value>No meter readings are available for this device yet.</value></data>
+  <data name="Zone_NoReadingsRecordedTitle" xml:space="preserve"><value>No readings recorded</value></data>
+  <data name="Zone_NoTrendDataDesc" xml:space="preserve"><value>No energy usage series records match the selected date range and meter.</value></data>
+  <data name="Zone_NoTrendDataTitle" xml:space="preserve"><value>No trend data available</value></data>
+  <data name="Zone_NoUsageDataDesc" xml:space="preserve"><value>No consumption readings were found for the selected time range.</value></data>
+  <data name="Zone_NoUsageDataTitle" xml:space="preserve"><value>No usage data available</value></data>
+  <data name="Zone_NoUsageRecordsDesc" xml:space="preserve"><value>Try widening the date range or clearing the meter filter.</value></data>
+  <data name="Zone_NoUsageRecordsTitle" xml:space="preserve"><value>No meter usage records found</value></data>
+  <data name="Zone_NoZoneAssignedError" xml:space="preserve"><value>The selected Zone Admin identity is not assigned to a development zone.</value></data>
+  <data name="Zone_NotificationChannelsDesc" xml:space="preserve"><value>Delivery channels for zone-level operational alerts.</value></data>
+  <data name="Zone_OperationalAlertsDesc" xml:space="preserve"><value>Alerts scoped exclusively to your assigned development zone.</value></data>
+  <data name="Zone_OperationalAlertsHeading" xml:space="preserve"><value>Zone Operational Alerts</value></data>
+  <data name="Zone_OperatorNotesLabel" xml:space="preserve"><value>Operator notes (optional)</value></data>
+  <data name="Zone_OperatorNotesPlaceholder" xml:space="preserve"><value>Add investigation or resolution notes (max 300 characters)...</value></data>
+  <data name="Zone_Outcome" xml:space="preserve"><value>Outcome</value></data>
+  <data name="Zone_OwnerEmail" xml:space="preserve"><value>Owner Email</value></data>
+  <data name="Zone_OwnerPhone" xml:space="preserve"><value>Owner Phone</value></data>
+  <data name="Zone_OwnerZoneCustomersOnly" xml:space="preserve"><value>Owner (Zone customers only)</value></data>
+  <data name="Zone_Partial" xml:space="preserve"><value>Partial</value></data>
+  <data name="Zone_PendingAlerts" xml:space="preserve"><value>Pending Alerts</value></data>
+  <data name="Zone_PendingAlertsCaption" xml:space="preserve"><value>{0} open · {1} acknowledged</value></data>
+  <data name="Zone_PendingSetupHint" xml:space="preserve"><value>New customers start in Pending status and receive a secure single-use setup link to choose their own password.</value></data>
+  <data name="Zone_PhoneOptionalLabel" xml:space="preserve"><value>Phone number (optional)</value></data>
+  <data name="Zone_PriorPeriod" xml:space="preserve"><value>prior period</value></data>
+  <data name="Zone_RangeSubtitleDay" xml:space="preserve"><value>Daily zone consumption vs prior day</value></data>
+  <data name="Zone_RangeSubtitleMonth" xml:space="preserve"><value>Weekly zone consumption vs previous month</value></data>
+  <data name="Zone_RangeSubtitleWeek" xml:space="preserve"><value>Daily zone consumption vs previous week</value></data>
+  <data name="Zone_RangeSubtitleYear" xml:space="preserve"><value>Monthly zone consumption vs previous year</value></data>
+  <data name="Zone_ReadingCountOne" xml:space="preserve"><value>{0} reading</value></data>
+  <data name="Zone_ReadingCountOther" xml:space="preserve"><value>{0} readings</value></data>
+  <data name="Zone_ReadingSource" xml:space="preserve"><value>Reading Source</value></data>
+  <data name="Zone_ReadingTimeIst" xml:space="preserve"><value>Reading Time (IST)</value></data>
+  <data name="Zone_Readings" xml:space="preserve"><value>Readings</value></data>
+  <data name="Zone_Ready" xml:space="preserve"><value>Ready</value></data>
+  <data name="Zone_RecentReadingsDesc" xml:space="preserve"><value>Latest recorded meter readings in chronological order.</value></data>
+  <data name="Zone_RefreshingAlerts" xml:space="preserve"><value>Refreshing alerts…</value></data>
+  <data name="Zone_RefreshingCustomers" xml:space="preserve"><value>Refreshing customers…</value></data>
+  <data name="Zone_RefreshingMeters" xml:space="preserve"><value>Refreshing meters…</value></data>
+  <data name="Zone_RefreshingReadings" xml:space="preserve"><value>Refreshing readings…</value></data>
+  <data name="Zone_RefreshingSummary" xml:space="preserve"><value>Refreshing summary…</value></data>
+  <data name="Zone_RegisterMeter" xml:space="preserve"><value>Register Meter</value></data>
+  <data name="Zone_Registering" xml:space="preserve"><value>Registering...</value></data>
+  <data name="Zone_ReportFiltersDesc" xml:space="preserve"><value>Filter zone consumption by date range and meter, or export filtered CSV/PDF reports.</value></data>
+  <data name="Zone_ReportFiltersHeading" xml:space="preserve"><value>Report Filters</value></data>
+  <data name="Zone_ReportTotalsAria" xml:space="preserve"><value>Zone report totals</value></data>
+  <data name="Zone_ReportUnavailableTitle" xml:space="preserve"><value>Zone usage report unavailable</value></data>
+  <data name="Zone_ReportsSubtitle" xml:space="preserve"><value>Analyze zone energy consumption trends, meter lifecycle distribution, and export CSV or PDF reports.</value></data>
+  <data name="Zone_ResendConfirmDesc" xml:space="preserve"><value>This generates a new single-use password setup link for {0} and invalidates any previous unused link.</value></data>
+  <data name="Zone_ResendConfirmTitle" xml:space="preserve"><value>Resend setup link to {0}?</value></data>
+  <data name="Zone_ResendSetupLink" xml:space="preserve"><value>Resend Setup Link</value></data>
+  <data name="Zone_ResendSetupTitle" xml:space="preserve"><value>Resend setup link?</value></data>
+  <data name="Zone_Resolve" xml:space="preserve"><value>Resolve</value></data>
+  <data name="Zone_ResolveAlertSummary" xml:space="preserve"><value>Update Alert #{0} ({1}) to Resolved.</value></data>
+  <data name="Zone_ResolveAlertTitle" xml:space="preserve"><value>Resolve Alert</value></data>
+  <data name="Zone_Row" xml:space="preserve"><value>Row</value></data>
+  <data name="Zone_SearchCustomersPlaceholder" xml:space="preserve"><value>Search customer name, email, or phone</value></data>
+  <data name="Zone_SelectTariffCategory" xml:space="preserve"><value>Select tariff category</value></data>
+  <data name="Zone_SelectZoneCustomer" xml:space="preserve"><value>Select zone customer</value></data>
+  <data name="Zone_SelectedMetersOne" xml:space="preserve"><value>{0} meter selected</value></data>
+  <data name="Zone_SelectedMetersOther" xml:space="preserve"><value>{0} meters selected</value></data>
+  <data name="Zone_SeriesLoadError" xml:space="preserve"><value>Consumption series could not be loaded.</value></data>
+  <data name="Zone_ServiceAddress" xml:space="preserve"><value>Service address</value></data>
+  <data name="Zone_SettingsLoadErrorTitle" xml:space="preserve"><value>Zone settings could not be loaded</value></data>
+  <data name="Zone_SettingsSavedTitle" xml:space="preserve"><value>Settings saved</value></data>
+  <data name="Zone_SetupEmailFailedCreated" xml:space="preserve"><value>Customer &quot;{0}&quot; was created in Pending status, but the setup email failed to send ({1}). Use Resend Setup Link to try again.</value></data>
+  <data name="Zone_SetupEmailFailedResent" xml:space="preserve"><value>A new setup link was generated for &quot;{0}&quot;, but email delivery failed ({1}).</value></data>
+  <data name="Zone_SetupEmailSentCreated" xml:space="preserve"><value>Customer &quot;{0}&quot; created. Account setup email sent to {1}.</value></data>
+  <data name="Zone_SetupEmailSentResent" xml:space="preserve"><value>Account setup link sent to {0}.</value></data>
+  <data name="Zone_SetupEmailSimCreated" xml:space="preserve"><value>Customer &quot;{0}&quot; created ({1}). Setup link simulated in development — check backend logs.</value></data>
+  <data name="Zone_SetupEmailSimResent" xml:space="preserve"><value>Setup link refreshed for &quot;{0}&quot; and logged in backend development logs.</value></data>
+  <data name="Zone_Severity" xml:space="preserve"><value>Severity</value></data>
+  <data name="Zone_SmsNotificationsHelp" xml:space="preserve"><value>Send urgent threshold alerts via SMS.</value></data>
+  <data name="Zone_SourceColumn" xml:space="preserve"><value>Source</value></data>
+  <data name="Zone_Tariff" xml:space="preserve"><value>Tariff</value></data>
+  <data name="Zone_TariffCategory" xml:space="preserve"><value>Tariff Category</value></data>
+  <data name="Zone_ThisCustomer" xml:space="preserve"><value>this customer</value></data>
+  <data name="Zone_ThisMeter" xml:space="preserve"><value>this meter</value></data>
+  <data name="Zone_ThisZone" xml:space="preserve"><value>this zone</value></data>
+  <data name="Zone_ThresholdsDesc" xml:space="preserve"><value>Trigger thresholds for {0} Zone operational alerts.</value></data>
+  <data name="Zone_ThresholdsHeading" xml:space="preserve"><value>Consumption &amp; Reading Thresholds</value></data>
+  <data name="Zone_ToDate" xml:space="preserve"><value>To date</value></data>
+  <data name="Zone_TotalUsage" xml:space="preserve"><value>Total Usage</value></data>
+  <data name="Zone_UpdateAlertStatus" xml:space="preserve"><value>Update Alert Status</value></data>
+  <data name="Zone_Updating" xml:space="preserve"><value>Updating...</value></data>
+  <data name="Zone_UploadPreview" xml:space="preserve"><value>Upload &amp; Preview</value></data>
+  <data name="Zone_UsageChartUnavailable" xml:space="preserve"><value>Usage chart unavailable</value></data>
+  <data name="Zone_UsagePerMeterValue" xml:space="preserve"><value>{0} {1}/meter</value></data>
+  <data name="Zone_UsersSubtitle" xml:space="preserve"><value>Manage customers in your assigned zone and view their connected smart meters.</value></data>
+  <data name="Zone_Validating" xml:space="preserve"><value>Validating...</value></data>
+  <data name="Zone_ValidationNotes" xml:space="preserve"><value>Validation Notes</value></data>
+  <data name="Zone_ViewMeter" xml:space="preserve"><value>View Meter</value></data>
+  <data name="Zone_VsLabel" xml:space="preserve"><value>vs {0}</value></data>
+  <data name="Enterprise_AccountStatus" xml:space="preserve"><value>Account Status</value></data>
+  <data name="Enterprise_AcknowledgeAlertId" xml:space="preserve"><value>Acknowledge Alert {0}</value></data>
+  <data name="Enterprise_AddZone" xml:space="preserve"><value>Add Zone</value></data>
+  <data name="Enterprise_Address" xml:space="preserve"><value>Address</value></data>
+  <data name="Enterprise_AdminAssignedTo" xml:space="preserve"><value>{0} · Assigned to {1}</value></data>
+  <data name="Enterprise_AdminRoleLabel" xml:space="preserve"><value>Admin Role</value></data>
+  <data name="Enterprise_AdministratorRoleLabel" xml:space="preserve"><value>Administrator role</value></data>
+  <data name="Enterprise_AlertDetailsTitle" xml:space="preserve"><value>Alert Details</value></data>
+  <data name="Enterprise_AlertIdLabel" xml:space="preserve"><value>Alert ID</value></data>
+  <data name="Enterprise_AlertUpdateFailed" xml:space="preserve"><value>Alert was not updated</value></data>
+  <data name="Enterprise_AlertUpdated" xml:space="preserve"><value>Alert updated</value></data>
+  <data name="Enterprise_AlertWithId" xml:space="preserve"><value>Alert {0}</value></data>
+  <data name="Enterprise_AlertsLower" xml:space="preserve"><value>alerts</value></data>
+  <data name="Enterprise_AllowedRangeDays1To3650" xml:space="preserve"><value>Allowed range: 1 to 3,650 days.</value></data>
+  <data name="Enterprise_AllowedRangeMinutes5To1440" xml:space="preserve"><value>Allowed range: 5 to 1,440 minutes.</value></data>
+  <data name="Enterprise_AssignedZoneAdminLabel" xml:space="preserve"><value>Assigned Zone Admin</value></data>
+  <data name="Enterprise_AssignedZoneLabel" xml:space="preserve"><value>Assigned zone</value></data>
+  <data name="Enterprise_AuditExportsAria" xml:space="preserve"><value>Audit log exports</value></data>
+  <data name="Enterprise_AuditLogDetailsTitle" xml:space="preserve"><value>Audit Log Details</value></data>
+  <data name="Enterprise_AuditLogRetentionFieldLabel" xml:space="preserve"><value>Audit-Log Retention (Days)</value></data>
+  <data name="Enterprise_AuditLogWithId" xml:space="preserve"><value>Audit Log {0}</value></data>
+  <data name="Enterprise_AuditLogsDesc" xml:space="preserve"><value>Read-only organization-wide activity trail with IST timestamps.</value></data>
+  <data name="Enterprise_AuditLogsHeading" xml:space="preserve"><value>Organization Audit Logs</value></data>
+  <data name="Enterprise_AuditLogsLoadErrorTitle" xml:space="preserve"><value>Audit logs could not be loaded</value></data>
+  <data name="Enterprise_AuditStatusOverviewDesc" xml:space="preserve"><value>Distribution of recorded activities by result status.</value></data>
+  <data name="Enterprise_AuditStatusOverviewTitle" xml:space="preserve"><value>Activity Status Overview</value></data>
+  <data name="Enterprise_AutoLogoutFieldLabel" xml:space="preserve"><value>Auto-Logout Timer (Minutes)</value></data>
+  <data name="Enterprise_BackToZoneManagement" xml:space="preserve"><value>Back to Zone Management</value></data>
+  <data name="Enterprise_BackToZones" xml:space="preserve"><value>Back to Zones</value></data>
+  <data name="Enterprise_Change" xml:space="preserve"><value>Change</value></data>
+  <data name="Enterprise_ChangesSavedBackend" xml:space="preserve"><value>Changes are validated and saved to the shared MDMS backend.</value></data>
+  <data name="Enterprise_ComparisonEmptyDesc" xml:space="preserve"><value>Zone consumption comparison data will appear here.</value></data>
+  <data name="Enterprise_ComparisonSubtitle" xml:space="preserve"><value>Current vs previous period consumption ({0})</value></data>
+  <data name="Enterprise_ComparisonSubtitleWithDates" xml:space="preserve"><value>Current vs previous period ({0}) · {1} vs {2}</value></data>
+  <data name="Enterprise_ComparisonTableCaption" xml:space="preserve"><value>Zone consumption comparison table</value></data>
+  <data name="Enterprise_ComparisonUnavailableTitle" xml:space="preserve"><value>Comparison data unavailable</value></data>
+  <data name="Enterprise_ConfirmAccountStatusChange" xml:space="preserve"><value>Confirm account status change.</value></data>
+  <data name="Enterprise_ConfirmStatusChange" xml:space="preserve"><value>Confirm this status change.</value></data>
+  <data name="Enterprise_ConfirmUpdate" xml:space="preserve"><value>Confirm update</value></data>
+  <data name="Enterprise_ConfirmUserStatusChange" xml:space="preserve"><value>Confirm user status change</value></data>
+  <data name="Enterprise_ConfirmZoneStatusChange" xml:space="preserve"><value>Confirm zone status change</value></data>
+  <data name="Enterprise_ConsumerCountOne" xml:space="preserve"><value>{0} consumer</value></data>
+  <data name="Enterprise_ConsumerCountOther" xml:space="preserve"><value>{0} consumers</value></data>
+  <data name="Enterprise_ConsumerDistEmptyDesc" xml:space="preserve"><value>Consumer distribution will appear when zones are available.</value></data>
+  <data name="Enterprise_ConsumerDistributionDesc" xml:space="preserve"><value>Current registered consumers across selected zones.</value></data>
+  <data name="Enterprise_ConsumerDistributionTitle" xml:space="preserve"><value>Consumer Distribution</value></data>
+  <data name="Enterprise_ConsumerDistributionUnavailable" xml:space="preserve"><value>Consumer distribution unavailable</value></data>
+  <data name="Enterprise_ConsumerOwner" xml:space="preserve"><value>Consumer owner</value></data>
+  <data name="Enterprise_ConsumerShareAria" xml:space="preserve"><value>{0} consumer share</value></data>
+  <data name="Enterprise_ConsumptionByZone" xml:space="preserve"><value>Consumption by Zone</value></data>
+  <data name="Enterprise_ConsumptionByZoneNetworkDesc" xml:space="preserve"><value>Zone-level electricity consumption across the network.</value></data>
+  <data name="Enterprise_ConsumptionChange" xml:space="preserve"><value>Consumption Change</value></data>
+  <data name="Enterprise_ConsumptionComparisonDesc" xml:space="preserve"><value>Detailed consumption comparison across selected distribution zones.</value></data>
+  <data name="Enterprise_ConsumptionComparisonTitle" xml:space="preserve"><value>Consumption Comparison</value></data>
+  <data name="Enterprise_ConsumptionSubtitle" xml:space="preserve"><value>Current vs previous {0} period · {1}</value></data>
+  <data name="Enterprise_CreateNewZoneAdmin" xml:space="preserve"><value>Create and assign a new Zone Admin</value></data>
+  <data name="Enterprise_Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Enterprise_CriticalAlerts" xml:space="preserve"><value>Critical Alerts</value></data>
+  <data name="Enterprise_CriticalAlertsCaption" xml:space="preserve"><value>{0} pending ({1} open · {2} acknowledged)</value></data>
+  <data name="Enterprise_CurrencyLabel" xml:space="preserve"><value>Currency</value></data>
+  <data name="Enterprise_CurrentConsumption" xml:space="preserve"><value>Current Consumption</value></data>
+  <data name="Enterprise_CustomersColumn" xml:space="preserve"><value>Customers</value></data>
+  <data name="Enterprise_DashboardLoadErrorTitle" xml:space="preserve"><value>Enterprise dashboard could not be loaded</value></data>
+  <data name="Enterprise_DashboardPeriodAria" xml:space="preserve"><value>Dashboard reporting period</value></data>
+  <data name="Enterprise_DataRetentionDesc" xml:space="preserve"><value>Define how long meter telemetry and consumption records are retained.</value></data>
+  <data name="Enterprise_DataRetentionFieldLabel" xml:space="preserve"><value>Meter Data Retention Period (Days)</value></data>
+  <data name="Enterprise_DataRetentionHeading" xml:space="preserve"><value>Data Retention</value></data>
+  <data name="Enterprise_DeactivateZoneImpactShort" xml:space="preserve"><value>This will deactivate {0} active meter(s) in {1}.</value></data>
+  <data name="Enterprise_DefaultLanguageLabel" xml:space="preserve"><value>Default Language</value></data>
+  <data name="Enterprise_Description" xml:space="preserve"><value>Description</value></data>
+  <data name="Enterprise_DistributionZonesDesc" xml:space="preserve"><value>View and manage distribution zones, assigned admins, and meter coverage.</value></data>
+  <data name="Enterprise_DistributionZonesHeading" xml:space="preserve"><value>Distribution Zones</value></data>
+  <data name="Enterprise_EditUser" xml:space="preserve"><value>Edit user</value></data>
+  <data name="Enterprise_EditZone" xml:space="preserve"><value>Edit Zone</value></data>
+  <data name="Enterprise_EmailNotificationsHelp" xml:space="preserve"><value>Receive enterprise notifications through email.</value></data>
+  <data name="Enterprise_ExactActionPlaceholder" xml:space="preserve"><value>Exact action</value></data>
+  <data name="Enterprise_FilterResourcePlaceholder" xml:space="preserve"><value>Filter resource</value></data>
+  <data name="Enterprise_FixValidationErrors" xml:space="preserve"><value>Please fix the highlighted validation errors.</value></data>
+  <data name="Enterprise_FromIst" xml:space="preserve"><value>From (IST)</value></data>
+  <data name="Enterprise_IdColumn" xml:space="preserve"><value>ID</value></data>
+  <data name="Enterprise_InvalidFiltersTitle" xml:space="preserve"><value>Invalid filter parameters</value></data>
+  <data name="Enterprise_KpiAria" xml:space="preserve"><value>Enterprise key performance indicators</value></data>
+  <data name="Enterprise_LatitudeOptional" xml:space="preserve"><value>Latitude (optional)</value></data>
+  <data name="Enterprise_LoadingMap" xml:space="preserve"><value>Loading map…</value></data>
+  <data name="Enterprise_LocalisationDesc" xml:space="preserve"><value>Set default regional time zone, language, and billing currency.</value></data>
+  <data name="Enterprise_LocalisationHeading" xml:space="preserve"><value>Localisation</value></data>
+  <data name="Enterprise_LocationLabel" xml:space="preserve"><value>Location</value></data>
+  <data name="Enterprise_LocationPlaceholder" xml:space="preserve"><value>e.g. Mangalore, Karnataka</value></data>
+  <data name="Enterprise_LogCountOne" xml:space="preserve"><value>{0} log</value></data>
+  <data name="Enterprise_LogCountOther" xml:space="preserve"><value>{0} logs</value></data>
+  <data name="Enterprise_LogId" xml:space="preserve"><value>Log ID</value></data>
+  <data name="Enterprise_LongitudeOptional" xml:space="preserve"><value>Longitude (optional)</value></data>
+  <data name="Enterprise_MeterDetailsUnavailable" xml:space="preserve"><value>Meter details unavailable</value></data>
+  <data name="Enterprise_MeterDistEmptyDesc" xml:space="preserve"><value>Meter distribution will appear when zones are available.</value></data>
+  <data name="Enterprise_MeterDistributionDesc" xml:space="preserve"><value>Current deployed meters across selected zones.</value></data>
+  <data name="Enterprise_MeterDistributionTitle" xml:space="preserve"><value>Meter Distribution</value></data>
+  <data name="Enterprise_MeterDistributionUnavailable" xml:space="preserve"><value>Meter distribution unavailable</value></data>
+  <data name="Enterprise_MeterInventoryDesc" xml:space="preserve"><value>Smart meters registered across all distribution zones.</value></data>
+  <data name="Enterprise_MeterInventoryHeading" xml:space="preserve"><value>Meter Inventory</value></data>
+  <data name="Enterprise_MeterNumber" xml:space="preserve"><value>Meter Number</value></data>
+  <data name="Enterprise_MeterShareAria" xml:space="preserve"><value>{0} meter share</value></data>
+  <data name="Enterprise_MeterStatusRequestSubmitted" xml:space="preserve"><value>Meter status request submitted.</value></data>
+  <data name="Enterprise_MeterWillBeActivated" xml:space="preserve"><value>{0} will be activated.</value></data>
+  <data name="Enterprise_MeterWillBeDeactivated" xml:space="preserve"><value>{0} will be deactivated.</value></data>
+  <data name="Enterprise_MetersLower" xml:space="preserve"><value>meters</value></data>
+  <data name="Enterprise_MissingDataZones" xml:space="preserve"><value>No interval readings recorded in this period for: {0}.</value></data>
+  <data name="Enterprise_NewAdminEmailHint" xml:space="preserve"><value>The backend provisions a one-time setup link and returns safe email delivery status.</value></data>
+  <data name="Enterprise_NewAdminEmailLabel" xml:space="preserve"><value>Administrator email</value></data>
+  <data name="Enterprise_NewAdminNameLabel" xml:space="preserve"><value>Administrator full name</value></data>
+  <data name="Enterprise_NewAdminPhoneOptional" xml:space="preserve"><value>Administrator phone (optional)</value></data>
+  <data name="Enterprise_NoAdminAssigned" xml:space="preserve"><value>No Zone Administrator is currently assigned.</value></data>
+  <data name="Enterprise_NoAuditLogsTitle" xml:space="preserve"><value>No audit logs found</value></data>
+  <data name="Enterprise_NoConsumptionCurrentDesc" xml:space="preserve"><value>Zone consumption readings are not available for the current reporting period.</value></data>
+  <data name="Enterprise_NoConsumptionDataDesc" xml:space="preserve"><value>Zone consumption readings are not available for the selected reporting period.</value></data>
+  <data name="Enterprise_NoCriticalAlertsDesc" xml:space="preserve"><value>There are no recent critical alerts across the network.</value></data>
+  <data name="Enterprise_NoCriticalAlertsTitle" xml:space="preserve"><value>No critical alerts</value></data>
+  <data name="Enterprise_NoUserStatusHistory" xml:space="preserve"><value>No user status history for {0}</value></data>
+  <data name="Enterprise_NoUserStatusHistoryDesc" xml:space="preserve"><value>Historical user status records are not available for the selected year.</value></data>
+  <data name="Enterprise_NoZoneReadingsPeriodDesc" xml:space="preserve"><value>No zone consumption readings were recorded for the selected period and zone.</value></data>
+  <data name="Enterprise_NoZonesAvailable" xml:space="preserve"><value>No zones available</value></data>
+  <data name="Enterprise_NoZonesToMapDesc" xml:space="preserve"><value>Zone location data will appear here when available.</value></data>
+  <data name="Enterprise_NoZonesToMapTitle" xml:space="preserve"><value>No zones available to map</value></data>
+  <data name="Enterprise_NotesCharCounter" xml:space="preserve"><value>{0}/300 characters</value></data>
+  <data name="Enterprise_NotificationDefaultsDesc" xml:space="preserve"><value>Choose default organisation-wide notification channels. These are stored defaults; delivery depends on configured messaging support.</value></data>
+  <data name="Enterprise_NotificationDefaultsHeading" xml:space="preserve"><value>Notification Defaults</value></data>
+  <data name="Enterprise_OptionalPhone" xml:space="preserve"><value>Optional phone</value></data>
+  <data name="Enterprise_OptionalZoneNotes" xml:space="preserve"><value>Optional zone notes</value></data>
+  <data name="Enterprise_OrganizationAlertsDesc" xml:space="preserve"><value>All alerts and incidents across distribution zones.</value></data>
+  <data name="Enterprise_OrganizationAlertsHeading" xml:space="preserve"><value>Organization Alerts</value></data>
+  <data name="Enterprise_OrganizationTotal" xml:space="preserve"><value>Organization total: {0} {1}</value></data>
+  <data name="Enterprise_PercentOfActivities" xml:space="preserve"><value>{0}% of all activities</value></data>
+  <data name="Enterprise_PinCodeHelp" xml:space="preserve"><value>Must be a 6-digit numeric postal code.</value></data>
+  <data name="Enterprise_PinCodeLabel" xml:space="preserve"><value>PIN Code</value></data>
+  <data name="Enterprise_PinCodePlaceholder" xml:space="preserve"><value>6-digit pincode (e.g. 575001)</value></data>
+  <data name="Enterprise_PoliciesDesc" xml:space="preserve"><value>Configure session timeout and audit-log retention policies.</value></data>
+  <data name="Enterprise_PoliciesHeading" xml:space="preserve"><value>Policies &amp; Rules</value></data>
+  <data name="Enterprise_PreviousConsumption" xml:space="preserve"><value>Previous Consumption</value></data>
+  <data name="Enterprise_ReactivateZoneShort" xml:space="preserve"><value>This will reactivate {0}.</value></data>
+  <data name="Enterprise_RecentCriticalAlerts" xml:space="preserve"><value>Recent Critical Alerts</value></data>
+  <data name="Enterprise_RecentCriticalAlertsDesc" xml:space="preserve"><value>Latest critical severity alerts across all distribution zones.</value></data>
+  <data name="Enterprise_RefreshingAuditLogs" xml:space="preserve"><value>Refreshing audit logs…</value></data>
+  <data name="Enterprise_RefreshingTab" xml:space="preserve"><value>Refreshing {0}…</value></data>
+  <data name="Enterprise_RefreshingUsers" xml:space="preserve"><value>Refreshing users…</value></data>
+  <data name="Enterprise_RefreshingZones" xml:space="preserve"><value>Refreshing zones…</value></data>
+  <data name="Enterprise_ReportingPeriodAria" xml:space="preserve"><value>Reporting period</value></data>
+  <data name="Enterprise_ReportsSummaryAria" xml:space="preserve"><value>Enterprise reports summary</value></data>
+  <data name="Enterprise_ResolveAlertId" xml:space="preserve"><value>Resolve Alert {0}</value></data>
+  <data name="Enterprise_Resource" xml:space="preserve"><value>Resource</value></data>
+  <data name="Enterprise_SaveMeter" xml:space="preserve"><value>Save Meter</value></data>
+  <data name="Enterprise_SaveZone" xml:space="preserve"><value>Save Zone</value></data>
+  <data name="Enterprise_ScopedToZone" xml:space="preserve"><value>Scoped to {0} (Zone #{1}).</value></data>
+  <data name="Enterprise_SearchAlertsPlaceholder" xml:space="preserve"><value>Search alert title, description, or meter</value></data>
+  <data name="Enterprise_SearchAlertsTabPlaceholder" xml:space="preserve"><value>Search alert title or description</value></data>
+  <data name="Enterprise_SearchAuditPlaceholder" xml:space="preserve"><value>Search user, action, or resource</value></data>
+  <data name="Enterprise_SearchMetersTabPlaceholder" xml:space="preserve"><value>Search meter number or owner</value></data>
+  <data name="Enterprise_SearchUsersPlaceholder" xml:space="preserve"><value>Search full name, email, or phone</value></data>
+  <data name="Enterprise_SearchUsersTabPlaceholder" xml:space="preserve"><value>Search name, email, or phone</value></data>
+  <data name="Enterprise_SearchZonesPlaceholder" xml:space="preserve"><value>Search zone name, location, pincode, or admin</value></data>
+  <data name="Enterprise_SelectActiveConsumer" xml:space="preserve"><value>Select active consumer</value></data>
+  <data name="Enterprise_SelectZone" xml:space="preserve"><value>Select zone</value></data>
+  <data name="Enterprise_SelectZoneAdmin" xml:space="preserve"><value>Select a Zone Admin</value></data>
+  <data name="Enterprise_SettingsLoadErrorTitle" xml:space="preserve"><value>Enterprise settings could not be loaded</value></data>
+  <data name="Enterprise_SettingsSaveFailedTitle" xml:space="preserve"><value>Settings could not be saved</value></data>
+  <data name="Enterprise_ShareAria" xml:space="preserve"><value>{0} share</value></data>
+  <data name="Enterprise_SmsNotificationsHelp" xml:space="preserve"><value>Receive enterprise notifications through SMS.</value></data>
+  <data name="Enterprise_SystemActor" xml:space="preserve"><value>System</value></data>
+  <data name="Enterprise_TimeZoneLabel" xml:space="preserve"><value>Time Zone</value></data>
+  <data name="Enterprise_Timestamp" xml:space="preserve"><value>Timestamp</value></data>
+  <data name="Enterprise_Title" xml:space="preserve"><value>Title</value></data>
+  <data name="Enterprise_ToIst" xml:space="preserve"><value>To (IST)</value></data>
+  <data name="Enterprise_TotalConsumptionSeries" xml:space="preserve"><value>Total consumption ({0})</value></data>
+  <data name="Enterprise_TotalMeters" xml:space="preserve"><value>Total Meters</value></data>
+  <data name="Enterprise_TotalMetersCaption" xml:space="preserve"><value>{0} active · {1} pending · {2} deactivated</value></data>
+  <data name="Enterprise_TotalZones" xml:space="preserve"><value>Total Zones</value></data>
+  <data name="Enterprise_TotalZonesCaption" xml:space="preserve"><value>{0} active · {1} deactivated</value></data>
+  <data name="Enterprise_UnableToLoadTab" xml:space="preserve"><value>Unable to load {0}</value></data>
+  <data name="Enterprise_UserAnalyticsUnavailable" xml:space="preserve"><value>User status analytics unavailable</value></data>
+  <data name="Enterprise_UserCountOne" xml:space="preserve"><value>{0} user</value></data>
+  <data name="Enterprise_UserCountOther" xml:space="preserve"><value>{0} users</value></data>
+  <data name="Enterprise_UserDetailsTitle" xml:space="preserve"><value>User Details</value></data>
+  <data name="Enterprise_UserDetailsUnavailable" xml:space="preserve"><value>User details unavailable</value></data>
+  <data name="Enterprise_UserDirectoryDesc" xml:space="preserve"><value>Browse administrators and consumers across the organization.</value></data>
+  <data name="Enterprise_UserDirectoryHeading" xml:space="preserve"><value>User Directory</value></data>
+  <data name="Enterprise_UserId" xml:space="preserve"><value>User ID</value></data>
+  <data name="Enterprise_UserMetersTotalActive" xml:space="preserve"><value>{0} total ({1} active)</value></data>
+  <data name="Enterprise_UserStatusDistDesc" xml:space="preserve"><value>Historical active and deactivated user counts across all roles for {0}.</value></data>
+  <data name="Enterprise_UserStatusDistTitle" xml:space="preserve"><value>User Status Distribution ({0})</value></data>
+  <data name="Enterprise_UserStatusToggleDesc" xml:space="preserve"><value>This updates the account&apos;s access status. Protected administrator accounts cannot be deactivated.</value></data>
+  <data name="Enterprise_UserWithId" xml:space="preserve"><value>User #{0}</value></data>
+  <data name="Enterprise_UsersLoadErrorTitle" xml:space="preserve"><value>Users could not be loaded</value></data>
+  <data name="Enterprise_UsersLower" xml:space="preserve"><value>users</value></data>
+  <data name="Enterprise_ValidationAuditRetention" xml:space="preserve"><value>Audit log retention must be between 1 and 3,650 days.</value></data>
+  <data name="Enterprise_ValidationAutoLogout" xml:space="preserve"><value>Auto-logout timer must be between 5 and 1,440 minutes.</value></data>
+  <data name="Enterprise_ValidationDataRetention" xml:space="preserve"><value>Data retention must be between 1 and 3,650 days.</value></data>
+  <data name="Enterprise_ValidationPreview" xml:space="preserve"><value>Validation preview</value></data>
+  <data name="Enterprise_ViewAllAlerts" xml:space="preserve"><value>View All Alerts</value></data>
+  <data name="Enterprise_ZoneAdminSelectHelp" xml:space="preserve"><value>For a new zone, choose an unassigned administrator. Editing also allows the zone&apos;s currently assigned administrator.</value></data>
+  <data name="Enterprise_ZoneAdminTitle" xml:space="preserve"><value>Zone Administrator</value></data>
+  <data name="Enterprise_ZoneAlertsTitle" xml:space="preserve"><value>Zone Alerts</value></data>
+  <data name="Enterprise_ZoneConsumptionAvailableDesc" xml:space="preserve"><value>Consumption data available for this zone</value></data>
+  <data name="Enterprise_ZoneCountOne" xml:space="preserve"><value>{0} zone</value></data>
+  <data name="Enterprise_ZoneCountOther" xml:space="preserve"><value>{0} zones</value></data>
+  <data name="Enterprise_ZoneDetailsLoadErrorTitle" xml:space="preserve"><value>Zone details could not be loaded</value></data>
+  <data name="Enterprise_ZoneInfoTitle" xml:space="preserve"><value>Zone Information</value></data>
+  <data name="Enterprise_ZoneMap" xml:space="preserve"><value>Zone Map</value></data>
+  <data name="Enterprise_ZoneMapAria" xml:space="preserve"><value>Enterprise zone map</value></data>
+  <data name="Enterprise_ZoneMapSubtitle" xml:space="preserve"><value>Zone locations and current-month activity.</value></data>
+  <data name="Enterprise_ZoneMetersTitle" xml:space="preserve"><value>Zone Meters</value></data>
+  <data name="Enterprise_ZoneNameLabel" xml:space="preserve"><value>Zone Name</value></data>
+  <data name="Enterprise_ZoneNamePlaceholder" xml:space="preserve"><value>e.g. Mangalore South</value></data>
+  <data name="Enterprise_ZoneNotFoundDesc" xml:space="preserve"><value>The requested zone could not be found.</value></data>
+  <data name="Enterprise_ZoneNotFoundTitle" xml:space="preserve"><value>Zone not found</value></data>
+  <data name="Enterprise_ZoneStatusRequestSubmitted" xml:space="preserve"><value>Zone status request submitted.</value></data>
+  <data name="Enterprise_ZoneSummaryMetricsAria" xml:space="preserve"><value>Zone summary metrics</value></data>
+  <data name="Enterprise_ZoneUsersTitle" xml:space="preserve"><value>Zone Users</value></data>
+  <data name="Enterprise_ZoneWiseConsumption" xml:space="preserve"><value>Zone-wise Consumption</value></data>
+  <data name="Enterprise_ZonesLoadErrorTitle" xml:space="preserve"><value>Zones could not be loaded</value></data>
+  <data name="EndUser_VsPrevious" xml:space="preserve"><value>vs previous</value></data>
+  <data name="Zone_AbnormalFreqLabel" xml:space="preserve"><value>Abnormal Reading Frequency</value></data>
+  <data name="Zone_AbnormalFreqHelp" xml:space="preserve"><value>Minimum number of abnormal readings before raising an alert.</value></data>
 </root>

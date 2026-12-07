@@ -85,4 +85,807 @@
   <data name="Heatmap_ZeroConsumption" xml:space="preserve"><value>ಶೂನ್ಯ ಬಳಕೆ</value></data>
   <data name="Heatmap_MissingData" xml:space="preserve"><value>ರೀಡಿಂಗ್‌ಗಳಿಲ್ಲ</value></data>
   <data name="Heatmap_FuturePeriod" xml:space="preserve"><value>ಭವಿಷ್ಯದ ಅವಧಿ</value></data>
+  <data name="Auth_AccountNotEligible" xml:space="preserve"><value>ನಿಮ್ಮ ಖಾತೆಯು ಸೈನ್ ಇನ್ ಮಾಡಲು ಅರ್ಹವಾಗಿಲ್ಲ. ನಿಮ್ಮ ನಿರ್ವಾಹಕರನ್ನು ಸಂಪರ್ಕಿಸಿ.</value></data>
+  <data name="Auth_AccountSecurity" xml:space="preserve"><value>ಖಾತೆ ಸುರಕ್ಷತೆ</value></data>
+  <data name="Auth_ActivateAccount" xml:space="preserve"><value>ಖಾತೆ ಸಕ್ರಿಯಗೊಳಿಸಿ</value></data>
+  <data name="Auth_AtLeast8Chars" xml:space="preserve"><value>ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು</value></data>
+  <data name="Auth_CheckEmailGeneric" xml:space="preserve"><value>ನಿಮ್ಮ ಇಮೇಲ್ ಸಕ್ರಿಯ ಖಾತೆಗೆ ಹೊಂದಿಕೆಯಾದರೆ, ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವ ಸೂಚನೆಗಳನ್ನು ಕಳುಹಿಸಲಾಗಿದೆ.</value></data>
+  <data name="Auth_CheckEmailTitle" xml:space="preserve"><value>ನಿಮ್ಮ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ</value></data>
+  <data name="Auth_CheckEmailWithAddress" xml:space="preserve"><value>{0} ಸಕ್ರಿಯ ಖಾತೆಗೆ ಹೊಂದಿಕೆಯಾದರೆ, ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವ ಸೂಚನೆಗಳನ್ನು ಕಳುಹಿಸಲಾಗಿದೆ.</value></data>
+  <data name="Auth_CompleteAccountSetup" xml:space="preserve"><value>ಖಾತೆ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಿ</value></data>
+  <data name="Auth_CompleteSetupSubtitle" xml:space="preserve"><value>ನಿಮ್ಮ MDMS ಖಾತೆಯನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲು ಪಾಸ್‌ವರ್ಡ್ ಆಯ್ಕೆಮಾಡಿ.</value></data>
+  <data name="Auth_ConfirmPassword" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Auth_CreateSecurePassword" xml:space="preserve"><value>ನಿಮ್ಮ ಖಾತೆಗೆ ಸುರಕ್ಷಿತ ಪಾಸ್‌ವರ್ಡ್ ರಚಿಸಿ.</value></data>
+  <data name="Auth_EmailAddress" xml:space="preserve"><value>ಇಮೇಲ್ ವಿಳಾಸ</value></data>
+  <data name="Auth_EnterCredentials" xml:space="preserve"><value>ಕೆಳಗೆ ನಿಮ್ಮ ವಿದ್ಯುತ್ ಯುಟಿಲಿಟಿ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ</value></data>
+  <data name="Auth_ForgotHeading" xml:space="preserve"><value>ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿರಾ?</value></data>
+  <data name="Auth_ForgotPassword" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿರಾ?</value></data>
+  <data name="Auth_ForgotPasswordTitle" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ಮರೆತಿರಾ</value></data>
+  <data name="Auth_ForgotSubtitle" xml:space="preserve"><value>ನಿಮ್ಮ ನೋಂದಾಯಿತ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸುವ ಲಿಂಕ್ ಕಳುಹಿಸುತ್ತೇವೆ.</value></data>
+  <data name="Auth_ManagedByAdmin" xml:space="preserve"><value>ಖಾತೆಗಳನ್ನು ನಿಮ್ಮ ನಿರ್ವಾಹಕರು ನಿರ್ವಹಿಸುತ್ತಾರೆ. ಸಾರ್ವಜನಿಕ ನೋಂದಣಿ ಇಲ್ಲ.</value></data>
+  <data name="Auth_NewPassword" xml:space="preserve"><value>ಹೊಸ ಪಾಸ್‌ವರ್ಡ್</value></data>
+  <data name="Auth_PasswordRecovery" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ಮರುಪಡೆಯುವಿಕೆ</value></data>
+  <data name="Auth_PasswordReqMatch" xml:space="preserve"><value>ದೃಢೀಕರಣ ಪಾಸ್‌ವರ್ಡ್‌ಗೆ ಹೊಂದಿಕೆಯಾಗಬೇಕು</value></data>
+  <data name="Auth_PasswordReqMin8" xml:space="preserve"><value>ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳು</value></data>
+  <data name="Auth_PasswordRequirementsTitle" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ಅವಶ್ಯಕತೆಗಳು:</value></data>
+  <data name="Auth_PasswordUpdatedSubtitle" xml:space="preserve"><value>ನಿಮ್ಮ ಖಾತೆ ಪಾಸ್‌ವರ್ಡ್ ನವೀಕರಿಸಲಾಗಿದೆ. ಈಗ ನಿಮ್ಮ ಹೊಸ ವಿವರಗಳೊಂದಿಗೆ ಸೈನ್ ಇನ್ ಮಾಡಬಹುದು.</value></data>
+  <data name="Auth_PasswordUpdatedTitle" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ನವೀಕರಿಸಲಾಗಿದೆ</value></data>
+  <data name="Auth_ReenterPassword" xml:space="preserve"><value>ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಮತ್ತೆ ನಮೂದಿಸಿ</value></data>
+  <data name="Auth_RememberMe30Days" xml:space="preserve"><value>30 ದಿನಗಳವರೆಗೆ ನನ್ನನ್ನು ನೆನಪಿಡಿ</value></data>
+  <data name="Auth_ResetPasswordTitle" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸಿ</value></data>
+  <data name="Auth_SendResetLink" xml:space="preserve"><value>ಮರುಹೊಂದಿಸುವ ಲಿಂಕ್ ಕಳುಹಿಸಿ</value></data>
+  <data name="Auth_Sending" xml:space="preserve"><value>ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...</value></data>
+  <data name="Auth_SetNewPassword" xml:space="preserve"><value>ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಸಿ</value></data>
+  <data name="Auth_SignInToAccount" xml:space="preserve"><value>ನಿಮ್ಮ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ</value></data>
+  <data name="Auth_SystemName" xml:space="preserve"><value>ಮೀಟರ್ ಡೇಟಾ ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ</value></data>
+  <data name="Auth_TryAnotherEmail" xml:space="preserve"><value>ಬೇರೆ ಇಮೇಲ್ ಪ್ರಯತ್ನಿಸಿ</value></data>
+  <data name="Auth_UpdatePassword" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ನವೀಕರಿಸಿ</value></data>
+  <data name="Chart_NoDataPlaceholder" xml:space="preserve"><value>ಈ ಆಯ್ಕೆಗೆ ಯಾವುದೇ ಚಾರ್ಟ್ ಡೇಟಾ ಲಭ್ಯವಿಲ್ಲ.</value></data>
+  <data name="Chart_TimeRangeAria" xml:space="preserve"><value>ಸಮಯದ ಅವಧಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ</value></data>
+  <data name="Header_AppControlsAria" xml:space="preserve"><value>ಅಪ್ಲಿಕೇಶನ್ ನಿಯಂತ್ರಣಗಳು</value></data>
+  <data name="Header_CloseNavigation" xml:space="preserve"><value>ನ್ಯಾವಿಗೇಷನ್ ಮುಚ್ಚಿ</value></data>
+  <data name="Header_HomeAria" xml:space="preserve"><value>ಮುಖಪುಟ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹೋಗಿ</value></data>
+  <data name="Header_LanguageSaveError" xml:space="preserve"><value>ಭಾಷಾ ಆದ್ಯತೆಯನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="Header_MarkRead" xml:space="preserve"><value>ಓದಿದಂತೆ ಗುರುತಿಸಿ</value></data>
+  <data name="Header_NotificationsAria" xml:space="preserve"><value>ಸೂಚನೆಗಳು ({0} ಓದದಿರುವುದು)</value></data>
+  <data name="Header_OpenNavigation" xml:space="preserve"><value>ನ್ಯಾವಿಗೇಷನ್ ತೆರೆಯಿರಿ</value></data>
+  <data name="Header_SelectLanguage" xml:space="preserve"><value>ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ</value></data>
+  <data name="Header_ToggleDarkTheme" xml:space="preserve"><value>ಡಾರ್ಕ್ ಥೀಮ್ ಬದಲಾಯಿಸಿ</value></data>
+  <data name="Heatmap_PeriodAria" xml:space="preserve"><value>ಹೀಟ್-ಮ್ಯಾಪ್ ವರದಿ ಅವಧಿ</value></data>
+  <data name="Heatmap_UnavailableTitle" xml:space="preserve"><value>ಹೀಟ್-ಮ್ಯಾಪ್ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Meters_AllStatuses" xml:space="preserve"><value>ಎಲ್ಲಾ ಸ್ಥಿತಿಗಳು</value></data>
+  <data name="Meters_FilterByZoneAria" xml:space="preserve"><value>ವಲಯದ ಪ್ರಕಾರ ಫಿಲ್ಟರ್ ಮಾಡಿ</value></data>
+  <data name="Meters_LastReading" xml:space="preserve"><value>ಕೊನೆಯ ರೀಡಿಂಗ್</value></data>
+  <data name="Meters_MeterId" xml:space="preserve"><value>ಮೀಟರ್ ಐಡಿ</value></data>
+  <data name="Meters_Owner" xml:space="preserve"><value>ಮಾಲೀಕರು</value></data>
+  <data name="Meters_SearchPlaceholder" xml:space="preserve"><value>ಮೀಟರ್ ಐಡಿ ಅಥವಾ ಮಾಲೀಕರನ್ನು ಹುಡುಕಿ...</value></data>
+  <data name="Meters_ViewDetails" xml:space="preserve"><value>ವಿವರಗಳನ್ನು ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="Nav_MainNavigationAria" xml:space="preserve"><value>ಮುಖ್ಯ ನ್ಯಾವಿಗೇಷನ್</value></data>
+  <data name="Nav_SidebarAria" xml:space="preserve"><value>ಸೈಡ್‌ಬಾರ್ ನ್ಯಾವಿಗೇಷನ್</value></data>
+  <data name="Pages_BillsPayments" xml:space="preserve"><value>ಬಿಲ್‌ಗಳು ಮತ್ತು ಪಾವತಿಗಳು</value></data>
+  <data name="Pages_EnterpriseDashboard" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್</value></data>
+  <data name="Pages_EnterpriseDashboardSubtitle" xml:space="preserve"><value>ವಿತರಣಾ ವಲಯಗಳು, ಸ್ಮಾರ್ಟ್ ಮೀಟರ್‌ಗಳು, ಸರಾಸರಿ ಬಳಕೆ ಮತ್ತು ಗಂಭೀರ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಮೇಲ್ವಿಚಾರಣೆ ಮಾಡಿ.</value></data>
+  <data name="Pages_EnterpriseOverview" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್ ಅವಲೋಕನ</value></data>
+  <data name="Pages_ProfileSettings" xml:space="preserve"><value>ಪ್ರೊಫೈಲ್ ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು</value></data>
+  <data name="Pages_ZoneDashboard" xml:space="preserve"><value>ವಲಯ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್</value></data>
+  <data name="Role_EndUser" xml:space="preserve"><value>ಬಳಕೆದಾರ</value></data>
+  <data name="Role_Enterprise" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್</value></data>
+  <data name="Role_ZoneAdminSubtitle" xml:space="preserve"><value>ವಲಯ ಆಡಳಿತ</value></data>
+  <data name="Status_Valid" xml:space="preserve"><value>ಮಾನ್ಯ</value></data>
+  <data name="Status_Unpaid" xml:space="preserve"><value>ಪಾವತಿಸಿಲ್ಲ</value></data>
+  <data name="Status_High" xml:space="preserve"><value>ಹೆಚ್ಚು</value></data>
+  <data name="Status_Medium" xml:space="preserve"><value>ಮಧ್ಯಮ</value></data>
+  <data name="Status_Low" xml:space="preserve"><value>ಕಡಿಮೆ</value></data>
+  <data name="Status_Info" xml:space="preserve"><value>ಮಾಹಿತಿ</value></data>
+  <data name="Status_Online" xml:space="preserve"><value>ಆನ್‌ಲೈನ್</value></data>
+  <data name="Status_Offline" xml:space="preserve"><value>ಆಫ್‌ಲೈನ್</value></data>
+  <data name="Status_Maintenance" xml:space="preserve"><value>ನಿರ್ವಹಣೆ</value></data>
+  <data name="Status_Error" xml:space="preserve"><value>ದೋಷ</value></data>
+  <data name="Status_Success" xml:space="preserve"><value>ಯಶಸ್ವಿ</value></data>
+  <data name="Status_Failed" xml:space="preserve"><value>ವಿಫಲವಾಗಿದೆ</value></data>
+  <data name="Status_Ignored" xml:space="preserve"><value>ನಿರ್ಲಕ್ಷಿಸಲಾಗಿದೆ</value></data>
+  <data name="Status_Rejected" xml:space="preserve"><value>ತಿರಸ್ಕರಿಸಲಾಗಿದೆ</value></data>
+  <data name="Tariff_Residential" xml:space="preserve"><value>ಗೃಹಬಳಕೆ</value></data>
+  <data name="Tariff_Commercial" xml:space="preserve"><value>ವಾಣಿಜ್ಯ</value></data>
+  <data name="Tariff_Industrial" xml:space="preserve"><value>ಕೈಗಾರಿಕಾ</value></data>
+  <data name="Table_Actions" xml:space="preserve"><value>ಕ್ರಿಯೆಗಳು</value></data>
+  <data name="Table_Next" xml:space="preserve"><value>ಮುಂದೆ</value></data>
+  <data name="Table_PaginationAria" xml:space="preserve"><value>ಪುಟ ವಿಂಗಡಣೆ</value></data>
+  <data name="Table_Previous" xml:space="preserve"><value>ಹಿಂದೆ</value></data>
+  <data name="Table_RecordsCount_One" xml:space="preserve"><value>{0} ದಾಖಲೆಯನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ</value></data>
+  <data name="Table_RecordsCount_Other" xml:space="preserve"><value>{0} ದಾಖಲೆಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ</value></data>
+  <data name="Table_RowActions" xml:space="preserve"><value>ಸಾಲಿನ ಕ್ರಿಯೆಗಳು</value></data>
+  <data name="Table_SearchPlaceholder" xml:space="preserve"><value>ಹುಡುಕಿ...</value></data>
+  <data name="Table_SelectAllRows" xml:space="preserve"><value>ಎಲ್ಲಾ ಸಾಲುಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ</value></data>
+  <data name="Table_SelectRow" xml:space="preserve"><value>ಸಾಲು {0} ಆಯ್ಕೆಮಾಡಿ</value></data>
+  <data name="Error_RequestFailed" xml:space="preserve"><value>ನಿಮ್ಮ ಕೋರಿಕೆಯನ್ನು ಪ್ರಕ್ರಿಯೆಗೊಳಿಸುವಾಗ ದೋಷ ಸಂಭವಿಸಿದೆ.</value></data>
+  <data name="Error_RequestId" xml:space="preserve"><value>ಕೋರಿಕೆ ಐಡಿ:</value></data>
+  <data name="Utility_Error500Eyebrow" xml:space="preserve"><value>ದೋಷ 500</value></data>
+  <data name="Utility_ServerErrorTitle" xml:space="preserve"><value>ಸರ್ವರ್ ದೋಷ</value></data>
+  <data name="Utility_ServerErrorDesc" xml:space="preserve"><value>ಈ ಪುಟವನ್ನು ಲೋಡ್ ಮಾಡುವಾಗ ಅನಿರೀಕ್ಷಿತ ದೋಷ ಸಂಭವಿಸಿದೆ. ದಯವಿಟ್ಟು ಮರುಲೋಡ್ ಮಾಡಿ ಅಥವಾ ಲಾಗಿನ್‌ಗೆ ಹಿಂತಿರುಗಿ.</value></data>
+  <data name="Utility_StatusEyebrow" xml:space="preserve"><value>ಸ್ಥಿತಿ {0}</value></data>
+  <data name="Utility_StatusTitle" xml:space="preserve"><value>ಕೋರಿಕೆಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Utility_StatusDesc" xml:space="preserve"><value>ಕೋರಿದ ಪುಟವನ್ನು ಪ್ರದರ್ಶಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಹಿಂದೆ ಹೋಗಿ ಅಥವಾ ಲಾಗಿನ್‌ಗೆ ಹಿಂತಿರುಗಿ.</value></data>
+  <data name="Common_Action" xml:space="preserve"><value>ಕ್ರಿಯೆ</value></data>
+  <data name="Common_Activate" xml:space="preserve"><value>ಸಕ್ರಿಯಗೊಳಿಸಿ</value></data>
+  <data name="Common_All" xml:space="preserve"><value>ಎಲ್ಲಾ</value></data>
+  <data name="Common_AllZones" xml:space="preserve"><value>ಎಲ್ಲಾ ವಲಯಗಳು</value></data>
+  <data name="Common_Apply" xml:space="preserve"><value>ಅನ್ವಯಿಸಿ</value></data>
+  <data name="Common_BackToDashboard" xml:space="preserve"><value>ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಹಿಂತಿರುಗಿ</value></data>
+  <data name="Common_CheckValue" xml:space="preserve"><value>ಈ ಮೌಲ್ಯವನ್ನು ಪರಿಶೀಲಿಸಿ.</value></data>
+  <data name="Common_Close" xml:space="preserve"><value>ಮುಚ್ಚಿ</value></data>
+  <data name="Common_CloseDialog" xml:space="preserve"><value>ಸಂವಾದ ಮುಚ್ಚಿ</value></data>
+  <data name="Common_Confirm" xml:space="preserve"><value>ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Common_Current" xml:space="preserve"><value>ಪ್ರಸ್ತುತ</value></data>
+  <data name="Common_Customer" xml:space="preserve"><value>ಗ್ರಾಹಕ</value></data>
+  <data name="Common_Daily" xml:space="preserve"><value>ದೈನಂದಿನ</value></data>
+  <data name="Common_Date" xml:space="preserve"><value>ದಿನಾಂಕ</value></data>
+  <data name="Common_DayCountOne" xml:space="preserve"><value>{0} ದಿನ</value></data>
+  <data name="Common_DayCountOther" xml:space="preserve"><value>{0} ದಿನಗಳು</value></data>
+  <data name="Common_Deactivate" xml:space="preserve"><value>ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ</value></data>
+  <data name="Common_DownloadPdf" xml:space="preserve"><value>PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</value></data>
+  <data name="Common_Edit" xml:space="preserve"><value>ಸಂಪಾದಿಸಿ</value></data>
+  <data name="Common_Email" xml:space="preserve"><value>ಇಮೇಲ್</value></data>
+  <data name="Common_Error" xml:space="preserve"><value>ದೋಷ</value></data>
+  <data name="Common_ErrorTitle" xml:space="preserve"><value>ಏನೋ ತಪ್ಪಾಗಿದೆ</value></data>
+  <data name="Common_ExportCsv" xml:space="preserve"><value>CSV ರಫ್ತು ಮಾಡಿ</value></data>
+  <data name="Common_ExportFailed" xml:space="preserve"><value>ರಫ್ತು ವಿಫಲವಾಗಿದೆ</value></data>
+  <data name="Common_ExportPdf" xml:space="preserve"><value>PDF ರಫ್ತು ಮಾಡಿ</value></data>
+  <data name="Common_From" xml:space="preserve"><value>ಇಂದ</value></data>
+  <data name="Common_FullName" xml:space="preserve"><value>ಪೂರ್ಣ ಹೆಸರು</value></data>
+  <data name="Common_Hourly" xml:space="preserve"><value>ಗಂಟೆಯ</value></data>
+  <data name="Common_IdentityLoadErrorTitle" xml:space="preserve"><value>ಗುರುತನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Common_IdentityNotReturned" xml:space="preserve"><value>ಬ್ಯಾಕ್‌ಎಂಡ್ ಯಾವುದೇ ಗುರುತನ್ನು ಹಿಂತಿರುಗಿಸಲಿಲ್ಲ.</value></data>
+  <data name="Common_Joined" xml:space="preserve"><value>ಸೇರಿದ ದಿನಾಂಕ</value></data>
+  <data name="Common_MeterCountOne" xml:space="preserve"><value>{0} ಮೀಟರ್</value></data>
+  <data name="Common_MeterCountOther" xml:space="preserve"><value>{0} ಮೀಟರ್‌ಗಳು</value></data>
+  <data name="Common_Password" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್</value></data>
+  <data name="Common_PerPage" xml:space="preserve"><value>{0} / ಪುಟ</value></data>
+  <data name="Common_Period" xml:space="preserve"><value>ಅವಧಿ</value></data>
+  <data name="Common_Phone" xml:space="preserve"><value>ಫೋನ್</value></data>
+  <data name="Common_Previous" xml:space="preserve"><value>ಹಿಂದಿನ</value></data>
+  <data name="Common_Print" xml:space="preserve"><value>ಮುದ್ರಿಸಿ</value></data>
+  <data name="Common_RecordCountOne" xml:space="preserve"><value>{0} ದಾಖಲೆ</value></data>
+  <data name="Common_RecordCountOther" xml:space="preserve"><value>{0} ದಾಖಲೆಗಳು</value></data>
+  <data name="Common_Reload" xml:space="preserve"><value>ಮರುಲೋಡ್ ಮಾಡಿ</value></data>
+  <data name="Common_RequestFailed" xml:space="preserve"><value>ಕೋರಿಕೆಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</value></data>
+  <data name="Common_Reset" xml:space="preserve"><value>ಮರುಹೊಂದಿಸಿ</value></data>
+  <data name="Common_ResetFilters" xml:space="preserve"><value>ಫಿಲ್ಟರ್‌ಗಳನ್ನು ಮರುಹೊಂದಿಸಿ</value></data>
+  <data name="Common_Role" xml:space="preserve"><value>ಪಾತ್ರ</value></data>
+  <data name="Common_Rows" xml:space="preserve"><value>ಸಾಲುಗಳು</value></data>
+  <data name="Common_SaveChanges" xml:space="preserve"><value>ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ</value></data>
+  <data name="Common_SaveFailed" xml:space="preserve"><value>ಉಳಿಸುವುದು ವಿಫಲವಾಗಿದೆ</value></data>
+  <data name="Common_SaveSettings" xml:space="preserve"><value>ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಿ</value></data>
+  <data name="Common_Saved" xml:space="preserve"><value>ಉಳಿಸಲಾಗಿದೆ</value></data>
+  <data name="Common_Saving" xml:space="preserve"><value>ಉಳಿಸಲಾಗುತ್ತಿದೆ...</value></data>
+  <data name="Common_Search" xml:space="preserve"><value>ಹುಡುಕಿ</value></data>
+  <data name="Common_ShowPassword" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ</value></data>
+  <data name="Common_SignIn" xml:space="preserve"><value>ಸೈನ್ ಇನ್ ಮಾಡಿ</value></data>
+  <data name="Common_Status" xml:space="preserve"><value>ಸ್ಥಿತಿ</value></data>
+  <data name="Common_To" xml:space="preserve"><value>ವರೆಗೆ</value></data>
+  <data name="Common_Total" xml:space="preserve"><value>ಒಟ್ಟು</value></data>
+  <data name="Common_UnableToRefreshChart" xml:space="preserve"><value>ಈಗ ಚಾರ್ಟ್ ಡೇಟಾವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ.</value></data>
+  <data name="Common_Unknown" xml:space="preserve"><value>ತಿಳಿದಿಲ್ಲ</value></data>
+  <data name="Common_Unread" xml:space="preserve"><value>ಓದದಿರುವುದು</value></data>
+  <data name="Common_Updated" xml:space="preserve"><value>ನವೀಕರಿಸಲಾಗಿದೆ</value></data>
+  <data name="Common_UpdatedAt" xml:space="preserve"><value>{0} ರಂದು ನವೀಕರಿಸಲಾಗಿದೆ</value></data>
+  <data name="Common_User" xml:space="preserve"><value>ಬಳಕೆದಾರ</value></data>
+  <data name="Common_ValidationFailed" xml:space="preserve"><value>ಮೌಲ್ಯಮಾಪನ ವಿಫಲವಾಗಿದೆ</value></data>
+  <data name="Common_View" xml:space="preserve"><value>ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="Common_ViewDetails" xml:space="preserve"><value>ವಿವರಗಳನ್ನು ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="Common_Zone" xml:space="preserve"><value>ವಲಯ</value></data>
+  <data name="Common_ZoneNumber" xml:space="preserve"><value>ವಲಯ {0}</value></data>
+  <data name="Profile_ChangePassword" xml:space="preserve"><value>ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಿ</value></data>
+  <data name="Profile_ChangesApplyOnlyToYou" xml:space="preserve"><value>ಬದಲಾವಣೆಗಳು ನಿಮ್ಮ ಖಾತೆಗೆ ಮಾತ್ರ ಅನ್ವಯವಾಗುತ್ತವೆ.</value></data>
+  <data name="Profile_ConfirmNewPassword" xml:space="preserve"><value>ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Profile_CurrentPassword" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಪಾಸ್‌ವರ್ಡ್</value></data>
+  <data name="Profile_CurrentPasswordVerified" xml:space="preserve"><value>ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಉಳಿಸುವ ಮೊದಲು ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ.</value></data>
+  <data name="Profile_DetailsSaved" xml:space="preserve"><value>ಪ್ರೊಫೈಲ್ ವಿವರಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ.</value></data>
+  <data name="Profile_DuplicateEmail" xml:space="preserve"><value>ಈ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ಈಗಾಗಲೇ ಬಳಸಲಾಗುತ್ತಿದೆ.</value></data>
+  <data name="Profile_EmailNotifications" xml:space="preserve"><value>ಇಮೇಲ್ ಸೂಚನೆಗಳು</value></data>
+  <data name="Profile_EmailNotificationsDesc" xml:space="preserve"><value>ಬಿಲ್‌ಗಳು, ಪಾವತಿ ಜ್ಞಾಪನೆಗಳು ಮತ್ತು ಸೇವಾ ನವೀಕರಣಗಳು.</value></data>
+  <data name="Profile_IdConsumer" xml:space="preserve"><value>ಗ್ರಾಹಕ ಐಡಿ</value></data>
+  <data name="Profile_IdDefault" xml:space="preserve"><value>ಖಾತೆ ಐಡಿ</value></data>
+  <data name="Profile_IdEnterprise" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್ ಐಡಿ</value></data>
+  <data name="Profile_IdZoneAdmin" xml:space="preserve"><value>ನಿರ್ವಾಹಕ ಐಡಿ</value></data>
+  <data name="Profile_InvalidCurrentPassword" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಪಾಸ್‌ವರ್ಡ್ ತಪ್ಪಾಗಿದೆ.</value></data>
+  <data name="Profile_LoadError" xml:space="preserve"><value>ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="Profile_NotificationChannels" xml:space="preserve"><value>ಸೂಚನೆ ಚಾನೆಲ್‌ಗಳು</value></data>
+  <data name="Profile_NotificationChannelsDesc" xml:space="preserve"><value>ಬಿಲ್ಲಿಂಗ್ ಮತ್ತು ಸೇವಾ ನವೀಕರಣಗಳನ್ನು ಹೇಗೆ ತಲುಪಿಸಬೇಕೆಂದು ಆಯ್ಕೆಮಾಡಿ.</value></data>
+  <data name="Profile_PasswordHint" xml:space="preserve"><value>ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳೊಂದಿಗೆ ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಆಯ್ಕೆಮಾಡಿ.</value></data>
+  <data name="Profile_PasswordPolicyViolation" xml:space="preserve"><value>ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಪಾಸ್‌ವರ್ಡ್ ನೀತಿಯನ್ನು ಪೂರೈಸುವುದಿಲ್ಲ.</value></data>
+  <data name="Profile_PersonalInfo" xml:space="preserve"><value>ವೈಯಕ್ತಿಕ ಮಾಹಿತಿ</value></data>
+  <data name="Profile_PhoneNumber" xml:space="preserve"><value>ಫೋನ್ ಸಂಖ್ಯೆ</value></data>
+  <data name="Profile_PrefsLoadError" xml:space="preserve"><value>ಆದ್ಯತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Profile_PrefsNotLoadedSaveError" xml:space="preserve"><value>ನಿಮ್ಮ ಆದ್ಯತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಅವುಗಳನ್ನು ಉಳಿಸಲಾಗಿಲ್ಲ.</value></data>
+  <data name="Profile_PrefsPreviewNote" xml:space="preserve"><value>API ನಿಂದ ಲೋಡ್ ಮಾಡಲಾಗಿದೆ · ಆದ್ಯತೆ ನವೀಕರಣಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ</value></data>
+  <data name="Profile_PrefsSaved" xml:space="preserve"><value>ಸೂಚನೆ ಆದ್ಯತೆಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ.</value></data>
+  <data name="Profile_RoleDescConsumer" xml:space="preserve"><value>ಈ ವಿವರಗಳು ನಿಮ್ಮ ಗ್ರಾಹಕ ಖಾತೆಗೆ ಲಿಂಕ್ ಆಗಿವೆ.</value></data>
+  <data name="Profile_RoleDescDefault" xml:space="preserve"><value>ಈ ವಿವರಗಳು ನಿಮ್ಮ MDMS ಖಾತೆಗೆ ಲಿಂಕ್ ಆಗಿವೆ.</value></data>
+  <data name="Profile_RoleDescEnterprise" xml:space="preserve"><value>ಈ ವಿವರಗಳು ನಿಮ್ಮ ಎಂಟರ್‌ಪ್ರೈಸ್ ನಿರ್ವಾಹಕರ ಖಾತೆಗೆ ಲಿಂಕ್ ಆಗಿವೆ.</value></data>
+  <data name="Profile_RoleDescZoneAdmin" xml:space="preserve"><value>ಈ ವಿವರಗಳು ನಿಮ್ಮ ವಲಯ ನಿರ್ವಾಹಕರ ಖಾತೆಗೆ ಲಿಂಕ್ ಆಗಿವೆ.</value></data>
+  <data name="Profile_SavePreferences" xml:space="preserve"><value>ಆದ್ಯತೆಗಳನ್ನು ಉಳಿಸಿ</value></data>
+  <data name="Profile_SavePrefsError" xml:space="preserve"><value>ಆದ್ಯತೆಗಳನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="Profile_SectionsAria" xml:space="preserve"><value>ಪ್ರೊಫೈಲ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳ ವಿಭಾಗಗಳು</value></data>
+  <data name="Profile_SharedPageEyebrow" xml:space="preserve"><value>ಹಂಚಿದ ಪುಟ</value></data>
+  <data name="Profile_SmsDeliveryNote" xml:space="preserve"><value>SMS ವಿತರಣೆಯು ಸಂರಚಿಸಿದ ಸಂದೇಶ ಬೆಂಬಲವನ್ನು ಅವಲಂಬಿಸಿರುತ್ತದೆ.</value></data>
+  <data name="Profile_SmsNotifications" xml:space="preserve"><value>SMS ಸೂಚನೆಗಳು</value></data>
+  <data name="Profile_SmsNotificationsDesc" xml:space="preserve"><value>ನಿಮ್ಮ ಫೋನ್‌ಗೆ ಕಳುಹಿಸಲಾದ ತುರ್ತು ಎಚ್ಚರಿಕೆಗಳು.</value></data>
+  <data name="Profile_Subtitle" xml:space="preserve"><value>ನಿಮ್ಮ ಖಾತೆ ವಿವರಗಳು, ಸುರಕ್ಷತೆ ಮತ್ತು ಸೂಚನೆ ಆದ್ಯತೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.</value></data>
+  <data name="Profile_TabNotifications" xml:space="preserve"><value>ಸೂಚನೆಗಳು</value></data>
+  <data name="Profile_TabProfile" xml:space="preserve"><value>ಪ್ರೊಫೈಲ್</value></data>
+  <data name="Profile_TabSecurity" xml:space="preserve"><value>ಸುರಕ್ಷತೆ</value></data>
+  <data name="Profile_Unavailable" xml:space="preserve"><value>ಪ್ರೊಫೈಲ್ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="EndUser_AlertsConsumerOnly" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಗಳು ಮತ್ತು ಸೂಚನೆಗಳು ಗ್ರಾಹಕ ಖಾತೆಗಳಿಗೆ ಮಾತ್ರ ಲಭ್ಯವಿವೆ.</value></data>
+  <data name="EndUser_AlertsSubtitleForCustomer" xml:space="preserve"><value>{0} ಗಾಗಿ ಬಿಲ್ಲಿಂಗ್ ಜ್ಞಾಪನೆಗಳು, ಮೀಟರ್ ಚಟುವಟಿಕೆ ಮತ್ತು ಸೇವಾ ನವೀಕರಣಗಳು.</value></data>
+  <data name="EndUser_AlertsTitle" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಗಳು ಮತ್ತು ಸೂಚನೆಗಳು</value></data>
+  <data name="EndUser_AllAlreadyRead" xml:space="preserve"><value>ಎಲ್ಲಾ ಸೂಚನೆಗಳನ್ನು ಈಗಾಗಲೇ ಓದಲಾಗಿದೆ.</value></data>
+  <data name="EndUser_AllBills" xml:space="preserve"><value>ಎಲ್ಲಾ ಬಿಲ್‌ಗಳು</value></data>
+  <data name="EndUser_AllBillsPaid" xml:space="preserve"><value>ಎಲ್ಲಾ ಬಿಲ್‌ಗಳು ಪಾವತಿಸಲಾಗಿದೆ</value></data>
+  <data name="EndUser_AllMeters" xml:space="preserve"><value>ಎಲ್ಲಾ ಮೀಟರ್‌ಗಳು</value></data>
+  <data name="EndUser_AllMetersCount" xml:space="preserve"><value>ಎಲ್ಲಾ ಮೀಟರ್‌ಗಳು ({0})</value></data>
+  <data name="EndUser_AllStatements" xml:space="preserve"><value>ಎಲ್ಲಾ ವಿವರಣೆಗಳು</value></data>
+  <data name="EndUser_Amount" xml:space="preserve"><value>ಮೊತ್ತ</value></data>
+  <data name="EndUser_AssignedZoneCustomer" xml:space="preserve"><value>ನಿಯೋಜಿತ ವಲಯ · ಗ್ರಾಹಕ ಖಾತೆ</value></data>
+  <data name="EndUser_AvgPerBucket" xml:space="preserve"><value>ಸರಾಸರಿ / ದಿನ</value></data>
+  <data name="EndUser_AvgPerHour" xml:space="preserve"><value>ಸರಾಸರಿ / ಗಂಟೆ</value></data>
+  <data name="EndUser_AvgPerMonth" xml:space="preserve"><value>ಸರಾಸರಿ / ತಿಂಗಳು</value></data>
+  <data name="EndUser_BillCountOne" xml:space="preserve"><value>{0} ಬಿಲ್</value></data>
+  <data name="EndUser_BillCountOther" xml:space="preserve"><value>{0} ಬಿಲ್‌ಗಳು</value></data>
+  <data name="EndUser_BillDetailsConsumerOnly" xml:space="preserve"><value>ಬಿಲ್ ವಿವರಗಳು ಗ್ರಾಹಕ ಖಾತೆಗಳಿಗೆ ಮಾತ್ರ ಲಭ್ಯವಿವೆ.</value></data>
+  <data name="EndUser_BillDetailsLoadError" xml:space="preserve"><value>ಬಿಲ್ ವಿವರಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="EndUser_BillDetailsLoadErrorTitle" xml:space="preserve"><value>ಬಿಲ್ ವಿವರಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="EndUser_BillDetailsPageTitle" xml:space="preserve"><value>ಬಿಲ್ ವಿವರಗಳು · {0}</value></data>
+  <data name="EndUser_BillDetailsTitle" xml:space="preserve"><value>ಬಿಲ್ ವಿವರಗಳು</value></data>
+  <data name="EndUser_BillDueCaption" xml:space="preserve"><value>ಅಂತಿಮ ದಿನಾಂಕ {0} · {1}</value></data>
+  <data name="EndUser_BillNotFoundMessage" xml:space="preserve"><value>ಈ ಬಿಲ್ ಅಸ್ತಿತ್ವದಲ್ಲಿಲ್ಲ ಅಥವಾ ಆಯ್ಕೆ ಮಾಡಿದ ಗ್ರಾಹಕ ಖಾತೆಗೆ ಸೇರಿಲ್ಲ.</value></data>
+  <data name="EndUser_BillNotFoundTitle" xml:space="preserve"><value>ಬಿಲ್ ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="EndUser_BillNumber" xml:space="preserve"><value>ಬಿಲ್ #{0}</value></data>
+  <data name="EndUser_BillingMonth" xml:space="preserve"><value>ಬಿಲ್ಲಿಂಗ್ ತಿಂಗಳು</value></data>
+  <data name="EndUser_BillsFootnote" xml:space="preserve"><value>ಪ್ರತಿ ತಿಂಗಳ 1 ರಂದು ಬಿಲ್‌ಗಳನ್ನು ರಚಿಸಲಾಗುತ್ತದೆ. ಈ ಆವೃತ್ತಿಯಲ್ಲಿ ಆನ್‌ಲೈನ್ ಬಿಲ್ ಪಾವತಿ ಲಭ್ಯವಿಲ್ಲ.</value></data>
+  <data name="EndUser_BillsLoadError" xml:space="preserve"><value>ಬಿಲ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="EndUser_BillsLoadErrorTitle" xml:space="preserve"><value>ಬಿಲ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="EndUser_BillsPanelAria" xml:space="preserve"><value>ಬಿಲ್‌ಗಳು ಮತ್ತು ಪಾವತಿ ಇತಿಹಾಸ</value></data>
+  <data name="EndUser_BillsSubtitleForCustomer" xml:space="preserve"><value>{0} ಗಾಗಿ ಮಾಸಿಕ ವಿದ್ಯುತ್ ವಿವರಣೆಗಳು ಮತ್ತು ಪಾವತಿ ಇತಿಹಾಸ.</value></data>
+  <data name="EndUser_BillsTableCaption" xml:space="preserve"><value>{0} ಗಾಗಿ ಮಾಸಿಕ ವಿದ್ಯುತ್ ಬಿಲ್‌ಗಳು</value></data>
+  <data name="EndUser_CaughtUpDesc" xml:space="preserve"><value>ನಿಮ್ಮ ಖಾತೆಗೆ ಓದದಿರುವ ಯಾವುದೇ ಸೂಚನೆಗಳಿಲ್ಲ.</value></data>
+  <data name="EndUser_CaughtUpTitle" xml:space="preserve"><value>ಎಲ್ಲವನ್ನೂ ನೋಡಿದ್ದೀರಿ</value></data>
+  <data name="EndUser_ChartLoadError" xml:space="preserve"><value>ಬಳಕೆಯ ಸರಣಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="EndUser_ChartUnavailable" xml:space="preserve"><value>ಬಳಕೆಯ ಚಾರ್ಟ್ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="EndUser_CompareUsageSubtitle" xml:space="preserve"><value>ಹಿಂದಿನ ಅವಧಿಯೊಂದಿಗೆ ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಬಳಕೆಯನ್ನು ಹೋಲಿಕೆ ಮಾಡಿ.</value></data>
+  <data name="EndUser_ComparisonChartAria" xml:space="preserve"><value>{0} ವಿದ್ಯುತ್ ಬಳಕೆಯ ಹೋಲಿಕೆ</value></data>
+  <data name="EndUser_ComparisonDatesSubtitle" xml:space="preserve"><value>{0} – {1} ಹಿಂದಿನ ಅವಧಿಯೊಂದಿಗೆ ಹೋಲಿಸಲಾಗಿದೆ</value></data>
+  <data name="EndUser_ComparisonDefaultSubtitle" xml:space="preserve"><value>ಹಿಂದಿನ ಅವಧಿಯೊಂದಿಗೆ ಹೋಲಿಸಿದ ಪ್ರಸ್ತುತ ಬಳಕೆ.</value></data>
+  <data name="EndUser_ComparisonTitle" xml:space="preserve"><value>ಬಳಕೆಯ ಹೋಲಿಕೆ</value></data>
+  <data name="EndUser_ComparisonUnavailable" xml:space="preserve"><value>ಹೋಲಿಕೆ ಚಾರ್ಟ್ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="EndUser_Consumption" xml:space="preserve"><value>ಬಳಕೆ</value></data>
+  <data name="EndUser_ConsumptionChartAria" xml:space="preserve"><value>{0} ಅವಧಿಗೆ ಬಳಕೆದಾರರ ವಿದ್ಯುತ್ ಬಳಕೆ ಚಾರ್ಟ್</value></data>
+  <data name="EndUser_ConsumptionOverview" xml:space="preserve"><value>ಬಳಕೆಯ ಅವಲೋಕನ</value></data>
+  <data name="EndUser_ConsumptionTrendSubtitle" xml:space="preserve"><value>{0} ವಿದ್ಯುತ್ ಬಳಕೆಯ ಪ್ರವೃತ್ತಿ</value></data>
+  <data name="EndUser_Cost" xml:space="preserve"><value>ವೆಚ್ಚ</value></data>
+  <data name="EndUser_CurrentConsumption" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಬಳಕೆ</value></data>
+  <data name="EndUser_CurrentMonthlyBill" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಮಾಸಿಕ ಬಿಲ್</value></data>
+  <data name="EndUser_CurrentPeriod" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಅವಧಿ</value></data>
+  <data name="EndUser_DailyBreakdownCaption" xml:space="preserve"><value>{0} ಗಾಗಿ ದೈನಂದಿನ ಬಳಕೆ ಮತ್ತು ವೆಚ್ಚದ ವಿವರ</value></data>
+  <data name="EndUser_DailyBreakdownDesc" xml:space="preserve"><value>ದೈನಂದಿನ ಮೀಟರ್ ರೀಡಿಂಗ್, ವಿದ್ಯುತ್ ಬಳಕೆ ಮತ್ತು ವೆಚ್ಚದ ವಿವರ.</value></data>
+  <data name="EndUser_DailyBreakdownTitle" xml:space="preserve"><value>ದೈನಂದಿನ ಬಳಕೆ ಮತ್ತು ಶುಲ್ಕಗಳು</value></data>
+  <data name="EndUser_DailyEnergySubtotal" xml:space="preserve"><value>ದೈನಂದಿನ ವಿದ್ಯುತ್ ಉಪ-ಒಟ್ಟು</value></data>
+  <data name="EndUser_DashboardEmptyDesc" xml:space="preserve"><value>ಈ ಗ್ರಾಹಕ ಖಾತೆಯಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಮೀಟರ್‌ಗಳು, ಬಿಲ್‌ಗಳು ಅಥವಾ ರೀಡಿಂಗ್‌ಗಳಿಲ್ಲ.</value></data>
+  <data name="EndUser_DashboardEmptyTitle" xml:space="preserve"><value>ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಡೇಟಾ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="EndUser_DashboardLoadError" xml:space="preserve"><value>ಬಳಕೆದಾರರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಡೇಟಾ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="EndUser_DashboardLoadErrorTitle" xml:space="preserve"><value>ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="EndUser_DateRangeBothRequired" xml:space="preserve"><value>ದಯವಿಟ್ಟು ಪ್ರಾರಂಭ ಮತ್ತು ಅಂತಿಮ ದಿನಾಂಕಗಳನ್ನು ಒಟ್ಟಿಗೆ ನೀಡಿ ಅಥವಾ ಎರಡನ್ನೂ ತೆರವುಗೊಳಿಸಿ.</value></data>
+  <data name="EndUser_DateRangeOrder" xml:space="preserve"><value>ಪ್ರಾರಂಭದ ದಿನಾಂಕವು ಅಂತಿಮ ದಿನಾಂಕಕ್ಕಿಂತ ನಂತರವಿರಲು ಸಾಧ್ಯವಿಲ್ಲ.</value></data>
+  <data name="EndUser_Difference" xml:space="preserve"><value>ವ್ಯತ್ಯಾಸ</value></data>
+  <data name="EndUser_DueDate" xml:space="preserve"><value>ಅಂತಿಮ ದಿನಾಂಕ</value></data>
+  <data name="EndUser_FixDateRangeTitle" xml:space="preserve"><value>ರೀಡಿಂಗ್‌ಗಳನ್ನು ವೀಕ್ಷಿಸಲು ದಿನಾಂಕ ವ್ಯಾಪ್ತಿಯನ್ನು ಸರಿಪಡಿಸಿ</value></data>
+  <data name="EndUser_HighConsumptionType" xml:space="preserve"><value>ಹೆಚ್ಚಿನ ಬಳಕೆ</value></data>
+  <data name="EndUser_InvalidDateRange" xml:space="preserve"><value>ಅಮಾನ್ಯ ದಿನಾಂಕ ವ್ಯಾಪ್ತಿ</value></data>
+  <data name="EndUser_LastPayment" xml:space="preserve"><value>ಕೊನೆಯ ಪಾವತಿ</value></data>
+  <data name="EndUser_LastSynced" xml:space="preserve"><value>ಕೊನೆಯ ಸಿಂಕ್ {0}</value></data>
+  <data name="EndUser_LatestDayCaptionWithDate" xml:space="preserve"><value>ಇತ್ತೀಚಿನ ದಿನ: {0} {1} ({2})</value></data>
+  <data name="EndUser_ManageNotifications" xml:space="preserve"><value>ಸೂಚನೆಗಳನ್ನು ನಿರ್ವಹಿಸಿ</value></data>
+  <data name="EndUser_ManageNotificationsDesc" xml:space="preserve"><value>ಬಿಲ್ಲಿಂಗ್, ಬಳಕೆ ಮತ್ತು ನಿರ್ವಹಣಾ ಎಚ್ಚರಿಕೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="EndUser_MarkAllReadCount" xml:space="preserve"><value>ಎಲ್ಲವನ್ನೂ ಓದಿದಂತೆ ಗುರುತಿಸಿ ({0})</value></data>
+  <data name="EndUser_MarkAllReadError" xml:space="preserve"><value>ಎಲ್ಲಾ ಸೂಚನೆಗಳನ್ನು ಓದಿದಂತೆ ಗುರುತಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="EndUser_MarkReadError" xml:space="preserve"><value>ಸೂಚನೆಯನ್ನು ಓದಿದಂತೆ ಗುರುತಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="EndUser_MarkedCountOne" xml:space="preserve"><value>{0} ಸೂಚನೆಯನ್ನು ಓದಿದಂತೆ ಗುರುತಿಸಲಾಗಿದೆ.</value></data>
+  <data name="EndUser_MarkedCountOther" xml:space="preserve"><value>{0} ಸೂಚನೆಗಳನ್ನು ಓದಿದಂತೆ ಗುರುತಿಸಲಾಗಿದೆ.</value></data>
+  <data name="EndUser_MarkedReadSingle" xml:space="preserve"><value>ಸೂಚನೆಯನ್ನು ಓದಿದಂತೆ ಗುರುತಿಸಲಾಗಿದೆ.</value></data>
+  <data name="EndUser_MeterDataConsumerOnly" xml:space="preserve"><value>ಮೀಟರ್ ಡೇಟಾ ಗ್ರಾಹಕ ಖಾತೆಗಳಿಗೆ ಮಾತ್ರ ಲಭ್ಯವಿದೆ.</value></data>
+  <data name="EndUser_MeterDataDefaultSubtitle" xml:space="preserve"><value>ವಿವರವಾದ ವಿದ್ಯುತ್ ಬಳಕೆ ಮತ್ತು ಮೀಟರ್ ರೀಡಿಂಗ್‌ಗಳನ್ನು ಅನ್ವೇಷಿಸಿ.</value></data>
+  <data name="EndUser_MeterDataLoadErrorTitle" xml:space="preserve"><value>ಮೀಟರ್ ಡೇಟಾ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="EndUser_MeterDataSubtitle" xml:space="preserve"><value>{0} ಗಾಗಿ ವಿವರವಾದ ವಿದ್ಯುತ್ ಬಳಕೆ ಮತ್ತು ರೀಡಿಂಗ್‌ಗಳು.</value></data>
+  <data name="EndUser_MeterLabel" xml:space="preserve"><value>ಮೀಟರ್</value></data>
+  <data name="EndUser_MeterNotFoundForAccount" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ಮೀಟರ್ ಈ ಗ್ರಾಹಕ ಖಾತೆಗೆ ಕಂಡುಬಂದಿಲ್ಲ.</value></data>
+  <data name="EndUser_MeterReading" xml:space="preserve"><value>ಮೀಟರ್ ರೀಡಿಂಗ್</value></data>
+  <data name="EndUser_MeterSyncStatusAria" xml:space="preserve"><value>ಮೀಟರ್ ಸಿಂಕ್ ಸ್ಥಿತಿ</value></data>
+  <data name="EndUser_MetersLabel" xml:space="preserve"><value>ಮೀಟರ್‌ಗಳು</value></data>
+  <data name="EndUser_MoreMetersCount" xml:space="preserve"><value>+ {0} ಹೆಚ್ಚು</value></data>
+  <data name="EndUser_NewBadge" xml:space="preserve"><value>ಹೊಸ</value></data>
+  <data name="EndUser_NoAdditionalDetails" xml:space="preserve"><value>ಹೆಚ್ಚುವರಿ ವಿವರಗಳಿಲ್ಲ.</value></data>
+  <data name="EndUser_NoBillAvailable" xml:space="preserve"><value>ಇನ್ನೂ ಯಾವುದೇ ಬಿಲ್ ರಚಿಸಲಾಗಿಲ್ಲ</value></data>
+  <data name="EndUser_NoBillsDesc" xml:space="preserve"><value>ಈ ಗ್ರಾಹಕ ಖಾತೆಯಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ಮಾಸಿಕ ಬಿಲ್‌ಗಳಿಲ್ಲ.</value></data>
+  <data name="EndUser_NoBillsFilterDesc" xml:space="preserve"><value>&quot;{0}&quot; ಸ್ಥಿತಿ ಫಿಲ್ಟರ್‌ಗೆ ಯಾವುದೇ ಬಿಲ್‌ಗಳು ಹೊಂದಿಕೆಯಾಗಿಲ್ಲ.</value></data>
+  <data name="EndUser_NoBillsTitle" xml:space="preserve"><value>ಯಾವುದೇ ಬಿಲ್‌ಗಳು ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="EndUser_NoConsumptionData" xml:space="preserve"><value>ಬಳಕೆಯ ಡೇಟಾ ಇಲ್ಲ</value></data>
+  <data name="EndUser_NoConsumptionForMeterOrRange" xml:space="preserve"><value>ಈ ಮೀಟರ್ ಅಥವಾ ದಿನಾಂಕ ವ್ಯಾಪ್ತಿಗೆ ಯಾವುದೇ ಬಳಕೆಯ ರೀಡಿಂಗ್‌ಗಳು ಲಭ್ಯವಿಲ್ಲ.</value></data>
+  <data name="EndUser_NoConsumptionReadings" xml:space="preserve"><value>ಈ ಅವಧಿಗೆ ಯಾವುದೇ ಬಳಕೆಯ ರೀಡಿಂಗ್‌ಗಳು ಲಭ್ಯವಿಲ್ಲ.</value></data>
+  <data name="EndUser_NoDailyBreakdownDesc" xml:space="preserve"><value>ಈ ಬಿಲ್‌ಗೆ ಯಾವುದೇ ದೈನಂದಿನ ರೀಡಿಂಗ್‌ಗಳು ಕಂಡುಬಂದಿಲ್ಲ.</value></data>
+  <data name="EndUser_NoDailyBreakdownTitle" xml:space="preserve"><value>ದೈನಂದಿನ ವಿವರಗಳಿಲ್ಲ</value></data>
+  <data name="EndUser_NoMeterAssigned" xml:space="preserve"><value>ಯಾವುದೇ ಮೀಟರ್ ನಿಯೋಜಿಸಲಾಗಿಲ್ಲ</value></data>
+  <data name="EndUser_NoMeterReadingsDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ಮೀಟರ್ ಅಥವಾ ದಿನಾಂಕ ವ್ಯಾಪ್ತಿಗೆ ಯಾವುದೇ ಮೀಟರ್ ರೀಡಿಂಗ್‌ಗಳು ಹೊಂದಿಕೆಯಾಗಿಲ್ಲ.</value></data>
+  <data name="EndUser_NoMeterReadingsTitle" xml:space="preserve"><value>ಯಾವುದೇ ಮೀಟರ್ ರೀಡಿಂಗ್‌ಗಳಿಲ್ಲ</value></data>
+  <data name="EndUser_NoNotificationsDesc" xml:space="preserve"><value>ನಿಮ್ಮ ಖಾತೆ ಸೂಚನೆಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.</value></data>
+  <data name="EndUser_NoNotificationsTitle" xml:space="preserve"><value>ಇನ್ನೂ ಯಾವುದೇ ಸೂಚನೆಗಳಿಲ್ಲ</value></data>
+  <data name="EndUser_NoPaymentRecorded" xml:space="preserve"><value>ಯಾವುದೇ ಪಾವತಿಗಳು ದಾಖಲಾಗಿಲ್ಲ</value></data>
+  <data name="EndUser_NoRecentReadings" xml:space="preserve"><value>ಇತ್ತೀಚಿನ ರೀಡಿಂಗ್‌ಗಳು ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="EndUser_NoteLabel" xml:space="preserve"><value>ಸೂಚನೆ:</value></data>
+  <data name="EndUser_Notes" xml:space="preserve"><value>ಟಿಪ್ಪಣಿಗಳು</value></data>
+  <data name="EndUser_NotificationCountOne" xml:space="preserve"><value>{0} ಸೂಚನೆ</value></data>
+  <data name="EndUser_NotificationCountOther" xml:space="preserve"><value>{0} ಸೂಚನೆಗಳು</value></data>
+  <data name="EndUser_NotificationFilterAria" xml:space="preserve"><value>ಸೂಚನೆ ಫಿಲ್ಟರ್</value></data>
+  <data name="EndUser_NotificationsLoadError" xml:space="preserve"><value>ಸೂಚನೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="EndUser_NotificationsLoadErrorTitle" xml:space="preserve"><value>ಸೂಚನೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="EndUser_OutstandingBalance" xml:space="preserve"><value>ಬಾಕಿ ಮೊತ್ತ</value></data>
+  <data name="EndUser_PaidOn" xml:space="preserve"><value>{0} ರಂದು ಪಾವತಿಸಲಾಗಿದೆ</value></data>
+  <data name="EndUser_PaidOnLabel" xml:space="preserve"><value>ಪಾವತಿಸಿದ ದಿನಾಂಕ</value></data>
+  <data name="EndUser_PayBill" xml:space="preserve"><value>ಬಿಲ್ ಪಾವತಿಸಿ</value></data>
+  <data name="EndUser_PayBillDesc" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಬಾಕಿ ಮೊತ್ತ ಮತ್ತು ಬಿಲ್ಲಿಂಗ್ ಸ್ಥಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ</value></data>
+  <data name="EndUser_PayNow" xml:space="preserve"><value>ಈಗ ಪಾವತಿಸಿ</value></data>
+  <data name="EndUser_PayPreview" xml:space="preserve"><value>ಪಾವತಿಸಿ (ಪೂರ್ವವೀಕ್ಷಣೆ)</value></data>
+  <data name="EndUser_PaymentFutureRelease" xml:space="preserve"><value>ಆನ್‌ಲೈನ್ ಪಾವತಿ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಮುಂದಿನ ಆವೃತ್ತಿಗೆ ನಿಗದಿಪಡಿಸಲಾಗಿದೆ</value></data>
+  <data name="EndUser_Peak" xml:space="preserve"><value>ಗರಿಷ್ಠ</value></data>
+  <data name="EndUser_PreviousPeriod" xml:space="preserve"><value>ಹಿಂದಿನ ಅವಧಿ</value></data>
+  <data name="EndUser_PrintBrand" xml:space="preserve"><value>MDMS · ಮೀಟರ್ ಡೇಟಾ ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ</value></data>
+  <data name="EndUser_PrintStatementTitle" xml:space="preserve"><value>ವಿದ್ಯುತ್ ವಿವರಣೆ — {0}</value></data>
+  <data name="EndUser_QuickActions" xml:space="preserve"><value>ತ್ವರಿತ ಕ್ರಿಯೆಗಳು</value></data>
+  <data name="EndUser_ReadingsLoadErrorTitle" xml:space="preserve"><value>ರೀಡಿಂಗ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="EndUser_ReadingsTableCaption" xml:space="preserve"><value>{0} ಗಾಗಿ ಮೀಟರ್ ರೀಡಿಂಗ್‌ಗಳು</value></data>
+  <data name="EndUser_RecentReadings" xml:space="preserve"><value>ಇತ್ತೀಚಿನ ರೀಡಿಂಗ್‌ಗಳು</value></data>
+  <data name="EndUser_ReturnToBills" xml:space="preserve"><value>ಬಿಲ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ</value></data>
+  <data name="EndUser_ShowAllBills" xml:space="preserve"><value>ಎಲ್ಲಾ ಬಿಲ್‌ಗಳನ್ನು ತೋರಿಸಿ</value></data>
+  <data name="EndUser_SourceLabel" xml:space="preserve"><value>ಮೂಲ: {0}</value></data>
+  <data name="EndUser_StatementSubtitle" xml:space="preserve"><value>{0} ವಿವರಣೆ</value></data>
+  <data name="EndUser_StatementSummaryAria" xml:space="preserve"><value>ವಿವರಣೆ ಸಾರಾಂಶ</value></data>
+  <data name="EndUser_SummaryMetricsAria" xml:space="preserve"><value>ಖಾತೆ ಸಾರಾಂಶ ಮೆಟ್ರಿಕ್‌ಗಳು</value></data>
+  <data name="EndUser_TotalAmount" xml:space="preserve"><value>ಒಟ್ಟು ಮೊತ್ತ</value></data>
+  <data name="EndUser_TotalConsumption" xml:space="preserve"><value>ಒಟ್ಟು ಬಳಕೆ</value></data>
+  <data name="EndUser_TotalForMonthWithCharges" xml:space="preserve"><value>{0} ಗೆ ಒಟ್ಟು (ನಿಗದಿತ ಶುಲ್ಕಗಳು ಮತ್ತು ತೆರಿಗೆ ಸೇರಿದಂತೆ)</value></data>
+  <data name="EndUser_Units" xml:space="preserve"><value>ಯೂನಿಟ್‌ಗಳು</value></data>
+  <data name="EndUser_UnpaidBillsCountOne" xml:space="preserve"><value>{0} ಪಾವತಿಸದ ಬಿಲ್</value></data>
+  <data name="EndUser_UnpaidBillsCountOther" xml:space="preserve"><value>{0} ಪಾವತಿಸದ ಬಿಲ್‌ಗಳು</value></data>
+  <data name="EndUser_UnreadNotificationAria" xml:space="preserve"><value>ಓದದ ಸೂಚನೆ</value></data>
+  <data name="EndUser_UpdateType" xml:space="preserve"><value>ನವೀಕರಣ</value></data>
+  <data name="EndUser_ViewBillHistory" xml:space="preserve"><value>ಬಿಲ್ ಇತಿಹಾಸ ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="EndUser_ViewBillHistoryDesc" xml:space="preserve"><value>ಸೇರಿದಾಗಿನಿಂದ ಎಲ್ಲಾ ಮಾಸಿಕ ವಿವರಣೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="EndUser_ViewDetailedUsage" xml:space="preserve"><value>ವಿವರವಾದ ಬಳಕೆ ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="EndUser_ViewDetailedUsageDesc" xml:space="preserve"><value>ನಿಮ್ಮ ಮೀಟರ್‌ಗಳಲ್ಲಿ ಮಧ್ಯಂತರ ರೀಡಿಂಗ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ</value></data>
+  <data name="EndUser_Welcome" xml:space="preserve"><value>ಸ್ವಾಗತ, {0}</value></data>
+  <data name="EndUser_ZoneCustomerAccount" xml:space="preserve"><value>{0} ವಲಯ · ಗ್ರಾಹಕ ಖಾತೆ</value></data>
+  <data name="EndUser_ZoneNamed" xml:space="preserve"><value>{0} ವಲಯ</value></data>
+  <data name="Zone_Acknowledge" xml:space="preserve"><value>ಅಂಗೀಕರಿಸಿ</value></data>
+  <data name="Zone_AcknowledgeAlertSummary" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ #{0} ({1}) ಅನ್ನು ಅಂಗೀಕರಿಸಲಾಗಿದೆ ಎಂದು ನವೀಕರಿಸಿ.</value></data>
+  <data name="Zone_AcknowledgeAlertTitle" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಯನ್ನು ಅಂಗೀಕರಿಸಿ</value></data>
+  <data name="Zone_ActivateConfirmTitle" xml:space="preserve"><value>{0} ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸುವುದೇ?</value></data>
+  <data name="Zone_ActivateCustomerDesc" xml:space="preserve"><value>{0} ({1}) ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸುವುದರಿಂದ ಗ್ರಾಹಕ ಪೋರ್ಟಲ್‌ಗೆ ಸೈನ್ ಇನ್ ಮಾಡುವ ಸಾಮರ್ಥ್ಯ ಮರುಸ್ಥಾಪನೆಯಾಗುತ್ತದೆ. ನಿಯೋಜಿತ ಮೀಟರ್‌ಗಳು ಪ್ರತ್ಯೇಕವಾಗಿ ಮರುಸಕ್ರಿಯಗೊಳಿಸದ ಹೊರತು ನಿಷ್ಕ್ರಿಯವಾಗಿಯೇ ಇರುತ್ತವೆ.</value></data>
+  <data name="Zone_ActivateMeterDesc" xml:space="preserve"><value>{0}{1} ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸುವುದರಿಂದ ಮೀಟರ್ ಸಕ್ರಿಯ ಎಂದು ಗುರುತಿಸಲ್ಪಡುತ್ತದೆ ಮತ್ತು ಕಾರ್ಯಾಚರಣೆ ವರದಿ ಪುನರಾರಂಭವಾಗುತ್ತದೆ. ಮೀಟರ್ ಮಾಲೀಕರು ಸಕ್ರಿಯವಾಗಿರಬೇಕು.</value></data>
+  <data name="Zone_ActiveMeters" xml:space="preserve"><value>ಸಕ್ರಿಯ ಮೀಟರ್‌ಗಳು</value></data>
+  <data name="Zone_ActiveMetersCaption" xml:space="preserve"><value>ವಲಯದಲ್ಲಿ ಒಟ್ಟು {0} · {1} ನಿಷ್ಕ್ರಿಯ</value></data>
+  <data name="Zone_AddCustomer" xml:space="preserve"><value>ಗ್ರಾಹಕರನ್ನು ಸೇರಿಸಿ</value></data>
+  <data name="Zone_AddMeter" xml:space="preserve"><value>ಮೀಟರ್ ಸೇರಿಸಿ</value></data>
+  <data name="Zone_AlertColumn" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ</value></data>
+  <data name="Zone_AlertCountOne" xml:space="preserve"><value>{0} ಎಚ್ಚರಿಕೆ</value></data>
+  <data name="Zone_AlertCountOther" xml:space="preserve"><value>{0} ಎಚ್ಚರಿಕೆಗಳು</value></data>
+  <data name="Zone_AlertUpdateFailed" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ ನವೀಕರಣ ವಿಫಲವಾಗಿದೆ</value></data>
+  <data name="Zone_AlertsLoadErrorTitle" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Zone_AssignedFallback" xml:space="preserve"><value>ನಿಯೋಜಿತ</value></data>
+  <data name="Zone_AssociatedMetersDesc" xml:space="preserve"><value>ನಿಮ್ಮ ವಲಯದಲ್ಲಿ {0} ಗೆ ನೋಂದಾಯಿಸಲಾದ ಸ್ಮಾರ್ಟ್ ಮೀಟರ್‌ಗಳು.</value></data>
+  <data name="Zone_AssociatedMetersHeading" xml:space="preserve"><value>ಸಂಬಂಧಿತ ಮೀಟರ್‌ಗಳು</value></data>
+  <data name="Zone_AverageUsage" xml:space="preserve"><value>ಸರಾಸರಿ ಬಳಕೆ</value></data>
+  <data name="Zone_AvgPerDay" xml:space="preserve"><value>ಸರಾಸರಿ / ದಿನ</value></data>
+  <data name="Zone_BackToMeters" xml:space="preserve"><value>ಮೀಟರ್ ನಿರ್ವಹಣೆಗೆ ಹಿಂತಿರುಗಿ</value></data>
+  <data name="Zone_BackToUsers" xml:space="preserve"><value>ಬಳಕೆದಾರರ ನಿರ್ವಹಣೆಗೆ ಹಿಂತಿರುಗಿ</value></data>
+  <data name="Zone_BulkDeactivateBodyOne" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ {0} ಮೀಟರ್ ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವುದೇ? ಐತಿಹಾಸಿಕ ರೀಡಿಂಗ್‌ಗಳು ಮತ್ತು ಬಿಲ್‌ಗಳನ್ನು ಸಂರಕ್ಷಿಸಲಾಗುತ್ತದೆ; ಈಗಾಗಲೇ ನಿಷ್ಕ್ರಿಯಗೊಂಡ ಮೀಟರ್‌ಗಳನ್ನು ಬಿಟ್ಟುಬಿಡಲಾಗುತ್ತದೆ.</value></data>
+  <data name="Zone_BulkDeactivateBodyOther" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ {0} ಮೀಟರ್‌ಗಳನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವುದೇ? ಐತಿಹಾಸಿಕ ರೀಡಿಂಗ್‌ಗಳು ಮತ್ತು ಬಿಲ್‌ಗಳನ್ನು ಸಂರಕ್ಷಿಸಲಾಗುತ್ತದೆ; ಈಗಾಗಲೇ ನಿಷ್ಕ್ರಿಯಗೊಂಡ ಮೀಟರ್‌ಗಳನ್ನು ಬಿಟ್ಟುಬಿಡಲಾಗುತ್ತದೆ.</value></data>
+  <data name="Zone_BulkDeactivateTitle" xml:space="preserve"><value>ಸಾಮೂಹಿಕ ಮೀಟರ್ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ</value></data>
+  <data name="Zone_BulkDeactivationAria" xml:space="preserve"><value>ಸಾಮೂಹಿಕ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ಸಾರಾಂಶ</value></data>
+  <data name="Zone_BulkDeactivationResultsTitle" xml:space="preserve"><value>ಸಾಮೂಹಿಕ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ಫಲಿತಾಂಶಗಳು</value></data>
+  <data name="Zone_BulkDeactivationSummary" xml:space="preserve"><value>ಕೋರಲಾಗಿದೆ: {0} · ನಿಷ್ಕ್ರಿಯಗೊಂಡಿದೆ: {1} · ಬಿಟ್ಟುಬಿಡಲಾಗಿದೆ: {2} · ವಿಫಲ: {3}</value></data>
+  <data name="Zone_BulkReasonLabel" xml:space="preserve"><value>ಕಾರಣ (ಐಚ್ಛಿಕ)</value></data>
+  <data name="Zone_BulkReasonPlaceholder" xml:space="preserve"><value>ಐಚ್ಛಿಕ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ಕಾರಣ</value></data>
+  <data name="Zone_ChartAria" xml:space="preserve"><value>ವಲಯ ಬಳಕೆಯ ಚಾರ್ಟ್</value></data>
+  <data name="Zone_ChartFooter" xml:space="preserve"><value>{1} ವಲಯಕ್ಕೆ ವಲಯ-ವ್ಯಾಪ್ತಿಯ {0} ಬಳಕೆಯ ಒಟ್ಟು.</value></data>
+  <data name="Zone_ChartFooterWithDate" xml:space="preserve"><value>{2} ವರೆಗೆ {1} ವಲಯಕ್ಕೆ ವಲಯ-ವ್ಯಾಪ್ತಿಯ {0} ಬಳಕೆಯ ಒಟ್ಟು.</value></data>
+  <data name="Zone_ChartUnavailable" xml:space="preserve"><value>ಬಳಕೆಯ ಚಾರ್ಟ್ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Zone_CheckSmtp" xml:space="preserve"><value>SMTP ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.</value></data>
+  <data name="Zone_ClearSelection" xml:space="preserve"><value>ಆಯ್ಕೆ ತೆರವುಗೊಳಿಸಿ</value></data>
+  <data name="Zone_ConfirmAcknowledge" xml:space="preserve"><value>ಅಂಗೀಕಾರ ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Zone_ConfirmImportCount" xml:space="preserve"><value>ಆಮದು ದೃಢೀಕರಿಸಿ ({0})</value></data>
+  <data name="Zone_ConfirmMeterStatusChange" xml:space="preserve"><value>ಮೀಟರ್ ಸ್ಥಿತಿ ಬದಲಾವಣೆ ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Zone_ConfirmResolve" xml:space="preserve"><value>ಪರಿಹಾರ ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Zone_ConfirmStatusChange" xml:space="preserve"><value>ಸ್ಥಿತಿ ಬದಲಾವಣೆ ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Zone_ConsumptionHeading" xml:space="preserve"><value>ವಲಯ ಬಳಕೆ</value></data>
+  <data name="Zone_ContextUnavailable" xml:space="preserve"><value>ವಲಯ ಸಂದರ್ಭ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Zone_CreatedIst" xml:space="preserve"><value>ರಚಿಸಿದ ಸಮಯ (IST)</value></data>
+  <data name="Zone_Creating" xml:space="preserve"><value>ರಚಿಸಲಾಗುತ್ತಿದೆ...</value></data>
+  <data name="Zone_CsvConfirmBlocked" xml:space="preserve"><value>{0} ಸಾಲು(ಗಳು) ಪರಿಶೀಲನೆಯಲ್ಲಿ ವಿಫಲವಾಗಿರುವುದರಿಂದ ದೃಢೀಕರಣವನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ. ನಿಮ್ಮ CSV ನಲ್ಲಿ ಆ ಸಾಲುಗಳನ್ನು ಸರಿಪಡಿಸಿ ಮತ್ತು ಮತ್ತೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.</value></data>
+  <data name="Zone_CsvPolicyDesc" xml:space="preserve"><value>ಅಪ್‌ಲೋಡ್ ಮಾಡುವುದು ಸಾಲುಗಳನ್ನು ಪೂರ್ವವೀಕ್ಷಣೆ ಮತ್ತು ಪರಿಶೀಲನೆ ಮಾತ್ರ ಮಾಡುತ್ತದೆ (ಗರಿಷ್ಠ 2 MB, 1,000 ಸಾಲುಗಳು). ನೀವು ದೃಢೀಕರಿಸುವವರೆಗೆ ಯಾವುದೇ ದಾಖಲೆಗಳನ್ನು ಬರೆಯಲಾಗುವುದಿಲ್ಲ.</value></data>
+  <data name="Zone_CsvPolicyTitle" xml:space="preserve"><value>ಸಂಪೂರ್ಣ-ಅಥವಾ-ಶೂನ್ಯ ಆಮದು ನೀತಿ</value></data>
+  <data name="Zone_CustomerCountOne" xml:space="preserve"><value>{0} ಗ್ರಾಹಕ</value></data>
+  <data name="Zone_CustomerCountOther" xml:space="preserve"><value>{0} ಗ್ರಾಹಕರು</value></data>
+  <data name="Zone_CustomerCsvLabel" xml:space="preserve"><value>ಗ್ರಾಹಕ CSV ಫೈಲ್ (FullName,Email,Phone)</value></data>
+  <data name="Zone_CustomerInfoDesc" xml:space="preserve"><value>{0} ಗಾಗಿ ಸಂಪರ್ಕ ವಿವರಗಳು ಮತ್ತು ವಲಯ ಸದಸ್ಯತ್ವ.</value></data>
+  <data name="Zone_CustomerInfoHeading" xml:space="preserve"><value>ಗ್ರಾಹಕರ ಮಾಹಿತಿ</value></data>
+  <data name="Zone_CustomerLoadErrorTitle" xml:space="preserve"><value>ಗ್ರಾಹಕರ ವಿವರಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Zone_CustomerNamePlaceholder" xml:space="preserve"><value>ಉದಾ. ಅನನ್ಯಾ ರಾವ್</value></data>
+  <data name="Zone_CustomerNotFound" xml:space="preserve"><value>ಗ್ರಾಹಕ ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="Zone_CustomerNotFoundDesc" xml:space="preserve"><value>ಕೋರಿದ ಗ್ರಾಹಕ ಕಂಡುಬಂದಿಲ್ಲ.</value></data>
+  <data name="Zone_CustomerSummaryAria" xml:space="preserve"><value>ಗ್ರಾಹಕ ಮೀಟರ್ ಸಾರಾಂಶ</value></data>
+  <data name="Zone_CustomersDesc" xml:space="preserve"><value>ನಿಮ್ಮ ನಿಯೋಜಿತ ವಲಯದಲ್ಲಿ ನೋಂದಾಯಿಸಲಾದ ವಿದ್ಯುತ್ ಗ್ರಾಹಕರು.</value></data>
+  <data name="Zone_CustomersHeading" xml:space="preserve"><value>ವಲಯ ಗ್ರಾಹಕರು</value></data>
+  <data name="Zone_CustomersLoadErrorTitle" xml:space="preserve"><value>ಗ್ರಾಹಕರನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Zone_DashboardChartSubtitle" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ಅವಧಿಗೆ ವಲಯ-ಮಟ್ಟದ ಬಳಕೆಯ ಸರಣಿ.</value></data>
+  <data name="Zone_DashboardLoadErrorTitle" xml:space="preserve"><value>ವಲಯ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Zone_DashboardSubtitle" xml:space="preserve"><value>ಸಕ್ರಿಯ ಸ್ಮಾರ್ಟ್ ಮೀಟರ್‌ಗಳು, ವಲಯ ಬಳಕೆಯ ಪ್ರವೃತ್ತಿಗಳು ಮತ್ತು ಬಾಕಿ ಇರುವ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಮೇಲ್ವಿಚಾರಣೆ ಮಾಡಿ.</value></data>
+  <data name="Zone_DeactivateConfirmTitle" xml:space="preserve"><value>{0} ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವುದೇ?</value></data>
+  <data name="Zone_DeactivateCustomerDescOne" xml:space="preserve"><value>{0} ({1}) ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವುದರಿಂದ ಅವರ ಸೈನ್-ಇನ್ ಪ್ರವೇಶವನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ನಿಮ್ಮ ವಲಯದಲ್ಲಿ {2} ನಿಯೋಜಿತ ಮೀಟರ್ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ನಿಷ್ಕ್ರಿಯಗೊಳ್ಳುತ್ತದೆ. ಐತಿಹಾಸಿಕ ಬಿಲ್‌ಗಳು ಮತ್ತು ರೀಡಿಂಗ್‌ಗಳನ್ನು ಸಂರಕ್ಷಿಸಲಾಗುತ್ತದೆ.</value></data>
+  <data name="Zone_DeactivateCustomerDescOther" xml:space="preserve"><value>{0} ({1}) ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವುದರಿಂದ ಅವರ ಸೈನ್-ಇನ್ ಪ್ರವೇಶವನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ನಿಮ್ಮ ವಲಯದಲ್ಲಿ {2} ನಿಯೋಜಿತ ಮೀಟರ್‌ಗಳು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ನಿಷ್ಕ್ರಿಯಗೊಳ್ಳುತ್ತವೆ. ಐತಿಹಾಸಿಕ ಬಿಲ್‌ಗಳು ಮತ್ತು ರೀಡಿಂಗ್‌ಗಳನ್ನು ಸಂರಕ್ಷಿಸಲಾಗುತ್ತದೆ.</value></data>
+  <data name="Zone_DeactivateMeterDesc" xml:space="preserve"><value>{0}{1} ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವುದರಿಂದ ಈ ಮೀಟರ್‌ನ ಐತಿಹಾಸಿಕ ರೀಡಿಂಗ್‌ಗಳು ಮತ್ತು ಬಿಲ್‌ಗಳನ್ನು ಸಂರಕ್ಷಿಸುವುದರ ಜೊತೆಗೆ ಕಾರ್ಯಾಚರಣೆ ವರದಿಯನ್ನು ವಿರಾಮಗೊಳಿಸುತ್ತದೆ.</value></data>
+  <data name="Zone_DeactivateSelected" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ್ದನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ</value></data>
+  <data name="Zone_DeactivateSelectedCount" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ್ದನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ ({0})</value></data>
+  <data name="Zone_Deactivating" xml:space="preserve"><value>ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗುತ್ತಿದೆ...</value></data>
+  <data name="Zone_Details" xml:space="preserve"><value>ವಿವರಗಳು</value></data>
+  <data name="Zone_DownloadTemplate" xml:space="preserve"><value>ಟೆಂಪ್ಲೇಟ್ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</value></data>
+  <data name="Zone_EditCustomer" xml:space="preserve"><value>ಗ್ರಾಹಕರನ್ನು ಸಂಪಾದಿಸಿ</value></data>
+  <data name="Zone_EditMeter" xml:space="preserve"><value>ಮೀಟರ್ ಸಂಪಾದಿಸಿ</value></data>
+  <data name="Zone_EmailImmutableHint" xml:space="preserve"><value>ಖಾತೆ ರಚಿಸಿದ ನಂತರ ಗ್ರಾಹಕರ ಇಮೇಲ್ ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</value></data>
+  <data name="Zone_EmailNotificationsHelp" xml:space="preserve"><value>ನಿಯೋಜಿತ ವಲಯ ನಿರ್ವಾಹಕರ ಇಮೇಲ್‌ಗೆ ವಲಯ ಎಚ್ಚರಿಕೆ ಸಾರಾಂಶಗಳನ್ನು ಕಳುಹಿಸಿ.</value></data>
+  <data name="Zone_EnergyUsageTrend" xml:space="preserve"><value>ವಿದ್ಯುತ್ ಬಳಕೆ ಪ್ರವೃತ್ತಿ</value></data>
+  <data name="Zone_ErrorsLabel" xml:space="preserve"><value>ದೋಷಗಳು</value></data>
+  <data name="Zone_FromDate" xml:space="preserve"><value>ಪ್ರಾರಂಭದ ದಿನಾಂಕ</value></data>
+  <data name="Zone_GenerateReport" xml:space="preserve"><value>ವರದಿ ರಚಿಸಿ</value></data>
+  <data name="Zone_HighThresholdHelp" xml:space="preserve"><value>ಮೀಟರ್ ಬಳಕೆ ಈ ಮಿತಿಯನ್ನು ಮೀರಿದಾಗ ಎಚ್ಚರಿಕೆ ನೀಡಿ (0.01 – 1,000,000 kWh).</value></data>
+  <data name="Zone_HighThresholdLabel" xml:space="preserve"><value>ಹೆಚ್ಚಿನ ಬಳಕೆ ಮಿತಿ (kWh)</value></data>
+  <data name="Zone_ImportCsv" xml:space="preserve"><value>CSV ಆಮದು ಮಾಡಿ</value></data>
+  <data name="Zone_ImportCustomersCsvTitle" xml:space="preserve"><value>CSV ಮೂಲಕ ಗ್ರಾಹಕರನ್ನು ಆಮದು ಮಾಡಿ</value></data>
+  <data name="Zone_ImportMetersCsvTitle" xml:space="preserve"><value>CSV ಮೂಲಕ ಮೀಟರ್‌ಗಳನ್ನು ಆಮದು ಮಾಡಿ</value></data>
+  <data name="Zone_Importing" xml:space="preserve"><value>ಆಮದು ಆಗುತ್ತಿದೆ...</value></data>
+  <data name="Zone_InactiveDurationHelp" xml:space="preserve"><value>ನಿಷ್ಕ್ರಿಯ ಮೀಟರ್ ಅನ್ನು ಗುರುತಿಸುವ ಮುನ್ನ ಅವಧಿ (1 – 3,650).</value></data>
+  <data name="Zone_InactiveDurationLabel" xml:space="preserve"><value>ನಿಷ್ಕ್ರಿಯ ಮೀಟರ್ ಅವಧಿ (ನಿಮಿಷಗಳು)</value></data>
+  <data name="Zone_InitialStatus" xml:space="preserve"><value>ಆರಂಭಿಕ ಸ್ಥಿತಿ</value></data>
+  <data name="Zone_InstallationAddress" xml:space="preserve"><value>ಅಳವಡಿಕೆ ವಿಳಾಸ</value></data>
+  <data name="Zone_InstalledDate" xml:space="preserve"><value>ಅಳವಡಿಸಿದ ದಿನಾಂಕ</value></data>
+  <data name="Zone_KpiAria" xml:space="preserve"><value>ವಲಯ ಪ್ರಮುಖ ಕಾರ್ಯಕ್ಷಮತೆ ಸೂಚಕಗಳು</value></data>
+  <data name="Zone_LastReadingKwh" xml:space="preserve"><value>ಕೊನೆಯ ರೀಡಿಂಗ್ (kWh)</value></data>
+  <data name="Zone_LifecycleSubtitleWithYear" xml:space="preserve"><value>{0} ರಲ್ಲಿ ಸಕ್ರಿಯ ಮತ್ತು ನಿಷ್ಕ್ರಿಯ ಮೀಟರ್‌ಗಳು.</value></data>
+  <data name="Zone_LifecycleTitleWithYear" xml:space="preserve"><value>ಮೀಟರ್ ಜೀವನಚಕ್ರ ವಿತರಣೆ ({0})</value></data>
+  <data name="Zone_LifecycleUnavailableTitle" xml:space="preserve"><value>ಮೀಟರ್ ಜೀವನಚಕ್ರ ವಿಶ್ಲೇಷಣೆ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Zone_LowLessThanHigh" xml:space="preserve"><value>ಕಡಿಮೆ ಬಳಕೆ ಮಿತಿಯು ಹೆಚ್ಚಿನ ಬಳಕೆ ಮಿತಿಗಿಂತ ಕಡಿಮೆಯಿರಬೇಕು.</value></data>
+  <data name="Zone_LowThresholdHelp" xml:space="preserve"><value>ಹೆಚ್ಚಿನ ಬಳಕೆ ಮಿತಿಗಿಂತ ಕಡಿಮೆಯಿರಬೇಕು (0 – 1,000,000 kWh).</value></data>
+  <data name="Zone_LowThresholdLabel" xml:space="preserve"><value>ಕಡಿಮೆ ಬಳಕೆ ಮಿತಿ (kWh)</value></data>
+  <data name="Zone_MeterConsumptionHistory" xml:space="preserve"><value>{0} ಗಾಗಿ ಬಳಕೆಯ ಇತಿಹಾಸ.</value></data>
+  <data name="Zone_MeterCsv" xml:space="preserve"><value>ಮೀಟರ್ CSV</value></data>
+  <data name="Zone_MeterCsvLabel" xml:space="preserve"><value>ಮೀಟರ್ CSV ಫೈಲ್ (MeterNumber,OwnerEmail,Address,InstalledDate,TariffCategory,Status,LastReading)</value></data>
+  <data name="Zone_MeterDetailsTitle" xml:space="preserve"><value>ಮೀಟರ್ ವಿವರಗಳು</value></data>
+  <data name="Zone_MeterInventoryDesc" xml:space="preserve"><value>ನಿಮ್ಮ ನಿಯೋಜಿತ ವಲಯದಲ್ಲಿ ನೋಂದಾಯಿಸಲಾದ ಸ್ಮಾರ್ಟ್ ಮೀಟರ್‌ಗಳು.</value></data>
+  <data name="Zone_MeterInventoryHeading" xml:space="preserve"><value>ವಲಯ ಮೀಟರ್ ಪಟ್ಟಿ</value></data>
+  <data name="Zone_MeterLoadErrorTitle" xml:space="preserve"><value>ಮೀಟರ್ ವಿವರಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Zone_MeterNotFound" xml:space="preserve"><value>ಮೀಟರ್ ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="Zone_MeterNotFoundDesc" xml:space="preserve"><value>ಕೋರಿದ ಮೀಟರ್ ಕಂಡುಬಂದಿಲ್ಲ.</value></data>
+  <data name="Zone_MeterPdf" xml:space="preserve"><value>ಮೀಟರ್ PDF</value></data>
+  <data name="Zone_MeterProfile" xml:space="preserve"><value>ಮೀಟರ್ ಪ್ರೊಫೈಲ್</value></data>
+  <data name="Zone_MeterStatus" xml:space="preserve"><value>ಮೀಟರ್ ಸ್ಥಿತಿ</value></data>
+  <data name="Zone_MeterStatusEditHint" xml:space="preserve"><value>ಮೀಟರ್ ಸ್ಥಿತಿಯನ್ನು ಬದಲಾಯಿಸಲು ಕೋಷ್ಟಕ ಕ್ರಿಯೆಗಳ ಮೆನುವಿನಲ್ಲಿ ಸಕ್ರಿಯಗೊಳಿಸಿ ಅಥವಾ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ ಬಳಸಿ.</value></data>
+  <data name="Zone_MeterTitleWithNumber" xml:space="preserve"><value>ಮೀಟರ್ {0}</value></data>
+  <data name="Zone_MeterUsageChartAria" xml:space="preserve"><value>ಮೀಟರ್ {0} ಗಾಗಿ ಬಳಕೆ ಚಾರ್ಟ್</value></data>
+  <data name="Zone_MeterUsageHeading" xml:space="preserve"><value>ಮೀಟರ್ ಬಳಕೆ</value></data>
+  <data name="Zone_MeterUsageSummaryDesc" xml:space="preserve"><value>{0} ಗಾಗಿ ಪ್ರತಿ ಮೀಟರ್‌ಗೆ ಪರಿಶೀಲಿಸಿದ ಬಳಕೆಯ ಒಟ್ಟು.</value></data>
+  <data name="Zone_MeterUsageSummaryHeading" xml:space="preserve"><value>ಮೀಟರ್ ಬಳಕೆ ಸಾರಾಂಶ</value></data>
+  <data name="Zone_MetersLoadErrorTitle" xml:space="preserve"><value>ಮೀಟರ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Zone_MetersSubtitle" xml:space="preserve"><value>ನಿಮ್ಮ ವಲಯದಲ್ಲಿ ಸ್ಮಾರ್ಟ್ ಮೀಟರ್‌ಗಳನ್ನು ನೋಂದಾಯಿಸಿ, ನಿಯೋಜನೆಗಳನ್ನು ಸಂಪಾದಿಸಿ, ರೀಡಿಂಗ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಮೀಟರ್ ಸ್ಥಿತಿಯನ್ನು ನಿರ್ವಹಿಸಿ.</value></data>
+  <data name="Zone_NameLabel" xml:space="preserve"><value>ಹೆಸರು</value></data>
+  <data name="Zone_NoConsumptionAvailable" xml:space="preserve"><value>ಯಾವುದೇ ಬಳಕೆಯ ಡೇಟಾ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Zone_NoConsumptionForRange" xml:space="preserve"><value>{0} ಗಾಗಿ ಬಳಕೆಯ ಡೇಟಾ ಇಲ್ಲ</value></data>
+  <data name="Zone_NoConsumptionForRangeDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ಸಮಯದ ಅವಧಿಯಲ್ಲಿ ಯಾವುದೇ ವಲಯ ಬಳಕೆಯ ರೀಡಿಂಗ್‌ಗಳು ದಾಖಲಾಗಿಲ್ಲ.</value></data>
+  <data name="Zone_NoCustomerDataReturned" xml:space="preserve"><value>ಬ್ಯಾಕ್‌ಎಂಡ್ ಯಾವುದೇ ಗ್ರಾಹಕ ಡೇಟಾವನ್ನು ಹಿಂತಿರುಗಿಸಲಿಲ್ಲ.</value></data>
+  <data name="Zone_NoCustomersFoundDesc" xml:space="preserve"><value>ನಿಮ್ಮ ವಲಯದಲ್ಲಿನ ಎಲ್ಲಾ ಗ್ರಾಹಕರನ್ನು ವೀಕ್ಷಿಸಲು ಹುಡುಕಾಟ ಪ್ರಶ್ನೆಯನ್ನು ತೆರವುಗೊಳಿಸಿ.</value></data>
+  <data name="Zone_NoCustomersFoundTitle" xml:space="preserve"><value>ಯಾವುದೇ ಗ್ರಾಹಕರು ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="Zone_NoLifecycleDataForYear" xml:space="preserve"><value>{0} ಗಾಗಿ ಮೀಟರ್ ಜೀವನಚಕ್ರ ಡೇಟಾ ಇಲ್ಲ</value></data>
+  <data name="Zone_NoLifecycleDataForYearDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ವರ್ಷದ ಅಂತ್ಯದ ವೇಳೆಗೆ ನಿಮ್ಮ ವಲಯದಲ್ಲಿ ಯಾವುದೇ ಮೀಟರ್‌ಗಳನ್ನು ಅಳವಡಿಸಲಾಗಿಲ್ಲ.</value></data>
+  <data name="Zone_NoMeterDataReturned" xml:space="preserve"><value>ಬ್ಯಾಕ್‌ಎಂಡ್ ಯಾವುದೇ ಮೀಟರ್ ಡೇಟಾವನ್ನು ಹಿಂತಿರುಗಿಸಲಿಲ್ಲ.</value></data>
+  <data name="Zone_NoMetersFoundDesc" xml:space="preserve"><value>ನಿಮ್ಮ ವಲಯದಲ್ಲಿನ ಎಲ್ಲಾ ಮೀಟರ್‌ಗಳನ್ನು ವೀಕ್ಷಿಸಲು ಹುಡುಕಾಟ ಅಥವಾ ಸ್ಥಿತಿ ಫಿಲ್ಟರ್ ತೆರವುಗೊಳಿಸಿ.</value></data>
+  <data name="Zone_NoMetersFoundTitle" xml:space="preserve"><value>ಯಾವುದೇ ಮೀಟರ್‌ಗಳು ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="Zone_NoReadingsRecordedDesc" xml:space="preserve"><value>ಈ ಸಾಧನಕ್ಕೆ ಇನ್ನೂ ಯಾವುದೇ ಮೀಟರ್ ರೀಡಿಂಗ್‌ಗಳು ಲಭ್ಯವಿಲ್ಲ.</value></data>
+  <data name="Zone_NoReadingsRecordedTitle" xml:space="preserve"><value>ಯಾವುದೇ ರೀಡಿಂಗ್‌ಗಳು ದಾಖಲಾಗಿಲ್ಲ</value></data>
+  <data name="Zone_NoTrendDataDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ದಿನಾಂಕ ವ್ಯಾಪ್ತಿ ಮತ್ತು ಮೀಟರ್‌ಗೆ ಯಾವುದೇ ಬಳಕೆಯ ಸರಣಿ ದಾಖಲೆಗಳು ಹೊಂದಿಕೆಯಾಗಿಲ್ಲ.</value></data>
+  <data name="Zone_NoTrendDataTitle" xml:space="preserve"><value>ಪ್ರವೃತ್ತಿ ಡೇಟಾ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Zone_NoUsageDataDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ಸಮಯದ ಅವಧಿಗೆ ಯಾವುದೇ ಬಳಕೆಯ ರೀಡಿಂಗ್‌ಗಳು ಕಂಡುಬಂದಿಲ್ಲ.</value></data>
+  <data name="Zone_NoUsageDataTitle" xml:space="preserve"><value>ಬಳಕೆಯ ಡೇಟಾ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Zone_NoUsageRecordsDesc" xml:space="preserve"><value>ದಿನಾಂಕ ವ್ಯಾಪ್ತಿಯನ್ನು ವಿಸ್ತರಿಸಿ ಅಥವಾ ಮೀಟರ್ ಫಿಲ್ಟರ್ ತೆರವುಗೊಳಿಸಿ.</value></data>
+  <data name="Zone_NoUsageRecordsTitle" xml:space="preserve"><value>ಯಾವುದೇ ಮೀಟರ್ ಬಳಕೆಯ ದಾಖಲೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="Zone_NoZoneAssignedError" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ವಲಯ ನಿರ್ವಾಹಕರಿಗೆ ಯಾವುದೇ ವಲಯವನ್ನು ನಿಯೋಜಿಸಲಾಗಿಲ್ಲ.</value></data>
+  <data name="Zone_NotificationChannelsDesc" xml:space="preserve"><value>ವಲಯ-ಮಟ್ಟದ ಕಾರ್ಯಾಚರಣೆಯ ಎಚ್ಚರಿಕೆಗಳಿಗಾಗಿ ವಿತರಣಾ ಚಾನೆಲ್‌ಗಳು.</value></data>
+  <data name="Zone_OperationalAlertsDesc" xml:space="preserve"><value>ನಿಮ್ಮ ನಿಯೋಜಿತ ವಲಯಕ್ಕೆ ಮಾತ್ರ ಸೀಮಿತವಾದ ಎಚ್ಚರಿಕೆಗಳು.</value></data>
+  <data name="Zone_OperationalAlertsHeading" xml:space="preserve"><value>ವಲಯ ಕಾರ್ಯಾಚರಣೆ ಎಚ್ಚರಿಕೆಗಳು</value></data>
+  <data name="Zone_OperatorNotesLabel" xml:space="preserve"><value>ಆಪರೇಟರ್ ಟಿಪ್ಪಣಿಗಳು (ಐಚ್ಛಿಕ)</value></data>
+  <data name="Zone_OperatorNotesPlaceholder" xml:space="preserve"><value>ಪರಿಶೀಲನೆ ಅಥವಾ ಪರಿಹಾರ ಟಿಪ್ಪಣಿಗಳನ್ನು ಸೇರಿಸಿ (ಗರಿಷ್ಠ 300 ಅಕ್ಷರಗಳು)...</value></data>
+  <data name="Zone_Outcome" xml:space="preserve"><value>ಫಲಿತಾಂಶ</value></data>
+  <data name="Zone_OwnerEmail" xml:space="preserve"><value>ಮಾಲೀಕರ ಇಮೇಲ್</value></data>
+  <data name="Zone_OwnerPhone" xml:space="preserve"><value>ಮಾಲೀಕರ ಫೋನ್</value></data>
+  <data name="Zone_OwnerZoneCustomersOnly" xml:space="preserve"><value>ಮಾಲೀಕರು (ವಲಯ ಗ್ರಾಹಕರು ಮಾತ್ರ)</value></data>
+  <data name="Zone_Partial" xml:space="preserve"><value>ಭಾಗಶಃ</value></data>
+  <data name="Zone_PendingAlerts" xml:space="preserve"><value>ಬಾಕಿ ಇರುವ ಎಚ್ಚರಿಕೆಗಳು</value></data>
+  <data name="Zone_PendingAlertsCaption" xml:space="preserve"><value>{0} ತೆರೆದಿದೆ · {1} ಅಂಗೀಕರಿಸಲಾಗಿದೆ</value></data>
+  <data name="Zone_PendingSetupHint" xml:space="preserve"><value>ಹೊಸ ಗ್ರಾಹಕರು ಬಾಕಿ ಸ್ಥಿತಿಯಲ್ಲಿ ಪ್ರಾರಂಭವಾಗುತ್ತಾರೆ ಮತ್ತು ತಮ್ಮದೇ ಪಾಸ್‌ವರ್ಡ್ ಆಯ್ಕೆ ಮಾಡಲು ಏಕ-ಬಳಕೆಯ ಸೆಟಪ್ ಲಿಂಕ್ ಪಡೆಯುತ್ತಾರೆ.</value></data>
+  <data name="Zone_PhoneOptionalLabel" xml:space="preserve"><value>ಫೋನ್ ಸಂಖ್ಯೆ (ಐಚ್ಛಿಕ)</value></data>
+  <data name="Zone_PriorPeriod" xml:space="preserve"><value>ಹಿಂದಿನ ಅವಧಿ</value></data>
+  <data name="Zone_RangeSubtitleDay" xml:space="preserve"><value>ಹಿಂದಿನ ದಿನಕ್ಕೆ ಹೋಲಿಸಿದ ದೈನಂದಿನ ವಲಯ ಬಳಕೆ</value></data>
+  <data name="Zone_RangeSubtitleMonth" xml:space="preserve"><value>ಹಿಂದಿನ ತಿಂಗಳಿಗೆ ಹೋಲಿಸಿದ ಸಾಪ್ತಾಹಿಕ ವಲಯ ಬಳಕೆ</value></data>
+  <data name="Zone_RangeSubtitleWeek" xml:space="preserve"><value>ಹಿಂದಿನ ವಾರಕ್ಕೆ ಹೋಲಿಸಿದ ದೈನಂದಿನ ವಲಯ ಬಳಕೆ</value></data>
+  <data name="Zone_RangeSubtitleYear" xml:space="preserve"><value>ಹಿಂದಿನ ವರ್ಷಕ್ಕೆ ಹೋಲಿಸಿದ ಮಾಸಿಕ ವಲಯ ಬಳಕೆ</value></data>
+  <data name="Zone_ReadingCountOne" xml:space="preserve"><value>{0} ರೀಡಿಂಗ್</value></data>
+  <data name="Zone_ReadingCountOther" xml:space="preserve"><value>{0} ರೀಡಿಂಗ್‌ಗಳು</value></data>
+  <data name="Zone_ReadingSource" xml:space="preserve"><value>ರೀಡಿಂಗ್ ಮೂಲ</value></data>
+  <data name="Zone_ReadingTimeIst" xml:space="preserve"><value>ರೀಡಿಂಗ್ ಸಮಯ (IST)</value></data>
+  <data name="Zone_Readings" xml:space="preserve"><value>ರೀಡಿಂಗ್‌ಗಳು</value></data>
+  <data name="Zone_Ready" xml:space="preserve"><value>ಸಿದ್ಧ</value></data>
+  <data name="Zone_RecentReadingsDesc" xml:space="preserve"><value>ಕಾಲಾನುಕ್ರಮದಲ್ಲಿ ಇತ್ತೀಚೆಗೆ ದಾಖಲಾದ ಮೀಟರ್ ರೀಡಿಂಗ್‌ಗಳು.</value></data>
+  <data name="Zone_RefreshingAlerts" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಗಳನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</value></data>
+  <data name="Zone_RefreshingCustomers" xml:space="preserve"><value>ಗ್ರಾಹಕರನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</value></data>
+  <data name="Zone_RefreshingMeters" xml:space="preserve"><value>ಮೀಟರ್‌ಗಳನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</value></data>
+  <data name="Zone_RefreshingReadings" xml:space="preserve"><value>ರೀಡಿಂಗ್‌ಗಳನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</value></data>
+  <data name="Zone_RefreshingSummary" xml:space="preserve"><value>ಸಾರಾಂಶವನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</value></data>
+  <data name="Zone_RegisterMeter" xml:space="preserve"><value>ಮೀಟರ್ ನೋಂದಾಯಿಸಿ</value></data>
+  <data name="Zone_Registering" xml:space="preserve"><value>ನೋಂದಾಯಿಸಲಾಗುತ್ತಿದೆ...</value></data>
+  <data name="Zone_ReportFiltersDesc" xml:space="preserve"><value>ದಿನಾಂಕ ವ್ಯಾಪ್ತಿ ಮತ್ತು ಮೀಟರ್ ಮೂಲಕ ವಲಯ ಬಳಕೆಯನ್ನು ಫಿಲ್ಟರ್ ಮಾಡಿ ಅಥವಾ CSV/PDF ವರದಿಗಳನ್ನು ರಫ್ತು ಮಾಡಿ.</value></data>
+  <data name="Zone_ReportFiltersHeading" xml:space="preserve"><value>ವರದಿ ಫಿಲ್ಟರ್‌ಗಳು</value></data>
+  <data name="Zone_ReportTotalsAria" xml:space="preserve"><value>ವಲಯ ವರದಿ ಒಟ್ಟು</value></data>
+  <data name="Zone_ReportUnavailableTitle" xml:space="preserve"><value>ವಲಯ ಬಳಕೆಯ ವರದಿ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Zone_ReportsSubtitle" xml:space="preserve"><value>ವಲಯ ವಿದ್ಯುತ್ ಬಳಕೆಯ ಪ್ರವೃತ್ತಿಗಳು, ಮೀಟರ್ ಜೀವನಚಕ್ರ ವಿತರಣೆಯನ್ನು ವಿಶ್ಲೇಷಿಸಿ ಮತ್ತು CSV/PDF ವರದಿಗಳನ್ನು ರಫ್ತು ಮಾಡಿ.</value></data>
+  <data name="Zone_ResendConfirmDesc" xml:space="preserve"><value>ಇದು {0} ಗಾಗಿ ಹೊಸ ಏಕ-ಬಳಕೆಯ ಪಾಸ್‌ವರ್ಡ್ ಸೆಟಪ್ ಲಿಂಕ್ ಅನ್ನು ರಚಿಸುತ್ತದೆ ಮತ್ತು ಹಿಂದಿನ ಬಳಸದ ಲಿಂಕ್ ಅನ್ನು ಅಮಾನ್ಯಗೊಳಿಸುತ್ತದೆ.</value></data>
+  <data name="Zone_ResendConfirmTitle" xml:space="preserve"><value>{0} ಗೆ ಸೆಟಪ್ ಲಿಂಕ್ ಮರುಕಳುಹಿಸುವುದೇ?</value></data>
+  <data name="Zone_ResendSetupLink" xml:space="preserve"><value>ಸೆಟಪ್ ಲಿಂಕ್ ಮರುಕಳುಹಿಸಿ</value></data>
+  <data name="Zone_ResendSetupTitle" xml:space="preserve"><value>ಸೆಟಪ್ ಲಿಂಕ್ ಮರುಕಳುಹಿಸುವುದೇ?</value></data>
+  <data name="Zone_Resolve" xml:space="preserve"><value>ಪರಿಹರಿಸಿ</value></data>
+  <data name="Zone_ResolveAlertSummary" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ #{0} ({1}) ಅನ್ನು ಪರಿಹರಿಸಲಾಗಿದೆ ಎಂದು ನವೀಕರಿಸಿ.</value></data>
+  <data name="Zone_ResolveAlertTitle" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಯನ್ನು ಪರಿಹರಿಸಿ</value></data>
+  <data name="Zone_Row" xml:space="preserve"><value>ಸಾಲು</value></data>
+  <data name="Zone_SearchCustomersPlaceholder" xml:space="preserve"><value>ಗ್ರಾಹಕರ ಹೆಸರು, ಇಮೇಲ್ ಅಥವಾ ಫೋನ್ ಹುಡುಕಿ</value></data>
+  <data name="Zone_SelectTariffCategory" xml:space="preserve"><value>ದರ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ</value></data>
+  <data name="Zone_SelectZoneCustomer" xml:space="preserve"><value>ವಲಯ ಗ್ರಾಹಕರನ್ನು ಆಯ್ಕೆಮಾಡಿ</value></data>
+  <data name="Zone_SelectedMetersOne" xml:space="preserve"><value>{0} ಮೀಟರ್ ಆಯ್ಕೆಯಾಗಿದೆ</value></data>
+  <data name="Zone_SelectedMetersOther" xml:space="preserve"><value>{0} ಮೀಟರ್‌ಗಳು ಆಯ್ಕೆಯಾಗಿವೆ</value></data>
+  <data name="Zone_SeriesLoadError" xml:space="preserve"><value>ಬಳಕೆಯ ಸರಣಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="Zone_ServiceAddress" xml:space="preserve"><value>ಸೇವಾ ವಿಳಾಸ</value></data>
+  <data name="Zone_SettingsLoadErrorTitle" xml:space="preserve"><value>ವಲಯ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Zone_SettingsSavedTitle" xml:space="preserve"><value>ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ</value></data>
+  <data name="Zone_SetupEmailFailedCreated" xml:space="preserve"><value>ಗ್ರಾಹಕ &quot;{0}&quot; ಅನ್ನು ಬಾಕಿ ಸ್ಥಿತಿಯಲ್ಲಿ ರಚಿಸಲಾಗಿದೆ, ಆದರೆ ಸೆಟಪ್ ಇಮೇಲ್ ಕಳುಹಿಸಲು ವಿಫಲವಾಗಿದೆ ({1}). ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಲು ಸೆಟಪ್ ಲಿಂಕ್ ಮರುಕಳುಹಿಸಿ ಬಳಸಿ.</value></data>
+  <data name="Zone_SetupEmailFailedResent" xml:space="preserve"><value>&quot;{0}&quot; ಗಾಗಿ ಹೊಸ ಸೆಟಪ್ ಲಿಂಕ್ ರಚಿಸಲಾಗಿದೆ, ಆದರೆ ಇಮೇಲ್ ವಿತರಣೆ ವಿಫಲವಾಗಿದೆ ({1}).</value></data>
+  <data name="Zone_SetupEmailSentCreated" xml:space="preserve"><value>ಗ್ರಾಹಕ &quot;{0}&quot; ರಚಿಸಲಾಗಿದೆ. {1} ಗೆ ಖಾತೆ ಸೆಟಪ್ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗಿದೆ.</value></data>
+  <data name="Zone_SetupEmailSentResent" xml:space="preserve"><value>{0} ಗೆ ಖಾತೆ ಸೆಟಪ್ ಲಿಂಕ್ ಕಳುಹಿಸಲಾಗಿದೆ.</value></data>
+  <data name="Zone_SetupEmailSimCreated" xml:space="preserve"><value>ಗ್ರಾಹಕ &quot;{0}&quot; ರಚಿಸಲಾಗಿದೆ ({1}). ಅಭಿವೃದ್ಧಿಯಲ್ಲಿ ಸಿಮ್ಯುಲೇಟೆಡ್ ಸೆಟಪ್ ಲಿಂಕ್.</value></data>
+  <data name="Zone_SetupEmailSimResent" xml:space="preserve"><value>&quot;{0}&quot; ಗಾಗಿ ಸೆಟಪ್ ಲಿಂಕ್ ನವೀಕರಿಸಲಾಗಿದೆ.</value></data>
+  <data name="Zone_Severity" xml:space="preserve"><value>ತೀವ್ರತೆ</value></data>
+  <data name="Zone_SmsNotificationsHelp" xml:space="preserve"><value>SMS ಮೂಲಕ ತುರ್ತು ಮಿತಿ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಕಳುಹಿಸಿ.</value></data>
+  <data name="Zone_SourceColumn" xml:space="preserve"><value>ಮೂಲ</value></data>
+  <data name="Zone_Tariff" xml:space="preserve"><value>ದರ</value></data>
+  <data name="Zone_TariffCategory" xml:space="preserve"><value>ದರ ವರ್ಗ</value></data>
+  <data name="Zone_ThisCustomer" xml:space="preserve"><value>ಈ ಗ್ರಾಹಕ</value></data>
+  <data name="Zone_ThisMeter" xml:space="preserve"><value>ಈ ಮೀಟರ್</value></data>
+  <data name="Zone_ThisZone" xml:space="preserve"><value>ಈ ವಲಯ</value></data>
+  <data name="Zone_ThresholdsDesc" xml:space="preserve"><value>{0} ವಲಯದ ಕಾರ್ಯಾಚರಣೆಯ ಎಚ್ಚರಿಕೆಗಳಿಗಾಗಿ ಮಿತಿಗಳು.</value></data>
+  <data name="Zone_ThresholdsHeading" xml:space="preserve"><value>ಬಳಕೆ ಮತ್ತು ರೀಡಿಂಗ್ ಮಿತಿಗಳು</value></data>
+  <data name="Zone_ToDate" xml:space="preserve"><value>ಅಂತಿಮ ದಿನಾಂಕ</value></data>
+  <data name="Zone_TotalUsage" xml:space="preserve"><value>ಒಟ್ಟು ಬಳಕೆ</value></data>
+  <data name="Zone_UpdateAlertStatus" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ ಸ್ಥಿತಿ ನವೀಕರಿಸಿ</value></data>
+  <data name="Zone_Updating" xml:space="preserve"><value>ನವೀಕರಿಸಲಾಗುತ್ತಿದೆ...</value></data>
+  <data name="Zone_UploadPreview" xml:space="preserve"><value>ಅಪ್‌ಲೋಡ್ ಮತ್ತು ಪೂರ್ವವೀಕ್ಷಣೆ</value></data>
+  <data name="Zone_UsageChartUnavailable" xml:space="preserve"><value>ಬಳಕೆ ಚಾರ್ಟ್ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Zone_UsagePerMeterValue" xml:space="preserve"><value>{0} {1}/ಮೀಟರ್</value></data>
+  <data name="Zone_UsersSubtitle" xml:space="preserve"><value>ನಿಮ್ಮ ನಿಯೋಜಿತ ವಲಯದಲ್ಲಿ ಗ್ರಾಹಕರನ್ನು ನಿರ್ವಹಿಸಿ ಮತ್ತು ಅವರ ಸಂಪರ್ಕಿತ ಸ್ಮಾರ್ಟ್ ಮೀಟರ್‌ಗಳನ್ನು ವೀಕ್ಷಿಸಿ.</value></data>
+  <data name="Zone_Validating" xml:space="preserve"><value>ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...</value></data>
+  <data name="Zone_ValidationNotes" xml:space="preserve"><value>ಪರಿಶೀಲನಾ ಟಿಪ್ಪಣಿಗಳು</value></data>
+  <data name="Zone_ViewMeter" xml:space="preserve"><value>ಮೀಟರ್ ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="Zone_VsLabel" xml:space="preserve"><value>{0} ಗೆ ಹೋಲಿಸಿದರೆ</value></data>
+  <data name="Enterprise_AccountStatus" xml:space="preserve"><value>ಖಾತೆ ಸ್ಥಿತಿ</value></data>
+  <data name="Enterprise_AcknowledgeAlertId" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ {0} ಅಂಗೀಕರಿಸಿ</value></data>
+  <data name="Enterprise_AddZone" xml:space="preserve"><value>ವಲಯ ಸೇರಿಸಿ</value></data>
+  <data name="Enterprise_Address" xml:space="preserve"><value>ವಿಳಾಸ</value></data>
+  <data name="Enterprise_AdminAssignedTo" xml:space="preserve"><value>{0} · {1} ಗೆ ನಿಯೋಜಿಸಲಾಗಿದೆ</value></data>
+  <data name="Enterprise_AdminRoleLabel" xml:space="preserve"><value>ನಿರ್ವಾಹಕ ಪಾತ್ರ</value></data>
+  <data name="Enterprise_AdministratorRoleLabel" xml:space="preserve"><value>ನಿರ್ವಾಹಕ ಪಾತ್ರ</value></data>
+  <data name="Enterprise_AlertDetailsTitle" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ ವಿವರಗಳು</value></data>
+  <data name="Enterprise_AlertIdLabel" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ ಐಡಿ</value></data>
+  <data name="Enterprise_AlertUpdateFailed" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಯನ್ನು ನವೀಕರಿಸಲಾಗಿಲ್ಲ</value></data>
+  <data name="Enterprise_AlertUpdated" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ ನವೀಕರಿಸಲಾಗಿದೆ</value></data>
+  <data name="Enterprise_AlertWithId" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ {0}</value></data>
+  <data name="Enterprise_AlertsLower" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಗಳು</value></data>
+  <data name="Enterprise_AllowedRangeDays1To3650" xml:space="preserve"><value>ಅನುಮತಿಸಲಾದ ವ್ಯಾಪ್ತಿ: 1 ರಿಂದ 3,650 ದಿನಗಳು.</value></data>
+  <data name="Enterprise_AllowedRangeMinutes5To1440" xml:space="preserve"><value>ಅನುಮತಿಸಲಾದ ವ್ಯಾಪ್ತಿ: 5 ರಿಂದ 1,440 ನಿಮಿಷಗಳು.</value></data>
+  <data name="Enterprise_AssignedZoneAdminLabel" xml:space="preserve"><value>ನಿಯೋಜಿತ ವಲಯ ನಿರ್ವಾಹಕ</value></data>
+  <data name="Enterprise_AssignedZoneLabel" xml:space="preserve"><value>ನಿಯೋಜಿತ ವಲಯ</value></data>
+  <data name="Enterprise_AuditExportsAria" xml:space="preserve"><value>ಆಡಿಟ್ ಲಾಗ್ ರಫ್ತುಗಳು</value></data>
+  <data name="Enterprise_AuditLogDetailsTitle" xml:space="preserve"><value>ಆಡಿಟ್ ಲಾಗ್ ವಿವರಗಳು</value></data>
+  <data name="Enterprise_AuditLogRetentionFieldLabel" xml:space="preserve"><value>ಆಡಿಟ್-ಲಾಗ್ ಧಾರಣ (ದಿನಗಳು)</value></data>
+  <data name="Enterprise_AuditLogWithId" xml:space="preserve"><value>ಆಡಿಟ್ ಲಾಗ್ {0}</value></data>
+  <data name="Enterprise_AuditLogsDesc" xml:space="preserve"><value>IST ಸಮಯಮುದ್ರೆಗಳೊಂದಿಗೆ ಓದಲು-ಮಾತ್ರ ಸಂಸ್ಥೆ-ವ್ಯಾಪಿ ಚಟುವಟಿಕೆ ದಾಖಲೆ.</value></data>
+  <data name="Enterprise_AuditLogsHeading" xml:space="preserve"><value>ಸಂಸ್ಥೆಯ ಆಡಿಟ್ ಲಾಗ್‌ಗಳು</value></data>
+  <data name="Enterprise_AuditLogsLoadErrorTitle" xml:space="preserve"><value>ಆಡಿಟ್ ಲಾಗ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Enterprise_AuditStatusOverviewDesc" xml:space="preserve"><value>ಫಲಿತಾಂಶದ ಸ್ಥಿತಿಯ ಪ್ರಕಾರ ದಾಖಲಾದ ಚಟುವಟಿಕೆಗಳ ವಿತರಣೆ.</value></data>
+  <data name="Enterprise_AuditStatusOverviewTitle" xml:space="preserve"><value>ಚಟುವಟಿಕೆ ಸ್ಥಿತಿ ಅವಲೋಕನ</value></data>
+  <data name="Enterprise_AutoLogoutFieldLabel" xml:space="preserve"><value>ಸ್ವಯಂ-ಲಾಗ್‌ಔಟ್ ಟೈಮರ್ (ನಿಮಿಷಗಳು)</value></data>
+  <data name="Enterprise_BackToZoneManagement" xml:space="preserve"><value>ವಲಯ ನಿರ್ವಹಣೆಗೆ ಹಿಂತಿರುಗಿ</value></data>
+  <data name="Enterprise_BackToZones" xml:space="preserve"><value>ವಲಯಗಳಿಗೆ ಹಿಂತಿರುಗಿ</value></data>
+  <data name="Enterprise_Change" xml:space="preserve"><value>ಬದಲಾವಣೆ</value></data>
+  <data name="Enterprise_ChangesSavedBackend" xml:space="preserve"><value>ಬದಲಾವಣೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಹಂಚಿದ MDMS ಬ್ಯಾಕ್‌ಎಂಡ್‌ಗೆ ಉಳಿಸಲಾಗುತ್ತದೆ.</value></data>
+  <data name="Enterprise_ComparisonEmptyDesc" xml:space="preserve"><value>ವಲಯ ಬಳಕೆಯ ಹೋಲಿಕೆ ಡೇಟಾ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ.</value></data>
+  <data name="Enterprise_ComparisonSubtitle" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಮತ್ತು ಹಿಂದಿನ ಅವಧಿಯ ಬಳಕೆ ({0})</value></data>
+  <data name="Enterprise_ComparisonSubtitleWithDates" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಮತ್ತು ಹಿಂದಿನ ಅವಧಿ ({0}) · {1} vs {2}</value></data>
+  <data name="Enterprise_ComparisonTableCaption" xml:space="preserve"><value>ವಲಯ ಬಳಕೆ ಹೋಲಿಕೆ ಕೋಷ್ಟಕ</value></data>
+  <data name="Enterprise_ComparisonUnavailableTitle" xml:space="preserve"><value>ಹೋಲಿಕೆ ಡೇಟಾ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Enterprise_ConfirmAccountStatusChange" xml:space="preserve"><value>ಖಾತೆ ಸ್ಥಿತಿ ಬದಲಾವಣೆಯನ್ನು ದೃಢೀಕರಿಸಿ.</value></data>
+  <data name="Enterprise_ConfirmStatusChange" xml:space="preserve"><value>ಈ ಸ್ಥಿತಿ ಬದಲಾವಣೆಯನ್ನು ದೃಢೀಕರಿಸಿ.</value></data>
+  <data name="Enterprise_ConfirmUpdate" xml:space="preserve"><value>ನವೀಕರಣ ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Enterprise_ConfirmUserStatusChange" xml:space="preserve"><value>ಬಳಕೆದಾರರ ಸ್ಥಿತಿ ಬದಲಾವಣೆ ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Enterprise_ConfirmZoneStatusChange" xml:space="preserve"><value>ವಲಯ ಸ್ಥಿತಿ ಬದಲಾವಣೆ ದೃಢೀಕರಿಸಿ</value></data>
+  <data name="Enterprise_ConsumerCountOne" xml:space="preserve"><value>{0} ಗ್ರಾಹಕ</value></data>
+  <data name="Enterprise_ConsumerCountOther" xml:space="preserve"><value>{0} ಗ್ರಾಹಕರು</value></data>
+  <data name="Enterprise_ConsumerDistEmptyDesc" xml:space="preserve"><value>ವಲಯಗಳು ಲಭ್ಯವಿದ್ದಾಗ ಗ್ರಾಹಕರ ವಿತರಣೆ ಕಾಣಿಸುತ್ತದೆ.</value></data>
+  <data name="Enterprise_ConsumerDistributionDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ವಲಯಗಳಲ್ಲಿ ಪ್ರಸ್ತುತ ನೋಂದಾಯಿತ ಗ್ರಾಹಕರು.</value></data>
+  <data name="Enterprise_ConsumerDistributionTitle" xml:space="preserve"><value>ಗ್ರಾಹಕರ ವಿತರಣೆ</value></data>
+  <data name="Enterprise_ConsumerDistributionUnavailable" xml:space="preserve"><value>ಗ್ರಾಹಕರ ವಿತರಣೆ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Enterprise_ConsumerOwner" xml:space="preserve"><value>ಗ್ರಾಹಕ ಮಾಲೀಕರು</value></data>
+  <data name="Enterprise_ConsumerShareAria" xml:space="preserve"><value>{0} ಗ್ರಾಹಕರ ಪಾಲು</value></data>
+  <data name="Enterprise_ConsumptionByZone" xml:space="preserve"><value>ವಲಯವಾರು ಬಳಕೆ</value></data>
+  <data name="Enterprise_ConsumptionByZoneNetworkDesc" xml:space="preserve"><value>ನೆಟ್‌ವರ್ಕ್‌ನಾದ್ಯಂತ ವಲಯ-ಮಟ್ಟದ ವಿದ್ಯುತ್ ಬಳಕೆ.</value></data>
+  <data name="Enterprise_ConsumptionChange" xml:space="preserve"><value>ಬಳಕೆ ಬದಲಾವಣೆ</value></data>
+  <data name="Enterprise_ConsumptionComparisonDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ವಿತರಣಾ ವಲಯಗಳಲ್ಲಿ ವಿವರವಾದ ಬಳಕೆ ಹೋಲಿಕೆ.</value></data>
+  <data name="Enterprise_ConsumptionComparisonTitle" xml:space="preserve"><value>ಬಳಕೆಯ ಹೋಲಿಕೆ</value></data>
+  <data name="Enterprise_ConsumptionSubtitle" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಮತ್ತು ಹಿಂದಿನ {0} ಅವಧಿ · {1}</value></data>
+  <data name="Enterprise_CreateNewZoneAdmin" xml:space="preserve"><value>ಹೊಸ ವಲಯ ನಿರ್ವಾಹಕರನ್ನು ರಚಿಸಿ ಮತ್ತು ನಿಯೋಜಿಸಿ</value></data>
+  <data name="Enterprise_Created" xml:space="preserve"><value>ರಚಿಸಲಾಗಿದೆ</value></data>
+  <data name="Enterprise_CriticalAlerts" xml:space="preserve"><value>ಗಂಭೀರ ಎಚ್ಚರಿಕೆಗಳು</value></data>
+  <data name="Enterprise_CriticalAlertsCaption" xml:space="preserve"><value>{0} ಬಾಕಿ ({1} ತೆರೆದಿದೆ · {2} ಅಂಗೀಕರಿಸಲಾಗಿದೆ)</value></data>
+  <data name="Enterprise_CurrencyLabel" xml:space="preserve"><value>ಕರೆನ್ಸಿ</value></data>
+  <data name="Enterprise_CurrentConsumption" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಬಳಕೆ</value></data>
+  <data name="Enterprise_CustomersColumn" xml:space="preserve"><value>ಗ್ರಾಹಕರು</value></data>
+  <data name="Enterprise_DashboardLoadErrorTitle" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Enterprise_DashboardPeriodAria" xml:space="preserve"><value>ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ವರದಿ ಅವಧಿ</value></data>
+  <data name="Enterprise_DataRetentionDesc" xml:space="preserve"><value>ಮೀಟರ್ ಟೆಲಿಮೆಟ್ರಿ ಮತ್ತು ಬಳಕೆ ದಾಖಲೆಗಳನ್ನು ಎಷ್ಟು ಕಾಲ ಉಳಿಸಿಕೊಳ್ಳಬೇಕೆಂದು ವ್ಯಾಖ್ಯಾನಿಸಿ.</value></data>
+  <data name="Enterprise_DataRetentionFieldLabel" xml:space="preserve"><value>ಮೀಟರ್ ಡೇಟಾ ಧಾರಣ ಅವಧಿ (ದಿನಗಳು)</value></data>
+  <data name="Enterprise_DataRetentionHeading" xml:space="preserve"><value>ಡೇಟಾ ಧಾರಣ</value></data>
+  <data name="Enterprise_DeactivateZoneImpactShort" xml:space="preserve"><value>ಇದು {1} ನಲ್ಲಿ {0} ಸಕ್ರಿಯ ಮೀಟರ್(ಗಳನ್ನು) ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುತ್ತದೆ.</value></data>
+  <data name="Enterprise_DefaultLanguageLabel" xml:space="preserve"><value>ಡೀಫಾಲ್ಟ್ ಭಾಷೆ</value></data>
+  <data name="Enterprise_Description" xml:space="preserve"><value>ವಿವರಣೆ</value></data>
+  <data name="Enterprise_DistributionZonesDesc" xml:space="preserve"><value>ವಿತರಣಾ ವಲಯಗಳು, ನಿಯೋಜಿತ ನಿರ್ವಾಹಕರು ಮತ್ತು ಮೀಟರ್ ವ್ಯಾಪ್ತಿಯನ್ನು ವೀಕ್ಷಿಸಿ ಮತ್ತು ನಿರ್ವಹಿಸಿ.</value></data>
+  <data name="Enterprise_DistributionZonesHeading" xml:space="preserve"><value>ವಿತರಣಾ ವಲಯಗಳು</value></data>
+  <data name="Enterprise_EditUser" xml:space="preserve"><value>ಬಳಕೆದಾರರನ್ನು ಸಂಪಾದಿಸಿ</value></data>
+  <data name="Enterprise_EditZone" xml:space="preserve"><value>ವಲಯ ಸಂಪಾದಿಸಿ</value></data>
+  <data name="Enterprise_EmailNotificationsHelp" xml:space="preserve"><value>ಇಮೇಲ್ ಮೂಲಕ ಎಂಟರ್‌ಪ್ರೈಸ್ ಸೂಚನೆಗಳನ್ನು ಸ್ವೀಕರಿಸಿ.</value></data>
+  <data name="Enterprise_ExactActionPlaceholder" xml:space="preserve"><value>ನಿಖರ ಕ್ರಿಯೆ</value></data>
+  <data name="Enterprise_FilterResourcePlaceholder" xml:space="preserve"><value>ಸಂಪನ್ಮೂಲ ಫಿಲ್ಟರ್ ಮಾಡಿ</value></data>
+  <data name="Enterprise_FixValidationErrors" xml:space="preserve"><value>ದಯವಿಟ್ಟು ಗುರುತಿಸಿದ ಮೌಲ್ಯಮಾಪನ ದೋಷಗಳನ್ನು ಸರಿಪಡಿಸಿ.</value></data>
+  <data name="Enterprise_FromIst" xml:space="preserve"><value>ಇಂದ (IST)</value></data>
+  <data name="Enterprise_IdColumn" xml:space="preserve"><value>ಐಡಿ</value></data>
+  <data name="Enterprise_InvalidFiltersTitle" xml:space="preserve"><value>ಅಮಾನ್ಯ ಫಿಲ್ಟರ್ ನಿಯತಾಂಕಗಳು</value></data>
+  <data name="Enterprise_KpiAria" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್ ಪ್ರಮುಖ ಕಾರ್ಯಕ್ಷಮತೆ ಸೂಚಕಗಳು</value></data>
+  <data name="Enterprise_LatitudeOptional" xml:space="preserve"><value>ಅಕ್ಷಾಂಶ (ಐಚ್ಛಿಕ)</value></data>
+  <data name="Enterprise_LoadingMap" xml:space="preserve"><value>ನಕ್ಷೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…</value></data>
+  <data name="Enterprise_LocalisationDesc" xml:space="preserve"><value>ಡೀಫಾಲ್ಟ್ ಪ್ರಾದೇಶಿಕ ಸಮಯ ವಲಯ, ಭಾಷೆ ಮತ್ತು ಬಿಲ್ಲಿಂಗ್ ಕರೆನ್ಸಿಯನ್ನು ಹೊಂದಿಸಿ.</value></data>
+  <data name="Enterprise_LocalisationHeading" xml:space="preserve"><value>ಸ್ಥಳೀಕರಣ</value></data>
+  <data name="Enterprise_LocationLabel" xml:space="preserve"><value>ಸ್ಥಳ</value></data>
+  <data name="Enterprise_LocationPlaceholder" xml:space="preserve"><value>ಉದಾ. ಮಂಗಳೂರು, ಕರ್ನಾಟಕ</value></data>
+  <data name="Enterprise_LogCountOne" xml:space="preserve"><value>{0} ಲಾಗ್</value></data>
+  <data name="Enterprise_LogCountOther" xml:space="preserve"><value>{0} ಲಾಗ್‌ಗಳು</value></data>
+  <data name="Enterprise_LogId" xml:space="preserve"><value>ಲಾಗ್ ಐಡಿ</value></data>
+  <data name="Enterprise_LongitudeOptional" xml:space="preserve"><value>ರೇಖಾಂಶ (ಐಚ್ಛಿಕ)</value></data>
+  <data name="Enterprise_MeterDetailsUnavailable" xml:space="preserve"><value>ಮೀಟರ್ ವಿವರಗಳು ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Enterprise_MeterDistEmptyDesc" xml:space="preserve"><value>ವಲಯಗಳು ಲಭ್ಯವಿದ್ದಾಗ ಮೀಟರ್ ವಿತರಣೆ ಕಾಣಿಸುತ್ತದೆ.</value></data>
+  <data name="Enterprise_MeterDistributionDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ವಲಯಗಳಲ್ಲಿ ಪ್ರಸ್ತುತ ನಿಯೋಜಿಸಲಾದ ಮೀಟರ್‌ಗಳು.</value></data>
+  <data name="Enterprise_MeterDistributionTitle" xml:space="preserve"><value>ಮೀಟರ್ ವಿತರಣೆ</value></data>
+  <data name="Enterprise_MeterDistributionUnavailable" xml:space="preserve"><value>ಮೀಟರ್ ವಿತರಣೆ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Enterprise_MeterInventoryDesc" xml:space="preserve"><value>ಎಲ್ಲಾ ವಿತರಣಾ ವಲಯಗಳಲ್ಲಿ ನೋಂದಾಯಿಸಲಾದ ಸ್ಮಾರ್ಟ್ ಮೀಟರ್‌ಗಳು.</value></data>
+  <data name="Enterprise_MeterInventoryHeading" xml:space="preserve"><value>ಮೀಟರ್ ಪಟ್ಟಿ</value></data>
+  <data name="Enterprise_MeterNumber" xml:space="preserve"><value>ಮೀಟರ್ ಸಂಖ್ಯೆ</value></data>
+  <data name="Enterprise_MeterShareAria" xml:space="preserve"><value>{0} ಮೀಟರ್ ಪಾಲು</value></data>
+  <data name="Enterprise_MeterStatusRequestSubmitted" xml:space="preserve"><value>ಮೀಟರ್ ಸ್ಥಿತಿ ಕೋರಿಕೆಯನ್ನು ಸಲ್ಲಿಸಲಾಗಿದೆ.</value></data>
+  <data name="Enterprise_MeterWillBeActivated" xml:space="preserve"><value>{0} ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲಾಗುತ್ತದೆ.</value></data>
+  <data name="Enterprise_MeterWillBeDeactivated" xml:space="preserve"><value>{0} ಅನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗುತ್ತದೆ.</value></data>
+  <data name="Enterprise_MetersLower" xml:space="preserve"><value>ಮೀಟರ್‌ಗಳು</value></data>
+  <data name="Enterprise_MissingDataZones" xml:space="preserve"><value>ಈ ಅವಧಿಯಲ್ಲಿ ಇವುಗಳಿಗೆ ಯಾವುದೇ ಮಧ್ಯಂತರ ರೀಡಿಂಗ್‌ಗಳು ದಾಖಲಾಗಿಲ್ಲ: {0}.</value></data>
+  <data name="Enterprise_NewAdminEmailHint" xml:space="preserve"><value>ಬ್ಯಾಕ್‌ಎಂಡ್ ಏಕ-ಬಳಕೆಯ ಸೆಟಪ್ ಲಿಂಕ್ ಒದಗಿಸುತ್ತದೆ ಮತ್ತು ಸುರಕ್ಷಿತ ಇಮೇಲ್ ವಿತರಣಾ ಸ್ಥಿತಿಯನ್ನು ಹಿಂತಿರುಗಿಸುತ್ತದೆ.</value></data>
+  <data name="Enterprise_NewAdminEmailLabel" xml:space="preserve"><value>ನಿರ್ವಾಹಕರ ಇಮೇಲ್</value></data>
+  <data name="Enterprise_NewAdminNameLabel" xml:space="preserve"><value>ನಿರ್ವಾಹಕರ ಪೂರ್ಣ ಹೆಸರು</value></data>
+  <data name="Enterprise_NewAdminPhoneOptional" xml:space="preserve"><value>ನಿರ್ವಾಹಕರ ಫೋನ್ (ಐಚ್ಛಿಕ)</value></data>
+  <data name="Enterprise_NoAdminAssigned" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ಯಾವುದೇ ವಲಯ ನಿರ್ವಾಹಕರನ್ನು ನಿಯೋಜಿಸಲಾಗಿಲ್ಲ.</value></data>
+  <data name="Enterprise_NoAuditLogsTitle" xml:space="preserve"><value>ಯಾವುದೇ ಆಡಿಟ್ ಲಾಗ್‌ಗಳು ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="Enterprise_NoConsumptionCurrentDesc" xml:space="preserve"><value>ಪ್ರಸ್ತುತ ವರದಿ ಅವಧಿಗೆ ವಲಯ ಬಳಕೆಯ ರೀಡಿಂಗ್‌ಗಳು ಲಭ್ಯವಿಲ್ಲ.</value></data>
+  <data name="Enterprise_NoConsumptionDataDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ವರದಿ ಅವಧಿಗೆ ವಲಯ ಬಳಕೆಯ ರೀಡಿಂಗ್‌ಗಳು ಲಭ್ಯವಿಲ್ಲ.</value></data>
+  <data name="Enterprise_NoCriticalAlertsDesc" xml:space="preserve"><value>ನೆಟ್‌ವರ್ಕ್‌ನಾದ್ಯಂತ ಯಾವುದೇ ಇತ್ತೀಚಿನ ಗಂಭೀರ ಎಚ್ಚರಿಕೆಗಳಿಲ್ಲ.</value></data>
+  <data name="Enterprise_NoCriticalAlertsTitle" xml:space="preserve"><value>ಯಾವುದೇ ಗಂಭೀರ ಎಚ್ಚರಿಕೆಗಳಿಲ್ಲ</value></data>
+  <data name="Enterprise_NoUserStatusHistory" xml:space="preserve"><value>{0} ಗಾಗಿ ಬಳಕೆದಾರ ಸ್ಥಿತಿ ಇತಿಹಾಸವಿಲ್ಲ</value></data>
+  <data name="Enterprise_NoUserStatusHistoryDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ವರ್ಷಕ್ಕೆ ಐತಿಹಾಸಿಕ ಬಳಕೆದಾರ ಸ್ಥಿತಿ ದಾಖಲೆಗಳು ಲಭ್ಯವಿಲ್ಲ.</value></data>
+  <data name="Enterprise_NoZoneReadingsPeriodDesc" xml:space="preserve"><value>ಆಯ್ಕೆ ಮಾಡಿದ ಅವಧಿ ಮತ್ತು ವಲಯಕ್ಕೆ ಯಾವುದೇ ಬಳಕೆ ರೀಡಿಂಗ್‌ಗಳು ದಾಖಲಾಗಿಲ್ಲ.</value></data>
+  <data name="Enterprise_NoZonesAvailable" xml:space="preserve"><value>ಯಾವುದೇ ವಲಯಗಳು ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Enterprise_NoZonesToMapDesc" xml:space="preserve"><value>ಲಭ್ಯವಿದ್ದಾಗ ವಲಯದ ಸ್ಥಳ ಡೇಟಾ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ.</value></data>
+  <data name="Enterprise_NoZonesToMapTitle" xml:space="preserve"><value>ನಕ್ಷೆಗೆ ಯಾವುದೇ ವಲಯಗಳು ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Enterprise_NotesCharCounter" xml:space="preserve"><value>{0}/300 ಅಕ್ಷರಗಳು</value></data>
+  <data name="Enterprise_NotificationDefaultsDesc" xml:space="preserve"><value>ಡೀಫಾಲ್ಟ್ ಸಂಸ್ಥೆ-ವ್ಯಾಪಿ ಸೂಚನೆ ಚಾನೆಲ್‌ಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.</value></data>
+  <data name="Enterprise_NotificationDefaultsHeading" xml:space="preserve"><value>ಸೂಚನೆ ಡೀಫಾಲ್ಟ್‌ಗಳು</value></data>
+  <data name="Enterprise_OptionalPhone" xml:space="preserve"><value>ಐಚ್ಛಿಕ ಫೋನ್</value></data>
+  <data name="Enterprise_OptionalZoneNotes" xml:space="preserve"><value>ಐಚ್ಛಿಕ ವಲಯ ಟಿಪ್ಪಣಿಗಳು</value></data>
+  <data name="Enterprise_OrganizationAlertsDesc" xml:space="preserve"><value>ಎಲ್ಲಾ ವಿತರಣಾ ವಲಯಗಳಲ್ಲಿನ ಎಚ್ಚರಿಕೆಗಳು ಮತ್ತು ಘಟನೆಗಳು.</value></data>
+  <data name="Enterprise_OrganizationAlertsHeading" xml:space="preserve"><value>ಸಂಸ್ಥೆಯ ಎಚ್ಚರಿಕೆಗಳು</value></data>
+  <data name="Enterprise_OrganizationTotal" xml:space="preserve"><value>ಸಂಸ್ಥೆಯ ಒಟ್ಟು: {0} {1}</value></data>
+  <data name="Enterprise_PercentOfActivities" xml:space="preserve"><value>ಎಲ್ಲಾ ಚಟುವಟಿಕೆಗಳಲ್ಲಿ {0}%</value></data>
+  <data name="Enterprise_PinCodeHelp" xml:space="preserve"><value>6-ಅಂಕಿಯ ಸಂಖ್ಯಾ ಪೋಸ್ಟಲ್ ಕೋಡ್ ಆಗಿರಬೇಕು.</value></data>
+  <data name="Enterprise_PinCodeLabel" xml:space="preserve"><value>ಪಿನ್ ಕೋಡ್</value></data>
+  <data name="Enterprise_PinCodePlaceholder" xml:space="preserve"><value>6-ಅಂಕಿಯ ಪಿನ್‌ಕೋಡ್ (ಉದಾ. 575001)</value></data>
+  <data name="Enterprise_PoliciesDesc" xml:space="preserve"><value>ಸೆಷನ್ ಅವಧಿ ಮೀರುವಿಕೆ ಮತ್ತು ಆಡಿಟ್-ಲಾಗ್ ಧಾರಣ ನೀತಿಗಳನ್ನು ಕಾನ್ಫಿಗರ್ ಮಾಡಿ.</value></data>
+  <data name="Enterprise_PoliciesHeading" xml:space="preserve"><value>ನೀತಿಗಳು ಮತ್ತು ನಿಯಮಗಳು</value></data>
+  <data name="Enterprise_PreviousConsumption" xml:space="preserve"><value>ಹಿಂದಿನ ಬಳಕೆ</value></data>
+  <data name="Enterprise_ReactivateZoneShort" xml:space="preserve"><value>ಇದು {0} ಅನ್ನು ಮರುಸಕ್ರಿಯಗೊಳಿಸುತ್ತದೆ.</value></data>
+  <data name="Enterprise_RecentCriticalAlerts" xml:space="preserve"><value>ಇತ್ತೀಚಿನ ಗಂಭೀರ ಎಚ್ಚರಿಕೆಗಳು</value></data>
+  <data name="Enterprise_RecentCriticalAlertsDesc" xml:space="preserve"><value>ಎಲ್ಲಾ ವಿತರಣಾ ವಲಯಗಳಲ್ಲಿ ಇತ್ತೀಚಿನ ಗಂಭೀರ ಎಚ್ಚರಿಕೆಗಳು.</value></data>
+  <data name="Enterprise_RefreshingAuditLogs" xml:space="preserve"><value>ಆಡಿಟ್ ಲಾಗ್‌ಗಳನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</value></data>
+  <data name="Enterprise_RefreshingTab" xml:space="preserve"><value>{0} ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</value></data>
+  <data name="Enterprise_RefreshingUsers" xml:space="preserve"><value>ಬಳಕೆದಾರರನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</value></data>
+  <data name="Enterprise_RefreshingZones" xml:space="preserve"><value>ವಲಯಗಳನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಲಾಗುತ್ತಿದೆ…</value></data>
+  <data name="Enterprise_ReportingPeriodAria" xml:space="preserve"><value>ವರದಿ ಅವಧಿ</value></data>
+  <data name="Enterprise_ReportsSummaryAria" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್ ವರದಿಗಳ ಸಾರಾಂಶ</value></data>
+  <data name="Enterprise_ResolveAlertId" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ {0} ಪರಿಹರಿಸಿ</value></data>
+  <data name="Enterprise_Resource" xml:space="preserve"><value>ಸಂಪನ್ಮೂಲ</value></data>
+  <data name="Enterprise_SaveMeter" xml:space="preserve"><value>ಮೀಟರ್ ಉಳಿಸಿ</value></data>
+  <data name="Enterprise_SaveZone" xml:space="preserve"><value>ವಲಯ ಉಳಿಸಿ</value></data>
+  <data name="Enterprise_ScopedToZone" xml:space="preserve"><value>{0} ಗೆ ಸೀಮಿತವಾಗಿದೆ (ವಲಯ #{1}).</value></data>
+  <data name="Enterprise_SearchAlertsPlaceholder" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ ಶೀರ್ಷಿಕೆ, ವಿವರಣೆ ಅಥವಾ ಮೀಟರ್ ಹುಡುಕಿ</value></data>
+  <data name="Enterprise_SearchAlertsTabPlaceholder" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ ಶೀರ್ಷಿಕೆ ಅಥವಾ ವಿವರಣೆ ಹುಡುಕಿ</value></data>
+  <data name="Enterprise_SearchAuditPlaceholder" xml:space="preserve"><value>ಬಳಕೆದಾರ, ಕ್ರಿಯೆ ಅಥವಾ ಸಂಪನ್ಮೂಲವನ್ನು ಹುಡುಕಿ</value></data>
+  <data name="Enterprise_SearchMetersTabPlaceholder" xml:space="preserve"><value>ಮೀಟರ್ ಸಂಖ್ಯೆ ಅಥವಾ ಮಾಲೀಕರನ್ನು ಹುಡುಕಿ</value></data>
+  <data name="Enterprise_SearchUsersPlaceholder" xml:space="preserve"><value>ಪೂರ್ಣ ಹೆಸರು, ಇಮೇಲ್ ಅಥವಾ ಫೋನ್ ಹುಡುಕಿ</value></data>
+  <data name="Enterprise_SearchUsersTabPlaceholder" xml:space="preserve"><value>ಹೆಸರು, ಇಮೇಲ್ ಅಥವಾ ಫೋನ್ ಹುಡುಕಿ</value></data>
+  <data name="Enterprise_SearchZonesPlaceholder" xml:space="preserve"><value>ವಲಯದ ಹೆಸರು, ಸ್ಥಳ, ಪಿನ್‌ಕೋಡ್ ಅಥವಾ ನಿರ್ವಾಹಕರನ್ನು ಹುಡುಕಿ</value></data>
+  <data name="Enterprise_SelectActiveConsumer" xml:space="preserve"><value>ಸಕ್ರಿಯ ಗ್ರಾಹಕರನ್ನು ಆಯ್ಕೆಮಾಡಿ</value></data>
+  <data name="Enterprise_SelectZone" xml:space="preserve"><value>ವಲಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ</value></data>
+  <data name="Enterprise_SelectZoneAdmin" xml:space="preserve"><value>ವಲಯ ನಿರ್ವಾಹಕರನ್ನು ಆಯ್ಕೆಮಾಡಿ</value></data>
+  <data name="Enterprise_SettingsLoadErrorTitle" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Enterprise_SettingsSaveFailedTitle" xml:space="preserve"><value>ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Enterprise_ShareAria" xml:space="preserve"><value>{0} ಪಾಲು</value></data>
+  <data name="Enterprise_SmsNotificationsHelp" xml:space="preserve"><value>SMS ಮೂಲಕ ಎಂಟರ್‌ಪ್ರೈಸ್ ಸೂಚನೆಗಳನ್ನು ಸ್ವೀಕರಿಸಿ.</value></data>
+  <data name="Enterprise_SystemActor" xml:space="preserve"><value>ಸಿಸ್ಟಮ್</value></data>
+  <data name="Enterprise_TimeZoneLabel" xml:space="preserve"><value>ಸಮಯ ವಲಯ</value></data>
+  <data name="Enterprise_Timestamp" xml:space="preserve"><value>ಸಮಯಮುದ್ರೆ</value></data>
+  <data name="Enterprise_Title" xml:space="preserve"><value>ಶೀರ್ಷಿಕೆ</value></data>
+  <data name="Enterprise_ToIst" xml:space="preserve"><value>ವರೆಗೆ (IST)</value></data>
+  <data name="Enterprise_TotalConsumptionSeries" xml:space="preserve"><value>ಒಟ್ಟು ಬಳಕೆ ({0})</value></data>
+  <data name="Enterprise_TotalMeters" xml:space="preserve"><value>ಒಟ್ಟು ಮೀಟರ್‌ಗಳು</value></data>
+  <data name="Enterprise_TotalMetersCaption" xml:space="preserve"><value>{0} ಸಕ್ರಿಯ · {1} ಬಾಕಿ · {2} ನಿಷ್ಕ್ರಿಯ</value></data>
+  <data name="Enterprise_TotalZones" xml:space="preserve"><value>ಒಟ್ಟು ವಲಯಗಳು</value></data>
+  <data name="Enterprise_TotalZonesCaption" xml:space="preserve"><value>{0} ಸಕ್ರಿಯ · {1} ನಿಷ್ಕ್ರಿಯ</value></data>
+  <data name="Enterprise_UnableToLoadTab" xml:space="preserve"><value>{0} ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Enterprise_UserAnalyticsUnavailable" xml:space="preserve"><value>ಬಳಕೆದಾರ ಸ್ಥಿತಿ ವಿಶ್ಲೇಷಣೆ ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Enterprise_UserCountOne" xml:space="preserve"><value>{0} ಬಳಕೆದಾರ</value></data>
+  <data name="Enterprise_UserCountOther" xml:space="preserve"><value>{0} ಬಳಕೆದಾರರು</value></data>
+  <data name="Enterprise_UserDetailsTitle" xml:space="preserve"><value>ಬಳಕೆದಾರರ ವಿವರಗಳು</value></data>
+  <data name="Enterprise_UserDetailsUnavailable" xml:space="preserve"><value>ಬಳಕೆದಾರರ ವಿವರಗಳು ಲಭ್ಯವಿಲ್ಲ</value></data>
+  <data name="Enterprise_UserDirectoryDesc" xml:space="preserve"><value>ಸಂಸ್ಥೆಯಾದ್ಯಂತ ನಿರ್ವಾಹಕರು ಮತ್ತು ಗ್ರಾಹಕರನ್ನು ಬ್ರೌಸ್ ಮಾಡಿ.</value></data>
+  <data name="Enterprise_UserDirectoryHeading" xml:space="preserve"><value>ಬಳಕೆದಾರರ ಡೈರೆಕ್ಟರಿ</value></data>
+  <data name="Enterprise_UserId" xml:space="preserve"><value>ಬಳಕೆದಾರ ಐಡಿ</value></data>
+  <data name="Enterprise_UserMetersTotalActive" xml:space="preserve"><value>{0} ಒಟ್ಟು ({1} ಸಕ್ರಿಯ)</value></data>
+  <data name="Enterprise_UserStatusDistDesc" xml:space="preserve"><value>{0} ಗಾಗಿ ಎಲ್ಲಾ ಪಾತ್ರಗಳಲ್ಲಿ ಐತಿಹಾಸಿಕ ಸಕ್ರಿಯ ಮತ್ತು ನಿಷ್ಕ್ರಿಯ ಬಳಕೆದಾರರ ಸಂಖ್ಯೆಗಳು.</value></data>
+  <data name="Enterprise_UserStatusDistTitle" xml:space="preserve"><value>ಬಳಕೆದಾರ ಸ್ಥಿತಿ ವಿತರಣೆ ({0})</value></data>
+  <data name="Enterprise_UserStatusToggleDesc" xml:space="preserve"><value>ಇದು ಖಾತೆಯ ಪ್ರವೇಶ ಸ್ಥಿತಿಯನ್ನು ನವೀಕರಿಸುತ್ತದೆ. ಸಂರಕ್ಷಿತ ನಿರ್ವಾಹಕ ಖಾತೆಗಳನ್ನು ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</value></data>
+  <data name="Enterprise_UserWithId" xml:space="preserve"><value>ಬಳಕೆದಾರ #{0}</value></data>
+  <data name="Enterprise_UsersLoadErrorTitle" xml:space="preserve"><value>ಬಳಕೆದಾರರನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Enterprise_UsersLower" xml:space="preserve"><value>ಬಳಕೆದಾರರು</value></data>
+  <data name="Enterprise_ValidationAuditRetention" xml:space="preserve"><value>ಆಡಿಟ್ ಲಾಗ್ ಧಾರಣವು 1 ಮತ್ತು 3,650 ದಿನಗಳ ನಡುವೆ ಇರಬೇಕು.</value></data>
+  <data name="Enterprise_ValidationAutoLogout" xml:space="preserve"><value>ಸ್ವಯಂ-ಲಾಗ್‌ಔಟ್ ಟೈಮರ್ 5 ಮತ್ತು 1,440 ನಿಮಿಷಗಳ ನಡುವೆ ಇರಬೇಕು.</value></data>
+  <data name="Enterprise_ValidationDataRetention" xml:space="preserve"><value>ಡೇಟಾ ಧಾರಣವು 1 ಮತ್ತು 3,650 ದಿನಗಳ ನಡುವೆ ಇರಬೇಕು.</value></data>
+  <data name="Enterprise_ValidationPreview" xml:space="preserve"><value>ಪರಿಶೀಲನಾ ಪೂರ್ವವೀಕ್ಷಣೆ</value></data>
+  <data name="Enterprise_ViewAllAlerts" xml:space="preserve"><value>ಎಲ್ಲಾ ಎಚ್ಚರಿಕೆಗಳನ್ನು ವೀಕ್ಷಿಸಿ</value></data>
+  <data name="Enterprise_ZoneAdminSelectHelp" xml:space="preserve"><value>ಹೊಸ ವಲಯಕ್ಕಾಗಿ, ನಿಯೋಜಿಸದ ನಿರ್ವಾಹಕರನ್ನು ಆಯ್ಕೆಮಾಡಿ.</value></data>
+  <data name="Enterprise_ZoneAdminTitle" xml:space="preserve"><value>ವಲಯ ನಿರ್ವಾಹಕ</value></data>
+  <data name="Enterprise_ZoneAlertsTitle" xml:space="preserve"><value>ವಲಯ ಎಚ್ಚರಿಕೆಗಳು</value></data>
+  <data name="Enterprise_ZoneConsumptionAvailableDesc" xml:space="preserve"><value>ಈ ವಲಯಕ್ಕೆ ಬಳಕೆಯ ಡೇಟಾ ಲಭ್ಯವಿದೆ</value></data>
+  <data name="Enterprise_ZoneCountOne" xml:space="preserve"><value>{0} ವಲಯ</value></data>
+  <data name="Enterprise_ZoneCountOther" xml:space="preserve"><value>{0} ವಲಯಗಳು</value></data>
+  <data name="Enterprise_ZoneDetailsLoadErrorTitle" xml:space="preserve"><value>ವಲಯ ವಿವರಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="Enterprise_ZoneInfoTitle" xml:space="preserve"><value>ವಲಯ ಮಾಹಿತಿ</value></data>
+  <data name="Enterprise_ZoneMap" xml:space="preserve"><value>ವಲಯ ನಕ್ಷೆ</value></data>
+  <data name="Enterprise_ZoneMapAria" xml:space="preserve"><value>ಎಂಟರ್‌ಪ್ರೈಸ್ ವಲಯ ನಕ್ಷೆ</value></data>
+  <data name="Enterprise_ZoneMapSubtitle" xml:space="preserve"><value>ವಲಯ ಸ್ಥಳಗಳು ಮತ್ತು ಪ್ರಸ್ತುತ ತಿಂಗಳ ಚಟುವಟಿಕೆ.</value></data>
+  <data name="Enterprise_ZoneMetersTitle" xml:space="preserve"><value>ವಲಯ ಮೀಟರ್‌ಗಳು</value></data>
+  <data name="Enterprise_ZoneNameLabel" xml:space="preserve"><value>ವಲಯದ ಹೆಸರು</value></data>
+  <data name="Enterprise_ZoneNamePlaceholder" xml:space="preserve"><value>ಉದಾ. ಮಂಗಳೂರು ದಕ್ಷಿಣ</value></data>
+  <data name="Enterprise_ZoneNotFoundDesc" xml:space="preserve"><value>ಕೋರಿದ ವಲಯ ಕಂಡುಬಂದಿಲ್ಲ.</value></data>
+  <data name="Enterprise_ZoneNotFoundTitle" xml:space="preserve"><value>ವಲಯ ಕಂಡುಬಂದಿಲ್ಲ</value></data>
+  <data name="Enterprise_ZoneStatusRequestSubmitted" xml:space="preserve"><value>ವಲಯ ಸ್ಥಿತಿ ಕೋರಿಕೆಯನ್ನು ಸಲ್ಲಿಸಲಾಗಿದೆ.</value></data>
+  <data name="Enterprise_ZoneSummaryMetricsAria" xml:space="preserve"><value>ವಲಯ ಸಾರಾಂಶ ಮೆಟ್ರಿಕ್‌ಗಳು</value></data>
+  <data name="Enterprise_ZoneUsersTitle" xml:space="preserve"><value>ವಲಯ ಬಳಕೆದಾರರು</value></data>
+  <data name="Enterprise_ZoneWiseConsumption" xml:space="preserve"><value>ವಲಯವಾರು ಬಳಕೆ</value></data>
+  <data name="Enterprise_ZonesLoadErrorTitle" xml:space="preserve"><value>ವಲಯಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ</value></data>
+  <data name="EndUser_VsPrevious" xml:space="preserve"><value>ಹಿಂದಿನದಕ್ಕೆ ಹೋಲಿಸಿದರೆ</value></data>
+  <data name="Zone_AbnormalFreqLabel" xml:space="preserve"><value>ಅಸಹಜ ರೀಡಿಂಗ್ ಆವರ್ತನ</value></data>
+  <data name="Zone_AbnormalFreqHelp" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ ನೀಡುವ ಮೊದಲು ಕನಿಷ್ಠ ಅಸಹಜ ರೀಡಿಂಗ್‌ಗಳ ಸಂಖ್ಯೆ.</value></data>
 </root>

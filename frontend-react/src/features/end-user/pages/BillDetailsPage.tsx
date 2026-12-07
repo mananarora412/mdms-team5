@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, Download, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
@@ -10,12 +11,14 @@ import {
   StatusBadge,
   type Column,
 } from "../../../shared/components";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { isApiError } from "../../../shared/types/api";
 import { downloadBillPdf, getBillDetails } from "../services/endUserService";
 import type { BillDay, BillDetail } from "../types/endUser";
 import { formatCurrency, formatDate, formatMonth } from "../utils";
 
 export default function BillDetailsPage() {
+  const { t, i18n } = useTranslation();
   const { billId = "" } = useParams();
   const parsedBillId = Number(billId);
   const isValidBillId = Number.isInteger(parsedBillId) && parsedBillId > 0;
@@ -31,7 +34,7 @@ export default function BillDetailsPage() {
   const loading = isValidBillId && loadedBillId !== billId;
 
   const effectiveErrorState = !isValidBillId
-    ? { status: 404, message: "The requested bill was not found." }
+    ? { status: 404, message: t("endUser.billDetails.notFoundMessage") }
     : errorState;
 
   useEffect(() => {
@@ -53,7 +56,7 @@ export default function BillDetailsPage() {
         if (isApiError(error)) {
           setErrorState({ status: error.status, message: error.message });
         } else {
-          setErrorState({ status: null, message: "Could not load this bill." });
+          setErrorState({ status: null, message: t("endUser.billDetails.loadError") });
         }
       })
       .finally(() => {
@@ -79,11 +82,11 @@ export default function BillDetailsPage() {
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      toast.success(`Downloaded ${file.fileName}`);
+      toast.success(t("endUser.billDetails.downloaded", { fileName: file.fileName }));
     } catch (error: unknown) {
       const message = isApiError(error)
         ? error.message
-        : "Could not download the bill PDF.";
+        : t("endUser.billDetails.downloadError");
       toast.error(message);
     } finally {
       if (objectUrl) {
@@ -96,26 +99,36 @@ export default function BillDetailsPage() {
   const columns: Column<BillDay>[] = [
     {
       key: "readingDate",
-      header: "Date",
+      header: t("endUser.billDetails.date"),
       cell: (row) => <span className="num">{formatDate(row.readingDate)}</span>,
       sortable: true,
       sortValue: (row) => row.readingDate,
     },
     {
       key: "meterReading",
-      header: "Reading",
-      cell: (row) => <span className="num">{row.meterReading.toFixed(2)} kWh</span>,
+      header: t("endUser.billDetails.reading"),
+      cell: (row) => (
+        <span className="num">
+          {formatLocalizedNumber(row.meterReading, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)}{" "}
+          {t("meters.unitKwh")}
+        </span>
+      ),
       align: "right",
     },
     {
       key: "consumption",
-      header: "Consumption",
-      cell: (row) => <span className="num">{row.consumption.toFixed(2)} kWh</span>,
+      header: t("endUser.billDetails.consumption"),
+      cell: (row) => (
+        <span className="num">
+          {formatLocalizedNumber(row.consumption, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)}{" "}
+          {t("meters.unitKwh")}
+        </span>
+      ),
       align: "right",
     },
     {
       key: "cost",
-      header: "Cost",
+      header: t("endUser.billDetails.cost"),
       cell: (row) => <span className="num">{formatCurrency(row.cost)}</span>,
       align: "right",
     },
@@ -131,15 +144,15 @@ export default function BillDetailsPage() {
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
-          All bills
+          {t("endUser.bills.allBills")}
         </Link>
         {isNotFound ? (
           <EmptyState
-            title="Bill not found"
-            description="This bill does not exist or is no longer available."
+            title={t("endUser.billDetails.notFoundTitle")}
+            description={t("endUser.billDetails.notFoundDesc")}
             action={
               <Button asChild variant="outline" size="sm">
-                <Link to="/user/bills">Return to bills</Link>
+                <Link to="/user/bills">{t("endUser.billDetails.returnToBills")}</Link>
               </Button>
             }
           />
@@ -147,11 +160,11 @@ export default function BillDetailsPage() {
           <div className="panel">
             <EmptyState
               icon={AlertCircle}
-              title={isForbidden ? "Access denied" : "Could not load bill details"}
+              title={isForbidden ? t("utility.accessDeniedTitle") : t("endUser.billDetails.loadErrorTitle")}
               description={effectiveErrorState.message}
               action={
                 <Button asChild variant="outline" size="sm">
-                  <Link to="/user/bills">Return to bills</Link>
+                  <Link to="/user/bills">{t("endUser.billDetails.returnToBills")}</Link>
                 </Button>
               }
             />
@@ -166,18 +179,22 @@ export default function BillDetailsPage() {
       {bill && (
         <header className="hidden border-b border-border pb-4 print:block">
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            MDMS · Meter Data Management System
+            {t("endUser.billDetails.printHeader")}
           </p>
           <h1 className="mt-1 text-xl font-semibold text-foreground">
-            Electricity Statement — {formatMonth(bill.billingMonth)}
+            {t("endUser.billDetails.printTitle", { month: formatMonth(bill.billingMonth) })}
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            Bill #{bill.billId} · {bill.customerName} ({bill.customerEmail})
-            {bill.zoneName ? ` · ${bill.zoneName} Zone` : ""}
+            {t("endUser.billDetails.printBillMeta", {
+              billId: bill.billId,
+              name: bill.customerName,
+              email: bill.customerEmail,
+            })}
+            {bill.zoneName ? ` · ${t("endUser.billDetails.zoneLabel", { zone: bill.zoneName })}` : ""}
           </p>
           {bill.meterNumbers.length > 0 && (
             <p className="mt-1 text-xs text-muted-foreground">
-              Meters: {bill.meterNumbers.join(", ")}
+              {t("endUser.billDetails.metersInline", { meters: bill.meterNumbers.join(", ") })}
             </p>
           )}
         </header>
@@ -185,8 +202,12 @@ export default function BillDetailsPage() {
 
       <PageHeader
         className="print:hidden"
-        title="Bill details"
-        subtitle={bill ? `${formatMonth(bill.billingMonth)} statement` : "Your billing breakdown"}
+        title={t("endUser.billDetails.title")}
+        subtitle={
+          bill
+            ? t("endUser.billDetails.statementSubtitle", { month: formatMonth(bill.billingMonth) })
+            : t("endUser.billDetails.defaultSubtitle")
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <Button
@@ -194,7 +215,7 @@ export default function BillDetailsPage() {
               onClick={() => window.print()}
               disabled={loading || !bill}
             >
-              <Printer /> Print
+              <Printer /> {t("common.print")}
             </Button>
             <Button
               variant="outline"
@@ -206,14 +227,14 @@ export default function BillDetailsPage() {
               ) : (
                 <Download />
               )}
-              {downloadingPdf ? "Downloading…" : "Download PDF"}
+              {downloadingPdf ? t("endUser.billDetails.downloading") : t("common.downloadPdf")}
             </Button>
             {bill && bill.status !== "Paid" && (
               <Button
                 disabled
-                title="Online payment processing is scheduled for a future release"
+                title={t("endUser.bills.paymentFutureRelease")}
               >
-                Pay now
+                {t("endUser.billDetails.payNow")}
               </Button>
             )}
           </div>
@@ -225,40 +246,40 @@ export default function BillDetailsPage() {
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground print:hidden"
       >
         <ArrowLeft className="size-3.5" />
-        All bills
+        {t("endUser.bills.allBills")}
       </Link>
 
       {loading ? (
-        <div className="panel p-8 text-sm text-muted-foreground">Loading bill…</div>
+        <div className="panel p-8 text-sm text-muted-foreground">{t("endUser.billDetails.loadingBill")}</div>
       ) : (
         bill && (
           <>
             <section className="panel grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
-              <Summary label="Billing month" value={formatMonth(bill.billingMonth)} />
-              <Summary label="Total amount" value={formatCurrency(bill.totalAmount)} emphasis />
-              <Summary label="Due date" value={formatDate(bill.dueDate)} />
+              <Summary label={t("endUser.bills.billingMonth")} value={formatMonth(bill.billingMonth)} />
+              <Summary label={t("endUser.billDetails.totalAmount")} value={formatCurrency(bill.totalAmount)} emphasis />
+              <Summary label={t("endUser.bills.dueDate")} value={formatDate(bill.dueDate)} />
               <div>
-                <p className="eyebrow mb-2">Status</p>
+                <p className="eyebrow mb-2">{t("common.status")}</p>
                 <StatusBadge status={bill.status} size="md" />
               </div>
               <Summary
-                label="Total consumption"
-                value={`${bill.totalConsumptionKwh.toFixed(2)} kWh`}
+                label={t("endUser.billDetails.totalConsumption")}
+                value={`${formatLocalizedNumber(bill.totalConsumptionKwh, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)} ${t("meters.unitKwh")}`}
               />
               <Summary
-                label="Meters"
+                label={t("endUser.billDetails.meters")}
                 value={bill.meterNumbers.length > 0 ? bill.meterNumbers.join(", ") : "—"}
               />
               <Summary
-                label="Paid on"
+                label={t("endUser.billDetails.paidOn")}
                 value={bill.paidOn ? formatDate(bill.paidOn) : "—"}
               />
-              <Summary label="Zone" value={bill.zoneName ?? "—"} />
+              <Summary label={t("common.zone")} value={bill.zoneName ?? "—"} />
             </section>
 
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-foreground">
-                Daily consumption and charges
+                {t("endUser.billDetails.dailyConsumptionTitle")}
               </h2>
               <DataTable<BillDay>
                 columns={columns}
@@ -267,11 +288,11 @@ export default function BillDetailsPage() {
                 loading={false}
                 showPagination={false}
                 empty={
-                  <div className="py-5">No daily readings were found for this bill.</div>
+                  <div className="py-5">{t("endUser.billDetails.noDailyReadings")}</div>
                 }
                 footer={
                   <div className="flex justify-between px-5 py-3 text-sm font-medium">
-                    <span>Total for {formatMonth(bill.billingMonth)}</span>
+                    <span>{t("endUser.billDetails.totalForMonth", { month: formatMonth(bill.billingMonth) })}</span>
                     <span className="num">{formatCurrency(bill.totalAmount)}</span>
                   </div>
                 }

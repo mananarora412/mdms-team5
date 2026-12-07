@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
@@ -34,6 +35,7 @@ const PAGE_SIZE = 10;
 const FILTERS: readonly NotificationFilter[] = ["All", "Unread"];
 
 export default function AlertsPage() {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawFilter = searchParams.get("filter");
   const filter: NotificationFilter = rawFilter === "Unread" ? "Unread" : "All";
@@ -80,7 +82,7 @@ export default function AlertsPage() {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        const msg = isApiError(error) ? error.message : "Could not load notifications.";
+        const msg = isApiError(error) ? error.message : t("endUser.alerts.loadError");
         setItems([]);
         setTotalCount(0);
         setErrorMessage(msg);
@@ -90,7 +92,7 @@ export default function AlertsPage() {
     return () => {
       cancelled = true;
     };
-  }, [filter, page, queryKey]);
+  }, [filter, page, queryKey, t]);
 
   useEffect(() => {
     const cleanup = loadNotifications();
@@ -115,7 +117,7 @@ export default function AlertsPage() {
       }
     } catch (error: unknown) {
       toast.error(
-        isApiError(error) ? error.message : "Could not mark notification as read.",
+        isApiError(error) ? error.message : t("endUser.alerts.markReadError"),
       );
     } finally {
       setMarkingId(null);
@@ -138,12 +140,12 @@ export default function AlertsPage() {
       }
       toast.success(
         response.markedCount > 0
-          ? `Marked ${response.markedCount} notification${response.markedCount === 1 ? "" : "s"} as read.`
-          : "All notifications are already read.",
+          ? t("endUser.alerts.markedCount", { count: response.markedCount })
+          : t("endUser.alerts.allAlreadyRead"),
       );
     } catch (error: unknown) {
       toast.error(
-        isApiError(error) ? error.message : "Could not mark all notifications as read.",
+        isApiError(error) ? error.message : t("endUser.alerts.markAllReadError"),
       );
     } finally {
       setMarkingAll(false);
@@ -162,9 +164,9 @@ export default function AlertsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Account"
-        title="Alerts & notifications"
-        subtitle="Billing reminders, meter activity and service updates for your account."
+        eyebrow={t("endUser.bills.eyebrow")}
+        title={t("endUser.alerts.title")}
+        subtitle={t("endUser.alerts.subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             {unreadCount > 0 && (
@@ -176,21 +178,21 @@ export default function AlertsPage() {
                 disabled={markingAll || markingId !== null}
               >
                 <CheckCheck className="size-3.5" />
-                {markingAll ? "Marking…" : `Mark all read (${unreadCount})`}
+                {markingAll ? t("header.marking") : t("endUser.alerts.markAllReadCount", { count: unreadCount })}
               </Button>
             )}
             <SegmentedControl
               options={FILTERS}
               value={filter}
               onChange={(nextFilter) => updateParams(nextFilter, 1)}
-              label="Notification filter"
+              label={t("endUser.alerts.filterAria")}
             />
           </div>
         }
       />
 
       {loading ? (
-        <div className="panel space-y-3 p-5" aria-label="Loading notifications">
+        <div className="panel space-y-3 p-5" aria-label={t("header.loadingNotifications")}>
           {[0, 1, 2].map((key) => (
             <Skeleton key={key} className="h-16 w-full rounded-lg" />
           ))}
@@ -199,11 +201,11 @@ export default function AlertsPage() {
         <div className="panel">
           <EmptyState
             icon={AlertCircle}
-            title="Could not load notifications"
+            title={t("endUser.alerts.loadError")}
             description={errorMessage}
             action={
               <Button type="button" variant="outline" size="sm" onClick={loadNotifications}>
-                Retry
+                {t("common.retry")}
               </Button>
             }
           />
@@ -212,11 +214,11 @@ export default function AlertsPage() {
         <div className="panel">
           <EmptyState
             icon={Bell}
-            title={filter === "Unread" ? "You're all caught up" : "No notifications yet"}
+            title={filter === "Unread" ? t("endUser.alerts.caughtUpTitle") : t("endUser.alerts.noNotificationsTitle")}
             description={
               filter === "Unread"
-                ? "There are no unread notifications for your account."
-                : "Your account notifications will appear here."
+                ? t("endUser.alerts.caughtUpDesc")
+                : t("endUser.alerts.noNotificationsDesc")
             }
             action={
               filter === "Unread" ? (
@@ -226,7 +228,7 @@ export default function AlertsPage() {
                   size="sm"
                   onClick={() => updateParams("All", 1)}
                 >
-                  View all notifications
+                  {t("header.viewAllNotifications")}
                 </Button>
               ) : undefined
             }
@@ -260,12 +262,12 @@ export default function AlertsPage() {
                       <h2 className="text-sm font-medium text-foreground">{item.title}</h2>
                       {!item.isRead && (
                         <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
-                          New
+                          {t("endUser.alerts.newBadge")}
                         </span>
                       )}
                     </div>
                     <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                      {item.message || "No additional details."}
+                      {item.message || t("endUser.alerts.noAdditionalDetails")}
                     </p>
                     {item.createdAt && (
                       <time
@@ -292,11 +294,11 @@ export default function AlertsPage() {
                         disabled={isMarking || markingAll}
                       >
                         <Check className="size-3.5" />
-                        {isMarking ? "Saving…" : "Mark read"}
+                        {isMarking ? t("common.saving") : t("header.markRead")}
                       </Button>
                       <span
                         className="size-2 shrink-0 rounded-full bg-primary"
-                        aria-label="Unread"
+                        aria-label={t("common.unread")}
                       />
                     </div>
                   )}

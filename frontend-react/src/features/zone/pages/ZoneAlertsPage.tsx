@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Check, CheckCheck, ShieldAlert, X } from "lucide-react";
 import {
@@ -18,6 +19,7 @@ import {
   type BadgeTone,
   type Column,
 } from "../../../shared/components";
+import { formatLocalizedDateTime, translateStatusLabel } from "../../../shared/i18n/format";
 import { useZone } from "../context/zoneContext";
 import {
   acknowledgeZoneAlert,
@@ -35,20 +37,6 @@ import { getApiErrorMessage } from "../utils/apiErrorHelpers";
 
 const PAGE_SIZE = 10;
 
-const SEVERITY_OPTIONS: { value: AlertSeverityFilter; label: string }[] = [
-  { value: "all", label: "All severities" },
-  { value: "Critical", label: "Critical" },
-  { value: "Warning", label: "Warning" },
-  { value: "Info", label: "Info" },
-];
-
-const STATUS_OPTIONS: { value: AlertStatusFilter; label: string }[] = [
-  { value: "all", label: "All statuses" },
-  { value: "Open", label: "Open" },
-  { value: "Acknowledged", label: "Acknowledged" },
-  { value: "Resolved", label: "Resolved" },
-];
-
 const SEVERITY_TONE_MAP: Record<string, BadgeTone> = {
   Critical: "danger",
   Warning: "warning",
@@ -61,23 +49,22 @@ const STATUS_TONE_MAP: Record<string, BadgeTone> = {
   Resolved: "success",
 };
 
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-function formatAlertTimestamp(isoTimestamp: string): string {
-  const parsed = new Date(isoTimestamp);
-  if (Number.isNaN(parsed.getTime())) {
-    return isoTimestamp;
-  }
-  return DATE_TIME_FORMATTER.format(parsed);
+function formatAlertTimestamp(isoTimestamp: string, language: string): string {
+  return formatLocalizedDateTime(
+    isoTimestamp,
+    {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    },
+    language,
+  );
 }
 
 export default function ZoneAlertsPage() {
+  const { t, i18n } = useTranslation();
   const {
     zoneId,
     zone,
@@ -184,7 +171,7 @@ export default function ZoneAlertsPage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to load alerts for this zone.",
+            : t("zone.alerts.loadError"),
         );
         setSettledQueryKey(queryKey);
       });
@@ -200,6 +187,7 @@ export default function ZoneAlertsPage() {
     sortDirection,
     currentPage,
     queryKey,
+    t,
   ]);
 
   const handleSeverityChange = useCallback(
@@ -254,7 +242,7 @@ export default function ZoneAlertsPage() {
 
       const trimmedNotes = actionNotes.trim();
       if (trimmedNotes.length > 300) {
-        setActionError("Notes cannot exceed 300 characters.");
+        setActionError(t("zone.alerts.notesMaxLength"));
         return;
       }
 
@@ -264,17 +252,17 @@ export default function ZoneAlertsPage() {
         const { alert, targetStatus } = pendingAction;
         if (targetStatus === "Acknowledged") {
           await acknowledgeZoneAlert(alert.alertId, trimmedNotes || undefined);
-          toast.success(`Alert #${alert.alertId} acknowledged.`);
+          toast.success(t("zone.alerts.acknowledgedToast", { id: alert.alertId }));
         } else {
           await resolveZoneAlert(alert.alertId, trimmedNotes || undefined);
-          toast.success(`Alert #${alert.alertId} resolved.`);
+          toast.success(t("zone.alerts.resolvedToast", { id: alert.alertId }));
         }
         setPendingAction(null);
         setReloadTick((t) => t + 1);
       } catch (err: unknown) {
         const message = getApiErrorMessage(
           err,
-          "Unable to update alert status.",
+          t("zone.alerts.updateError"),
         );
         setActionError(message);
         toast.error(message);
@@ -290,14 +278,35 @@ export default function ZoneAlertsPage() {
       setIsMutating,
       setPendingAction,
       setReloadTick,
+      t,
     ],
+  );
+
+  const severityOptions = useMemo<{ value: AlertSeverityFilter; label: string }[]>(
+    () => [
+      { value: "all", label: t("zone.alerts.allSeverities") },
+      { value: "Critical", label: t("status.critical") },
+      { value: "Warning", label: t("status.warning") },
+      { value: "Info", label: t("status.info") },
+    ],
+    [t],
+  );
+
+  const statusOptions = useMemo<{ value: AlertStatusFilter; label: string }[]>(
+    () => [
+      { value: "all", label: t("meters.allStatuses") },
+      { value: "Open", label: t("status.open") },
+      { value: "Acknowledged", label: t("status.acknowledged") },
+      { value: "Resolved", label: t("status.resolved") },
+    ],
+    [t],
   );
 
   const columns = useMemo<Column<ZoneAlert>[]>(
     () => [
       {
         key: "alertId",
-        header: "Alert ID",
+        header: t("zone.alerts.alertId"),
         sortable: true,
         width: "110px",
         cell: (row) => (
@@ -308,7 +317,7 @@ export default function ZoneAlertsPage() {
       },
       {
         key: "title",
-        header: "Alert",
+        header: t("zone.alerts.alert"),
         sortable: true,
         cell: (row) => (
           <div className="min-w-[220px] space-y-0.5">
@@ -319,17 +328,17 @@ export default function ZoneAlertsPage() {
       },
       {
         key: "meterNumber",
-        header: "Meter",
+        header: t("endUser.meterData.meter"),
         width: "145px",
         cell: (row) => (
           <span className="num font-mono text-foreground">
-            {row.meterNumber ?? `Meter #${row.meterId}`}
+            {row.meterNumber ?? t("zone.alerts.meterFallback", { id: row.meterId })}
           </span>
         ),
       },
       {
         key: "severity",
-        header: "Severity",
+        header: t("zone.alerts.severity"),
         sortable: true,
         align: "center",
         width: "120px",
@@ -342,7 +351,7 @@ export default function ZoneAlertsPage() {
       },
       {
         key: "status",
-        header: "Status",
+        header: t("common.status"),
         sortable: true,
         align: "center",
         width: "140px",
@@ -355,20 +364,20 @@ export default function ZoneAlertsPage() {
       },
       {
         key: "createdAt",
-        header: "Date & Time",
+        header: t("zone.alerts.dateTime"),
         sortable: true,
         align: "right",
         width: "185px",
         hideBelow: "sm",
         cell: (row) => (
           <span className="num whitespace-nowrap text-muted-foreground">
-            {formatAlertTimestamp(row.createdAt)}
+            {formatAlertTimestamp(row.createdAt, i18n.language)}
           </span>
         ),
       },
       {
         key: "actions",
-        header: "Actions",
+        header: t("common.actions"),
         align: "right",
         width: "215px",
         cell: (row) => {
@@ -376,7 +385,7 @@ export default function ZoneAlertsPage() {
           const isAcknowledged = row.status === "Acknowledged";
           if (!isOpen && !isAcknowledged) {
             return (
-              <span className="text-xs text-muted-foreground">Completed</span>
+              <span className="text-xs text-muted-foreground">{t("zone.alerts.completed")}</span>
             );
           }
           return (
@@ -390,7 +399,7 @@ export default function ZoneAlertsPage() {
                   onClick={() => openActionModal(row, "Acknowledged")}
                 >
                   <Check className="mr-1 size-3.5" />
-                  Acknowledge
+                  {t("zone.alerts.acknowledge")}
                 </Button>
               )}
               <Button
@@ -401,14 +410,14 @@ export default function ZoneAlertsPage() {
                 onClick={() => openActionModal(row, "Resolved")}
               >
                 <CheckCheck className="mr-1 size-3.5" />
-                Resolve
+                {t("zone.alerts.resolve")}
               </Button>
             </div>
           );
         },
       },
     ],
-    [openActionModal],
+    [openActionModal, t, i18n.language],
   );
 
   const hasActiveFilters =
@@ -420,13 +429,13 @@ export default function ZoneAlertsPage() {
     <div className="flex flex-wrap items-center gap-2">
       <Select value={severityFilter} onValueChange={handleSeverityChange}>
         <SelectTrigger
-          aria-label="Filter by alert severity"
+          aria-label={t("zone.alerts.filterBySeverityAria")}
           className="h-8 w-[148px] bg-surface text-xs"
         >
-          <SelectValue placeholder="All severities" />
+          <SelectValue placeholder={t("zone.alerts.allSeverities")} />
         </SelectTrigger>
         <SelectContent>
-          {SEVERITY_OPTIONS.map((option) => (
+          {severityOptions.map((option) => (
             <SelectItem key={option.value} value={option.value} className="text-xs">
               {option.label}
             </SelectItem>
@@ -436,13 +445,13 @@ export default function ZoneAlertsPage() {
 
       <Select value={statusFilter} onValueChange={handleStatusChange}>
         <SelectTrigger
-          aria-label="Filter by alert status"
+          aria-label={t("zone.alerts.filterByStatusAria")}
           className="h-8 w-[148px] bg-surface text-xs"
         >
-          <SelectValue placeholder="All statuses" />
+          <SelectValue placeholder={t("meters.allStatuses")} />
         </SelectTrigger>
         <SelectContent>
-          {STATUS_OPTIONS.map((option) => (
+          {statusOptions.map((option) => (
             <SelectItem key={option.value} value={option.value} className="text-xs">
               {option.label}
             </SelectItem>
@@ -458,7 +467,7 @@ export default function ZoneAlertsPage() {
           className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
         >
           <X className="mr-1 size-3.5" />
-          Clear filters
+          {t("zone.alerts.clearFilters")}
         </Button>
       )}
     </div>
@@ -468,17 +477,17 @@ export default function ZoneAlertsPage() {
     totalZoneAlerts === 0 && !hasActiveFilters ? (
       <EmptyState
         icon={ShieldAlert}
-        title="No alerts in this zone"
-        description="There are currently no operational alerts recorded for this zone."
+        title={t("zone.alerts.emptyZoneTitle")}
+        description={t("zone.alerts.emptyZoneDesc")}
       />
     ) : (
       <EmptyState
         icon={ShieldAlert}
-        title="No matching alerts"
-        description="No alerts match the selected severity and status filters."
+        title={t("zone.alerts.emptyFilteredTitle")}
+        description={t("zone.alerts.emptyFilteredDesc")}
         action={
           <Button variant="outline" size="sm" onClick={handleClearFilters}>
-            Clear filters
+            {t("zone.alerts.clearFilters")}
           </Button>
         }
       />
@@ -488,17 +497,19 @@ export default function ZoneAlertsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow={
-          zone ? `${zone.zoneName} Zone · ${zone.pincode}` : "Zone Administration"
+          zone
+            ? t("zone.dashboard.zoneEyebrow", { zone: zone.zoneName, pincode: zone.pincode })
+            : t("roles.zone-admin.subtitle")
         }
-        title="Alerts"
-        subtitle="Review abnormal consumption, tamper warnings, and meter health alerts in your zone."
+        title={t("pages.alerts")}
+        subtitle={t("zone.alerts.subtitle")}
       />
 
       {combinedError && (
         <div className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
           <div>
             <p className="text-sm font-medium text-foreground">
-              Unable to load zone alerts
+              {t("zone.alerts.unableToLoad")}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {combinedError}
@@ -512,7 +523,7 @@ export default function ZoneAlertsPage() {
               setReloadTick((t) => t + 1);
             }}
           >
-            Retry
+            {t("common.retry")}
           </Button>
         </div>
       )}
@@ -543,12 +554,16 @@ export default function ZoneAlertsPage() {
         }}
         title={
           pendingAction?.targetStatus === "Acknowledged"
-            ? "Acknowledge Alert"
-            : "Resolve Alert"
+            ? t("zone.alerts.acknowledgeModalTitle")
+            : t("zone.alerts.resolveModalTitle")
         }
         description={
           pendingAction
-            ? `Update Alert #${pendingAction.alert.alertId} (${pendingAction.alert.title}) to ${pendingAction.targetStatus}.`
+            ? t("zone.alerts.actionModalDesc", {
+                id: pendingAction.alert.alertId,
+                title: pendingAction.alert.title,
+                status: translateStatusLabel(pendingAction.targetStatus, t),
+              })
             : undefined
         }
       >
@@ -564,7 +579,7 @@ export default function ZoneAlertsPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="zone-alert-action-notes">
-              Operator notes (optional)
+              {t("zone.alerts.operatorNotesLabel")}
             </Label>
             <textarea
               id="zone-alert-action-notes"
@@ -573,11 +588,11 @@ export default function ZoneAlertsPage() {
               value={actionNotes}
               onChange={(event) => setActionNotes(event.target.value)}
               disabled={isMutating}
-              placeholder="Add investigation findings or resolution notes (max 300 characters)..."
+              placeholder={t("zone.alerts.operatorNotesPlaceholder")}
               className="flex w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             />
             <p className="text-[11px] text-muted-foreground">
-              {actionNotes.length}/300 characters
+              {t("zone.alerts.notesCounter", { count: actionNotes.length })}
             </p>
           </div>
 
@@ -589,14 +604,14 @@ export default function ZoneAlertsPage() {
               disabled={isMutating}
               onClick={() => setPendingAction(null)}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" size="sm" disabled={isMutating}>
               {isMutating
-                ? "Updating..."
+                ? t("zone.alerts.updating")
                 : pendingAction?.targetStatus === "Acknowledged"
-                  ? "Confirm Acknowledge"
-                  : "Confirm Resolve"}
+                  ? t("zone.alerts.confirmAcknowledge")
+                  : t("zone.alerts.confirmResolve")}
             </Button>
           </div>
         </form>

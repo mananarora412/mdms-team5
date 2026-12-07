@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Clock, Database, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import {
   Button,
@@ -16,6 +17,7 @@ import {
   Switch,
   toast,
 } from "../../../shared/components";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { useAuth } from "../../auth/context/useAuth";
 import {
   getEnterpriseSettings,
@@ -42,6 +44,7 @@ const defaultSettings: EnterpriseSettingsData = {
 };
 
 export default function EnterpriseSettings() {
+  const { t, i18n } = useTranslation();
   const { refreshSession } = useAuth();
   const [settings, setSettings] =
     useState<EnterpriseSettingsData>(defaultSettings);
@@ -62,14 +65,14 @@ export default function EnterpriseSettings() {
         setSettings({ ...defaultSettings, ...data });
       } catch (error) {
         console.error("Failed to load enterprise settings:", error);
-        setLoadError(error instanceof Error ? error.message : "Failed to load enterprise settings.");
+        setLoadError(error instanceof Error ? error.message : t("enterprise.settings.loadError"));
       } finally {
         setLoading(false);
       }
     };
 
     loadSettings();
-  }, [reloadTick]);
+  }, [reloadTick, t]);
 
   const handleChange = (
     field: keyof EnterpriseSettingsData,
@@ -93,8 +96,10 @@ export default function EnterpriseSettings() {
       settings.dataRetentionPeriod < 1 ||
       settings.dataRetentionPeriod > 3650
     ) {
-      nextErrors.dataRetentionPeriod =
-        "Data retention must be between 1 and 3,650 days.";
+      nextErrors.dataRetentionPeriod = t("enterprise.settings.validation.dataRetention", {
+        min: formatLocalizedNumber(1, undefined, i18n.language),
+        max: formatLocalizedNumber(3650, undefined, i18n.language),
+      });
     }
 
     if (
@@ -102,8 +107,10 @@ export default function EnterpriseSettings() {
       settings.autoLogoutTimer < 5 ||
       settings.autoLogoutTimer > 1440
     ) {
-      nextErrors.autoLogoutTimer =
-        "Auto-logout timer must be between 5 and 1,440 minutes.";
+      nextErrors.autoLogoutTimer = t("enterprise.settings.validation.autoLogout", {
+        min: formatLocalizedNumber(5, undefined, i18n.language),
+        max: formatLocalizedNumber(1440, undefined, i18n.language),
+      });
     }
 
     if (
@@ -111,8 +118,10 @@ export default function EnterpriseSettings() {
       settings.auditLogRetention < 1 ||
       settings.auditLogRetention > 3650
     ) {
-      nextErrors.auditLogRetention =
-        "Audit log retention must be between 1 and 3,650 days.";
+      nextErrors.auditLogRetention = t("enterprise.settings.validation.auditRetention", {
+        min: formatLocalizedNumber(1, undefined, i18n.language),
+        max: formatLocalizedNumber(3650, undefined, i18n.language),
+      });
     }
 
     setErrors(nextErrors);
@@ -122,7 +131,7 @@ export default function EnterpriseSettings() {
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
     if (!validate()) {
-      toast.error("Please fix the highlighted validation errors.");
+      toast.error(t("enterprise.settings.fixValidationErrors"));
       return;
     }
 
@@ -141,9 +150,9 @@ export default function EnterpriseSettings() {
       });
       setSettings({ ...defaultSettings, ...updated });
       await refreshSession();
-      toast.success("Enterprise settings saved.");
+      toast.success(t("enterprise.settings.savedToast"));
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Could not save enterprise settings.";
+      const message = error instanceof Error ? error.message : t("enterprise.settings.saveError");
       setSaveError(message);
       if (isApiError(error)) {
         const knownFields = ["dataRetentionPeriod", "autoLogoutTimer", "auditLogRetention"] as const;
@@ -165,9 +174,9 @@ export default function EnterpriseSettings() {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Enterprise"
-          title="Enterprise Settings"
-          subtitle="Configure organization-wide retention, policies, localisation, and notification defaults."
+          eyebrow={t("roles.enterprise.label")}
+          title={t("pages.enterpriseSettings")}
+          subtitle={t("enterprise.settings.subtitle")}
         />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {Array.from({ length: 3 }).map((_, index) => (
@@ -195,10 +204,10 @@ export default function EnterpriseSettings() {
   if (loadError) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Enterprise" title="Enterprise Settings" subtitle="Configure organization-wide retention, policies, localisation, and notification defaults." />
+        <PageHeader eyebrow={t("roles.enterprise.label")} title={t("pages.enterpriseSettings")} subtitle={t("enterprise.settings.subtitle")} />
         <div role="alert" className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
-          <div><p className="text-sm font-medium text-foreground">Settings could not be loaded</p><p className="mt-1 text-xs text-muted-foreground">{loadError}</p></div>
-          <Button type="button" variant="outline" size="sm" onClick={() => { setLoading(true); setReloadTick((tick) => tick + 1); }}><RefreshCw className="mr-1.5 size-3.5" />Retry</Button>
+          <div><p className="text-sm font-medium text-foreground">{t("enterprise.settings.unableToLoad")}</p><p className="mt-1 text-xs text-muted-foreground">{loadError}</p></div>
+          <Button type="button" variant="outline" size="sm" onClick={() => { setLoading(true); setReloadTick((tick) => tick + 1); }}><RefreshCw className="mr-1.5 size-3.5" />{t("common.retry")}</Button>
         </div>
       </div>
     );
@@ -207,9 +216,9 @@ export default function EnterpriseSettings() {
   return (
     <form onSubmit={handleSave} noValidate className="space-y-6">
       <PageHeader
-        eyebrow="Enterprise"
-        title="Enterprise Settings"
-        subtitle="Configure organization-wide retention, policies, localisation, and notification defaults."
+        eyebrow={t("roles.enterprise.label")}
+        title={t("pages.enterpriseSettings")}
+        subtitle={t("enterprise.settings.subtitle")}
       />
 
       {saveError && <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive-soft/40 p-4 text-sm text-destructive">{saveError}</div>}
@@ -217,35 +226,35 @@ export default function EnterpriseSettings() {
       {/* Summary cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <StatCard
-          label="Data Retention"
-          value={settings.dataRetentionPeriod}
-          unit="days"
+          label={t("enterprise.settings.dataRetentionLabel")}
+          value={formatLocalizedNumber(settings.dataRetentionPeriod, undefined, i18n.language)}
+          unit={t("common.days")}
           icon={Database}
         />
 
         <StatCard
-          label="Auto Logout"
-          value={settings.autoLogoutTimer}
-          unit="minutes"
+          label={t("enterprise.settings.autoLogoutLabel")}
+          value={formatLocalizedNumber(settings.autoLogoutTimer, undefined, i18n.language)}
+          unit={t("common.minutes")}
           icon={Clock}
         />
 
         <StatCard
-          label="Audit Log Retention"
-          value={settings.auditLogRetention}
-          unit="days"
+          label={t("enterprise.settings.auditLogRetentionLabel")}
+          value={formatLocalizedNumber(settings.auditLogRetention, undefined, i18n.language)}
+          unit={t("common.days")}
           icon={ShieldCheck}
         />
       </div>
 
       {/* Section 1: Data Retention Period (§3.8) */}
       <ChartCard
-        title="Data Retention"
-        description="Define how long meter telemetry and consumption records are retained."
+        title={t("enterprise.settings.dataRetentionLabel")}
+        description={t("enterprise.settings.dataRetentionDesc")}
       >
         <div className="max-w-md space-y-2">
           <Label htmlFor="dataRetentionPeriod">
-            Meter Data Retention Period (Days)
+            {t("enterprise.settings.dataRetentionFieldLabel")}
           </Label>
 
           <Input
@@ -266,7 +275,10 @@ export default function EnterpriseSettings() {
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Allowed range: 1 to 3,650 days.
+              {t("enterprise.settings.allowedRangeDays", {
+                min: formatLocalizedNumber(1, undefined, i18n.language),
+                max: formatLocalizedNumber(3650, undefined, i18n.language),
+              })}
             </p>
           )}
         </div>
@@ -274,13 +286,13 @@ export default function EnterpriseSettings() {
 
       {/* Section 2: Policies & Rules (§3.8) */}
       <ChartCard
-        title="Policies & Rules"
-        description="Configure session timeout and audit-log retention policies."
+        title={t("enterprise.settings.policiesTitle")}
+        description={t("enterprise.settings.policiesDesc")}
       >
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="autoLogoutTimer">
-              Auto-Logout Timer (Minutes)
+              {t("enterprise.settings.autoLogoutFieldLabel")}
             </Label>
 
             <Input
@@ -304,7 +316,7 @@ export default function EnterpriseSettings() {
 
           <div className="space-y-2">
             <Label htmlFor="auditLogRetention">
-              Audit-Log Retention (Days)
+              {t("enterprise.settings.auditLogRetentionFieldLabel")}
             </Label>
 
             <Input
@@ -330,19 +342,19 @@ export default function EnterpriseSettings() {
 
       {/* Section 3: Localisation (§3.8) */}
       <ChartCard
-        title="Localisation"
-        description="Set default regional time zone, language, and billing currency."
+        title={t("enterprise.settings.localisationTitle")}
+        description={t("enterprise.settings.localisationDesc")}
       >
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <div className="space-y-2">
-            <Label htmlFor="timeZone">Time Zone</Label>
+            <Label htmlFor="timeZone">{t("enterprise.settings.timeZone")}</Label>
 
             <Select
               value={settings.timeZone}
               onValueChange={(value) => handleChange("timeZone", value)}
             >
               <SelectTrigger id="timeZone">
-                <SelectValue placeholder="Select time zone" />
+                <SelectValue placeholder={t("enterprise.settings.selectTimeZone")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="Asia/Kolkata">
@@ -360,41 +372,41 @@ export default function EnterpriseSettings() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="defaultLanguage">Default Language</Label>
+            <Label htmlFor="defaultLanguage">{t("enterprise.settings.defaultLanguage")}</Label>
 
             <Select
               value={settings.defaultLanguage}
               onValueChange={(value) => handleChange("defaultLanguage", value)}
             >
               <SelectTrigger id="defaultLanguage">
-                <SelectValue placeholder="Select language" />
+                <SelectValue placeholder={t("header.selectLanguage")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="English">English</SelectItem>
-                <SelectItem value="Hindi">Hindi</SelectItem>
-                <SelectItem value="Kannada">Kannada</SelectItem>
-                <SelectItem value="Tamil">Tamil</SelectItem>
-                <SelectItem value="Telugu">Telugu</SelectItem>
+                <SelectItem value="English">{t("header.languages.EN")}</SelectItem>
+                <SelectItem value="Hindi">{t("header.languages.HI")}</SelectItem>
+                <SelectItem value="Kannada">{t("header.languages.KN")}</SelectItem>
+                <SelectItem value="Tamil">{t("enterprise.settings.languages.tamil")}</SelectItem>
+                <SelectItem value="Telugu">{t("enterprise.settings.languages.telugu")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="currency">Currency</Label>
+            <Label htmlFor="currency">{t("enterprise.settings.currency")}</Label>
 
             <Select
               value={settings.currency}
               onValueChange={(value) => handleChange("currency", value)}
             >
               <SelectTrigger id="currency">
-                <SelectValue placeholder="Select currency" />
+                <SelectValue placeholder={t("enterprise.settings.selectCurrency")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="INR">INR - Indian Rupee</SelectItem>
-                <SelectItem value="USD">USD - US Dollar</SelectItem>
-                <SelectItem value="EUR">EUR - Euro</SelectItem>
-                <SelectItem value="GBP">GBP - British Pound</SelectItem>
-                <SelectItem value="AED">AED - UAE Dirham</SelectItem>
+                <SelectItem value="INR">{t("enterprise.settings.currencies.inr")}</SelectItem>
+                <SelectItem value="USD">{t("enterprise.settings.currencies.usd")}</SelectItem>
+                <SelectItem value="EUR">{t("enterprise.settings.currencies.eur")}</SelectItem>
+                <SelectItem value="GBP">{t("enterprise.settings.currencies.gbp")}</SelectItem>
+                <SelectItem value="AED">{t("enterprise.settings.currencies.aed")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -403,8 +415,8 @@ export default function EnterpriseSettings() {
 
       {/* Section 4: Notification Defaults (§3.8) */}
       <ChartCard
-        title="Notification Defaults"
-        description="Choose default organization-wide notification channels."
+        title={t("enterprise.settings.notificationDefaultsTitle")}
+        description={t("enterprise.settings.notificationDefaultsDesc")}
       >
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface/50 p-4">
@@ -413,11 +425,11 @@ export default function EnterpriseSettings() {
                 htmlFor="emailNotifications"
                 className="text-[13.5px] font-medium text-foreground"
               >
-                Email Notifications
+                {t("profile.emailNotifications")}
               </Label>
 
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Receive enterprise notifications through email.
+                {t("enterprise.settings.emailNotificationsHelp")}
               </p>
             </div>
 
@@ -436,11 +448,11 @@ export default function EnterpriseSettings() {
                 htmlFor="smsNotifications"
                 className="text-[13.5px] font-medium text-foreground"
               >
-                SMS Notifications
+                {t("profile.smsNotifications")}
               </Label>
 
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Receive enterprise notifications through SMS.
+                {t("enterprise.settings.smsNotificationsHelp")}
               </p>
             </div>
 
@@ -458,7 +470,7 @@ export default function EnterpriseSettings() {
       <div className="flex flex-wrap items-center justify-end gap-3">
         <Button type="submit" disabled={saving}>
           <Save className="mr-1.5 size-3.5" />
-          {saving ? "Saving..." : "Save Settings"}
+          {saving ? t("common.saving") : t("common.saveSettings")}
         </Button>
       </div>
     </form>

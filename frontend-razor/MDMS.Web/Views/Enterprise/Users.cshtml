@@ -1,6 +1,7 @@
 @using System.Globalization
 @using System.Text.Json
 @model EnterpriseUsersViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     var showDetailModal = Model.SelectedUserDetail is not null || Model.UserDetailError is not null;
@@ -12,10 +13,10 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Choose identity",
-        Url.Action("Index", "Home"));
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
+        Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else
@@ -28,8 +29,8 @@ else
         <section class="panel chart-card" aria-labelledby="user-status-analytics-heading">
             <div class="panel-heading">
                 <div>
-                    <h2 id="user-status-analytics-heading">@(Model.StatusDonutChart?.Title ?? $"User Status Distribution ({Model.SelectedYear})")</h2>
-                    <p class="stat-hint">@(Model.StatusDonutChart?.Subtitle ?? $"Historical active and deactivated user counts across all roles for {Model.SelectedYear}.")</p>
+                    <h2 id="user-status-analytics-heading">@(Model.StatusDonutChart?.Title ?? L["Enterprise_UserStatusDistTitle", Model.SelectedYear].Value)</h2>
+                    <p class="stat-hint">@(Model.StatusDonutChart?.Subtitle ?? L["Enterprise_UserStatusDistDesc", Model.SelectedYear].Value)</p>
                 </div>
                 <form method="get" asp-controller="Enterprise" asp-action="Users" class="d-flex align-items-center gap-2">
                     <input type="hidden" name="userId" value="@Model.Identity.UserId" />
@@ -60,7 +61,7 @@ else
                     }
                     <input type="hidden" name="page" value="@Model.Page" />
                     <input type="hidden" name="pageSize" value="@Model.PageSize" />
-                    <label class="filter-label" for="users-analytics-year">Year</label>
+                    <label class="filter-label" for="users-analytics-year">@L["Common_Year"]</label>
                     <select class="form-select" id="users-analytics-year" name="year" onchange="this.form.submit()">
                         @foreach (var option in Model.YearOptions)
                         {
@@ -72,7 +73,7 @@ else
 
             @if (Model.AnalyticsError is not null)
             {
-                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("User status analytics unavailable", Model.AnalyticsError, "Retry", Url.Action("Users", "Enterprise", new { userId = Model.Identity.UserId, tab = Model.ActiveTab, year = Model.SelectedYear })))' />
+                <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Enterprise_UserAnalyticsUnavailable"].Value, Model.AnalyticsError, L["Common_Retry"].Value, Url.Action("Users", "Enterprise", new { userId = Model.Identity.UserId, tab = Model.ActiveTab, year = Model.SelectedYear })))' />
             }
             else if (donutJson is not null && Model.StatusDonutChart is not null)
             {
@@ -82,7 +83,7 @@ else
             }
             else
             {
-                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel($"No user status history for {Model.SelectedYear}", "Historical user status records are not available for the selected year."))' />
+                <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["Enterprise_NoUserStatusHistory", Model.SelectedYear].Value, L["Enterprise_NoUserStatusHistoryDesc"].Value))' />
             }
         </section>
 
@@ -90,12 +91,12 @@ else
             var usersShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
             ErrorStateViewModel? usersRegionError = Model.UsersError is not null
                 ? new ErrorStateViewModel(
-                    "Users could not be loaded",
+                    L["Enterprise_UsersLoadErrorTitle"],
                     Model.UsersError,
-                    "Retry",
+                    L["Common_Retry"],
                     Url.Action("Users", "Enterprise", new { userId = Model.Identity.UserId, tab = Model.ActiveTab, role = Model.Role, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, year = Model.SelectedYear }))
                 : null;
-            var usersBadgeText = usersRegionError is null ? $"{Model.TotalCount} users" : null;
+            var usersBadgeText = usersRegionError is null ? (Model.TotalCount == 1 ? L["Enterprise_UserCountOne", Model.TotalCount].Value : L["Enterprise_UserCountOther", Model.TotalCount].Value) : null;
             var usersRegionModel = new AsyncTableRegionViewModel(
                 usersRegionError is null ? Model.UsersTable : null,
                 usersRegionError,
@@ -110,8 +111,8 @@ else
                  data-async-table-url="@Url.Action("Users", "Enterprise")">
             <div class="panel-heading">
                 <div>
-                    <h2 id="users-directory-heading">User Directory</h2>
-                    <p class="stat-hint">Browse administrators and consumers across the organization.</p>
+                    <h2 id="users-directory-heading">@L["Enterprise_UserDirectoryHeading"]</h2>
+                    <p class="stat-hint">@L["Enterprise_UserDirectoryDesc"]</p>
                 </div>
                 <div data-async-table-badge>
                     @if (usersBadgeText is not null)
@@ -136,13 +137,13 @@ else
                     <input type="hidden" name="sortDir" value="@Model.SortDir" />
                 }
                 <div class="filter-field filter-field-search">
-                    <label class="filter-label" for="users-search">Search</label>
-                    <input class="form-control" id="users-search" name="search" value="@Model.Search" placeholder="Search full name, email, or phone" maxlength="100" />
+                    <label class="filter-label" for="users-search">@L["Common_Search"]</label>
+                    <input class="form-control" id="users-search" name="search" value="@Model.Search" placeholder="@L["Enterprise_SearchUsersPlaceholder"]" maxlength="100" />
                 </div>
                 @if (Model.ActiveTab == "admins")
                 {
                     <div class="filter-field filter-field-select">
-                        <label class="filter-label" for="users-admin-role">Admin Role</label>
+                        <label class="filter-label" for="users-admin-role">@L["Enterprise_AdminRoleLabel"]</label>
                         <select class="form-select" id="users-admin-role" name="role">
                             @foreach (var option in Model.AdminRoleOptions)
                             {
@@ -154,7 +155,7 @@ else
                 @if (Model.Role != "EnterpriseAdmin")
                 {
                     <div class="filter-field filter-field-select">
-                        <label class="filter-label" for="users-zone">Zone</label>
+                        <label class="filter-label" for="users-zone">@L["Common_Zone"]</label>
                         <select class="form-select" id="users-zone" name="zoneId">
                             @foreach (var option in Model.ZoneOptions)
                             {
@@ -164,7 +165,7 @@ else
                     </div>
                 }
                 <div class="filter-field filter-field-select">
-                    <label class="filter-label" for="users-status">Status</label>
+                    <label class="filter-label" for="users-status">@L["Common_Status"]</label>
                     <select class="form-select" id="users-status" name="status">
                         @foreach (var option in Model.StatusOptions)
                         {
@@ -173,7 +174,7 @@ else
                     </select>
                 </div>
                 <div class="filter-field filter-field-rows">
-                    <label class="filter-label" for="users-pagesize">Rows</label>
+                    <label class="filter-label" for="users-pagesize">@L["Common_Rows"]</label>
                     <select class="form-select" id="users-pagesize" name="pageSize" data-async-table-pagesize>
                         @foreach (var option in Model.PageSizeOptions)
                         {
@@ -182,15 +183,15 @@ else
                     </select>
                 </div>
                 <div class="filter-actions">
-                    <button class="button button-primary" type="submit">Apply</button>
-                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!usersShowReset)">Reset</a>
+                    <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
+                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!usersShowReset)">@L["Common_Reset"]</a>
                 </div>
             </form>
 
             <div class="async-table-region" data-async-table-region aria-busy="false">
                 <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
                     <partial name="Components/_Loader" />
-                    <span>Refreshing users…</span>
+                    <span>@L["Enterprise_RefreshingUsers"]</span>
                 </div>
                 <div class="async-table-content" data-async-table-content>
                     <partial name="Components/_AsyncTableRegion" model="@usersRegionModel" />
@@ -202,13 +203,13 @@ else
     <dialog class="mdms-dialog" id="user-details-modal" aria-labelledby="user-details-modal-title">
         <div class="mdms-dialog-form">
             <div class="mdms-dialog-header">
-                <h2 id="user-details-modal-title">@(Model.SelectedUserDetail is not null ? Model.SelectedUserDetail.FullName : "User Details")</h2>
-                <a class="icon-button" href="@Model.CloseDetailUrl" aria-label="Close dialog">×</a>
+                <h2 id="user-details-modal-title">@(Model.SelectedUserDetail is not null ? Model.SelectedUserDetail.FullName : L["Enterprise_UserDetailsTitle"].Value)</h2>
+                <a class="icon-button" href="@Model.CloseDetailUrl" aria-label="@L["Common_CloseDialog"]">×</a>
             </div>
             <div class="mdms-dialog-body">
                 @if (Model.UserDetailError is not null)
                 {
-                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel("User details unavailable", Model.UserDetailError))' />
+                    <partial name="Components/_ErrorState" model='@(new ErrorStateViewModel(L["Enterprise_UserDetailsUnavailable"].Value, Model.UserDetailError))' />
                 }
                 else if (Model.SelectedUserDetail is { } user)
                 {
@@ -217,18 +218,18 @@ else
                         <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(user.Role))" />
                     </div>
                     <dl class="identity-card my-0">
-                        <dt>User ID</dt><dd>@user.UserId</dd>
-                        <dt>Full Name</dt><dd>@user.FullName</dd>
-                        <dt>Email</dt><dd>@user.Email</dd>
-                        <dt>Phone</dt><dd>@(string.IsNullOrWhiteSpace(user.Phone) ? "—" : user.Phone)</dd>
-                        <dt>Zone</dt><dd>@(string.IsNullOrWhiteSpace(user.ZoneName) ? (string.Equals(user.Role, "EnterpriseAdmin", StringComparison.OrdinalIgnoreCase) ? "Enterprise" : "—") : user.ZoneName)</dd>
-                        <dt>Meters</dt><dd>@user.MeterCount total (@user.ActiveMeterCount active)</dd>
-                        <dt>Created</dt><dd>@(user.CreatedAt.HasValue ? user.CreatedAt.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
+                        <dt>@L["Enterprise_UserId"]</dt><dd>@user.UserId</dd>
+                        <dt>@L["Common_FullName"]</dt><dd>@user.FullName</dd>
+                        <dt>@L["Common_Email"]</dt><dd>@user.Email</dd>
+                        <dt>@L["Common_Phone"]</dt><dd>@(string.IsNullOrWhiteSpace(user.Phone) ? "—" : user.Phone)</dd>
+                        <dt>@L["Common_Zone"]</dt><dd>@(string.IsNullOrWhiteSpace(user.ZoneName) ? (string.Equals(user.Role, "EnterpriseAdmin", StringComparison.OrdinalIgnoreCase) ? L["Role_Enterprise"].Value : "—") : user.ZoneName)</dd>
+                        <dt>@L["EndUser_MetersLabel"]</dt><dd>@L["Enterprise_UserMetersTotalActive", user.MeterCount, user.ActiveMeterCount]</dd>
+                        <dt>@L["Common_Joined"]</dt><dd>@(user.CreatedAt.HasValue ? user.CreatedAt.Value.ToString("dd MMM yyyy", CultureInfo.CurrentCulture) : "—")</dd>
                     </dl>
                     @if (user.Meters.Count > 0)
                     {
                         <hr class="my-3" />
-                        <h3 class="h6 mb-2">Assigned Meters</h3>
+                        <h3 class="h6 mb-2">@L["Zone_AssociatedMetersHeading"]</h3>
                         <ul class="list-unstyled mb-0 d-grid gap-1">
                             @foreach (var meter in user.Meters)
                             {
@@ -242,7 +243,7 @@ else
                 }
             </div>
             <div class="mdms-dialog-footer">
-                <a class="button button-secondary" href="@Model.CloseDetailUrl">Close</a>
+                <a class="button button-secondary" href="@Model.CloseDetailUrl">@L["Common_Close"]</a>
             </div>
         </div>
     </dialog>
@@ -251,15 +252,15 @@ else
       <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="UpdateEnterpriseUser">
         @Html.AntiForgeryToken()<input type="hidden" name="userId" value="@Model.Identity.UserId" /><input type="hidden" name="tab" value="@Model.ActiveTab" /><input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="roleFilter" value="@Model.Role" /><input type="hidden" name="zoneFilter" value="@Model.ZoneId" /><input type="hidden" name="statusFilter" value="@Model.Status" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" /><input type="hidden" name="year" value="@Model.SelectedYear" />
         <input type="hidden" id="enterprise-user-id" name="FormInput.UserId" />
-        <div class="mdms-dialog-header"><h2 id="enterprise-user-edit-title">Edit user</h2><button class="icon-button" type="button" data-close-enterprise-user aria-label="Close dialog">×</button></div>
-        <div class="mdms-dialog-body"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.FullName", "Full name", "", Placeholder: "Full name", Required: true))' /><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Phone", "Phone", "", Placeholder: "Optional phone"))' /><div id="enterprise-user-role-field"><partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.Role", "Administrator role", Model.AdminRoleOptions))' /></div><div id="enterprise-user-zone-field"><partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.ZoneId", "Assigned zone", Model.ZoneOptions))' /></div></div>
-        <div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-enterprise-user>Cancel</button><button class="button button-primary" type="submit">Save changes</button></div>
+        <div class="mdms-dialog-header"><h2 id="enterprise-user-edit-title">@L["Enterprise_EditUser"]</h2><button class="icon-button" type="button" data-close-enterprise-user aria-label="@L["Common_CloseDialog"]">×</button></div>
+        <div class="mdms-dialog-body"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.FullName", L["Common_FullName"].Value, "", Placeholder: L["Common_FullName"].Value, Required: true))' /><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Phone", L["Common_Phone"].Value, "", Placeholder: L["Enterprise_OptionalPhone"].Value))' /><div id="enterprise-user-role-field"><partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.Role", L["Enterprise_AdministratorRoleLabel"].Value, Model.AdminRoleOptions))' /></div><div id="enterprise-user-zone-field"><partial name="Components/_SelectField" model='@(new SelectFieldViewModel("FormInput.ZoneId", L["Enterprise_AssignedZoneLabel"].Value, Model.ZoneOptions))' /></div></div>
+        <div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-enterprise-user>@L["Common_Cancel"]</button><button class="button button-primary" type="submit">@L["Common_SaveChanges"]</button></div>
       </form>
     </dialog>
     <dialog class="mdms-dialog" id="enterprise-user-status-modal" aria-labelledby="enterprise-user-status-title">
       <form class="mdms-dialog-form" method="post" asp-controller="Enterprise" asp-action="UpdateEnterpriseUserStatus">
         @Html.AntiForgeryToken()<input type="hidden" name="userId" value="@Model.Identity.UserId" /><input type="hidden" name="tab" value="@Model.ActiveTab" /><input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="roleFilter" value="@Model.Role" /><input type="hidden" name="zoneFilter" value="@Model.ZoneId" /><input type="hidden" name="statusFilter" value="@Model.Status" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" /><input type="hidden" name="year" value="@Model.SelectedYear" /><input type="hidden" id="enterprise-user-status-id" name="targetUserId" /><input type="hidden" id="enterprise-user-next-status" name="status" />
-        <div class="mdms-dialog-header"><h2 id="enterprise-user-status-title">Confirm user status change</h2><button class="icon-button" type="button" data-close-enterprise-user-status aria-label="Close dialog">×</button></div><div class="mdms-dialog-body"><p id="enterprise-user-status-copy" class="mb-0">Confirm account status change.</p></div><div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-enterprise-user-status>Cancel</button><button class="button button-destructive" id="enterprise-user-status-submit" type="submit">Confirm</button></div>
+        <div class="mdms-dialog-header"><h2 id="enterprise-user-status-title">@L["Enterprise_ConfirmUserStatusChange"]</h2><button class="icon-button" type="button" data-close-enterprise-user-status aria-label="@L["Common_CloseDialog"]">×</button></div><div class="mdms-dialog-body"><p id="enterprise-user-status-copy" class="mb-0">@L["Enterprise_ConfirmAccountStatusChange"]</p></div><div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-enterprise-user-status>@L["Common_Cancel"]</button><button class="button button-destructive" id="enterprise-user-status-submit" type="submit">@L["Common_Confirm"]</button></div>
       </form>
     </dialog>
 }
@@ -276,8 +277,11 @@ else
    syncAdminFields(trigger.dataset.userRole);
   }
   if (trigger.dataset.dialogTarget === "enterprise-user-status-modal") {
-   document.getElementById("enterprise-user-status-id").value=trigger.dataset.userId||""; document.getElementById("enterprise-user-next-status").value=trigger.dataset.userNextStatus||"";
-   document.getElementById("enterprise-user-status-title").textContent=`${trigger.dataset.userNextAction} ${trigger.dataset.userName}?`; document.getElementById("enterprise-user-status-copy").textContent="This updates the account’s access status. Protected administrator accounts cannot be deactivated."; document.getElementById("enterprise-user-status-submit").textContent=trigger.dataset.userNextAction||"Confirm";
+   const nextStatus = trigger.dataset.userNextStatus || "";
+   const isDeactivate = nextStatus.toLowerCase() === "deactivated";
+   const actionLabel = isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Common_Deactivate"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Common_Activate"].Value));
+   document.getElementById("enterprise-user-status-id").value=trigger.dataset.userId||""; document.getElementById("enterprise-user-next-status").value=nextStatus;
+   document.getElementById("enterprise-user-status-title").textContent=(isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Zone_DeactivateConfirmTitle", "__NAME__"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_ActivateConfirmTitle", "__NAME__"].Value))).replace("__NAME__", trigger.dataset.userName || ""); document.getElementById("enterprise-user-status-copy").textContent=@Html.Raw(JsonSerializer.Serialize(L["Enterprise_UserStatusToggleDesc"].Value)); document.getElementById("enterprise-user-status-submit").textContent=actionLabel;
   }
  });
  const syncAdminFields=(role)=>{

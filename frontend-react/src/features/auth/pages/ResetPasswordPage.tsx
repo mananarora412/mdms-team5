@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { KeyRound } from "lucide-react";
 import { BrandMark } from "../../../shared/layout/BrandMark";
@@ -10,6 +11,7 @@ import { ThemeToggle } from "../../../shared/theme";
 import { formatAuthErrorMessage, resetPassword, setupPassword } from "../services/authService";
 
 export default function ResetPasswordPage() {
+  const { t } = useTranslation();
   const { token } = useParams<{ token: string }>();
   const [searchParams] = useSearchParams();
   const isSetupMode = searchParams.get("mode")?.toLowerCase() === "setup";
@@ -25,15 +27,15 @@ export default function ResetPasswordPage() {
     const newErrors: { password?: string; confirmPassword?: string } = {};
 
     if (!password) {
-      newErrors.password = "New password is required.";
+      newErrors.password = t("auth.validation.newPasswordRequired");
     } else if (password.length < 8) {
-      newErrors.password = "Password must be at least 8 characters long.";
+      newErrors.password = t("auth.validation.passwordMinLength");
     }
 
     if (!confirmPassword) {
-      newErrors.confirmPassword = "Confirm password is required.";
+      newErrors.confirmPassword = t("auth.validation.confirmPasswordRequired");
     } else if (password !== confirmPassword) {
-      newErrors.confirmPassword = "Passwords do not match.";
+      newErrors.confirmPassword = t("auth.validation.passwordsDoNotMatch");
     }
 
     setErrors(newErrors);
@@ -46,7 +48,7 @@ export default function ResetPasswordPage() {
     setStatusMessage(null);
 
     if (!token) {
-      setStatusMessage({ type: "error", text: "Missing or invalid password token." });
+      setStatusMessage({ type: "error", text: t("auth.validation.invalidToken") });
       return;
     }
 
@@ -81,7 +83,7 @@ export default function ResetPasswordPage() {
             <BrandMark className="size-8" />
             <span className="text-xl font-bold tracking-tight text-foreground">MDMS</span>
           </div>
-          <span className="eyebrow">Account Security</span>
+          <span className="eyebrow">{t("auth.accountSecurity")}</span>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-card sm:p-7">
@@ -91,10 +93,10 @@ export default function ResetPasswordPage() {
                 <KeyRound className="size-6" />
               </div>
               <h1 className="text-xl font-bold tracking-tight text-foreground">
-                {isSetupMode ? "Complete account setup" : "Set new password"}
+                {isSetupMode ? t("auth.completeSetupTitle") : t("auth.setNewPasswordTitle")}
               </h1>
               <p className="mt-1 text-xs text-muted-foreground">
-                Create a secure password for your account.
+                {t("auth.createSecurePassword")}
               </p>
             </div>
 
@@ -113,10 +115,10 @@ export default function ResetPasswordPage() {
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="reset-new-password">New Password</Label>
+                <Label htmlFor="reset-new-password">{t("auth.newPassword")}</Label>
                 <PasswordInput
                   id="reset-new-password"
-                  placeholder="At least 8 characters"
+                  placeholder={t("auth.newPasswordPlaceholder")}
                   value={password}
                   error={Boolean(errors.password)}
                   onChange={(e) => {
@@ -133,10 +135,10 @@ export default function ResetPasswordPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="reset-confirm-password">Confirm Password</Label>
+                <Label htmlFor="reset-confirm-password">{t("auth.confirmPassword")}</Label>
                 <PasswordInput
                   id="reset-confirm-password"
-                  placeholder="Re-enter your password"
+                  placeholder={t("auth.confirmPasswordPlaceholder")}
                   value={confirmPassword}
                   error={Boolean(errors.confirmPassword)}
                   onChange={(e) => {
@@ -153,15 +155,15 @@ export default function ResetPasswordPage() {
               </div>
 
               <div className="space-y-1 rounded-lg bg-surface p-3 text-[11.5px] text-muted-foreground">
-                <p className="font-medium text-foreground">Password requirements:</p>
+                <p className="font-medium text-foreground">{t("auth.passwordRequirementsTitle")}</p>
                 <ul className="list-disc space-y-0.5 pl-4">
-                  <li>Minimum 8 characters</li>
-                  <li>Must match confirm password</li>
+                  <li>{t("auth.passwordRequirementMinLength")}</li>
+                  <li>{t("auth.passwordRequirementMatch")}</li>
                 </ul>
               </div>
 
               <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : isSetupMode ? "Activate account" : "Update password"}
+                {isSubmitting ? t("common.saving") : isSetupMode ? t("auth.activateAccount") : t("auth.updatePassword")}
               </Button>
             </form>
 
@@ -170,7 +172,7 @@ export default function ResetPasswordPage() {
                 to={ROUTES.LOGIN}
                 className="text-xs text-muted-foreground transition-soft hover:text-foreground"
               >
-                Back to login
+                {t("common.backToLogin")}
               </Link>
             </div>
           </div>

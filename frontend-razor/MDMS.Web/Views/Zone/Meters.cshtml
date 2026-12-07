@@ -1,5 +1,7 @@
 @using System.Globalization
+@using System.Text.Json
 @model ZoneMetersViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
@@ -11,18 +13,18 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-    "Identity could not be loaded",
-    Model.IdentityError ?? "The backend returned no identity.",
-    "Sign in",
+    L["Common_IdentityLoadErrorTitle"],
+    Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+    L["Common_SignIn"],
     Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else if (Model.ZoneScopeError is not null)
 {
     var scopeError = new ErrorStateViewModel(
-    "Zone context unavailable",
+    L["Zone_ContextUnavailable"],
     Model.ZoneScopeError,
-    "Sign in",
+    L["Common_SignIn"],
     Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@scopeError" />
 }
@@ -41,12 +43,11 @@ else
     @if (Model.BulkResult is not null)
     {
         var br = Model.BulkResult;
-        <section class="panel mb-4" aria-label="Bulk deactivation summary">
+        <section class="panel mb-4" aria-label="@L["Zone_BulkDeactivationAria"]">
             <div class="panel-heading">
                 <div>
-                    <h2>Bulk Deactivation Results</h2>
-                    <p class="stat-hint">Requested: @br.RequestedCount · Deactivated: @br.SucceededCount · Skipped:
-                        @br.SkippedCount · Failed: @br.FailedCount</p>
+                    <h2>@L["Zone_BulkDeactivationResultsTitle"]</h2>
+                    <p class="stat-hint">@L["Zone_BulkDeactivationSummary", br.RequestedCount, br.SucceededCount, br.SkippedCount, br.FailedCount]</p>
                 </div>
             </div>
             @if (br.Outcomes.Count > 0)
@@ -55,9 +56,9 @@ else
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Meter</th>
-                                <th>Outcome</th>
-                                <th>Details</th>
+                                <th>@L["EndUser_MeterLabel"]</th>
+                                <th>@L["Zone_Outcome"]</th>
+                                <th>@L["Zone_Details"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -81,9 +82,9 @@ else
     var metersShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
     ErrorStateViewModel? metersRegionError = Model.MetersError is not null
     ? new ErrorStateViewModel(
-    "Meters could not be loaded",
+    L["Zone_MetersLoadErrorTitle"],
     Model.MetersError,
-    "Retry",
+    L["Common_Retry"],
     Url.Action("Meters", "Zone", new
     {
         search = Model.Search,
@@ -95,7 +96,7 @@ else
         pageSize = Model.PageSize
     }))
     : null;
-    var metersBadgeText = metersRegionError is null ? $"{Model.TotalCount} meters" : null;
+    var metersBadgeText = metersRegionError is null ? (Model.TotalCount == 1 ? L["Common_MeterCountOne", Model.TotalCount].Value : L["Common_MeterCountOther", Model.TotalCount].Value) : null;
     var metersRegionModel = new AsyncTableRegionViewModel(
     metersRegionError is null ? Model.MetersTable : null,
     metersRegionError,
@@ -107,8 +108,8 @@ else
         data-async-table-id="zone-meters" data-async-table-url="@Url.Action("Meters", "Zone")">
         <div class="panel-heading">
             <div>
-                <h2 id="zone-meters-table-heading">Zone Meter Inventory</h2>
-                <p class="stat-hint">Smart meters registered in your assigned zone.</p>
+                <h2 id="zone-meters-table-heading">@L["Zone_MeterInventoryHeading"]</h2>
+                <p class="stat-hint">@L["Zone_MeterInventoryDesc"]</p>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <div data-async-table-badge>
@@ -118,10 +119,8 @@ else
                     }
                 </div>
                 <a class="button button-secondary" id="zone-meters-export-link"
-                    href="@Url.Action("ExportMetersCsv", "Zone", new { search = Model.Search, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir })">Export
-                    CSV</a>
-                <button class="button button-secondary" type="button" data-dialog-target="zone-meter-import-modal">Import
-                    CSV</button>
+                    href="@Url.Action("ExportMetersCsv", "Zone", new { search = Model.Search, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir })">@L["Common_ExportCsv"]</a>
+                <button class="button button-secondary" type="button" data-dialog-target="zone-meter-import-modal">@L["Zone_ImportCsv"]</button>
             </div>
         </div>
 
@@ -136,12 +135,12 @@ else
                 <input type="hidden" name="sortDir" value="@Model.SortDir" />
             }
             <div class="filter-field filter-field-search">
-                <label class="filter-label" for="zone-meters-search">Search</label>
+                <label class="filter-label" for="zone-meters-search">@L["Common_Search"]</label>
                 <input class="form-control" id="zone-meters-search" name="search" value="@Model.Search"
-                    placeholder="Search meter ID or owner name" maxlength="100" />
+                    placeholder="@L["Meters_SearchPlaceholder"]" maxlength="100" />
             </div>
             <div class="filter-field filter-field-select">
-                <label class="filter-label" for="zone-meters-status">Status</label>
+                <label class="filter-label" for="zone-meters-status">@L["Common_Status"]</label>
                 <select class="form-select" id="zone-meters-status" name="status">
                     @foreach (var option in Model.StatusOptions)
                     {
@@ -150,7 +149,7 @@ else
                 </select>
             </div>
             <div class="filter-field filter-field-rows">
-                <label class="filter-label" for="zone-meters-pagesize">Rows</label>
+                <label class="filter-label" for="zone-meters-pagesize">@L["Common_Rows"]</label>
                 <select class="form-select" id="zone-meters-pagesize" name="pageSize" data-async-table-pagesize>
                     @foreach (var option in Model.PageSizeOptions)
                     {
@@ -159,27 +158,26 @@ else
                 </select>
             </div>
             <div class="filter-actions">
-                <button class="button button-primary" type="submit">Apply</button>
+                <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
                 <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset
-                    hidden="@(!metersShowReset)">Reset</a>
+                    hidden="@(!metersShowReset)">@L["Common_Reset"]</a>
             </div>
         </form>
 
         <div id="zone-meters-bulk-bar" hidden
             class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 mb-3 rounded border">
-            <span class="small fw-semibold"><span id="zone-meters-selected-count">0</span> meter(s) selected</span>
+            <span class="small fw-semibold" id="zone-meters-selected-label" data-selected-tpl-one="@L["Zone_SelectedMetersOne", "__COUNT__"]" data-selected-tpl-other="@L["Zone_SelectedMetersOther", "__COUNT__"]"><span id="zone-meters-selected-count">0</span></span>
             <div class="d-flex flex-wrap gap-2">
-                <button class="button button-secondary" type="button" id="zone-meters-clear-selection-btn">Clear
-                    selection</button>
+                <button class="button button-secondary" type="button" id="zone-meters-clear-selection-btn">@L["Zone_ClearSelection"]</button>
                 <button class="button button-destructive" type="button" data-dialog-target="zone-meter-bulk-confirm-dialog"
-                    id="zone-meters-bulk-open-btn">Deactivate Selected</button>
+                    id="zone-meters-bulk-open-btn">@L["Zone_DeactivateSelected"]</button>
             </div>
         </div>
 
         <div class="async-table-region" data-async-table-region aria-busy="false">
             <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
                 <partial name="Components/_Loader" />
-                <span>Refreshing meters…</span>
+                <span>@L["Zone_RefreshingMeters"]</span>
             </div>
             <div class="async-table-content" data-async-table-content>
                 <partial name="Components/_AsyncTableRegion" model="@metersRegionModel" />
@@ -200,8 +198,8 @@ else
             <input type="hidden" id="zone-meter-edit-id" name="FormInput.MeterId" value="@Model.FormInput.MeterId" />
 
             <div class="mdms-dialog-header">
-                <h2 id="zone-meter-form-modal-title">@(isEditMode ? "Edit Meter" : "Add Meter")</h2>
-                <button class="icon-button" type="button" data-close-meter-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-meter-form-modal-title">@(isEditMode ? L["Zone_EditMeter"] : L["Zone_AddMeter"])</h2>
+                <button class="icon-button" type="button" data-close-meter-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 @if (!string.IsNullOrWhiteSpace(Model.FormErrorMessage))
@@ -210,28 +208,26 @@ else
                 }
 
                 <partial name="Components/_FormField"
-                    model='@(new FormFieldViewModel("FormInput.MeterNumber", "Meter ID", Model.FormInput.MeterNumber, Placeholder: "e.g. KA-MNG-0021", ErrorMessage: FieldError("MeterNumber"), Required: true))' />
+                    model='@(new FormFieldViewModel("FormInput.MeterNumber", L["Meters_MeterId"].Value, Model.FormInput.MeterNumber, Placeholder: "e.g. KA-MNG-0021", ErrorMessage: FieldError("MeterNumber"), Required: true))' />
                 <div id="zone-meter-status-group" hidden="@isEditMode">
                     <partial name="Components/_SelectField"
-                        model='@(new SelectFieldViewModel("FormInput.Status", "Initial status", Model.MeterStatusOptions, ErrorMessage: FieldError("Status"), Required: true))' />
+                        model='@(new SelectFieldViewModel("FormInput.Status", L["Zone_InitialStatus"].Value, Model.MeterStatusOptions, ErrorMessage: FieldError("Status"), Required: true))' />
                 </div>
-                <p class="supporting-copy mt-0 mb-3" id="zone-meter-status-edit-hint" hidden="@(!isEditMode)">Use Activate
-                    or Deactivate in the table actions menu to change meter status.</p>
+                <p class="supporting-copy mt-0 mb-3" id="zone-meter-status-edit-hint" hidden="@(!isEditMode)">@L["Zone_MeterStatusEditHint"]</p>
                 <partial name="Components/_SelectField"
-                    model='@(new SelectFieldViewModel("FormInput.OwnerUserId", "Owner (Zone customers only)", Model.OwnerOptions, ErrorMessage: FieldError("OwnerUserId"), Required: true))' />
+                    model='@(new SelectFieldViewModel("FormInput.OwnerUserId", L["Zone_OwnerZoneCustomersOnly"].Value, Model.OwnerOptions, ErrorMessage: FieldError("OwnerUserId"), Required: true))' />
                 <partial name="Components/_SelectField"
-                    model='@(new SelectFieldViewModel("FormInput.TariffCategory", "Tariff category", Model.TariffOptions, ErrorMessage: FieldError("TariffCategory"), Required: true))' />
+                    model='@(new SelectFieldViewModel("FormInput.TariffCategory", L["Zone_TariffCategory"].Value, Model.TariffOptions, ErrorMessage: FieldError("TariffCategory"), Required: true))' />
                 <partial name="Components/_FormField"
-                    model='@(new FormFieldViewModel("FormInput.InstalledDate", "Installed date", installedDateValue, InputType: "date", ErrorMessage: FieldError("InstalledDate"), Required: true))' />
+                    model='@(new FormFieldViewModel("FormInput.InstalledDate", L["Zone_InstalledDate"].Value, installedDateValue, InputType: "date", ErrorMessage: FieldError("InstalledDate"), Required: true))' />
                 <partial name="Components/_FormField"
-                    model='@(new FormFieldViewModel("FormInput.LastReading", "Last reading (kWh)", (Model.FormInput.LastReading ?? 0m).ToString("0.##", CultureInfo.InvariantCulture), InputType: "number", Placeholder: "0", ErrorMessage: FieldError("LastReading"), Required: false))' />
+                    model='@(new FormFieldViewModel("FormInput.LastReading", L["Zone_LastReadingKwh"].Value, (Model.FormInput.LastReading ?? 0m).ToString("0.##", CultureInfo.InvariantCulture), InputType: "number", Placeholder: "0", ErrorMessage: FieldError("LastReading"), Required: false))' />
                 <partial name="Components/_FormField"
-                    model='@(new FormFieldViewModel("FormInput.Address", "Service address", Model.FormInput.Address ?? string.Empty, InputType: "textarea", Placeholder: "Installation address", ErrorMessage: FieldError("Address"), Required: true))' />
+                    model='@(new FormFieldViewModel("FormInput.Address", L["Zone_ServiceAddress"].Value, Model.FormInput.Address ?? string.Empty, InputType: "textarea", Placeholder: L["Zone_InstallationAddress"].Value, ErrorMessage: FieldError("Address"), Required: true))' />
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-meter-modal>Cancel</button>
-                <button class="button button-primary" type="submit" id="zone-meter-submit-btn">@(isEditMode ? "Save Changes"
-                : "Register Meter")</button>
+                <button class="button button-secondary" type="button" data-close-meter-modal>@L["Common_Cancel"]</button>
+                <button class="button button-primary" type="submit" id="zone-meter-submit-btn">@(isEditMode ? L["Common_SaveChanges"] : L["Zone_RegisterMeter"])</button>
             </div>
         </form>
     </dialog>
@@ -250,15 +246,15 @@ else
             <input type="hidden" id="zone-meter-toggle-id" name="meterId" value="" />
             <input type="hidden" id="zone-meter-toggle-target" name="targetStatus" value="" />
             <div class="mdms-dialog-header">
-                <h2 id="zone-meter-status-confirm-dialog-title">Confirm meter status change</h2>
-                <button class="icon-button" type="button" data-close-meter-status-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-meter-status-confirm-dialog-title">@L["Zone_ConfirmMeterStatusChange"]</h2>
+                <button class="icon-button" type="button" data-close-meter-status-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 <p class="mb-0" id="zone-meter-status-confirm-body"></p>
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-meter-status-modal>Cancel</button>
-                <button class="button button-destructive" type="submit" id="zone-meter-status-confirm-btn">Confirm</button>
+                <button class="button button-secondary" type="button" data-close-meter-status-modal>@L["Common_Cancel"]</button>
+                <button class="button button-destructive" type="submit" id="zone-meter-status-confirm-btn">@L["Common_Confirm"]</button>
             </div>
         </form>
     </dialog>
@@ -275,21 +271,20 @@ else
             <input type="hidden" name="pageSize" value="@Model.PageSize" />
             <div id="zone-meter-bulk-ids-container"></div>
             <div class="mdms-dialog-header">
-                <h2 id="zone-meter-bulk-confirm-dialog-title">Bulk Deactivate Meters</h2>
-                <button class="icon-button" type="button" data-close-meter-bulk-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-meter-bulk-confirm-dialog-title">@L["Zone_BulkDeactivateTitle"]</h2>
+                <button class="icon-button" type="button" data-close-meter-bulk-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 <p class="mb-3" id="zone-meter-bulk-confirm-body"></p>
                 <div>
-                    <label class="form-label" for="zone-meter-bulk-reason">Reason (optional)</label>
+                    <label class="form-label" for="zone-meter-bulk-reason">@L["Zone_BulkReasonLabel"]</label>
                     <input class="form-control" id="zone-meter-bulk-reason" name="reason" maxlength="300"
-                        placeholder="Optional deactivation reason" />
+                        placeholder="@L["Zone_BulkReasonPlaceholder"]" />
                 </div>
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-meter-bulk-modal>Cancel</button>
-                <button class="button button-destructive" type="submit" id="zone-meter-bulk-confirm-btn">Deactivate
-                    Selected</button>
+                <button class="button button-secondary" type="button" data-close-meter-bulk-modal>@L["Common_Cancel"]</button>
+                <button class="button button-destructive" type="submit" id="zone-meter-bulk-confirm-btn">@L["Zone_DeactivateSelected"]</button>
             </div>
         </form>
     </dialog>
@@ -298,18 +293,16 @@ else
         style="max-width: 820px;">
         <div class="mdms-dialog-form">
             <div class="mdms-dialog-header">
-                <h2 id="zone-meter-import-modal-title">Import Meters via CSV</h2>
-                <button class="icon-button" type="button" data-close-meter-import-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-meter-import-modal-title">@L["Zone_ImportMetersCsvTitle"]</h2>
+                <button class="icon-button" type="button" data-close-meter-import-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 rounded border">
                     <div class="small">
-                        <strong>All-or-Nothing Import Policy</strong>
-                        <p class="mb-0 text-muted">Uploading only previews and validates rows (max 2 MB, 1,000 rows). Zero
-                            records are written until you confirm, and every row must be valid.</p>
+                        <strong>@L["Zone_CsvPolicyTitle"]</strong>
+                        <p class="mb-0 text-muted">@L["Zone_CsvPolicyDesc"]</p>
                     </div>
-                    <a class="button button-secondary" asp-controller="Zone" asp-action="DownloadMeterTemplate">Download
-                        Template</a>
+                    <a class="button button-secondary" asp-controller="Zone" asp-action="DownloadMeterTemplate">@L["Zone_DownloadTemplate"]</a>
                 </div>
 
                 @if (!string.IsNullOrWhiteSpace(Model.ImportErrorMessage))
@@ -327,14 +320,12 @@ else
                     <input type="hidden" name="page" value="@Model.Page" />
                     <input type="hidden" name="pageSize" value="@Model.PageSize" />
                     <div>
-                        <label class="form-label" for="zone-meter-csv-file">Meter CSV file
-                            (`MeterNumber,OwnerEmail,Address,InstalledDate,TariffCategory,Status,LastReading`)</label>
+                        <label class="form-label" for="zone-meter-csv-file">@L["Zone_MeterCsvLabel"]</label>
                         <input class="form-control" id="zone-meter-csv-file" name="file" type="file" accept=".csv,text/csv"
                             required />
                     </div>
                     <div class="d-flex justify-content-end gap-2">
-                        <button class="button button-secondary" type="submit" id="zone-meter-preview-btn">Upload &amp;
-                            Preview</button>
+                        <button class="button button-secondary" type="submit" id="zone-meter-preview-btn">@L["Zone_UploadPreview"]</button>
                     </div>
                 </form>
 
@@ -343,17 +334,16 @@ else
                     var preview = Model.ImportPreview;
                     <hr class="my-3" />
                     <div class="d-flex flex-wrap gap-3 align-items-center mb-2 small">
-                        <span><strong>Total:</strong> @preview.TotalRows</span>
-                        <span class="text-success"><strong>Valid:</strong> @preview.ValidCount</span>
-                        <span class="@(preview.ErrorCount > 0 ? "text-danger" : "text-muted")"><strong>Errors:</strong>
+                        <span><strong>@L["Common_Total"]:</strong> @preview.TotalRows</span>
+                        <span class="text-success"><strong>@L["Status_Valid"]:</strong> @preview.ValidCount</span>
+                        <span class="@(preview.ErrorCount > 0 ? "text-danger" : "text-muted")"><strong>@L["Zone_ErrorsLabel"]:</strong>
                             @preview.ErrorCount</span>
                     </div>
 
                     @if (!preview.CanConfirm)
                     {
                         <div class="alert alert-danger py-2 px-3 mb-2 small" role="alert">
-                            Confirm is disabled because @preview.ErrorCount row(s) failed validation. Fix those rows in your CSV and
-                            re-upload.
+                            @L["Zone_CsvConfirmBlocked", preview.ErrorCount]
                         </div>
                     }
 
@@ -361,13 +351,13 @@ else
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Row</th>
-                                    <th>Status</th>
-                                    <th>Meter ID</th>
-                                    <th>Owner Email</th>
-                                    <th>Tariff</th>
-                                    <th>Meter Status</th>
-                                    <th>Validation Notes</th>
+                                    <th>@L["Zone_Row"]</th>
+                                    <th>@L["Common_Status"]</th>
+                                    <th>@L["Meters_MeterId"]</th>
+                                    <th>@L["Zone_OwnerEmail"]</th>
+                                    <th>@L["Zone_Tariff"]</th>
+                                    <th>@L["Zone_MeterStatus"]</th>
+                                    <th>@L["Zone_ValidationNotes"]</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -384,7 +374,7 @@ else
                                         <td>@(string.IsNullOrWhiteSpace(row.TariffCategory) ? "—" : row.TariffCategory)</td>
                                         <td>@(string.IsNullOrWhiteSpace(row.Status) ? "Active" : row.Status)</td>
                                         <td class="@(row.Errors.Count > 0 ? "text-danger" : "text-muted")">
-                                            @(row.Errors.Count > 0 ? string.Join(" ", row.Errors) : "Ready")
+                                            @(row.Errors.Count > 0 ? string.Join(" ", row.Errors) : L["Zone_Ready"].Value)
                                         </td>
                                     </tr>
                                 }
@@ -394,7 +384,7 @@ else
                 }
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-meter-import-modal>Cancel</button>
+                <button class="button button-secondary" type="button" data-close-meter-import-modal>@L["Common_Cancel"]</button>
                 @if (Model.ImportPreview is { CanConfirm: true, ValidCount: > 0 } &&
                !string.IsNullOrWhiteSpace(Model.ImportPreviewPayloadJson))
                 {
@@ -408,8 +398,7 @@ else
                         <input type="hidden" name="page" value="@Model.Page" />
                         <input type="hidden" name="pageSize" value="@Model.PageSize" />
                         <input type="hidden" name="importRowsJson" value="@Model.ImportPreviewPayloadJson" />
-                        <button class="button button-primary" type="submit" id="zone-meter-confirm-import-btn">Confirm Import
-                            (@Model.ImportPreview.ValidCount)</button>
+                        <button class="button button-primary" type="submit" id="zone-meter-confirm-import-btn">@L["Zone_ConfirmImportCount", Model.ImportPreview.ValidCount]</button>
                     </form>
                 }
             </div>
@@ -466,10 +455,10 @@ else
                     const isEdit = Boolean(trigger.dataset.meterEditId);
                     if (modeInput) modeInput.value = isEdit ? "edit" : "add";
                     if (idInput) idInput.value = trigger.dataset.meterEditId || "";
-                    if (titleEl) titleEl.textContent = isEdit ? "Edit Meter" : "Add Meter";
+                    if (titleEl) titleEl.textContent = isEdit ? @Html.Raw(JsonSerializer.Serialize(L["Zone_EditMeter"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_AddMeter"].Value));
                     if (submitBtn) {
                         submitBtn.disabled = false;
-                        submitBtn.textContent = isEdit ? "Save Changes" : "Register Meter";
+                        submitBtn.textContent = isEdit ? @Html.Raw(JsonSerializer.Serialize(L["Common_SaveChanges"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_RegisterMeter"].Value));
                     }
 
                     if (statusGroup) statusGroup.hidden = isEdit;
@@ -492,24 +481,25 @@ else
 
                 if (trigger.dataset.dialogTarget === "zone-meter-status-confirm-dialog" && confirmDialog) {
                     const meterId = trigger.dataset.meterToggleId || "";
-                    const meterNumber = trigger.dataset.meterToggleNumber || "this meter";
+                    const meterNumber = trigger.dataset.meterToggleNumber || @Html.Raw(JsonSerializer.Serialize(L["Zone_ThisMeter"].Value));
                     const ownerName = trigger.dataset.meterToggleOwner || "";
-                    const action = trigger.dataset.meterToggleAction || "Update";
                     const target = trigger.dataset.meterToggleTarget || "Deactivated";
                     const isDeactivate = target === "Deactivated";
+                    const actionLabel = isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Common_Deactivate"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Common_Activate"].Value));
 
                     if (toggleIdInput) toggleIdInput.value = meterId;
                     if (toggleTargetInput) toggleTargetInput.value = target;
-                    if (statusTitle) statusTitle.textContent = `${action} ${meterNumber}?`;
+                    if (statusTitle) statusTitle.textContent = (isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Zone_DeactivateConfirmTitle", "__NAME__"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_ActivateConfirmTitle", "__NAME__"].Value))).replace("__NAME__", meterNumber);
                     if (statusBody) {
                         const ownerSuffix = ownerName ? ` (${ownerName})` : "";
-                        statusBody.textContent = isDeactivate
-                            ? `Deactivating ${meterNumber}${ownerSuffix} pauses operational reporting for this meter while preserving its historical readings and bills.`
-                            : `Activating ${meterNumber}${ownerSuffix} marks the meter as Active so it can resume operational reporting. The meter owner must be Active.`;
+                        const tpl = isDeactivate
+                            ? @Html.Raw(JsonSerializer.Serialize(L["Zone_DeactivateMeterDesc", "__METER__", "__OWNER__"].Value))
+                            : @Html.Raw(JsonSerializer.Serialize(L["Zone_ActivateMeterDesc", "__METER__", "__OWNER__"].Value));
+                        statusBody.textContent = tpl.replace("__METER__", meterNumber).replace("__OWNER__", ownerSuffix);
                     }
                     if (statusConfirmBtn) {
                         statusConfirmBtn.disabled = false;
-                        statusConfirmBtn.textContent = action;
+                        statusConfirmBtn.textContent = actionLabel;
                         statusConfirmBtn.className = isDeactivate
                             ? "button button-destructive"
                             : "button button-primary";
@@ -521,14 +511,14 @@ else
                 if (submitBtn) {
                     const isEdit = modeInput?.value === "edit";
                     submitBtn.disabled = true;
-                    submitBtn.textContent = isEdit ? "Saving..." : "Registering...";
+                    submitBtn.textContent = isEdit ? @Html.Raw(JsonSerializer.Serialize(L["Common_Saving"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_Registering"].Value));
                 }
             });
 
             statusForm?.addEventListener("submit", () => {
                 if (statusConfirmBtn) {
                     statusConfirmBtn.disabled = true;
-                    statusConfirmBtn.textContent = "Updating...";
+                    statusConfirmBtn.textContent = @Html.Raw(JsonSerializer.Serialize(L["Zone_Updating"].Value));
                 }
             });
 
@@ -567,8 +557,15 @@ else
             const bulkConfirmBtn = document.getElementById("zone-meter-bulk-confirm-btn");
             const selectedIds = new Set();
 
+            const selectedLabelEl = document.getElementById("zone-meters-selected-label");
             function syncSelectionUi() {
-                if (selectedCountEl) selectedCountEl.textContent = String(selectedIds.size);
+                if (selectedLabelEl) {
+                    const n = selectedIds.size;
+                    const tpl = n === 1
+                        ? (selectedLabelEl.dataset.selectedTplOne || "__COUNT__ meter selected")
+                        : (selectedLabelEl.dataset.selectedTplOther || "__COUNT__ meters selected");
+                    selectedLabelEl.textContent = tpl.replace("__COUNT__", String(n));
+                }
                 if (bulkBar) bulkBar.hidden = selectedIds.size === 0;
 
                 if (!tableContent) return;
@@ -617,18 +614,21 @@ else
                 });
                 if (bulkBody) {
                     const n = selectedIds.size;
-                    bulkBody.textContent = `Deactivate ${n} selected meter${n === 1 ? "" : "s"}? Historical readings and bills are preserved; already-deactivated meters will be skipped cleanly.`;
+                    const tpl = n === 1
+                        ? @Html.Raw(JsonSerializer.Serialize(L["Zone_BulkDeactivateBodyOne", "__COUNT__"].Value))
+                        : @Html.Raw(JsonSerializer.Serialize(L["Zone_BulkDeactivateBodyOther", "__COUNT__"].Value));
+                    bulkBody.textContent = tpl.replace("__COUNT__", String(n));
                 }
                 if (bulkConfirmBtn) {
                     bulkConfirmBtn.disabled = false;
-                    bulkConfirmBtn.textContent = `Deactivate Selected (${selectedIds.size})`;
+                    bulkConfirmBtn.textContent = (@Html.Raw(JsonSerializer.Serialize(L["Zone_DeactivateSelectedCount", "__COUNT__"].Value))).replace("__COUNT__", String(selectedIds.size));
                 }
             });
 
             bulkForm?.addEventListener("submit", () => {
                 if (bulkConfirmBtn) {
                     bulkConfirmBtn.disabled = true;
-                    bulkConfirmBtn.textContent = "Deactivating...";
+                    bulkConfirmBtn.textContent = @Html.Raw(JsonSerializer.Serialize(L["Zone_Deactivating"].Value));
                 }
             });
             bulkDialog?.querySelectorAll("[data-close-meter-bulk-modal]").forEach((btn) => {
@@ -655,13 +655,13 @@ else
             importPreviewForm?.addEventListener("submit", () => {
                 if (importPreviewBtn) {
                     importPreviewBtn.disabled = true;
-                    importPreviewBtn.textContent = "Validating...";
+                    importPreviewBtn.textContent = @Html.Raw(JsonSerializer.Serialize(L["Zone_Validating"].Value));
                 }
             });
             importConfirmForm?.addEventListener("submit", () => {
                 if (importConfirmBtn) {
                     importConfirmBtn.disabled = true;
-                    importConfirmBtn.textContent = "Importing...";
+                    importConfirmBtn.textContent = @Html.Raw(JsonSerializer.Serialize(L["Zone_Importing"].Value));
                 }
             });
 

@@ -178,8 +178,10 @@
                 item.setAttribute("aria-pressed", String(item === option));
             });
             const menu = option.closest("details");
+            const selectLabelPrefix = menu?.dataset.languageSelectLabel || "Select language";
+            const errorMessage = menu?.dataset.languageError || "Could not save language preference.";
             if (selectedLabel) {
-                menu?.querySelector("summary")?.setAttribute("aria-label", `Select language, ${selectedLabel} selected`);
+                menu?.querySelector("summary")?.setAttribute("aria-label", `${selectLabelPrefix}: ${selectedLabel}`);
                 menu?.removeAttribute("open");
                 menu?.querySelector("summary")?.focus();
             }
@@ -188,7 +190,7 @@
                 if (ok) {
                     window.location.reload();
                 } else {
-                    window.mdmsToast?.("Could not save language preference.");
+                    window.mdmsToast?.(errorMessage);
                 }
             }
         });

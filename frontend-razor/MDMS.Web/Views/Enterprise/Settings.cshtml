@@ -1,4 +1,6 @@
+@using System.Text.Json
 @model EnterpriseSettingsViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
@@ -45,10 +47,10 @@
     @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Choose identity",
-        Url.Action("Index", "Home"));
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
+        Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else
@@ -58,9 +60,9 @@ else
     @if (Model.SettingsError is not null)
     {
         var settingsError = new ErrorStateViewModel(
-            "Enterprise settings could not be loaded",
+            L["Enterprise_SettingsLoadErrorTitle"],
             Model.SettingsError,
-            "Retry",
+            L["Common_Retry"],
             Model.ResetUrl);
         <partial name="Components/_ErrorState" model="@settingsError" />
     }
@@ -69,7 +71,7 @@ else
         @if (!string.IsNullOrWhiteSpace(Model.SuccessMessage))
         {
             <div class="notice mb-4" role="status" aria-live="polite">
-                <strong>Saved</strong>
+                <strong>@L["Common_Saved"]</strong>
                 <p class="mb-0">@Model.SuccessMessage</p>
             </div>
         }
@@ -77,7 +79,7 @@ else
         @if (!string.IsNullOrWhiteSpace(Model.SaveErrorMessage))
         {
             <div class="notice notice-error mb-4" role="alert">
-                <strong>Settings could not be saved</strong>
+                <strong>@L["Enterprise_SettingsSaveFailedTitle"]</strong>
                 <p class="mb-0">@Model.SaveErrorMessage</p>
             </div>
         }
@@ -85,7 +87,7 @@ else
         @if (!string.IsNullOrWhiteSpace(Model.ValidationErrorSummary))
         {
             <div class="notice notice-error mb-4" role="alert">
-                <strong>Validation failed</strong>
+                <strong>@L["Common_ValidationFailed"]</strong>
                 <p class="mb-0">@Model.ValidationErrorSummary</p>
             </div>
         }
@@ -108,17 +110,17 @@ else
             <section class="panel" aria-labelledby="settings-retention-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="settings-retention-heading">Data Retention</h2>
-                        <p class="stat-hint">Define how long meter telemetry and consumption records are retained.</p>
+                        <h2 id="settings-retention-heading">@L["Enterprise_DataRetentionHeading"]</h2>
+                        <p class="stat-hint">@L["Enterprise_DataRetentionDesc"]</p>
                     </div>
                 </div>
                 <div class="settings-retention-field">
                     <partial name="Components/_FormField" model='@(new FormFieldViewModel(
                         "DataRetentionPeriod",
-                        "Meter Data Retention Period (Days)",
+                        L["Enterprise_DataRetentionFieldLabel"].Value,
                         Model.FormInput.DataRetentionPeriod?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
                         "number",
-                        HelpText: "Allowed range: 1 to 3,650 days.",
+                        HelpText: L["Enterprise_AllowedRangeDays1To3650"].Value,
                         ErrorMessage: FieldError("DataRetentionPeriod"),
                         Required: true))' />
                 </div>
@@ -127,26 +129,26 @@ else
             <section class="panel" aria-labelledby="settings-policies-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="settings-policies-heading">Policies &amp; Rules</h2>
-                        <p class="stat-hint">Configure session timeout and audit-log retention policies.</p>
+                        <h2 id="settings-policies-heading">@L["Enterprise_PoliciesHeading"]</h2>
+                        <p class="stat-hint">@L["Enterprise_PoliciesDesc"]</p>
                     </div>
                 </div>
                 <div class="settings-grid-2">
                     <partial name="Components/_FormField" model='@(new FormFieldViewModel(
                         "AutoLogoutTimer",
-                        "Auto-Logout Timer (Minutes)",
+                        L["Enterprise_AutoLogoutFieldLabel"].Value,
                         Model.FormInput.AutoLogoutTimer?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
                         "number",
-                        HelpText: "Allowed range: 5 to 1,440 minutes.",
+                        HelpText: L["Enterprise_AllowedRangeMinutes5To1440"].Value,
                         ErrorMessage: FieldError("AutoLogoutTimer"),
                         Required: true))' />
 
                     <partial name="Components/_FormField" model='@(new FormFieldViewModel(
                         "AuditLogRetention",
-                        "Audit-Log Retention (Days)",
+                        L["Enterprise_AuditLogRetentionFieldLabel"].Value,
                         Model.FormInput.AuditLogRetention?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
                         "number",
-                        HelpText: "Allowed range: 1 to 3,650 days.",
+                        HelpText: L["Enterprise_AllowedRangeDays1To3650"].Value,
                         ErrorMessage: FieldError("AuditLogRetention"),
                         Required: true))' />
                 </div>
@@ -155,28 +157,28 @@ else
             <section class="panel" aria-labelledby="settings-localisation-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="settings-localisation-heading">Localisation</h2>
-                        <p class="stat-hint">Set default regional time zone, language, and billing currency.</p>
+                        <h2 id="settings-localisation-heading">@L["Enterprise_LocalisationHeading"]</h2>
+                        <p class="stat-hint">@L["Enterprise_LocalisationDesc"]</p>
                     </div>
                 </div>
                 <div class="settings-grid-3">
                     <partial name="Components/_SelectField" model='@(new SelectFieldViewModel(
                         "TimeZone",
-                        "Time Zone",
+                        L["Enterprise_TimeZoneLabel"].Value,
                         Model.TimeZoneOptions,
                         ErrorMessage: FieldError("TimeZone"),
                         Required: true))' />
 
                     <partial name="Components/_SelectField" model='@(new SelectFieldViewModel(
                         "DefaultLanguage",
-                        "Default Language",
+                        L["Enterprise_DefaultLanguageLabel"].Value,
                         Model.LanguageOptions,
                         ErrorMessage: FieldError("DefaultLanguage"),
                         Required: true))' />
 
                     <partial name="Components/_SelectField" model='@(new SelectFieldViewModel(
                         "Currency",
-                        "Currency",
+                        L["Enterprise_CurrencyLabel"].Value,
                         Model.CurrencyOptions,
                         ErrorMessage: FieldError("Currency"),
                         Required: true))' />
@@ -186,28 +188,28 @@ else
             <section class="panel" aria-labelledby="settings-notifications-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="settings-notifications-heading">Notification Defaults</h2>
-                <p class="stat-hint">Choose default organisation-wide notification channels. These are stored defaults; delivery depends on configured messaging support.</p>
+                        <h2 id="settings-notifications-heading">@L["Enterprise_NotificationDefaultsHeading"]</h2>
+                <p class="stat-hint">@L["Enterprise_NotificationDefaultsDesc"]</p>
                     </div>
                 </div>
                 <div class="d-grid gap-3">
                     <partial name="Components/_ToggleField" model='@(new ToggleFieldViewModel(
                         "EmailNotifications",
-                        "Email Notifications",
+                        L["Profile_EmailNotifications"].Value,
                         Model.FormInput.EmailNotifications,
-                        "Receive enterprise notifications through email."))' />
+                        L["Enterprise_EmailNotificationsHelp"].Value))' />
 
                     <partial name="Components/_ToggleField" model='@(new ToggleFieldViewModel(
                         "SmsNotifications",
-                        "SMS Notifications",
+                        L["Profile_SmsNotifications"].Value,
                         Model.FormInput.SmsNotifications,
-                        "Receive enterprise notifications through SMS."))' />
+                        L["Enterprise_SmsNotificationsHelp"].Value))' />
                 </div>
             </section>
 
             <div class="settings-actions">
-                <a class="button button-secondary" href="@Model.ResetUrl">Reset</a>
-                <button class="button button-primary" type="submit" data-settings-submit>Save changes</button>
+                <a class="button button-secondary" href="@Model.ResetUrl">@L["Common_Reset"]</a>
+                <button class="button button-primary" type="submit" data-settings-submit>@L["Common_SaveChanges"]</button>
             </div>
         </form>
     }
@@ -233,9 +235,9 @@ else
 
             form.addEventListener("submit", (event) => {
                 const rules = [
-                    { id: "field-DataRetentionPeriod", min: 1, max: 3650, label: "Data retention must be between 1 and 3,650 days." },
-                    { id: "field-AutoLogoutTimer", min: 5, max: 1440, label: "Auto-logout timer must be between 5 and 1,440 minutes." },
-                    { id: "field-AuditLogRetention", min: 1, max: 3650, label: "Audit log retention must be between 1 and 3,650 days." }
+                    { id: "field-DataRetentionPeriod", min: 1, max: 3650, label: @Html.Raw(JsonSerializer.Serialize(L["Enterprise_ValidationDataRetention"].Value)) },
+                    { id: "field-AutoLogoutTimer", min: 5, max: 1440, label: @Html.Raw(JsonSerializer.Serialize(L["Enterprise_ValidationAutoLogout"].Value)) },
+                    { id: "field-AuditLogRetention", min: 1, max: 3650, label: @Html.Raw(JsonSerializer.Serialize(L["Enterprise_ValidationAuditRetention"].Value)) }
                 ];
 
                 let firstInvalid = null;
@@ -268,13 +270,13 @@ else
                     event.preventDefault();
                     firstInvalid.focus();
                     if (window.mdmsToast) {
-                        window.mdmsToast("Please fix the highlighted validation errors.");
+                        window.mdmsToast(@Html.Raw(JsonSerializer.Serialize(L["Enterprise_FixValidationErrors"].Value)));
                     }
                 } else {
                     const submitButton = form.querySelector("[data-settings-submit]");
                     if (submitButton instanceof HTMLButtonElement) {
                         submitButton.disabled = true;
-                        submitButton.textContent = "Saving…";
+                        submitButton.textContent = @Html.Raw(JsonSerializer.Serialize(L["Common_Saving"].Value));
                     }
                 }
             });

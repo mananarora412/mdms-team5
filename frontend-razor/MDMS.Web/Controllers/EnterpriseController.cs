@@ -1,17 +1,20 @@
 using System.Globalization;
+using MDMS.Web;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 
 namespace MDMS.Web.Controllers;
 
 [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
 public sealed class EnterpriseController(
     IMdmsApiClient apiClient,
-    ICurrentUserAccessor currentUserAccessor) : Controller
+    ICurrentUserAccessor currentUserAccessor,
+    IStringLocalizer<SharedResource> L) : Controller
 {
     private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
     private const string AsyncTablePartialHeader = "X-MDMS-Table-Partial";
@@ -43,15 +46,15 @@ public sealed class EnterpriseController(
             .FirstOrDefault(range => string.Equals(range, heatmapRange?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "Month";
         var identityResult = await LoadIdentityAsync(userId: null, "dashboard", cancellationToken);
         var header = new PageHeaderViewModel(
-            "Enterprise Dashboard",
-            "Monitor distribution zones, smart meters, average consumption, and critical alerts.",
-            "Enterprise Overview");
+            L["Pages_EnterpriseDashboard"].Value,
+            L["Pages_EnterpriseDashboardSubtitle"].Value,
+            L["Pages_EnterpriseOverview"].Value);
 
         if (!identityResult.IsSuccess || identityResult.Value is null)
         {
             return View(new EnterpriseDashboardViewModel
             {
-                IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.",
+                IdentityError = identityResult.ErrorMessage ?? L["Common_IdentityNotReturned"].Value,
                 Header = header,
             });
         }
@@ -77,36 +80,37 @@ public sealed class EnterpriseController(
         var heatmapResult = heatmapTask.Result;
         var periodLinks = new[] { "Week", "Month", "Year" }.Select(range => new PeriodLinkViewModel(
             range,
-            range,
+            L[$"Common_{range}"].Value,
             Url.Action(nameof(Dashboard), new { timeRange = range, heatmapRange = selectedHeatmapRange }) ?? "#",
             string.Equals(range, selectedTimeRange, StringComparison.OrdinalIgnoreCase))).ToArray();
         var heatmapPeriodLinks = new[] { "Month", "Year" }.Select(range => new PeriodLinkViewModel(
             range,
-            range,
+            L[$"Common_{range}"].Value,
             Url.Action(nameof(Dashboard), new { timeRange = selectedTimeRange, heatmapRange = range }) ?? "#",
             string.Equals(range, selectedHeatmapRange, StringComparison.OrdinalIgnoreCase))).ToArray();
         var zonesUrl = Url.Action(nameof(Zones), new { userId = identityResult.Value.UserId });
         var metersUrl = Url.Action(nameof(Meters), new { userId = identityResult.Value.UserId });
         var alertsUrl = Url.Action(nameof(Alerts));
 
+        var culture = CultureInfo.CurrentCulture;
         var kpiCards = new List<StatCardViewModel>
         {
             new(
-                "Total Zones",
-                dashboard.TotalZones.ToString("N0", CultureInfo.InvariantCulture),
-                $"{dashboard.ActiveZones} active · {dashboard.DeactivatedZones} deactivated",
+                L["Enterprise_TotalZones"].Value,
+                dashboard.TotalZones.ToString("N0", culture),
+                L["Enterprise_TotalZonesCaption", dashboard.ActiveZones, dashboard.DeactivatedZones].Value,
                 zonesUrl,
                 Icon: "building"),
             new(
-                "Total Meters",
-                dashboard.TotalMeters.ToString("N0", CultureInfo.InvariantCulture),
-                $"{dashboard.ActiveMeters} active · {dashboard.PendingMeters} pending · {dashboard.DeactivatedMeters} deactivated",
+                L["Enterprise_TotalMeters"].Value,
+                dashboard.TotalMeters.ToString("N0", culture),
+                L["Enterprise_TotalMetersCaption", dashboard.ActiveMeters, dashboard.PendingMeters, dashboard.DeactivatedMeters].Value,
                 metersUrl,
                 Icon: "gauge"),
             new(
-                "Critical Alerts",
-                dashboard.TotalCriticalAlerts.ToString("N0", CultureInfo.InvariantCulture),
-                $"{dashboard.PendingCriticalAlerts} pending ({dashboard.OpenCriticalAlerts} open · {dashboard.AcknowledgedCriticalAlerts} acknowledged)",
+                L["Enterprise_CriticalAlerts"].Value,
+                dashboard.TotalCriticalAlerts.ToString("N0", culture),
+                L["Enterprise_CriticalAlertsCaption", dashboard.PendingCriticalAlerts, dashboard.OpenCriticalAlerts, dashboard.AcknowledgedCriticalAlerts].Value,
                 alertsUrl,
                 Icon: "alert-triangle",
                 Tone: dashboard.OpenCriticalAlerts > 0 ? "alert" : null),
@@ -115,8 +119,8 @@ public sealed class EnterpriseController(
         var comparison = comparisonResult.Value;
         var zoneComparisons = comparison?.Zones ?? [];
         var hasChartData = comparisonResult.IsSuccess && comparison is { HasData: true } && zoneComparisons.Any(z => z.HasData);
-        var periodDisplay = comparison is null ? selectedTimeRange : $"{comparison.From:dd MMM yyyy} – {comparison.To:dd MMM yyyy}";
-        var consumptionSubtitle = $"Current vs previous {selectedTimeRange.ToLowerInvariant()} period · {periodDisplay}";
+        var periodDisplay = comparison is null ? L[$"Common_{selectedTimeRange}"].Value : $"{comparison.From.ToString("dd MMM yyyy", culture)} – {comparison.To.ToString("dd MMM yyyy", culture)}";
+        var consumptionSubtitle = L["Enterprise_ConsumptionSubtitle", L[$"Common_{selectedTimeRange}"].Value, periodDisplay].Value;
 
         ChartCardViewModel? consumptionChart = null;
         if (hasChartData)
@@ -126,39 +130,39 @@ public sealed class EnterpriseController(
             var previousValues = zoneComparisons.Select(z => z.HasData ? z.PreviousTotalKwh : 0m).ToArray();
             consumptionChart = new ChartCardViewModel(
                 CanvasId: "enterprise-zone-consumption-chart",
-                Title: "Consumption by Zone",
+                Title: L["Enterprise_ConsumptionByZone"].Value,
                 Subtitle: consumptionSubtitle,
-                AccessibleDescription: $"Bar chart comparing current and previous period consumption across {zoneComparisons.Count} zones in {comparison!.Unit}.",
+                AccessibleDescription: L["Enterprise_ConsumptionByZone"].Value,
                 Chart: new ChartConfigViewModel(
                     Type: "bar",
                     Labels: labels,
                     Datasets:
                     [
                         new ChartDatasetViewModel(
-                            Label: "Current period",
+                            Label: L["EndUser_CurrentPeriod"].Value,
                             Data: currentValues,
                             ColorIndex: 1),
                         new ChartDatasetViewModel(
-                            Label: "Previous period",
+                            Label: L["EndUser_PreviousPeriod"].Value,
                             Data: previousValues,
                             ColorIndex: 4)
                     ],
-                    Unit: comparison.Unit,
+                    Unit: comparison!.Unit,
                     ShowLegend: true));
         }
 
         var recentAlerts = dashboard.RecentCriticalAlerts ?? [];
         var alertsTable = new DataTableViewModel
         {
-            Caption = "Recent critical alerts across distribution zones",
+            Caption = L["Enterprise_RecentCriticalAlertsDesc"].Value,
             Columns =
             [
-                new("title", "Alert"),
-                new("zone", "Zone"),
-                new("meter", "Meter"),
-                new("severity", "Severity"),
-                new("status", "Status"),
-                new("createdAt", "Created"),
+                new("title", L["Zone_AlertColumn"].Value),
+                new("zone", L["Common_Zone"].Value),
+                new("meter", L["EndUser_MeterLabel"].Value),
+                new("severity", L["Zone_Severity"].Value),
+                new("status", L["Common_Status"].Value),
+                new("createdAt", L["Enterprise_Created"].Value),
             ],
             Rows = recentAlerts.Select(alert => new DataTableRowViewModel(
                 alert.AlertId.ToString(CultureInfo.InvariantCulture),
@@ -171,8 +175,8 @@ public sealed class EnterpriseController(
                     ["status"] = new(alert.Status, alert.Status),
                     ["createdAt"] = new(FormatIstTimestamp(alert.CreatedAt)),
                 })).ToArray(),
-            EmptyTitle = "No critical alerts",
-            EmptyDescription = "There are no recent critical alerts across the network.",
+            EmptyTitle = L["Enterprise_NoCriticalAlertsTitle"].Value,
+            EmptyDescription = L["Enterprise_NoCriticalAlertsDesc"].Value,
         };
 
         return View(new EnterpriseDashboardViewModel
@@ -2457,16 +2461,16 @@ public sealed class EnterpriseController(
 
         return new DataTableViewModel
         {
-            Caption = "Organization-wide audit logs",
+            Caption = L["Enterprise_AuditLogsHeading"].Value,
             Columns =
             [
-                new("logId", "Log ID", true, AuditSortUrl("logId"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "logId")),
-                new("timestamp", "Timestamp", true, AuditSortUrl("timestamp"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "timestamp")),
-                new("userName", "User", true, AuditSortUrl("userName"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "userName")),
-                new("userRole", "Role"),
-                new("action", "Action", true, AuditSortUrl("action"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "action")),
-                new("resource", "Resource", true, AuditSortUrl("resource"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "resource")),
-                new("status", "Status", true, AuditSortUrl("status"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "status")),
+                new("logId", L["Enterprise_LogId"].Value, true, AuditSortUrl("logId"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "logId")),
+                new("timestamp", L["Enterprise_Timestamp"].Value, true, AuditSortUrl("timestamp"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "timestamp")),
+                new("userName", L["Common_User"].Value, true, AuditSortUrl("userName"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "userName")),
+                new("userRole", L["Common_Role"].Value),
+                new("action", L["Common_Action"].Value, true, AuditSortUrl("action"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "action")),
+                new("resource", L["Enterprise_Resource"].Value, true, AuditSortUrl("resource"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "resource")),
+                new("status", L["Common_Status"].Value, true, AuditSortUrl("status"), ActiveSortDir(effectiveSortBy, effectiveSortDir, "status")),
             ],
             Rows = paged.Items.Select(log =>
             {
@@ -2475,11 +2479,11 @@ public sealed class EnterpriseController(
                 var userDisplay = !string.IsNullOrWhiteSpace(log.UserName)
                     ? log.UserName
                     : log.UserId.HasValue
-                        ? $"User #{log.UserId.Value.ToString(CultureInfo.InvariantCulture)}"
-                        : "System";
-                var roleDisplay = string.IsNullOrWhiteSpace(log.UserRole) ? "System" : log.UserRole;
+                        ? L["Enterprise_UserWithId", log.UserId.Value].Value
+                        : L["Enterprise_SystemActor"].Value;
+                var roleDisplay = string.IsNullOrWhiteSpace(log.UserRole) ? L["Enterprise_SystemActor"].Value : log.UserRole;
                 var resourceDisplay = string.IsNullOrWhiteSpace(log.Resource) ? "—" : log.Resource;
-                var statusDisplay = string.IsNullOrWhiteSpace(log.Status) ? "Unknown" : log.Status;
+                var statusDisplay = string.IsNullOrWhiteSpace(log.Status) ? L["Common_Unknown"].Value : log.Status;
 
                 return new DataTableRowViewModel(
                     log.LogId.ToString(CultureInfo.InvariantCulture),
@@ -2494,7 +2498,7 @@ public sealed class EnterpriseController(
                         ["status"] = new(statusDisplay, statusDisplay),
                     },
                     [
-                        new("View details", "#", DialogTarget: "audit-log-details-modal", Icon: "eye", DataAttributes: new Dictionary<string, string>
+                        new(L["Meters_ViewDetails"].Value, "#", DialogTarget: "audit-log-details-modal", Icon: "eye", DataAttributes: new Dictionary<string, string>
                         {
                             ["log-id"] = logIdDisplay,
                             ["log-timestamp"] = timestampDisplay,
@@ -2507,7 +2511,7 @@ public sealed class EnterpriseController(
                         }),
                     ]);
             }).ToArray(),
-            EmptyTitle = "No audit logs found",
+            EmptyTitle = L["Enterprise_NoAuditLogsTitle"].Value,
             EmptyDescription = "No audit log entries match your current search or filter criteria.",
             Pagination = BuildPagination(paged, AuditPageUrl),
         };
@@ -2843,15 +2847,15 @@ public sealed class EnterpriseController(
             var values = report.Zones.Select(z => z.HasData ? z.CurrentTotalKwh : 0m).ToArray();
             consumptionChart = new ChartCardViewModel(
                 CanvasId: "enterprise-meters-zone-consumption-chart",
-                Title: "Consumption by Zone",
-                Subtitle: $"{report.From:dd MMM} – {report.To:dd MMM yyyy} · Organization total: {report.TotalCurrentKwh.ToString("N2", CultureInfo.InvariantCulture)} {report.Unit}",
-                AccessibleDescription: $"Bar chart of total electricity consumption across {report.Zones.Count} zones in {report.Unit}.",
+                Title: L["Enterprise_ConsumptionByZone"].Value,
+                Subtitle: $"{report.From.ToString("dd MMM", CultureInfo.CurrentCulture)} – {report.To.ToString("dd MMM yyyy", CultureInfo.CurrentCulture)} · {L["Enterprise_OrganizationTotal", report.TotalCurrentKwh.ToString("N2", CultureInfo.CurrentCulture), report.Unit].Value}",
+                AccessibleDescription: L["Enterprise_ConsumptionByZone"].Value,
                 Chart: new ChartConfigViewModel(
                     Type: "bar",
                     Labels: labels,
                     Datasets:
                     [
-                        new ChartDatasetViewModel($"Total consumption ({report.Unit})", values, ColorIndex: 0)
+                        new ChartDatasetViewModel(L["Enterprise_TotalConsumptionSeries", report.Unit].Value, values, ColorIndex: 0)
                     ],
                     Unit: report.Unit,
                     ShowLegend: false));
@@ -2918,19 +2922,19 @@ public sealed class EnterpriseController(
 
         var metersTable = new DataTableViewModel
         {
-            Caption = "Enterprise meters",
+            Caption = L["Enterprise_MeterInventoryHeading"].Value,
             Columns =
             [
-                new("meterNumber", "Meter Number", Sortable: true, SortUrl: MeterSortUrl("meterNumber"), SortDirection: ActiveSortDir(sortBy, sortDir, "meterNumber")),
-                new("ownerName", "Owner", Sortable: true, SortUrl: MeterSortUrl("ownerName"), SortDirection: ActiveSortDir(sortBy, sortDir, "ownerName")),
-                new("zoneName", "Zone", Sortable: true, SortUrl: MeterSortUrl("zoneName"), SortDirection: ActiveSortDir(sortBy, sortDir, "zoneName")),
-                new("status", "Status", Sortable: true, SortUrl: MeterSortUrl("status"), SortDirection: ActiveSortDir(sortBy, sortDir, "status")),
-                new("lastReading", "Last Reading", Sortable: true, SortUrl: MeterSortUrl("lastReading"), SortDirection: ActiveSortDir(sortBy, sortDir, "lastReading")),
+                new("meterNumber", L["Enterprise_MeterNumber"].Value, Sortable: true, SortUrl: MeterSortUrl("meterNumber"), SortDirection: ActiveSortDir(sortBy, sortDir, "meterNumber")),
+                new("ownerName", L["Meters_Owner"].Value, Sortable: true, SortUrl: MeterSortUrl("ownerName"), SortDirection: ActiveSortDir(sortBy, sortDir, "ownerName")),
+                new("zoneName", L["Common_Zone"].Value, Sortable: true, SortUrl: MeterSortUrl("zoneName"), SortDirection: ActiveSortDir(sortBy, sortDir, "zoneName")),
+                new("status", L["Common_Status"].Value, Sortable: true, SortUrl: MeterSortUrl("status"), SortDirection: ActiveSortDir(sortBy, sortDir, "status")),
+                new("lastReading", L["Meters_LastReading"].Value, Sortable: true, SortUrl: MeterSortUrl("lastReading"), SortDirection: ActiveSortDir(sortBy, sortDir, "lastReading")),
             ],
             Rows = (metersResult.Value?.Items ?? []).Select(m =>
             {
                 var isActive = string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase);
-                var toggleLabel = isActive ? "Deactivate" : "Activate";
+                var toggleLabel = isActive ? L["Common_Deactivate"].Value : L["Common_Activate"].Value;
                 var detailUrl = Url.Action(nameof(Meters), new
                 {
                     userId = safeUserId,
@@ -3232,15 +3236,15 @@ public sealed class EnterpriseController(
 
         var table = new DataTableViewModel
         {
-            Caption = "Distribution zones",
+            Caption = L["Enterprise_DistributionZonesHeading"].Value,
             Columns =
             [
-                new("zoneId", "ID", Sortable: true, SortUrl: ZoneSortUrl("zoneId"), SortDirection: ActiveSortDir(sortBy, sortDir, "zoneId")),
-                new("zoneName", "Zone Name", Sortable: true, SortUrl: ZoneSortUrl("zoneName"), SortDirection: ActiveSortDir(sortBy, sortDir, "zoneName")),
-                new("adminName", "Zone Admin"),
-                new("meterCount", "Meters", Sortable: true, SortUrl: ZoneSortUrl("meterCount"), SortDirection: ActiveSortDir(sortBy, sortDir, "meterCount")),
-                new("customerCount", "Customers", Sortable: true, SortUrl: ZoneSortUrl("customerCount"), SortDirection: ActiveSortDir(sortBy, sortDir, "customerCount")),
-                new("status", "Status", Sortable: true, SortUrl: ZoneSortUrl("status"), SortDirection: ActiveSortDir(sortBy, sortDir, "status")),
+                new("zoneId", L["Enterprise_IdColumn"].Value, Sortable: true, SortUrl: ZoneSortUrl("zoneId"), SortDirection: ActiveSortDir(sortBy, sortDir, "zoneId")),
+                new("zoneName", L["Enterprise_ZoneNameLabel"].Value, Sortable: true, SortUrl: ZoneSortUrl("zoneName"), SortDirection: ActiveSortDir(sortBy, sortDir, "zoneName")),
+                new("adminName", L["Enterprise_ZoneAdminTitle"].Value),
+                new("meterCount", L["EndUser_MetersLabel"].Value, Sortable: true, SortUrl: ZoneSortUrl("meterCount"), SortDirection: ActiveSortDir(sortBy, sortDir, "meterCount")),
+                new("customerCount", L["Enterprise_CustomersColumn"].Value, Sortable: true, SortUrl: ZoneSortUrl("customerCount"), SortDirection: ActiveSortDir(sortBy, sortDir, "customerCount")),
+                new("status", L["Common_Status"].Value, Sortable: true, SortUrl: ZoneSortUrl("status"), SortDirection: ActiveSortDir(sortBy, sortDir, "status")),
             ],
             Rows = paged.Items.Select(z =>
             {
@@ -3329,11 +3333,11 @@ public sealed class EnterpriseController(
 
     private static int NormalizePageSize(int pageSize) => pageSize is 10 or 25 or 50 ? pageSize : 10;
 
-    private static IReadOnlyList<SelectOptionViewModel> BuildPageSizeOptions(int selected) =>
+    private IReadOnlyList<SelectOptionViewModel> BuildPageSizeOptions(int selected) =>
     [
-        new("10", "10 / page", selected == 10),
-        new("25", "25 / page", selected == 25),
-        new("50", "50 / page", selected == 50),
+        new("10", L["Common_PerPage", 10].Value, selected == 10),
+        new("25", L["Common_PerPage", 25].Value, selected == 25),
+        new("50", L["Common_PerPage", 50].Value, selected == 50),
     ];
 
     private static string NextSortDir(string? currentSortBy, string? currentSortDir, string targetColumn)
@@ -3431,7 +3435,7 @@ public sealed class EnterpriseController(
             : DateTime.SpecifyKind(utcTimestamp.Value, DateTimeKind.Utc);
 
         var ist = TimeZoneInfo.ConvertTimeFromUtc(utc, IstTimeZone);
-        return $"{ist.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture)} IST";
+        return $"{ist.ToString("dd MMM yyyy, HH:mm", CultureInfo.CurrentCulture)} IST";
     }
 
     private static TimeZoneInfo ResolveIstTimeZone()

@@ -1,4 +1,6 @@
+@using System.Text.Json
 @model EnterpriseAuditLogsViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
 }
@@ -108,10 +110,10 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-    "Identity could not be loaded",
-    Model.IdentityError ?? "The backend returned no identity.",
-    "Choose identity",
-    Url.Action("Index", "Home"));
+    L["Common_IdentityLoadErrorTitle"],
+    Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+    L["Common_SignIn"],
+    Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else
@@ -135,25 +137,26 @@ else
             <section class="panel" aria-labelledby="audit-overview-heading">
                 <div class="panel-heading">
                     <div>
-                        <h2 id="audit-overview-heading">Activity Status Overview</h2>
-                        <p class="stat-hint">Distribution of recorded activities by result status.</p>
+                        <h2 id="audit-overview-heading">@L["Enterprise_AuditStatusOverviewTitle"]</h2>
+                        <p class="stat-hint">@L["Enterprise_AuditStatusOverviewDesc"]</p>
                     </div>
                 </div>
                 <div class="audit-status-grid">
                     @foreach (var item in Model.StatusBreakdown)
                     {
-                        var pctText = item.Percentage.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                        var pctText = item.Percentage.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture);
+                        var pctAria = item.Percentage.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
                         <div class="audit-status-card">
                             <div class="audit-status-top">
                                 <span class="audit-status-label">@item.Label</span>
                                 <span class="audit-status-count @item.ToneClass">@item.Count.ToString("N0",
-                        System.Globalization.CultureInfo.InvariantCulture)</span>
+                        System.Globalization.CultureInfo.CurrentCulture)</span>
                             </div>
-                            <div class="audit-status-track" role="progressbar" aria-label="@item.Label share"
-                                aria-valuenow="@pctText" aria-valuemin="0" aria-valuemax="100">
-                                <div class="audit-status-fill @item.ToneClass" style="width: @(pctText)%"></div>
+                            <div class="audit-status-track" role="progressbar" aria-label="@L["Enterprise_ShareAria", item.Label]"
+                                aria-valuenow="@pctAria" aria-valuemin="0" aria-valuemax="100">
+                                <div class="audit-status-fill @item.ToneClass" style="width: @(pctAria)%"></div>
                             </div>
-                            <p class="audit-status-pct">@pctText% of all activities</p>
+                            <p class="audit-status-pct">@L["Enterprise_PercentOfActivities", pctText]</p>
                         </div>
                     }
                 </div>
@@ -166,17 +169,17 @@ else
             if (Model.FilterValidationError is not null)
             {
                 auditRegionError = new ErrorStateViewModel(
-                "Invalid filter parameters",
+                L["Enterprise_InvalidFiltersTitle"],
                 Model.FilterValidationError,
-                "Reset filters",
+                L["Common_ResetFilters"],
                 Model.ResetUrl);
             }
             else if (Model.AuditLogsError is not null)
             {
                 auditRegionError = new ErrorStateViewModel(
-                "Audit logs could not be loaded",
+                L["Enterprise_AuditLogsLoadErrorTitle"],
                 Model.AuditLogsError,
-                "Retry",
+                L["Common_Retry"],
                 Url.Action("AuditLogs", "Enterprise", new
                 {
                     userId = Model.Identity.UserId,
@@ -192,7 +195,7 @@ else
                     pageSize = Model.PageSize
                 }));
             }
-            var auditBadgeText = auditRegionError is null ? $"{Model.TotalCount} logs" : null;
+            var auditBadgeText = auditRegionError is null ? (Model.TotalCount == 1 ? L["Enterprise_LogCountOne", Model.TotalCount].Value : L["Enterprise_LogCountOther", Model.TotalCount].Value) : null;
             var auditRegionModel = new AsyncTableRegionViewModel(
             auditRegionError is null ? Model.AuditLogsTable : null,
             auditRegionError,
@@ -204,8 +207,8 @@ else
             data-async-table-id="enterprise-audit-logs" data-async-table-url="@Url.Action("AuditLogs", "Enterprise")">
             <div class="panel-heading">
                 <div>
-                    <h2 id="audit-logs-heading">Organization Audit Logs</h2>
-                    <p class="stat-hint">Read-only organization-wide activity trail with IST timestamps.</p>
+                    <h2 id="audit-logs-heading">@L["Enterprise_AuditLogsHeading"]</h2>
+                    <p class="stat-hint">@L["Enterprise_AuditLogsDesc"]</p>
                 </div>
                 <div data-async-table-badge>
                     @if (auditBadgeText is not null)
@@ -227,12 +230,12 @@ else
                     <input type="hidden" name="sortDir" value="@Model.SortDir" />
                 }
                 <div class="filter-field filter-field-search">
-                    <label class="filter-label" for="audit-search">Search</label>
+                    <label class="filter-label" for="audit-search">@L["Common_Search"]</label>
                     <input class="form-control" id="audit-search" name="search" value="@Model.Search"
-                        placeholder="Search user, action, or resource" maxlength="100" />
+                        placeholder="@L["Enterprise_SearchAuditPlaceholder"]" maxlength="100" />
                 </div>
                 <div class="filter-field filter-field-select">
-                    <label class="filter-label" for="audit-user">User</label>
+                    <label class="filter-label" for="audit-user">@L["Common_User"]</label>
                     <select class="form-select" id="audit-user" name="filterUserId">
                         @foreach (var option in Model.UserOptions)
                         {
@@ -241,7 +244,7 @@ else
                     </select>
                 </div>
                 <div class="filter-field filter-field-select">
-                    <label class="filter-label" for="audit-status">Status</label>
+                    <label class="filter-label" for="audit-status">@L["Common_Status"]</label>
                     <select class="form-select" id="audit-status" name="status">
                         @foreach (var option in Model.StatusOptions)
                         {
@@ -250,25 +253,25 @@ else
                     </select>
                 </div>
                 <div class="filter-field filter-field-select">
-                    <label class="filter-label" for="audit-action">Action</label>
+                    <label class="filter-label" for="audit-action">@L["Common_Action"]</label>
                     <input class="form-control" id="audit-action" name="actionFilter" value="@Model.ActionFilter"
-                        placeholder="Exact action" maxlength="100" />
+                        placeholder="@L["Enterprise_ExactActionPlaceholder"]" maxlength="100" />
                 </div>
                 <div class="filter-field filter-field-search">
-                    <label class="filter-label" for="audit-resource">Resource</label>
+                    <label class="filter-label" for="audit-resource">@L["Enterprise_Resource"]</label>
                     <input class="form-control" id="audit-resource" name="resourceFilter" value="@Model.Resource"
-                        placeholder="Filter resource" maxlength="150" />
+                        placeholder="@L["Enterprise_FilterResourcePlaceholder"]" maxlength="150" />
                 </div>
                 <div class="filter-field filter-field-date">
-                    <label class="filter-label" for="audit-from">From (IST)</label>
+                    <label class="filter-label" for="audit-from">@L["Enterprise_FromIst"]</label>
                     <input class="form-control" id="audit-from" name="from" type="date" value="@Model.From" />
                 </div>
                 <div class="filter-field filter-field-date">
-                    <label class="filter-label" for="audit-to">To (IST)</label>
+                    <label class="filter-label" for="audit-to">@L["Enterprise_ToIst"]</label>
                     <input class="form-control" id="audit-to" name="to" type="date" value="@Model.To" />
                 </div>
                 <div class="filter-field filter-field-rows">
-                    <label class="filter-label" for="audit-pagesize">Rows</label>
+                    <label class="filter-label" for="audit-pagesize">@L["Common_Rows"]</label>
                     <select class="form-select" id="audit-pagesize" name="pageSize" data-async-table-pagesize>
                         @foreach (var option in Model.PageSizeOptions)
                         {
@@ -277,31 +280,29 @@ else
                     </select>
                 </div>
                 <div class="filter-actions">
-                    <button class="button button-primary" type="submit">Apply</button>
+                    <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
                     <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset
-                        hidden="@(!auditShowReset)">Reset</a>
+                        hidden="@(!auditShowReset)">@L["Common_Reset"]</a>
                 </div>
             </form>
 
-            <div class="d-flex flex-wrap justify-content-end gap-2 mb-3" aria-label="Audit log exports">
+            <div class="d-flex flex-wrap justify-content-end gap-2 mb-3" aria-label="@L["Enterprise_AuditExportsAria"]">
                 <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs"
                     asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId"
                     asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter"
                     asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To"
-                    asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="csv">Export
-                    CSV</a>
+                    asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="csv">@L["Common_ExportCsv"]</a>
                 <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs"
                     asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId"
                     asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter"
                     asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To"
-                    asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="pdf">Export
-                    PDF</a>
+                    asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="pdf">@L["Common_ExportPdf"]</a>
             </div>
 
             <div class="async-table-region" data-async-table-region aria-busy="false">
                 <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
                     <partial name="Components/_Loader" />
-                    <span>Refreshing audit logs…</span>
+                    <span>@L["Enterprise_RefreshingAuditLogs"]</span>
                 </div>
                 <div class="async-table-content" data-async-table-content>
                     <partial name="Components/_AsyncTableRegion" model="@auditRegionModel" />
@@ -313,47 +314,47 @@ else
     <dialog class="mdms-dialog" id="audit-log-details-modal" aria-labelledby="audit-log-details-modal-title">
         <div class="mdms-dialog-form">
             <div class="mdms-dialog-header">
-                <h2 id="audit-log-details-modal-title">Audit Log Details</h2>
-                <button class="icon-button" type="button" data-close-audit-modal aria-label="Close dialog">×</button>
+                <h2 id="audit-log-details-modal-title">@L["Enterprise_AuditLogDetailsTitle"]</h2>
+                <button class="icon-button" type="button" data-close-audit-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 <dl class="detail-grid mb-0">
                     <div>
-                        <dt>Log ID</dt>
+                        <dt>@L["Enterprise_LogId"]</dt>
                         <dd id="audit-detail-id">—</dd>
                     </div>
                     <div>
-                        <dt>Timestamp</dt>
+                        <dt>@L["Enterprise_Timestamp"]</dt>
                         <dd id="audit-detail-timestamp">—</dd>
                     </div>
                     <div>
-                        <dt>User</dt>
+                        <dt>@L["Common_User"]</dt>
                         <dd id="audit-detail-user">—</dd>
                     </div>
                     <div>
-                        <dt>Email</dt>
+                        <dt>@L["Common_Email"]</dt>
                         <dd id="audit-detail-email">—</dd>
                     </div>
                     <div>
-                        <dt>Role</dt>
+                        <dt>@L["Common_Role"]</dt>
                         <dd id="audit-detail-role">—</dd>
                     </div>
                     <div>
-                        <dt>Status</dt>
+                        <dt>@L["Common_Status"]</dt>
                         <dd id="audit-detail-status">—</dd>
                     </div>
                     <div class="detail-grid-full">
-                        <dt>Action</dt>
+                        <dt>@L["Common_Action"]</dt>
                         <dd id="audit-detail-action">—</dd>
                     </div>
                     <div class="detail-grid-full">
-                        <dt>Resource</dt>
+                        <dt>@L["Enterprise_Resource"]</dt>
                         <dd id="audit-detail-resource">—</dd>
                     </div>
                 </dl>
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-audit-modal>Close</button>
+                <button class="button button-secondary" type="button" data-close-audit-modal>@L["Common_Close"]</button>
             </div>
         </div>
     </dialog>
@@ -377,7 +378,7 @@ else
 
                 const logId = trigger.dataset.logId || "";
                 const titleEl = document.getElementById("audit-log-details-modal-title");
-                if (titleEl) titleEl.textContent = logId ? `Audit Log ${logId}` : "Audit Log Details";
+                if (titleEl) titleEl.textContent = logId ? (@Html.Raw(JsonSerializer.Serialize(L["Enterprise_AuditLogWithId", "__ID__"].Value))).replace("__ID__", logId) : @Html.Raw(JsonSerializer.Serialize(L["Enterprise_AuditLogDetailsTitle"].Value));
 
                 setText("audit-detail-id", logId);
                 setText("audit-detail-timestamp", trigger.dataset.logTimestamp);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Activity, AlertTriangle, CheckCircle2, Download, ShieldAlert, XCircle } from "lucide-react";
 import {
@@ -17,6 +18,7 @@ import {
   StatusBadge,
   type BadgeTone,
 } from "../../../shared/components";
+import { formatLocalizedDateTime, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { exportEnterpriseAuditLogs, getEnterpriseAuditLogsData } from "../services/enterpriseAuditLogService";
 import type { AuditLog } from "../types/EnterpriseAuditLogs";
 import { toast } from "sonner";
@@ -37,22 +39,20 @@ const getStatusTone = (status?: string | null): BadgeTone => {
   }
 };
 
-const formatDate = (timestamp?: string | null) => {
+const formatDate = (timestamp: string | null | undefined, language: string) => {
   if (!timestamp) return "—";
-
-  const date = new Date(timestamp);
-
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-
-  return date.toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return formatLocalizedDateTime(
+    timestamp,
+    {
+      dateStyle: "medium",
+      timeStyle: "short",
+    },
+    language,
+  );
 };
 
 export default function EnterpriseAuditLogs() {
+  const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -99,9 +99,9 @@ export default function EnterpriseAuditLogs() {
         sortBy: sortColumn,
         sortDir: sortDirection,
       }, format);
-      toast.success(`Audit logs exported as ${format.toUpperCase()}.`);
+      toast.success(t("enterprise.auditLogs.exportSuccess", { format: format.toUpperCase() }));
     } catch (exportError) {
-      toast.error(exportError instanceof Error ? exportError.message : "Unable to export audit logs.");
+      toast.error(exportError instanceof Error ? exportError.message : t("enterprise.auditLogs.exportError"));
     } finally {
       setExporting(null);
     }
@@ -141,14 +141,14 @@ export default function EnterpriseAuditLogs() {
         setCounts(result.counts);
       } catch (error) {
         console.error("Failed to load audit logs:", error);
-        setError("Unable to load audit logs. Check the API connection and retry.");
+        setError(t("enterprise.auditLogs.loadError"));
       } finally {
         setLoading(false);
       }
     };
 
     loadData();
-  }, [currentPage, search, actorId, actionFilter, resourceFilter, statusFilter, fromFilter, toFilter, sortColumn, sortDirection, retryKey]);
+  }, [currentPage, search, actorId, actionFilter, resourceFilter, statusFilter, fromFilter, toFilter, sortColumn, sortDirection, retryKey, t]);
 
   const successCount = counts.success;
   const rejectedCount = counts.rejected;
@@ -157,25 +157,25 @@ export default function EnterpriseAuditLogs() {
 
   const statusData = [
     {
-      label: "Success",
+      label: t("status.success"),
       count: successCount,
       color: "bg-success",
       text: "text-success",
     },
     {
-      label: "Failed",
+      label: t("status.failed"),
       count: failedCount,
       color: "bg-destructive",
       text: "text-destructive",
     },
     {
-      label: "Rejected",
+      label: t("status.rejected"),
       count: rejectedCount,
       color: "bg-primary",
       text: "text-destructive",
     },
     {
-      label: "Ignored",
+      label: t("status.ignored"),
       count: ignoredCount,
       color: "bg-muted-foreground",
       text: "text-muted-foreground",
@@ -185,7 +185,7 @@ export default function EnterpriseAuditLogs() {
   const columns = [
     {
       key: "logId",
-      header: "Log ID",
+      header: t("enterprise.auditLogs.logId"),
       sortable: true,
       sortValue: (row: AuditLog) => row.logId,
       cell: (row: AuditLog) => (
@@ -196,29 +196,29 @@ export default function EnterpriseAuditLogs() {
     },
     {
       key: "userName",
-      header: "User",
+      header: t("enterprise.auditLogs.user"),
       sortable: true,
       cell: (row: AuditLog) => (
         <div>
-          <p className="font-medium text-foreground">{row.userName ?? "Unknown user"}</p>
+          <p className="font-medium text-foreground">{row.userName ?? t("enterprise.auditLogs.unknownUser")}</p>
           <p className="num mt-0.5 text-xs text-muted-foreground">
-            User ID: {row.userId}
+            {t("enterprise.auditLogs.userIdPrefix", { id: row.userId })}
           </p>
         </div>
       ),
     },
     {
       key: "userRole",
-      header: "Role",
+      header: t("common.role"),
       cell: (row: AuditLog) => (
         <StatusBadge tone="neutral" dot={false} size="sm">
-          {row.userRole ?? "Unknown role"}
+          {row.userRole ?? t("enterprise.auditLogs.unknownRole")}
         </StatusBadge>
       ),
     },
     {
       key: "action",
-      header: "Action",
+      header: t("enterprise.auditLogs.action"),
       sortable: true,
       cell: (row: AuditLog) => (
         <span className="font-medium text-foreground">{row.action}</span>
@@ -226,7 +226,7 @@ export default function EnterpriseAuditLogs() {
     },
     {
       key: "resource",
-      header: "Resource",
+      header: t("enterprise.auditLogs.resource"),
       sortable: true,
       cell: (row: AuditLog) => (
         <span className="text-muted-foreground">{row.resource || "—"}</span>
@@ -234,21 +234,21 @@ export default function EnterpriseAuditLogs() {
     },
     {
       key: "status",
-      header: "Status",
+      header: t("common.status"),
       sortable: true,
       cell: (row: AuditLog) => (
         <StatusBadge tone={getStatusTone(row.status)}>
-          <span className="capitalize">{row.status ?? "Unknown"}</span>
+          <span className="capitalize">{row.status ? translateStatusLabel(row.status, t) : t("common.unknown")}</span>
         </StatusBadge>
       ),
     },
     {
       key: "timestamp",
-      header: "Timestamp",
+      header: t("enterprise.auditLogs.timestamp"),
       sortable: true,
       cell: (row: AuditLog) => (
         <span className="num text-muted-foreground">
-          {formatDate(row.timestamp)}
+          {formatDate(row.timestamp, i18n.language)}
         </span>
       ),
     },
@@ -257,53 +257,53 @@ export default function EnterpriseAuditLogs() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Enterprise"
-        title="Enterprise Audit Logs"
-        subtitle="Monitor user activity, security events, and system operations across the enterprise."
-        actions={<div className="flex gap-2"><Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportLogs("csv")}><Download className="mr-1.5 size-4" />{exporting === "csv" ? "Exporting…" : "Export CSV"}</Button><Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportLogs("pdf")}><Download className="mr-1.5 size-4" />{exporting === "pdf" ? "Exporting…" : "Export PDF"}</Button></div>}
+        eyebrow={t("roles.enterprise.label")}
+        title={t("enterprise.auditLogs.title")}
+        subtitle={t("enterprise.auditLogs.subtitle")}
+        actions={<div className="flex gap-2"><Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportLogs("csv")}><Download className="mr-1.5 size-4" />{exporting === "csv" ? t("zone.reports.exportingCsv") : t("zone.reports.exportCsv")}</Button><Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportLogs("pdf")}><Download className="mr-1.5 size-4" />{exporting === "pdf" ? t("zone.reports.exportingPdf") : t("zone.reports.exportPdf")}</Button></div>}
       />
 
-      {error && <div role="alert" className="panel flex flex-wrap items-center justify-between gap-3 border border-destructive/30 p-4 text-sm text-destructive"><span className="flex items-center gap-2"><AlertTriangle className="size-4" />{error}</span><Button size="sm" variant="outline" onClick={() => setRetryKey((key) => key + 1)}>Retry</Button></div>}
+      {error && <div role="alert" className="panel flex flex-wrap items-center justify-between gap-3 border border-destructive/30 p-4 text-sm text-destructive"><span className="flex items-center gap-2"><AlertTriangle className="size-4" />{error}</span><Button size="sm" variant="outline" onClick={() => setRetryKey((key) => key + 1)}>{t("common.retry")}</Button></div>}
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Total Activities"
-          value={loading ? "..." : counts.total}
+          label={t("enterprise.auditLogs.totalActivities")}
+          value={loading ? "..." : formatLocalizedNumber(counts.total, undefined, i18n.language)}
           icon={Activity}
-          caption="Recorded audit events"
+          caption={t("enterprise.auditLogs.totalActivitiesCaption")}
           tone="default"
         />
 
         <StatCard
-          label="Successful"
-          value={loading ? "..." : successCount}
+          label={t("enterprise.auditLogs.successful")}
+          value={loading ? "..." : formatLocalizedNumber(successCount, undefined, i18n.language)}
           icon={CheckCircle2}
-          caption="Successfully completed"
+          caption={t("enterprise.auditLogs.successfulCaption")}
           tone="default"
         />
 
         <StatCard
-          label="Failed"
-          value={loading ? "..." : failedCount}
+          label={t("status.failed")}
+          value={loading ? "..." : formatLocalizedNumber(failedCount, undefined, i18n.language)}
           icon={XCircle}
-          caption="Failed operations"
+          caption={t("enterprise.auditLogs.failedCaption")}
           tone="alert"
         />
 
         <StatCard
-          label="Rejected"
-          value={loading ? "..." : rejectedCount}
+          label={t("status.rejected")}
+          value={loading ? "..." : formatLocalizedNumber(rejectedCount, undefined, i18n.language)}
           icon={ShieldAlert}
-          caption={`${ignoredCount} ignored events`}
+          caption={t("enterprise.auditLogs.ignoredCaption", { count: ignoredCount })}
           tone="alert"
         />
       </div>
 
       {/* Activity Status Overview */}
       <ChartCard
-        title="Activity Status Overview"
-        description="Distribution of recorded activities by result status."
+        title={t("enterprise.auditLogs.statusOverviewTitle")}
+        description={t("enterprise.auditLogs.statusOverviewDesc")}
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {statusData.map((item) => {
@@ -321,7 +321,7 @@ export default function EnterpriseAuditLogs() {
                   </span>
 
                   <span className={`num text-2xl font-semibold ${item.text}`}>
-                    {item.count}
+                    {formatLocalizedNumber(item.count, undefined, i18n.language)}
                   </span>
                 </div>
 
@@ -333,7 +333,9 @@ export default function EnterpriseAuditLogs() {
                 </div>
 
                 <p className="num mt-2 text-xs text-muted-foreground">
-                  {percentage.toFixed(1)}% of all activities
+                  {t("enterprise.auditLogs.percentOfActivities", {
+                    percent: formatLocalizedNumber(percentage, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language),
+                  })}
                 </p>
               </div>
             );
@@ -357,39 +359,39 @@ export default function EnterpriseAuditLogs() {
         showPagination
         searchValue={search}
         onSearchChange={(value) => updateParams({ search: value || null, page: null }, true)}
-        searchPlaceholder="Search user, action, resource..."
+        searchPlaceholder={t("enterprise.auditLogs.searchPlaceholder")}
         filters={
           <div className="flex flex-wrap items-center gap-2">
             <Select value={statusFilter} onValueChange={(value) => updateParams({ status: value === "all" ? null : value, page: null })}>
-              <SelectTrigger className="w-[145px]" aria-label="Filter by status">
-                <SelectValue placeholder="All Statuses" />
+              <SelectTrigger className="w-[145px]" aria-label={t("zone.alerts.filterByStatusAria")}>
+                <SelectValue placeholder={t("meters.allStatuses")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="Success">Success</SelectItem>
-                <SelectItem value="Failed">Failed</SelectItem>
-                <SelectItem value="Rejected">Rejected</SelectItem>
-                <SelectItem value="Ignored">Ignored</SelectItem>
+                <SelectItem value="all">{t("meters.allStatuses")}</SelectItem>
+                <SelectItem value="Success">{t("status.success")}</SelectItem>
+                <SelectItem value="Failed">{t("status.failed")}</SelectItem>
+                <SelectItem value="Rejected">{t("status.rejected")}</SelectItem>
+                <SelectItem value="Ignored">{t("status.ignored")}</SelectItem>
               </SelectContent>
             </Select>
-            <Input type="number" min="1" value={actorIdText} onChange={(event) => updateParams({ userId: event.target.value || null, page: null }, true)} placeholder="Actor ID" aria-label="Filter by actor user ID" className="w-[120px]" />
-            <Input value={actionFilter} onChange={(event) => updateParams({ action: event.target.value || null, page: null }, true)} placeholder="Exact action" aria-label="Filter by exact action" className="w-[150px]" />
-            <Input value={resourceFilter} onChange={(event) => updateParams({ resource: event.target.value || null, page: null }, true)} placeholder="Resource" aria-label="Filter by resource" className="w-[150px]" />
+            <Input type="number" min="1" value={actorIdText} onChange={(event) => updateParams({ userId: event.target.value || null, page: null }, true)} placeholder={t("enterprise.auditLogs.actorIdPlaceholder")} aria-label={t("enterprise.auditLogs.actorIdAria")} className="w-[120px]" />
+            <Input value={actionFilter} onChange={(event) => updateParams({ action: event.target.value || null, page: null }, true)} placeholder={t("enterprise.auditLogs.exactActionPlaceholder")} aria-label={t("enterprise.auditLogs.exactActionAria")} className="w-[150px]" />
+            <Input value={resourceFilter} onChange={(event) => updateParams({ resource: event.target.value || null, page: null }, true)} placeholder={t("enterprise.auditLogs.resource")} aria-label={t("enterprise.auditLogs.resourceAria")} className="w-[150px]" />
             <Input
               type="date"
               value={fromFilter}
               onChange={(event) => updateParams({ from: event.target.value || null, page: null })}
-              aria-label="Filter from date"
+              aria-label={t("enterprise.auditLogs.fromDateAria")}
               className="w-[155px]"
             />
-            <Input type="date" value={toFilter} onChange={(event) => updateParams({ to: event.target.value || null, page: null })} aria-label="Filter to date" className="w-[155px]" />
+            <Input type="date" value={toFilter} onChange={(event) => updateParams({ to: event.target.value || null, page: null })} aria-label={t("enterprise.auditLogs.toDateAria")} className="w-[155px]" />
           </div>
         }
         empty={
           <EmptyState
             icon={Activity}
-            title="No audit logs found"
-            description="No audit log entries match your current search or filter criteria."
+            title={t("enterprise.auditLogs.emptyTitle")}
+            description={t("enterprise.auditLogs.emptyDesc")}
           />
         }
       />

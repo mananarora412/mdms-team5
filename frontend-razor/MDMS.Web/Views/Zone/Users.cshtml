@@ -1,4 +1,6 @@
+@using System.Text.Json
 @model ZoneUsersViewModel
+@inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
     string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
@@ -8,18 +10,18 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Sign in",
+        L["Common_IdentityLoadErrorTitle"],
+        Model.IdentityError ?? L["Common_IdentityNotReturned"].Value,
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else if (Model.ZoneScopeError is not null)
 {
     var scopeError = new ErrorStateViewModel(
-        "Zone context unavailable",
+        L["Zone_ContextUnavailable"],
         Model.ZoneScopeError,
-        "Sign in",
+        L["Common_SignIn"],
         Url.Action("Login", "Account"));
     <partial name="Components/_ErrorState" model="@scopeError" />
 }
@@ -43,12 +45,12 @@ else
     var usersShowReset = Model.HasActiveFilters || Model.PageSize != 10 || !string.IsNullOrWhiteSpace(Model.SortBy);
     ErrorStateViewModel? usersRegionError = Model.UsersError is not null
         ? new ErrorStateViewModel(
-            "Customers could not be loaded",
+            L["Zone_CustomersLoadErrorTitle"],
             Model.UsersError,
-            "Retry",
+            L["Common_Retry"],
             Url.Action("Users", "Zone", new { search = Model.Search, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
         : null;
-    var usersBadgeText = usersRegionError is null ? $"{Model.TotalCount} customers" : null;
+    var usersBadgeText = usersRegionError is null ? (Model.TotalCount == 1 ? L["Zone_CustomerCountOne", Model.TotalCount].Value : L["Zone_CustomerCountOther", Model.TotalCount].Value) : null;
     var usersRegionModel = new AsyncTableRegionViewModel(
         usersRegionError is null ? Model.UsersTable : null,
         usersRegionError,
@@ -63,8 +65,8 @@ else
              data-async-table-url="@Url.Action("Users", "Zone")">
         <div class="panel-heading">
             <div>
-                <h2 id="zone-users-table-heading">Zone Customers</h2>
-                <p class="stat-hint">Electricity customers registered in your assigned zone.</p>
+                <h2 id="zone-users-table-heading">@L["Zone_CustomersHeading"]</h2>
+                <p class="stat-hint">@L["Zone_CustomersDesc"]</p>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <div data-async-table-badge>
@@ -73,7 +75,7 @@ else
                         <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(usersBadgeText))" />
                     }
                 </div>
-                <button class="button button-secondary" type="button" data-dialog-target="zone-customer-import-modal">Import CSV</button>
+                <button class="button button-secondary" type="button" data-dialog-target="zone-customer-import-modal">@L["Zone_ImportCsv"]</button>
             </div>
         </div>
 
@@ -87,11 +89,11 @@ else
                 <input type="hidden" name="sortDir" value="@Model.SortDir" />
             }
             <div class="filter-field filter-field-search">
-                <label class="filter-label" for="zone-users-search">Search</label>
-                <input class="form-control" id="zone-users-search" name="search" value="@Model.Search" placeholder="Search customer name, email, or phone" maxlength="100" />
+                <label class="filter-label" for="zone-users-search">@L["Common_Search"]</label>
+                <input class="form-control" id="zone-users-search" name="search" value="@Model.Search" placeholder="@L["Zone_SearchCustomersPlaceholder"]" maxlength="100" />
             </div>
             <div class="filter-field filter-field-rows">
-                <label class="filter-label" for="zone-users-pagesize">Rows</label>
+                <label class="filter-label" for="zone-users-pagesize">@L["Common_Rows"]</label>
                 <select class="form-select" id="zone-users-pagesize" name="pageSize" data-async-table-pagesize>
                     @foreach (var option in Model.PageSizeOptions)
                     {
@@ -100,15 +102,15 @@ else
                 </select>
             </div>
             <div class="filter-actions">
-                <button class="button button-primary" type="submit">Apply</button>
-                <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!usersShowReset)">Reset</a>
+                <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
+                <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!usersShowReset)">@L["Common_Reset"]</a>
             </div>
         </form>
 
         <div class="async-table-region" data-async-table-region aria-busy="false">
             <div class="async-table-loading" data-async-table-loading hidden aria-hidden="true">
                 <partial name="Components/_Loader" />
-                <span>Refreshing customers…</span>
+                <span>@L["Zone_RefreshingCustomers"]</span>
             </div>
             <div class="async-table-content" data-async-table-content>
                 <partial name="Components/_AsyncTableRegion" model="@usersRegionModel" />
@@ -128,8 +130,8 @@ else
             <input type="hidden" id="zone-customer-edit-id" name="FormInput.UserId" value="@Model.FormInput.UserId" />
 
             <div class="mdms-dialog-header">
-                <h2 id="zone-customer-form-modal-title">@(isEditMode ? "Edit Customer" : "Add Customer")</h2>
-                <button class="icon-button" type="button" data-close-customer-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-customer-form-modal-title">@(isEditMode ? L["Zone_EditCustomer"] : L["Zone_AddCustomer"])</h2>
+                <button class="icon-button" type="button" data-close-customer-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 @if (!string.IsNullOrWhiteSpace(Model.FormErrorMessage))
@@ -137,15 +139,15 @@ else
                     <div class="notice notice-error mb-3" role="alert">@Model.FormErrorMessage</div>
                 }
 
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.FullName", "Full name", Model.FormInput.FullName, Placeholder: "e.g. Ananya Rao", ErrorMessage: FieldError("FullName"), Required: true))' />
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Email", "Email address", Model.FormInput.Email, InputType: "email", Placeholder: "customer@example.com", ErrorMessage: FieldError("Email"), Required: !isEditMode))' />
-                <p class="supporting-copy mt-0 mb-3" id="zone-customer-email-hint" hidden="@(!isEditMode)">Customer email cannot be changed after account provisioning.</p>
-                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Phone", "Phone number (optional)", Model.FormInput.Phone ?? string.Empty, InputType: "tel", Placeholder: "+91 98450 12345", ErrorMessage: FieldError("Phone")))' />
-                <p class="supporting-copy mt-2 mb-0" id="zone-customer-setup-hint" hidden="@isEditMode">New customers start in Pending status and receive a secure single-use setup link to choose their own password.</p>
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.FullName", L["Common_FullName"].Value, Model.FormInput.FullName, Placeholder: L["Zone_CustomerNamePlaceholder"].Value, ErrorMessage: FieldError("FullName"), Required: true))' />
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Email", L["Auth_EmailAddress"].Value, Model.FormInput.Email, InputType: "email", Placeholder: "customer@example.com", ErrorMessage: FieldError("Email"), Required: !isEditMode))' />
+                <p class="supporting-copy mt-0 mb-3" id="zone-customer-email-hint" hidden="@(!isEditMode)">@L["Zone_EmailImmutableHint"]</p>
+                <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Phone", L["Zone_PhoneOptionalLabel"].Value, Model.FormInput.Phone ?? string.Empty, InputType: "tel", Placeholder: "+91 98450 12345", ErrorMessage: FieldError("Phone")))' />
+                <p class="supporting-copy mt-2 mb-0" id="zone-customer-setup-hint" hidden="@isEditMode">@L["Zone_PendingSetupHint"]</p>
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-customer-modal>Cancel</button>
-                <button class="button button-primary" type="submit" id="zone-customer-submit-btn">@(isEditMode ? "Save Changes" : "Add Customer")</button>
+                <button class="button button-secondary" type="button" data-close-customer-modal>@L["Common_Cancel"]</button>
+                <button class="button button-primary" type="submit" id="zone-customer-submit-btn">@(isEditMode ? L["Common_SaveChanges"] : L["Zone_AddCustomer"])</button>
             </div>
         </form>
     </dialog>
@@ -161,15 +163,15 @@ else
             <input type="hidden" id="zone-customer-toggle-id" name="userId" value="" />
             <input type="hidden" id="zone-customer-toggle-target" name="targetStatus" value="" />
             <div class="mdms-dialog-header">
-                <h2 id="zone-customer-status-confirm-dialog-title">Confirm status change</h2>
-                <button class="icon-button" type="button" data-close-status-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-customer-status-confirm-dialog-title">@L["Zone_ConfirmStatusChange"]</h2>
+                <button class="icon-button" type="button" data-close-status-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 <p class="mb-0" id="zone-customer-status-confirm-body"></p>
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-status-modal>Cancel</button>
-                <button class="button button-destructive" type="submit" id="zone-customer-status-confirm-btn">Confirm</button>
+                <button class="button button-secondary" type="button" data-close-status-modal>@L["Common_Cancel"]</button>
+                <button class="button button-destructive" type="submit" id="zone-customer-status-confirm-btn">@L["Common_Confirm"]</button>
             </div>
         </form>
     </dialog>
@@ -184,15 +186,15 @@ else
             <input type="hidden" name="pageSize" value="@Model.PageSize" />
             <input type="hidden" id="zone-customer-resend-id" name="userId" value="" />
             <div class="mdms-dialog-header">
-                <h2 id="zone-customer-resend-confirm-dialog-title">Resend setup link?</h2>
-                <button class="icon-button" type="button" data-close-resend-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-customer-resend-confirm-dialog-title">@L["Zone_ResendSetupTitle"]</h2>
+                <button class="icon-button" type="button" data-close-resend-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 <p class="mb-0" id="zone-customer-resend-confirm-body"></p>
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-resend-modal>Cancel</button>
-                <button class="button button-primary" type="submit" id="zone-customer-resend-confirm-btn">Resend Setup Link</button>
+                <button class="button button-secondary" type="button" data-close-resend-modal>@L["Common_Cancel"]</button>
+                <button class="button button-primary" type="submit" id="zone-customer-resend-confirm-btn">@L["Zone_ResendSetupLink"]</button>
             </div>
         </form>
     </dialog>
@@ -200,16 +202,16 @@ else
     <dialog class="mdms-dialog" id="zone-customer-import-modal" aria-labelledby="zone-customer-import-modal-title" style="max-width: 780px;">
         <div class="mdms-dialog-form">
             <div class="mdms-dialog-header">
-                <h2 id="zone-customer-import-modal-title">Import Customers via CSV</h2>
-                <button class="icon-button" type="button" data-close-customer-import-modal aria-label="Close dialog">×</button>
+                <h2 id="zone-customer-import-modal-title">@L["Zone_ImportCustomersCsvTitle"]</h2>
+                <button class="icon-button" type="button" data-close-customer-import-modal aria-label="@L["Common_CloseDialog"]">×</button>
             </div>
             <div class="mdms-dialog-body">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 rounded border">
                     <div class="small">
-                        <strong>All-or-Nothing Import Policy</strong>
-                        <p class="mb-0 text-muted">Uploading only previews and validates rows (max 2 MB, 1,000 rows). Zero records are written until you confirm, and every row must be valid.</p>
+                        <strong>@L["Zone_CsvPolicyTitle"]</strong>
+                        <p class="mb-0 text-muted">@L["Zone_CsvPolicyDesc"]</p>
                     </div>
-                    <a class="button button-secondary" asp-controller="Zone" asp-action="DownloadCustomerTemplate">Download Template</a>
+                    <a class="button button-secondary" asp-controller="Zone" asp-action="DownloadCustomerTemplate">@L["Zone_DownloadTemplate"]</a>
                 </div>
 
                 @if (!string.IsNullOrWhiteSpace(Model.ImportErrorMessage))
@@ -225,11 +227,11 @@ else
                     <input type="hidden" name="page" value="@Model.Page" />
                     <input type="hidden" name="pageSize" value="@Model.PageSize" />
                     <div>
-                        <label class="form-label" for="zone-customer-csv-file">Customer CSV file (`FullName,Email,Phone`)</label>
+                        <label class="form-label" for="zone-customer-csv-file">@L["Zone_CustomerCsvLabel"]</label>
                         <input class="form-control" id="zone-customer-csv-file" name="file" type="file" accept=".csv,text/csv" required />
                     </div>
                     <div class="d-flex justify-content-end gap-2">
-                        <button class="button button-secondary" type="submit" id="zone-customer-preview-btn">Upload &amp; Preview</button>
+                        <button class="button button-secondary" type="submit" id="zone-customer-preview-btn">@L["Zone_UploadPreview"]</button>
                     </div>
                 </form>
 
@@ -238,15 +240,15 @@ else
                     var preview = Model.ImportPreview;
                     <hr class="my-3" />
                     <div class="d-flex flex-wrap gap-3 align-items-center mb-2 small">
-                        <span><strong>Total:</strong> @preview.TotalRows</span>
-                        <span class="text-success"><strong>Valid:</strong> @preview.ValidCount</span>
-                        <span class="@(preview.ErrorCount > 0 ? "text-danger" : "text-muted")"><strong>Errors:</strong> @preview.ErrorCount</span>
+                        <span><strong>@L["Common_Total"]:</strong> @preview.TotalRows</span>
+                        <span class="text-success"><strong>@L["Status_Valid"]:</strong> @preview.ValidCount</span>
+                        <span class="@(preview.ErrorCount > 0 ? "text-danger" : "text-muted")"><strong>@L["Zone_ErrorsLabel"]:</strong> @preview.ErrorCount</span>
                     </div>
 
                     @if (!preview.CanConfirm)
                     {
                         <div class="notice notice-error mb-2" role="alert">
-                            Confirm is disabled because @preview.ErrorCount row(s) failed validation. Fix those rows in your CSV and re-upload.
+                            @L["Zone_CsvConfirmBlocked", preview.ErrorCount]
                         </div>
                     }
 
@@ -254,12 +256,12 @@ else
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Row</th>
-                                    <th>Status</th>
-                                    <th>Full Name</th>
-                                    <th>Email</th>
-                                    <th>Phone</th>
-                                    <th>Validation Notes</th>
+                                    <th>@L["Zone_Row"]</th>
+                                    <th>@L["Common_Status"]</th>
+                                    <th>@L["Common_FullName"]</th>
+                                    <th>@L["Common_Email"]</th>
+                                    <th>@L["Common_Phone"]</th>
+                                    <th>@L["Zone_ValidationNotes"]</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -272,7 +274,7 @@ else
                                         <td>@(string.IsNullOrWhiteSpace(row.Email) ? "—" : row.Email)</td>
                                         <td>@(string.IsNullOrWhiteSpace(row.Phone) ? "—" : row.Phone)</td>
                                         <td class="@(row.Errors.Count > 0 ? "text-danger" : "text-muted")">
-                                            @(row.Errors.Count > 0 ? string.Join(" ", row.Errors) : "Ready")
+                                            @(row.Errors.Count > 0 ? string.Join(" ", row.Errors) : L["Zone_Ready"].Value)
                                         </td>
                                     </tr>
                                 }
@@ -282,7 +284,7 @@ else
                 }
             </div>
             <div class="mdms-dialog-footer">
-                <button class="button button-secondary" type="button" data-close-customer-import-modal>Cancel</button>
+                <button class="button button-secondary" type="button" data-close-customer-import-modal>@L["Common_Cancel"]</button>
                 @if (Model.ImportPreview is { CanConfirm: true, ValidCount: > 0 } && !string.IsNullOrWhiteSpace(Model.ImportPreviewPayloadJson))
                 {
                     <form id="zone-customer-import-confirm-form" method="post" asp-controller="Zone" asp-action="ConfirmCustomersImport">
@@ -293,7 +295,7 @@ else
                         <input type="hidden" name="page" value="@Model.Page" />
                         <input type="hidden" name="pageSize" value="@Model.PageSize" />
                         <input type="hidden" name="importRowsJson" value="@Model.ImportPreviewPayloadJson" />
-                        <button class="button button-primary" type="submit" id="zone-customer-confirm-import-btn">Confirm Import (@Model.ImportPreview.ValidCount)</button>
+                        <button class="button button-primary" type="submit" id="zone-customer-confirm-import-btn">@L["Zone_ConfirmImportCount", Model.ImportPreview.ValidCount]</button>
                     </form>
                 }
             </div>
@@ -353,10 +355,10 @@ else
                     const isEdit = Boolean(trigger.dataset.customerEditId);
                     if (modeInput) modeInput.value = isEdit ? "edit" : "add";
                     if (idInput) idInput.value = trigger.dataset.customerEditId || "";
-                    if (titleEl) titleEl.textContent = isEdit ? "Edit Customer" : "Add Customer";
+                    if (titleEl) titleEl.textContent = isEdit ? @Html.Raw(JsonSerializer.Serialize(L["Zone_EditCustomer"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_AddCustomer"].Value));
                     if (submitBtn) {
                         submitBtn.disabled = false;
-                        submitBtn.textContent = isEdit ? "Save Changes" : "Add Customer";
+                        submitBtn.textContent = isEdit ? @Html.Raw(JsonSerializer.Serialize(L["Common_SaveChanges"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_AddCustomer"].Value));
                     }
 
                     if (nameInput) nameInput.value = isEdit ? (trigger.dataset.customerName || "") : "";
@@ -366,39 +368,40 @@ else
                 }
 
                 if (trigger.dataset.dialogTarget === "zone-customer-status-confirm-dialog" && statusDialog) {
-                    const name = trigger.dataset.customerToggleName || "this customer";
+                    const name = trigger.dataset.customerToggleName || @Html.Raw(JsonSerializer.Serialize(L["Zone_ThisCustomer"].Value));
                     const email = trigger.dataset.customerToggleEmail || "";
-                    const action = trigger.dataset.customerToggleAction || "Deactivate";
                     const target = trigger.dataset.customerToggleTarget || "Deactivated";
                     const meterCount = Number(trigger.dataset.customerToggleMeters || "0");
                     const isDeactivate = target === "Deactivated";
+                    const actionLabel = isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Common_Deactivate"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Common_Activate"].Value));
 
                     if (toggleIdInput) toggleIdInput.value = trigger.dataset.customerToggleId || "";
                     if (toggleTargetInput) toggleTargetInput.value = target;
-                    if (statusTitle) statusTitle.textContent = `${action} ${name}?`;
+                    if (statusTitle) statusTitle.textContent = (isDeactivate ? @Html.Raw(JsonSerializer.Serialize(L["Zone_DeactivateConfirmTitle", "__NAME__"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_ActivateConfirmTitle", "__NAME__"].Value))).replace("__NAME__", name);
                     if (statusBody) {
-                        statusBody.textContent = isDeactivate
-                            ? `Deactivating ${name} (${email}) will block their sign-in access and automatically deactivate ${meterCount} assigned meter${meterCount === 1 ? "" : "s"} in your zone. Historical bills and readings are preserved.`
-                            : `Activating ${name} (${email}) restores their ability to sign in to the customer portal. Assigned meters remain deactivated unless reactivated individually.`;
+                        const tpl = isDeactivate
+                            ? (meterCount === 1 ? @Html.Raw(JsonSerializer.Serialize(L["Zone_DeactivateCustomerDescOne", "__NAME__", "__EMAIL__", "__COUNT__"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_DeactivateCustomerDescOther", "__NAME__", "__EMAIL__", "__COUNT__"].Value)))
+                            : @Html.Raw(JsonSerializer.Serialize(L["Zone_ActivateCustomerDesc", "__NAME__", "__EMAIL__"].Value));
+                        statusBody.textContent = tpl.replace("__NAME__", name).replace("__EMAIL__", email).replace("__COUNT__", String(meterCount));
                     }
                     if (statusConfirmBtn) {
                         statusConfirmBtn.disabled = false;
-                        statusConfirmBtn.textContent = action;
+                        statusConfirmBtn.textContent = actionLabel;
                         statusConfirmBtn.className = isDeactivate ? "button button-destructive" : "button button-primary";
                     }
                 }
 
                 if (trigger.dataset.dialogTarget === "zone-customer-resend-confirm-dialog" && resendDialog) {
-                    const name = trigger.dataset.customerResendName || "this customer";
+                    const name = trigger.dataset.customerResendName || @Html.Raw(JsonSerializer.Serialize(L["Zone_ThisCustomer"].Value));
                     const email = trigger.dataset.customerResendEmail || "";
                     if (resendIdInput) resendIdInput.value = trigger.dataset.customerResendId || "";
-                    if (resendTitle) resendTitle.textContent = `Resend setup link to ${name}?`;
+                    if (resendTitle) resendTitle.textContent = (@Html.Raw(JsonSerializer.Serialize(L["Zone_ResendConfirmTitle", "__NAME__"].Value))).replace("__NAME__", name);
                     if (resendBody) {
-                        resendBody.textContent = `This generates a new single-use password setup link for ${email} and invalidates any previous unused link.`;
+                        resendBody.textContent = (@Html.Raw(JsonSerializer.Serialize(L["Zone_ResendConfirmDesc", "__EMAIL__"].Value))).replace("__EMAIL__", email);
                     }
                     if (resendConfirmBtn) {
                         resendConfirmBtn.disabled = false;
-                        resendConfirmBtn.textContent = "Resend Setup Link";
+                        resendConfirmBtn.textContent = @Html.Raw(JsonSerializer.Serialize(L["Zone_ResendSetupLink"].Value));
                     }
                 }
             });
@@ -407,21 +410,21 @@ else
                 if (submitBtn) {
                     const isEdit = modeInput?.value === "edit";
                     submitBtn.disabled = true;
-                    submitBtn.textContent = isEdit ? "Saving..." : "Creating...";
+                    submitBtn.textContent = isEdit ? @Html.Raw(JsonSerializer.Serialize(L["Common_Saving"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_Creating"].Value));
                 }
             });
 
             statusForm?.addEventListener("submit", () => {
                 if (statusConfirmBtn) {
                     statusConfirmBtn.disabled = true;
-                    statusConfirmBtn.textContent = "Updating...";
+                    statusConfirmBtn.textContent = @Html.Raw(JsonSerializer.Serialize(L["Zone_Updating"].Value));
                 }
             });
 
             resendForm?.addEventListener("submit", () => {
                 if (resendConfirmBtn) {
                     resendConfirmBtn.disabled = true;
-                    resendConfirmBtn.textContent = "Sending...";
+                    resendConfirmBtn.textContent = @Html.Raw(JsonSerializer.Serialize(L["Auth_Sending"].Value));
                 }
             });
 
@@ -447,13 +450,13 @@ else
             importPreviewForm?.addEventListener("submit", () => {
                 if (importPreviewBtn) {
                     importPreviewBtn.disabled = true;
-                    importPreviewBtn.textContent = "Validating...";
+                    importPreviewBtn.textContent = @Html.Raw(JsonSerializer.Serialize(L["Zone_Validating"].Value));
                 }
             });
             importConfirmForm?.addEventListener("submit", () => {
                 if (importConfirmBtn) {
                     importConfirmBtn.disabled = true;
-                    importConfirmBtn.textContent = "Importing...";
+                    importConfirmBtn.textContent = @Html.Raw(JsonSerializer.Serialize(L["Zone_Importing"].Value));
                 }
             });
 

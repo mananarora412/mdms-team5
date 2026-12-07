@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Mail } from "lucide-react";
 import { BrandMark } from "../../../shared/layout/BrandMark";
@@ -10,6 +11,7 @@ import { ThemeToggle } from "../../../shared/theme";
 import { forgotPassword, formatAuthErrorMessage } from "../services/authService";
 
 export default function ForgotPasswordPage() {
+  const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [submitted, setSubmitted] = useState(false);
@@ -19,11 +21,11 @@ export default function ForgotPasswordPage() {
   const validate = () => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email.trim()) {
-      setError("Email address is required.");
+      setError(t("auth.validation.emailRequired"));
       return false;
     }
     if (!emailRegex.test(email.trim())) {
-      setError("Please enter a valid email address.");
+      setError(t("auth.validation.emailInvalid"));
       return false;
     }
     setError(undefined);
@@ -61,7 +63,7 @@ export default function ForgotPasswordPage() {
             <BrandMark className="size-8" />
             <span className="text-xl font-bold tracking-tight text-foreground">MDMS</span>
           </div>
-          <span className="eyebrow">Password Recovery</span>
+          <span className="eyebrow">{t("auth.passwordRecovery")}</span>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-card sm:p-7">
@@ -70,9 +72,9 @@ export default function ForgotPasswordPage() {
               <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
                 <Mail className="size-5" />
               </div>
-              <h1 className="text-xl font-bold tracking-tight text-foreground">Forgot your password?</h1>
+              <h1 className="text-xl font-bold tracking-tight text-foreground">{t("auth.forgotTitle")}</h1>
               <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                Enter your registered email address to request a password reset link.
+                {t("auth.forgotSubtitle")}
               </p>
             </div>
 
@@ -91,11 +93,11 @@ export default function ForgotPasswordPage() {
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="forgot-email">Email Address</Label>
+                <Label htmlFor="forgot-email">{t("auth.emailAddress")}</Label>
                 <Input
                   id="forgot-email"
                   type="email"
-                  placeholder="name@example.com"
+                  placeholder={t("auth.emailPlaceholder")}
                   autoComplete="email"
                   value={email}
                   error={Boolean(error)}
@@ -111,7 +113,7 @@ export default function ForgotPasswordPage() {
               </div>
 
               <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Sending..." : "Send reset link"}
+                {isSubmitting ? t("auth.sending") : t("auth.sendResetLink")}
               </Button>
             </form>
 
@@ -121,7 +123,7 @@ export default function ForgotPasswordPage() {
                 className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-soft hover:text-foreground"
               >
                 <ArrowLeft className="size-3.5" />
-                Back to login
+                {t("common.backToLogin")}
               </Link>
             </div>
           </div>

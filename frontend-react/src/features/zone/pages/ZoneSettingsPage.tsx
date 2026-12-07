@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { AlertCircle, Bell, RotateCcw, Save, SlidersHorizontal } from "lucide-react";
 import {
   Button,
@@ -10,6 +12,7 @@ import {
   Switch,
   toast,
 } from "../../../shared/components";
+import { formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
 import { useZone } from "../context/zoneContext";
 import { getZoneSettings, updateZoneSettings } from "../services/zoneSettingsService";
 import type { ZoneSettings } from "../types/zone";
@@ -56,22 +59,23 @@ function parseNumericField(
   raw: string,
   label: string,
   options: { min: number; max: number; integer?: boolean },
+  t: TFunction,
 ): { value: number | null; error?: string } {
   const trimmed = raw.trim();
   if (!trimmed) {
-    return { value: null, error: `${label} is required.` };
+    return { value: null, error: t("zone.settings.validation.required", { label }) };
   }
   const num = Number(trimmed);
   if (!Number.isFinite(num)) {
-    return { value: null, error: `${label} must be a valid number.` };
+    return { value: null, error: t("zone.settings.validation.validNumber", { label }) };
   }
   if (options.integer && !Number.isInteger(num)) {
-    return { value: null, error: `${label} must be a whole number.` };
+    return { value: null, error: t("zone.settings.validation.wholeNumber", { label }) };
   }
   if (num < options.min || num > options.max) {
     return {
       value: null,
-      error: `${label} must be between ${options.min} and ${options.max}.`,
+      error: t("zone.settings.validation.range", { label, min: options.min, max: options.max }),
     };
   }
   return { value: num };
@@ -79,13 +83,15 @@ function parseNumericField(
 
 function validateSettingsForm(
   values: ZoneSettingsFormValues,
+  t: TFunction,
 ): ZoneSettingsErrors {
   const errors: ZoneSettingsErrors = {};
 
   const highResult = parseNumericField(
     values.highConsumptionThreshold,
-    "High consumption threshold",
+    t("zone.settings.highThreshold"),
     { min: 0.01, max: 1000000 },
+    t,
   );
   if (highResult.error) {
     errors.highConsumptionThreshold = highResult.error;
@@ -93,8 +99,9 @@ function validateSettingsForm(
 
   const lowResult = parseNumericField(
     values.lowConsumptionThreshold,
-    "Low consumption threshold",
+    t("zone.settings.lowThreshold"),
     { min: 0, max: 1000000 },
+    t,
   );
   if (lowResult.error) {
     errors.lowConsumptionThreshold = lowResult.error;
@@ -105,17 +112,16 @@ function validateSettingsForm(
     lowResult.value !== null &&
     lowResult.value >= highResult.value
   ) {
-    errors.lowConsumptionThreshold =
-      "Low consumption threshold must be less than high consumption threshold.";
+    errors.lowConsumptionThreshold = t("zone.settings.validation.lowLessThanHigh");
     errors.highConsumptionThreshold =
-      errors.highConsumptionThreshold ??
-      "High consumption threshold must be greater than low consumption threshold.";
+      errors.highConsumptionThreshold ?? t("zone.settings.validation.highGreaterThanLow");
   }
 
   const frequencyResult = parseNumericField(
     values.abnormalReadingFrequency,
-    "Abnormal reading frequency",
+    t("zone.settings.abnormalFrequency"),
     { min: 1, max: 1440, integer: true },
+    t,
   );
   if (frequencyResult.error) {
     errors.abnormalReadingFrequency = frequencyResult.error;
@@ -123,8 +129,9 @@ function validateSettingsForm(
 
   const inactiveResult = parseNumericField(
     values.inactiveMeterDuration,
-    "Inactive-meter duration",
+    t("zone.settings.inactiveDuration"),
     { min: 1, max: 3650, integer: true },
+    t,
   );
   if (inactiveResult.error) {
     errors.inactiveMeterDuration = inactiveResult.error;
@@ -133,19 +140,19 @@ function validateSettingsForm(
   return errors;
 }
 
-const UPDATED_AT_FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-function formatUpdatedAt(isoTimestamp?: string): string | null {
+function formatUpdatedAt(isoTimestamp: string | undefined, language: string): string | null {
   if (!isoTimestamp) return null;
-  const parsed = new Date(isoTimestamp);
-  if (Number.isNaN(parsed.getTime())) return isoTimestamp;
-  return UPDATED_AT_FORMATTER.format(parsed);
+  return formatLocalizedDateTime(
+    isoTimestamp,
+    {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    },
+    language,
+  );
 }
 
 const SETTINGS_FIELD_MAP: Record<string, ThresholdField> = {
@@ -156,6 +163,7 @@ const SETTINGS_FIELD_MAP: Record<string, ThresholdField> = {
 };
 
 export default function ZoneSettingsPage() {
+  const { t, i18n } = useTranslation();
   const {
     zoneId,
     zone,
@@ -196,7 +204,7 @@ export default function ZoneSettingsPage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to load zone settings.",
+            : t("zone.settings.loadError"),
         );
         setSettledKey(fetchKey);
       });
@@ -204,7 +212,7 @@ export default function ZoneSettingsPage() {
     return () => {
       active = false;
     };
-  }, [zoneId, fetchKey]);
+  }, [zoneId, fetchKey, t]);
 
   const isDirty = useMemo(() => {
     if (!savedSettings) return false;
@@ -253,12 +261,12 @@ export default function ZoneSettingsPage() {
       event.preventDefault();
       if (!zoneId || isSaving) return;
 
-      const nextErrors = validateSettingsForm(formValues);
+      const nextErrors = validateSettingsForm(formValues, t);
       setErrors(nextErrors);
       setSaveError(null);
 
       if (Object.keys(nextErrors).length > 0) {
-        toast.error("Please fix the highlighted threshold validation errors.");
+        toast.error(t("zone.settings.fixValidationErrors"));
         return;
       }
 
@@ -275,46 +283,48 @@ export default function ZoneSettingsPage() {
         setSavedSettings(updated);
         setFormValues(toFormValues(updated));
         setErrors({});
-        toast.success("Zone settings saved.");
+        toast.success(t("zone.settings.savedSuccess"));
       } catch (err: unknown) {
         const parsed = extractFormApiError(
           err,
           SETTINGS_FIELD_MAP,
-          "Failed to update zone settings.",
+          t("zone.settings.updateError"),
         );
         if (Object.keys(parsed.fieldErrors).length > 0) {
           setErrors(parsed.fieldErrors as ZoneSettingsErrors);
         }
         setSaveError(parsed.formError);
         toast.error(
-          parsed.formError ?? "Please review the highlighted threshold fields.",
+          parsed.formError ?? t("zone.settings.reviewHighlightedFields"),
         );
       } finally {
         setIsSaving(false);
       }
     },
-    [zoneId, isSaving, formValues],
+    [zoneId, isSaving, formValues, t],
   );
 
   const combinedError = zoneError ?? error;
   const loading = isZoneLoading || (Boolean(zoneId) && settledKey !== fetchKey);
-  const lastUpdatedLabel = formatUpdatedAt(savedSettings?.updatedAt);
+  const lastUpdatedLabel = formatUpdatedAt(savedSettings?.updatedAt, i18n.language);
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow={
-          zone ? `${zone.zoneName} Zone · ${zone.pincode}` : "Zone Administration"
+          zone
+            ? t("zone.dashboard.zoneEyebrow", { zone: zone.zoneName, pincode: zone.pincode })
+            : t("roles.zone-admin.subtitle")
         }
-        title="Zone Settings"
-        subtitle="Configure zone-level alert thresholds and operational notification channels."
+        title={t("pages.zoneSettings")}
+        subtitle={t("zone.settings.subtitle")}
       />
 
       {combinedError && (
         <div className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
           <div>
             <p className="text-sm font-medium text-foreground">
-              Unable to load zone settings
+              {t("zone.settings.unableToLoad")}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {combinedError}
@@ -328,7 +338,7 @@ export default function ZoneSettingsPage() {
               setReloadTick((t) => t + 1);
             }}
           >
-            Retry
+            {t("common.retry")}
           </Button>
         </div>
       )}
@@ -342,8 +352,8 @@ export default function ZoneSettingsPage() {
         <div className="panel">
           <EmptyState
             icon={SlidersHorizontal}
-            title="No settings found for this zone"
-            description="No threshold or notification configuration record exists for the selected zone."
+            title={t("zone.settings.noSettingsTitle")}
+            description={t("zone.settings.noSettingsDesc")}
           />
         </div>
       ) : (
@@ -357,17 +367,18 @@ export default function ZoneSettingsPage() {
                 </span>
                 <div>
                   <h2 className="text-sm font-semibold text-foreground">
-                    Alert Thresholds
+                    {t("zone.settings.alertThresholds")}
                   </h2>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Define consumption and telemetry limits that trigger operational alerts for{" "}
-                    {zone?.zoneName ?? "this"} zone.
+                    {t("zone.settings.alertThresholdsDesc", {
+                      zone: zone?.zoneName ?? t("zone.settings.thisZone"),
+                    })}
                   </p>
                 </div>
               </div>
               {lastUpdatedLabel && (
                 <span className="num text-[11px] text-muted-foreground">
-                  Last synced: {lastUpdatedLabel}
+                  {t("zone.settings.lastSynced", { time: lastUpdatedLabel })}
                 </span>
               )}
             </div>
@@ -376,10 +387,10 @@ export default function ZoneSettingsPage() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="highConsumptionThreshold">
-                    High Consumption Threshold
+                    {t("zone.settings.highThreshold")}
                   </Label>
                   <span className="text-[11px] font-medium text-muted-foreground">
-                    kWh / day
+                    {t("zone.settings.kwhPerDay")}
                   </span>
                 </div>
                 <Input
@@ -404,7 +415,7 @@ export default function ZoneSettingsPage() {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Triggers a high-consumption alert when daily meter usage exceeds this limit.
+                    {t("zone.settings.highThresholdHelp")}
                   </p>
                 )}
               </div>
@@ -412,10 +423,10 @@ export default function ZoneSettingsPage() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="lowConsumptionThreshold">
-                    Low Consumption Threshold
+                    {t("zone.settings.lowThreshold")}
                   </Label>
                   <span className="text-[11px] font-medium text-muted-foreground">
-                    kWh / day
+                    {t("zone.settings.kwhPerDay")}
                   </span>
                 </div>
                 <Input
@@ -440,7 +451,7 @@ export default function ZoneSettingsPage() {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Flags abnormally low daily usage below this value (must be below high threshold).
+                    {t("zone.settings.lowThresholdHelp")}
                   </p>
                 )}
               </div>
@@ -448,10 +459,10 @@ export default function ZoneSettingsPage() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="abnormalReadingFrequency">
-                    Abnormal Reading Frequency
+                    {t("zone.settings.abnormalFrequency")}
                   </Label>
                   <span className="text-[11px] font-medium text-muted-foreground">
-                    anomalies / hr
+                    {t("zone.settings.anomaliesPerHr")}
                   </span>
                 </div>
                 <Input
@@ -476,7 +487,7 @@ export default function ZoneSettingsPage() {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Whole-number count of anomalous hourly readings required to raise an alert.
+                    {t("zone.settings.abnormalFrequencyHelp")}
                   </p>
                 )}
               </div>
@@ -484,10 +495,10 @@ export default function ZoneSettingsPage() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="inactiveMeterDuration">
-                    Inactive-Meter Duration
+                    {t("zone.settings.inactiveDuration")}
                   </Label>
                   <span className="text-[11px] font-medium text-muted-foreground">
-                    minutes
+                    {t("common.minutes")}
                   </span>
                 </div>
                 <Input
@@ -512,7 +523,10 @@ export default function ZoneSettingsPage() {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Whole-number duration (1 – 3,650) before flagging a meter as inactive.
+                    {t("zone.settings.inactiveDurationHelp", {
+                      min: formatLocalizedNumber(1, undefined, i18n.language),
+                      max: formatLocalizedNumber(3650, undefined, i18n.language),
+                    })}
                   </p>
                 )}
               </div>
@@ -527,11 +541,10 @@ export default function ZoneSettingsPage() {
               </span>
               <div>
                 <h2 className="text-sm font-semibold text-foreground">
-                  Zone Notification Channels
+                  {t("zone.settings.notificationChannels")}
                 </h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Choose which delivery channels are enabled for zone-level operational alerts.
-                  Personal account preferences are managed separately in Profile &amp; Settings.
+                  {t("zone.settings.notificationChannelsDesc")}
                 </p>
               </div>
             </div>
@@ -540,10 +553,10 @@ export default function ZoneSettingsPage() {
               <div className="flex items-center justify-between gap-4 py-3.5 first:pt-1 last:pb-1">
                 <div className="space-y-0.5">
                   <Label htmlFor="emailNotifications" className="text-sm font-medium">
-                    Email Notifications
+                    {t("profile.emailNotifications")}
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Send zone alert summaries and threshold breach notices via email.
+                    {t("zone.settings.emailNotificationsHelp")}
                   </p>
                 </div>
                 <Switch
@@ -558,10 +571,10 @@ export default function ZoneSettingsPage() {
               <div className="flex items-center justify-between gap-4 py-3.5 first:pt-1 last:pb-1">
                 <div className="space-y-0.5">
                   <Label htmlFor="smsNotifications" className="text-sm font-medium">
-                    SMS Notifications
+                    {t("profile.smsNotifications")}
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Dispatch urgent zone-level alert notifications over SMS.
+                    {t("zone.settings.smsNotificationsHelp")}
                   </p>
                 </div>
                 <Switch
@@ -585,7 +598,7 @@ export default function ZoneSettingsPage() {
           {/* Form Actions */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
-              Changes apply to operational alert rules and defaults for your assigned zone.
+              {t("zone.settings.footerNote")}
             </p>
             <div className="flex items-center gap-2.5">
               <Button
@@ -596,11 +609,11 @@ export default function ZoneSettingsPage() {
                 disabled={!isDirty || isSaving}
               >
                 <RotateCcw className="mr-1.5 size-3.5" />
-                Reset
+                {t("common.reset")}
               </Button>
               <Button type="submit" size="sm" disabled={!isDirty || isSaving}>
                 <Save className="mr-1.5 size-3.5" />
-                {isSaving ? "Saving Settings..." : "Save Settings"}
+                {isSaving ? t("zone.settings.savingSettings") : t("common.saveSettings")}
               </Button>
             </div>
           </div>

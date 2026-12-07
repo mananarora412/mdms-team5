@@ -1,5 +1,8 @@
-import { ChartTooltipCard } from "../../../shared/components";
+import { useTranslation } from "react-i18next";
 import type { TooltipContentProps } from "recharts";
+
+import { ChartTooltipCard } from "../../../shared/components";
+import { formatLocalizedNumber } from "../../../shared/i18n/format";
 
 type EnterpriseConsumptionTooltipProps = Partial<
   Pick<TooltipContentProps, "active" | "payload" | "label">
@@ -11,6 +14,7 @@ export function EnterpriseConsumptionTooltip({
   payload,
   label,
 }: EnterpriseConsumptionTooltipProps) {
+  const { t, i18n } = useTranslation();
   if (!active || !payload?.length) return null;
 
   const current = Number(
@@ -20,24 +24,25 @@ export function EnterpriseConsumptionTooltip({
     payload.find((item) => item.dataKey === "previous")?.value ?? 0,
   );
   const change = previous ? ((current - previous) / previous) * 100 : 0;
+  const unit = t("meters.unitKwh");
 
   return (
     <ChartTooltipCard
       title={String(label)}
       rows={[
         {
-          label: "This period",
-          value: `${current} kWh`,
+          label: t("enterprise.dashboard.thisPeriod"),
+          value: `${formatLocalizedNumber(current, undefined, i18n.language)} ${unit}`,
           color: "var(--chart-2)",
         },
         {
-          label: "Previous",
-          value: `${previous} kWh`,
+          label: t("common.previous"),
+          value: `${formatLocalizedNumber(previous, undefined, i18n.language)} ${unit}`,
           color: "var(--chart-5)",
         },
         {
-          label: "Change",
-          value: `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`,
+          label: t("enterprise.dashboard.change"),
+          value: `${change >= 0 ? "+" : ""}${formatLocalizedNumber(change, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)}%`,
           color: "transparent",
         },
       ]}

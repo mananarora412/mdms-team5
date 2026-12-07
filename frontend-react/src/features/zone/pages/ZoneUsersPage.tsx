@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, Mail, Pencil, Power, Upload, UserPlus, Users } from "lucide-react";
 import {
@@ -41,13 +43,20 @@ const PAGE_SIZE = 10;
 function showSetupEmailToast(
   verb: "created" | "setup link re-sent",
   result: ZoneCustomerMutationResult,
+  t: TFunction,
 ) {
   const { user, emailDeliveryStatus, emailDeliveryMessage } = result;
   if (emailDeliveryStatus === "Failed") {
     toast.warning(
       verb === "created"
-        ? `Customer ${user.fullName} created, but the setup email failed to send (${emailDeliveryMessage ?? "check SMTP configuration"}). You can use Resend Setup Link to try again.`
-        : `Setup link regenerated for ${user.fullName}, but email delivery failed (${emailDeliveryMessage ?? "check SMTP configuration"}).`,
+        ? t("zone.users.setupEmailFailedCreated", {
+            name: user.fullName,
+            reason: emailDeliveryMessage ?? t("zone.users.checkSmtp"),
+          })
+        : t("zone.users.setupEmailFailedResent", {
+            name: user.fullName,
+            reason: emailDeliveryMessage ?? t("zone.users.checkSmtp"),
+          }),
     );
     return;
   }
@@ -55,20 +64,21 @@ function showSetupEmailToast(
   if (emailDeliveryStatus === "SimulatedInDevelopment") {
     toast.success(
       verb === "created"
-        ? `Customer ${user.fullName} created (${user.email}). Setup link logged in backend development console.`
-        : `Setup link refreshed for ${user.fullName} and logged in backend development console.`,
+        ? t("zone.users.setupEmailSimCreated", { name: user.fullName, email: user.email })
+        : t("zone.users.setupEmailSimResent", { name: user.fullName }),
     );
     return;
   }
 
   toast.success(
     verb === "created"
-      ? `Customer ${user.fullName} created. Setup email sent to ${user.email}.`
-      : `Setup link sent to ${user.email}.`,
+      ? t("zone.users.setupEmailSentCreated", { name: user.fullName, email: user.email })
+      : t("zone.users.setupEmailSentResent", { email: user.email }),
   );
 }
 
 export default function ZoneUsersPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
@@ -168,7 +178,7 @@ export default function ZoneUsersPage() {
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to load customers for this zone.",
+            : t("zone.users.loadError"),
         );
         setSettledQueryKey(queryKey);
       });
@@ -183,6 +193,7 @@ export default function ZoneUsersPage() {
     sortDirection,
     currentPage,
     queryKey,
+    t,
   ]);
 
   const handleSearchChange = useCallback((value: string) => {
@@ -280,7 +291,7 @@ export default function ZoneUsersPage() {
           setFormOpen(false);
           setReloadTick((t) => t + 1);
           refreshZone();
-          showSetupEmailToast("created", result);
+          showSetupEmailToast("created", result, t);
         } else if (editingCustomer) {
           const result = await updateZoneCustomer(editingCustomer.userId, {
             fullName: values.fullName,
@@ -290,7 +301,7 @@ export default function ZoneUsersPage() {
           setFormOpen(false);
           setReloadTick((t) => t + 1);
           refreshZone();
-          toast.success(`Updated customer details for ${result.user.fullName}.`);
+          toast.success(t("zone.users.updatedToast", { name: result.user.fullName }));
         }
       } catch (err: unknown) {
         const extracted = extractFormApiError<keyof CustomerFormValues>(
@@ -301,8 +312,8 @@ export default function ZoneUsersPage() {
             phone: "phone",
           },
           mode === "add"
-            ? "Could not create customer account."
-            : "Could not update customer details.",
+            ? t("zone.users.createError")
+            : t("zone.users.updateError"),
           {
             duplicate_email: "email",
           },
@@ -322,6 +333,7 @@ export default function ZoneUsersPage() {
       setFormSubmitting,
       setReloadTick,
       zoneId,
+      t,
     ],
   );
 
@@ -339,18 +351,21 @@ export default function ZoneUsersPage() {
       setReloadTick((t) => t + 1);
       refreshZone();
       if (nextStatus === "Deactivated") {
-        const meterNote =
+        toast.success(
           result.affectedMeterCount > 0
-            ? ` (${result.affectedMeterCount} assigned meter${result.affectedMeterCount === 1 ? "" : "s"} also deactivated)`
-            : "";
-        toast.success(`Deactivated ${result.user.fullName}${meterNote}.`);
+            ? t("zone.users.deactivatedWithMetersToast", {
+                name: result.user.fullName,
+                count: result.affectedMeterCount,
+              })
+            : t("zone.users.deactivatedToast", { name: result.user.fullName }),
+        );
       } else {
-        toast.success(`Activated ${result.user.fullName}.`);
+        toast.success(t("zone.users.activatedToast", { name: result.user.fullName }));
       }
     } catch (err: unknown) {
       setToggleTarget(null);
       toast.error(
-        getApiErrorMessage(err, "Unable to update customer account status."),
+        getApiErrorMessage(err, t("zone.users.toggleStatusError")),
       );
     } finally {
       setToggleSubmitting(false);
@@ -362,6 +377,7 @@ export default function ZoneUsersPage() {
     setToggleTarget,
     toggleSubmitting,
     toggleTarget,
+    t,
   ]);
 
   const handleConfirmResendSetup = useCallback(async () => {
@@ -371,11 +387,11 @@ export default function ZoneUsersPage() {
       const result = await resendZoneCustomerSetup(resendTarget.userId);
       setResendTarget(null);
       setReloadTick((t) => t + 1);
-      showSetupEmailToast("setup link re-sent", result);
+      showSetupEmailToast("setup link re-sent", result, t);
     } catch (err: unknown) {
       setResendTarget(null);
       toast.error(
-        getApiErrorMessage(err, "Unable to resend customer setup link."),
+        getApiErrorMessage(err, t("zone.users.resendError")),
       );
     } finally {
       setResendSubmitting(false);
@@ -386,13 +402,14 @@ export default function ZoneUsersPage() {
     setReloadTick,
     setResendSubmitting,
     setResendTarget,
+    t,
   ]);
 
   const columns = useMemo<Column<ZoneCustomerRow>[]>(
     () => [
       {
         key: "userId",
-        header: "Customer ID",
+        header: t("profile.roleId.endUser"),
         sortable: true,
         width: "120px",
         cell: (row) => (
@@ -403,7 +420,7 @@ export default function ZoneUsersPage() {
       },
       {
         key: "fullName",
-        header: "Name",
+        header: t("zone.users.name"),
         sortable: true,
         cell: (row) => (
           <span className="font-medium text-foreground">{row.fullName}</span>
@@ -411,7 +428,7 @@ export default function ZoneUsersPage() {
       },
       {
         key: "email",
-        header: "Email",
+        header: t("common.email"),
         sortable: true,
         cell: (row) => (
           <span className="text-muted-foreground">{row.email}</span>
@@ -419,7 +436,7 @@ export default function ZoneUsersPage() {
       },
       {
         key: "phone",
-        header: "Phone",
+        header: t("common.phone"),
         width: "140px",
         cell: (row) => (
           <span className="num text-muted-foreground">{row.phone}</span>
@@ -427,7 +444,7 @@ export default function ZoneUsersPage() {
       },
       {
         key: "meterCount",
-        header: "Meters",
+        header: t("endUser.billDetails.meters"),
         sortable: true,
         align: "right",
         width: "110px",
@@ -439,14 +456,14 @@ export default function ZoneUsersPage() {
       },
       {
         key: "status",
-        header: "Status",
+        header: t("common.status"),
         sortable: true,
         align: "center",
         width: "130px",
         cell: (row) => <StatusBadge status={row.status} />,
       },
     ],
-    [],
+    [t],
   );
 
   const getRowActions = useCallback(
@@ -455,12 +472,12 @@ export default function ZoneUsersPage() {
       const isPending = row.status === "Pending";
       const actions: RowActionItem[] = [
         {
-          label: "View",
+          label: t("common.view"),
           icon: Eye,
           onClick: () => setSelectedCustomer(row),
         },
         {
-          label: "Edit",
+          label: t("common.edit"),
           icon: Pencil,
           onClick: () => handleOpenEdit(row),
         },
@@ -468,14 +485,14 @@ export default function ZoneUsersPage() {
 
       if (isPending) {
         actions.push({
-          label: "Resend Setup Link",
+          label: t("zone.users.resendSetupLink"),
           icon: Mail,
           onClick: () => setResendTarget(row),
         });
       }
 
       actions.push({
-        label: isDeactivated ? "Activate" : "Deactivate",
+        label: isDeactivated ? t("common.activate") : t("common.deactivate"),
         icon: Power,
         variant: isDeactivated ? "default" : "destructive",
         onClick: () => setToggleTarget(row),
@@ -483,7 +500,7 @@ export default function ZoneUsersPage() {
 
       return actions;
     },
-    [handleOpenEdit, setResendTarget, setSelectedCustomer, setToggleTarget],
+    [handleOpenEdit, setResendTarget, setSelectedCustomer, setToggleTarget, t],
   );
 
   const combinedError = zoneError ?? error;
@@ -494,23 +511,23 @@ export default function ZoneUsersPage() {
     totalZoneConsumers === 0 && !hasSearch ? (
       <EmptyState
         icon={Users}
-        title="No customers in this zone"
-        description="Provision your first consumer account in this zone to get started."
+        title={t("zone.users.emptyZoneTitle")}
+        description={t("zone.users.emptyZoneDesc")}
         action={
           <Button size="sm" onClick={handleOpenAdd}>
             <UserPlus className="mr-1.5 size-3.5" />
-            Add Customer
+            {t("zone.users.addCustomer")}
           </Button>
         }
       />
     ) : (
       <EmptyState
         icon={Users}
-        title="No matching customers"
-        description="No customers match your current search query."
+        title={t("zone.users.emptyFilteredTitle")}
+        description={t("zone.users.emptyFilteredDesc")}
         action={
           <Button variant="outline" size="sm" onClick={handleClearSearch}>
-            Clear search
+            {t("table.clearSearch")}
           </Button>
         }
       />
@@ -520,10 +537,12 @@ export default function ZoneUsersPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow={
-          zone ? `${zone.zoneName} Zone · ${zone.pincode}` : "Zone Administration"
+          zone
+            ? t("zone.dashboard.zoneEyebrow", { zone: zone.zoneName, pincode: zone.pincode })
+            : t("roles.zone-admin.subtitle")
         }
-        title="User Management"
-        subtitle="Manage consumer accounts, contact details, onboarding setup links, and associated smart meters in your zone."
+        title={t("pages.userManagement")}
+        subtitle={t("zone.users.subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -533,11 +552,11 @@ export default function ZoneUsersPage() {
               disabled={!zoneId}
             >
               <Upload className="mr-1.5 size-3.5" />
-              Import CSV
+              {t("zone.meters.importCsv")}
             </Button>
             <Button size="sm" onClick={handleOpenAdd} disabled={!zoneId}>
               <UserPlus className="mr-1.5 size-3.5" />
-              Add Customer
+              {t("zone.users.addCustomer")}
             </Button>
           </div>
         }
@@ -547,7 +566,7 @@ export default function ZoneUsersPage() {
         <div className="panel flex flex-wrap items-center justify-between gap-4 border-destructive/30 bg-destructive-soft/40 p-4">
           <div>
             <p className="text-sm font-medium text-foreground">
-              Unable to load Zone Customers
+              {t("zone.users.unableToLoad")}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {combinedError}
@@ -561,7 +580,7 @@ export default function ZoneUsersPage() {
               setReloadTick((t) => t + 1);
             }}
           >
-            Retry
+            {t("common.retry")}
           </Button>
         </div>
       )}
@@ -574,7 +593,7 @@ export default function ZoneUsersPage() {
         loadingRowCount={PAGE_SIZE}
         searchValue={searchInput}
         onSearchChange={handleSearchChange}
-        searchPlaceholder="Search by ID, name, email, or phone..."
+        searchPlaceholder={t("zone.users.searchPlaceholder")}
         sortColumn={sortColumn}
         sortDirection={sortDirection}
         onSortChange={handleSortChange}
@@ -618,18 +637,27 @@ export default function ZoneUsersPage() {
         loading={toggleSubmitting}
         title={
           toggleTarget?.status === "Deactivated"
-            ? `Activate ${toggleTarget.fullName}?`
-            : `Deactivate ${toggleTarget?.fullName ?? "customer"}?`
+            ? t("zone.users.activateConfirmTitle", { name: toggleTarget.fullName })
+            : t("zone.users.deactivateConfirmTitle", {
+                name: toggleTarget?.fullName ?? t("zone.reports.customer").toLowerCase(),
+              })
         }
         description={
           toggleTarget?.status === "Deactivated"
-            ? `Activating ${toggleTarget.fullName} (${toggleTarget.email}) restores their ability to sign in to the customer portal. Assigned meters remain deactivated unless reactivated individually.`
+            ? t("zone.users.activateConfirmDesc", {
+                name: toggleTarget.fullName,
+                email: toggleTarget.email,
+              })
             : toggleTarget
-              ? `Deactivating ${toggleTarget.fullName} (${toggleTarget.email}) will block their sign-in access and automatically deactivate ${toggleTarget.meterCount} assigned meter${toggleTarget.meterCount === 1 ? "" : "s"} in your zone. Historical bills and readings are preserved.`
+              ? t("zone.users.deactivateConfirmDesc", {
+                  name: toggleTarget.fullName,
+                  email: toggleTarget.email,
+                  count: toggleTarget.meterCount,
+                })
               : ""
         }
         confirmText={
-          toggleTarget?.status === "Deactivated" ? "Activate" : "Deactivate"
+          toggleTarget?.status === "Deactivated" ? t("common.activate") : t("common.deactivate")
         }
         variant={
           toggleTarget?.status === "Deactivated" ? "default" : "destructive"
@@ -643,13 +671,15 @@ export default function ZoneUsersPage() {
           if (!open && !resendSubmitting) setResendTarget(null);
         }}
         loading={resendSubmitting}
-        title={`Resend setup link to ${resendTarget?.fullName ?? "customer"}?`}
+        title={t("zone.users.resendConfirmTitle", {
+          name: resendTarget?.fullName ?? t("zone.reports.customer").toLowerCase(),
+        })}
         description={
           resendTarget
-            ? `This generates a new single-use password setup link for ${resendTarget.email} and invalidates any previous unused setup link.`
+            ? t("zone.users.resendConfirmDesc", { email: resendTarget.email })
             : ""
         }
-        confirmText="Resend Setup Link"
+        confirmText={t("zone.users.resendSetupLink")}
         onConfirm={handleConfirmResendSetup}
       />
 
