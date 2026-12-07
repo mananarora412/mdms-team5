@@ -240,6 +240,7 @@ export default function ZoneDashboardPage() {
               value={formatLocalizedNumber(data.metrics.activeMeters, undefined, i18n.language)}
               icon={Gauge}
               caption={t("zone.dashboard.activeMetersCaption", {
+                active: formatLocalizedNumber(data.metrics.activeMeters, undefined, i18n.language),
                 total: formatLocalizedNumber(data.metrics.totalMeters, undefined, i18n.language),
                 deactivated: formatLocalizedNumber(data.metrics.deactivatedMeters, undefined, i18n.language),
               })}
