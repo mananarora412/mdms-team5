@@ -49,7 +49,6 @@ export default function EnterpriseSettings() {
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
   const [errors, setErrors] = useState<SettingsErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
