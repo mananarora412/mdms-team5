@@ -95,17 +95,21 @@ public sealed class EnterpriseController(
                 "Total Zones",
                 dashboard.TotalZones.ToString("N0", CultureInfo.InvariantCulture),
                 $"{dashboard.ActiveZones} active · {dashboard.DeactivatedZones} deactivated",
-                zonesUrl),
+                zonesUrl,
+                Icon: "building"),
             new(
                 "Total Meters",
                 dashboard.TotalMeters.ToString("N0", CultureInfo.InvariantCulture),
                 $"{dashboard.ActiveMeters} active · {dashboard.PendingMeters} pending · {dashboard.DeactivatedMeters} deactivated",
-                metersUrl),
+                metersUrl,
+                Icon: "gauge"),
             new(
                 "Critical Alerts",
                 dashboard.TotalCriticalAlerts.ToString("N0", CultureInfo.InvariantCulture),
                 $"{dashboard.PendingCriticalAlerts} pending ({dashboard.OpenCriticalAlerts} open · {dashboard.AcknowledgedCriticalAlerts} acknowledged)",
-                alertsUrl),
+                alertsUrl,
+                Icon: "alert-triangle",
+                Tone: dashboard.OpenCriticalAlerts > 0 ? "alert" : null),
         };
 
         var comparison = comparisonResult.Value;
@@ -450,7 +454,11 @@ public sealed class EnterpriseController(
 
         var zoneIdValue = zone?.ZoneId ?? id;
         var zoneNameDisplay = zone?.ZoneName ?? $"Zone #{zoneIdValue}";
-        var activeTab = string.Equals(tab, "users", StringComparison.OrdinalIgnoreCase) ? "users" : "meters";
+        var activeTab = string.Equals(tab, "users", StringComparison.OrdinalIgnoreCase)
+            ? "users"
+            : string.Equals(tab, "alerts", StringComparison.OrdinalIgnoreCase)
+                ? "alerts"
+                : "meters";
         var normalizedPage = NormalizePage(page);
         var normalizedPageSize = NormalizePageSize(pageSize);
         var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
@@ -463,44 +471,177 @@ public sealed class EnterpriseController(
             || normalizedPageSize != 10
             || !string.IsNullOrWhiteSpace(sortBy);
 
+        string? adminPhone = null;
+        string? adminStatus = null;
+        var alertsCount = 0;
+        decimal currentConsumptionKwh = 0;
+        decimal previousConsumptionKwh = 0;
+
+        if (!isPartial && zone is not null)
+        {
+            var adminTask = zone.AdminUserId is int adminId
+                ? apiClient.GetUserDetailsAsync(adminId, cancellationToken)
+                : Task.FromResult(ApiReadResult<UserDetailApiResponse>.Failure("No admin"));
+            var alertsCountTask = activeTab == "alerts"
+                ? Task.FromResult(ApiReadResult<PagedApiResponse<AlertListItemApiResponse>>.Failure("Deferred"))
+                : apiClient.GetAlertsPagedAsync(new AlertPagedApiQuery { ZoneId = zoneIdValue, Page = 1, PageSize = 1 }, cancellationToken);
+            var consumptionTask = apiClient.GetZoneComparisonReportAsync("Month", cancellationToken: cancellationToken);
+
+            await Task.WhenAll(adminTask, alertsCountTask, consumptionTask);
+
+            if (adminTask.Result.IsSuccess && adminTask.Result.Value is not null)
+            {
+                adminPhone = adminTask.Result.Value.Phone;
+                adminStatus = adminTask.Result.Value.Status;
+            }
+            if (alertsCountTask.Result.IsSuccess && alertsCountTask.Result.Value is not null)
+            {
+                alertsCount = alertsCountTask.Result.Value.TotalCount;
+            }
+            if (consumptionTask.Result.IsSuccess && consumptionTask.Result.Value is not null)
+            {
+                var zoneRow = consumptionTask.Result.Value.Zones.FirstOrDefault(z => z.ZoneId == zoneIdValue);
+                if (zoneRow is not null)
+                {
+                    currentConsumptionKwh = zoneRow.CurrentTotalKwh;
+                    previousConsumptionKwh = zoneRow.PreviousTotalKwh;
+                }
+            }
+        }
+
+        var consumptionChangePercent = previousConsumptionKwh > 0
+            ? Math.Round(((currentConsumptionKwh - previousConsumptionKwh) / previousConsumptionKwh) * 100m, 1)
+            : 0m;
+
+        var eyebrowText = zone is not null && !string.IsNullOrWhiteSpace(zone.Location)
+            ? $"Zone ID: {zoneIdValue} · {zone.Location}"
+            : $"Zone ID: {zoneIdValue}";
         var header = new PageHeaderViewModel(
             zoneNameDisplay,
-            zone is not null && (!string.IsNullOrWhiteSpace(zone.Location) || !string.IsNullOrWhiteSpace(zone.Pincode))
-                ? string.Join(" · ", new[] { zone.Location, !string.IsNullOrWhiteSpace(zone.Pincode) ? $"Pincode {zone.Pincode}" : null }.Where(s => !string.IsNullOrWhiteSpace(s)))
+            !string.IsNullOrWhiteSpace(zone?.Description)
+                ? zone.Description
                 : "Distribution zone overview and scoped resources.",
-            $"Zone Details · #{zoneIdValue}",
-            "Back to Zone Management",
-            backUrl);
+            eyebrowText);
 
         IReadOnlyList<StatCardViewModel> summaryCards = zone is null
             ? []
             : [
                 new(
-                    "Zone Status",
-                    zone.Status,
-                    $"Admin: {zone.AdminName ?? "Unassigned"}"),
-                new(
                     "Total Meters",
                     zone.MeterCount.ToString("N0", CultureInfo.InvariantCulture),
-                    $"{zone.ActiveMeterCount} active · {zone.PendingMeterCount} pending · {zone.DeactivatedMeterCount} deactivated"),
+                    "Registered in this zone",
+                    Icon: "gauge"),
                 new(
-                    "Customers",
+                    "Active Meters",
+                    zone.ActiveMeterCount.ToString("N0", CultureInfo.InvariantCulture),
+                    "Currently operational",
+                    Icon: "zap"),
+                new(
+                    "Consumers",
                     zone.CustomerCount.ToString("N0", CultureInfo.InvariantCulture),
-                    "Registered consumers in zone"),
+                    "Registered consumer accounts",
+                    Icon: "users"),
+                new(
+                    "Zone Alerts",
+                    alertsCount.ToString("N0", CultureInfo.InvariantCulture),
+                    "Alerts associated with this zone",
+                    Icon: "alert-triangle"),
             ];
 
         var tabs = new TabsViewModel(
             "Zone details sections",
             [
                 new("meters", $"Meters ({zone?.MeterCount ?? 0})", Url.Action(nameof(ZoneDetails), new { id = zoneIdValue, userId = safeUserId, tab = "meters", returnUrl }) ?? "#", activeTab == "meters"),
-                new("users", "Users", Url.Action(nameof(ZoneDetails), new { id = zoneIdValue, userId = safeUserId, tab = "users", returnUrl }) ?? "#", activeTab == "users"),
+                new("users", $"Users ({zone?.CustomerCount ?? 0})", Url.Action(nameof(ZoneDetails), new { id = zoneIdValue, userId = safeUserId, tab = "users", returnUrl }) ?? "#", activeTab == "users"),
+                new("alerts", $"Alerts ({alertsCount})", Url.Action(nameof(ZoneDetails), new { id = zoneIdValue, userId = safeUserId, tab = "alerts", returnUrl }) ?? "#", activeTab == "alerts"),
             ]);
 
         string? tabError = null;
         var totalCount = 0;
         DataTableViewModel activeTable;
 
-        if (activeTab == "users")
+        if (activeTab == "alerts")
+        {
+            var alertsResult = await apiClient.GetAlertsPagedAsync(
+                new AlertPagedApiQuery
+                {
+                    ZoneId = zoneIdValue,
+                    Search = normalizedSearch,
+                    Status = normalizedStatus,
+                    SortBy = sortBy,
+                    SortDir = sortDir,
+                    Page = normalizedPage,
+                    PageSize = normalizedPageSize,
+                },
+                cancellationToken);
+
+            if (!alertsResult.IsSuccess || alertsResult.Value is null)
+            {
+                tabError = alertsResult.ErrorMessage ?? "Unable to load alerts for this zone.";
+                activeTable = new DataTableViewModel { Caption = "Zone alerts" };
+            }
+            else
+            {
+                var paged = alertsResult.Value;
+                totalCount = paged.TotalCount;
+                alertsCount = paged.TotalCount;
+
+                string AlertSortUrl(string col) => Url.Action(nameof(ZoneDetails), new
+                {
+                    id = zoneIdValue,
+                    userId = safeUserId,
+                    tab = "alerts",
+                    search = normalizedSearch,
+                    status = normalizedStatus,
+                    sortBy = col,
+                    sortDir = NextSortDir(sortBy, sortDir, col),
+                    page = 1,
+                    pageSize = normalizedPageSize,
+                    returnUrl,
+                }) ?? "#";
+
+                string AlertPageUrl(int targetPage) => Url.Action(nameof(ZoneDetails), new
+                {
+                    id = zoneIdValue,
+                    userId = safeUserId,
+                    tab = "alerts",
+                    search = normalizedSearch,
+                    status = normalizedStatus,
+                    sortBy,
+                    sortDir,
+                    page = targetPage,
+                    pageSize = normalizedPageSize,
+                    returnUrl,
+                }) ?? "#";
+
+                activeTable = new DataTableViewModel
+                {
+                    Caption = $"Alerts in {zoneNameDisplay}",
+                    Columns =
+                    [
+                        new("title", "Title", Sortable: true, SortUrl: AlertSortUrl("title"), SortDirection: ActiveSortDir(sortBy, sortDir, "title")),
+                        new("severity", "Severity", Sortable: true, SortUrl: AlertSortUrl("severity"), SortDirection: ActiveSortDir(sortBy, sortDir, "severity")),
+                        new("status", "Status", Sortable: true, SortUrl: AlertSortUrl("status"), SortDirection: ActiveSortDir(sortBy, sortDir, "status")),
+                        new("meterNumber", "Meter"),
+                        new("createdAt", "Created", Sortable: true, SortUrl: AlertSortUrl("createdAt"), SortDirection: ActiveSortDir(sortBy, sortDir, "createdAt")),
+                    ],
+                    Rows = paged.Items.Select(a => new DataTableRowViewModel(
+                        a.AlertId.ToString(CultureInfo.InvariantCulture),
+                        new Dictionary<string, DataTableCellViewModel>
+                        {
+                            ["title"] = new(a.Title),
+                            ["severity"] = new(a.Severity, a.Severity),
+                            ["status"] = new(a.Status, a.Status),
+                            ["meterNumber"] = new(string.IsNullOrWhiteSpace(a.MeterNumber) ? "—" : a.MeterNumber),
+                            ["createdAt"] = new(a.CreatedAt.HasValue ? a.CreatedAt.Value.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture) : "—"),
+                        })).ToArray(),
+                    EmptyTitle = "No alerts found",
+                    EmptyDescription = $"No alerts or events have been recorded for {zoneNameDisplay}.",
+                    Pagination = BuildPagination(paged, AlertPageUrl),
+                };
+            }
+        }
+        else if (activeTab == "users")
         {
             var usersResult = await apiClient.GetUsersPagedAsync(
                 new UserPagedApiQuery
@@ -666,6 +807,13 @@ public sealed class EnterpriseController(
         }
         }
 
+        var tabLabel = activeTab switch
+        {
+            "users" => "users",
+            "alerts" => "alerts",
+            _ => "meters"
+        };
+
         if (isPartial)
         {
             if (tabError is not null)
@@ -689,7 +837,7 @@ public sealed class EnterpriseController(
                     new AsyncTableRegionViewModel(
                         null,
                         new ErrorStateViewModel(
-                            $"Unable to load {(activeTab == "users" ? "users" : "meters")}",
+                            $"Unable to load {tabLabel}",
                             tabError,
                             "Retry",
                             retryUrl),
@@ -700,7 +848,7 @@ public sealed class EnterpriseController(
             return AsyncTablePartial(
                 new AsyncTableRegionViewModel(
                     activeTable,
-                    BadgeText: $"{totalCount} {(activeTab == "users" ? "users" : "meters")}",
+                    BadgeText: $"{totalCount} {tabLabel}",
                     HasActiveFilters: hasResetState,
                     ResetUrl: resetUrl));
         }
@@ -724,6 +872,12 @@ public sealed class EnterpriseController(
         {
             Identity = identityResult.Value,
             Zone = zone!,
+            AdminPhone = adminPhone,
+            AdminStatus = adminStatus,
+            AlertsCount = alertsCount,
+            CurrentConsumptionKwh = currentConsumptionKwh,
+            PreviousConsumptionKwh = previousConsumptionKwh,
+            ConsumptionChangePercent = consumptionChangePercent,
             Header = header,
             SummaryCards = summaryCards,
             BackToZonesUrl = backUrl,
@@ -2486,9 +2640,9 @@ public sealed class EnterpriseController(
 
         IReadOnlyList<StatCardViewModel> summaryCards =
         [
-            new("Data Retention", input.DataRetentionPeriod.HasValue ? $"{input.DataRetentionPeriod.Value.ToString("N0", CultureInfo.InvariantCulture)} days" : "—", "Meter telemetry retention"),
-            new("Auto Logout", input.AutoLogoutTimer.HasValue ? $"{input.AutoLogoutTimer.Value.ToString("N0", CultureInfo.InvariantCulture)} min" : "—", "Session inactivity timeout"),
-            new("Audit Log Retention", input.AuditLogRetention.HasValue ? $"{input.AuditLogRetention.Value.ToString("N0", CultureInfo.InvariantCulture)} days" : "—", "Security & activity history"),
+            new("Data Retention", input.DataRetentionPeriod.HasValue ? $"{input.DataRetentionPeriod.Value.ToString("N0", CultureInfo.InvariantCulture)} days" : "—", "Meter telemetry retention", Icon: "activity"),
+            new("Auto Logout", input.AutoLogoutTimer.HasValue ? $"{input.AutoLogoutTimer.Value.ToString("N0", CultureInfo.InvariantCulture)} min" : "—", "Session inactivity timeout", Icon: "settings"),
+            new("Audit Log Retention", input.AuditLogRetention.HasValue ? $"{input.AuditLogRetention.Value.ToString("N0", CultureInfo.InvariantCulture)} days" : "—", "Security & activity history", Icon: "shield"),
         ];
 
         var timeZones = new List<(string Value, string Label)>

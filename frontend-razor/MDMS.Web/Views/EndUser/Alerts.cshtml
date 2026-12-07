@@ -12,11 +12,11 @@
 
     @if (TempData["AlertStatusMessage"] is string statusMessage && !string.IsNullOrWhiteSpace(statusMessage))
     {
-        <div class="alert alert-success" role="status">@statusMessage</div>
+        <div class="notice notice-success mb-4" role="status">@statusMessage</div>
     }
     @if (TempData["AlertErrorMessage"] is string alertErrorMessage && !string.IsNullOrWhiteSpace(alertErrorMessage))
     {
-        <div class="alert alert-danger" role="alert">@alertErrorMessage</div>
+        <div class="notice notice-error mb-4" role="alert">@alertErrorMessage</div>
     }
 
     @if (Model.ErrorMessage is not null)

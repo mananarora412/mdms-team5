@@ -6,6 +6,7 @@ import { Button } from "../../../shared/components/ui/button";
 import { Input } from "../../../shared/components/ui/input";
 import { Label } from "../../../shared/components/ui/label";
 import { ROUTES } from "../../../app/routePaths";
+import { ThemeToggle } from "../../../shared/theme";
 import { forgotPassword, formatAuthErrorMessage } from "../services/authService";
 
 export default function ForgotPasswordPage() {
@@ -49,8 +50,12 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <div className="w-full max-w-[420px] space-y-6">
+    <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="fixed right-4 top-4 z-10 sm:right-6 sm:top-6">
+        <ThemeToggle />
+      </div>
+
+      <div className="w-full max-w-[420px] space-y-6 animate-rise">
         <div className="flex flex-col items-center text-center">
           <div className="mb-3 flex items-center gap-2">
             <BrandMark className="size-8" />

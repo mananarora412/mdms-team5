@@ -53,28 +53,55 @@ else
 
         <div class="d-grid gap-4">
             <section class="panel" aria-labelledby="meter-overview-heading">
-                <div class="panel-heading">
+                <div class="panel-heading pb-3 mb-3 border-bottom">
                     <div>
-                        <h2 id="meter-overview-heading">Meter Overview</h2>
-                        <p class="stat-hint">Device metadata, owner details, and latest reading in @meter.ZoneName Zone.</p>
+                        <p class="eyebrow">Meter Profile</p>
+                        <h2 id="meter-overview-heading" class="mt-1 font-monospace">@meter.MeterNumber</h2>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <a class="button button-secondary" href="@exportMeterCsvUrl">Export CSV</a>
-                        <a class="button button-secondary" href="@exportMeterPdfUrl">Export PDF</a>
+                        <a class="button button-outline button-sm" href="@exportMeterCsvUrl">Export CSV</a>
+                        <a class="button button-outline button-sm" href="@exportMeterPdfUrl">Export PDF</a>
                         <partial name="Components/_StatusBadge" model="@(new StatusBadgeViewModel(meter.Status))" />
                     </div>
                 </div>
 
-                <dl class="identity-card my-0">
-                    <dt>Meter ID</dt><dd>@meter.MeterNumber <span class="stat-hint">(#@meter.MeterId)</span></dd>
-                    <dt>Owner</dt><dd>@meter.OwnerName</dd>
-                    <dt>Owner Email</dt><dd>@meter.OwnerEmail</dd>
-                    <dt>Owner Phone</dt><dd>@(string.IsNullOrWhiteSpace(meter.OwnerPhone) ? "—" : meter.OwnerPhone)</dd>
-                    <dt>Address</dt><dd>@(string.IsNullOrWhiteSpace(meter.Address) ? "—" : meter.Address)</dd>
-                    <dt>Installed Date</dt><dd>@(meter.InstalledDate.HasValue ? meter.InstalledDate.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
-                    <dt>Tariff Category</dt><dd>@(string.IsNullOrWhiteSpace(meter.TariffCategory) ? "—" : meter.TariffCategory)</dd>
-                    <dt>Last Reading</dt><dd>@(meter.LastReading.HasValue ? $"{meter.LastReading.Value.ToString("N2", CultureInfo.InvariantCulture)} kWh" : "—")</dd>
-                    <dt>Reading Source</dt><dd>@(string.IsNullOrWhiteSpace(meter.LastReadingSource) ? "—" : meter.LastReadingSource)</dd>
+                <dl class="detail-meta-grid">
+                    <div>
+                        <dt>Meter ID</dt>
+                        <dd class="font-monospace">@meter.MeterNumber</dd>
+                    </div>
+                    <div>
+                        <dt>Owner</dt>
+                        <dd>@meter.OwnerName</dd>
+                    </div>
+                    <div>
+                        <dt>Tariff Category</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(meter.TariffCategory) ? "—" : meter.TariffCategory)</dd>
+                    </div>
+                    <div>
+                        <dt>Installed Date</dt>
+                        <dd class="num">@(meter.InstalledDate.HasValue ? meter.InstalledDate.Value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) : "—")</dd>
+                    </div>
+                    <div>
+                        <dt>Last Reading</dt>
+                        <dd class="num">@(meter.LastReading.HasValue ? $"{meter.LastReading.Value.ToString("N2", CultureInfo.InvariantCulture)} kWh" : "—")</dd>
+                    </div>
+                    <div>
+                        <dt>Installation Address</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(meter.Address) ? "—" : meter.Address)</dd>
+                    </div>
+                    <div>
+                        <dt>Owner Email</dt>
+                        <dd>@meter.OwnerEmail</dd>
+                    </div>
+                    <div>
+                        <dt>Owner Phone</dt>
+                        <dd class="num">@(string.IsNullOrWhiteSpace(meter.OwnerPhone) ? "—" : meter.OwnerPhone)</dd>
+                    </div>
+                    <div>
+                        <dt>Reading Source</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(meter.LastReadingSource) ? "—" : meter.LastReadingSource)</dd>
+                    </div>
                 </dl>
             </section>
 
