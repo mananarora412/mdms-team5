@@ -113,11 +113,11 @@ const router = createBrowserRouter([
             path: ROUTES.FORGOT_PASSWORD,
             element: <ForgotPasswordPage />,
           },
-          {
-            path: ROUTES.RESET_PASSWORD,
-            element: <ResetPasswordPage />,
-          },
         ],
+      },
+      {
+        path: ROUTES.RESET_PASSWORD,
+        element: <ResetPasswordPage />,
       },
 
       // End-user Role Shell & Nested Routes
