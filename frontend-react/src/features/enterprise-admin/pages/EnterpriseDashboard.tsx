@@ -230,7 +230,10 @@ export default function EnterpriseDashboard() {
             <div className="min-w-0 flex-1">
               <div className="mb-3 flex flex-wrap items-center gap-4 text-[11.5px] text-muted-foreground">
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-[3px] bg-chart-2" /> {t("enterprise.dashboard.thisPeriod")}
+                  <span className="size-2 rounded-[3px] bg-chart-2" />{" "}
+                  {t("enterprise.dashboard.thisPeriod", {
+                    period: t(`common.${period.toLowerCase()}`, { defaultValue: period }).toLowerCase(),
+                  })}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="size-2 rounded-[3px] bg-chart-5" /> {t("common.previous")}
@@ -273,7 +276,11 @@ export default function EnterpriseDashboard() {
                     />
                     <Tooltip
                       cursor={{ fill: "var(--surface-hover)", opacity: 0.6 }}
-                      content={<EnterpriseConsumptionTooltip />}
+                      content={
+                        <EnterpriseConsumptionTooltip
+                          periodLabel={t(`common.${period.toLowerCase()}`, { defaultValue: period }).toLowerCase()}
+                        />
+                      }
                     />
                     <Bar
                       dataKey="previous"

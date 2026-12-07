@@ -79,6 +79,8 @@ export function ZoneMeterLifecycleChart({
 
   return (
     <ChartCard
+      className="h-full"
+      bodyClassName="flex flex-col justify-center"
       title={t("zone.charts.lifecycleTitle", { year: effectiveYear })}
       description={
         analytics && analytics.hasData
@@ -108,13 +110,6 @@ export function ZoneMeterLifecycleChart({
           </Select>
         </div>
       }
-      footer={
-        analytics?.semanticsNote ? (
-          <p className="text-xs text-muted-foreground">
-            {analytics.semanticsNote}
-          </p>
-        ) : undefined
-      }
     >
       {loading ? (
         <Skeleton className="h-[220px] w-full rounded-xl" />
@@ -140,8 +135,8 @@ export function ZoneMeterLifecycleChart({
           description={t("zone.charts.noLifecycleDataDesc")}
         />
       ) : (
-        <div className="flex flex-col items-center gap-6 md:flex-row md:justify-around">
-          <div className="h-[220px] w-[220px] shrink-0">
+        <div className="flex flex-col items-center justify-center gap-5">
+          <div className="h-[210px] w-[210px] shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -181,18 +176,18 @@ export function ZoneMeterLifecycleChart({
             </ResponsiveContainer>
           </div>
 
-          <div className="grid w-full max-w-md grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
             {segments.map((entry) => (
               <div
                 key={entry.name}
-                className="rounded-xl border border-border bg-surface/50 p-4"
+                className="min-w-0 rounded-xl border border-border bg-surface/50 p-4"
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span
-                    className="size-2.5 rounded-full"
+                    className="size-2.5 shrink-0 rounded-full"
                     style={{ background: entry.color }}
                   />
-                  {entry.label}
+                  <span className="truncate">{entry.label}</span>
                 </div>
                 <div className="mt-1.5 flex items-baseline justify-between gap-2">
                   <span className="num text-2xl font-semibold text-foreground">
