@@ -1,68 +1,267 @@
 # MDMS — Meter Data Management System
 
-MDMS is a monorepo containing the React frontend, the ASP.NET Core MVC (Razor Views) frontend, and the shared ASP.NET Core Web API backend powered by **PostgreSQL** and **EF Core (Npgsql)**.
+MDMS (Meter Data Management System) is a full-stack monorepo for managing smart electricity meters, consumption telemetry, monthly billing, operational alerts, zones, user accounts, and audit logs.
 
-## Repository structure
+The repository provides two independent frontend applications—a **React** single-page application and an **ASP.NET Core MVC (Razor Views)** web application—both consuming a single shared **ASP.NET Core Web API** backend backed by **PostgreSQL** and **Entity Framework Core**.
+
+---
+
+## 1. Project Overview
+
+MDMS models utility operations across three role-scoped portals:
+
+- **Consumer (`Consumer` / End-user):** Views personal meter readings, consumption charts, monthly bills with daily breakdowns and PDF downloads, notifications/alerts, and account preferences.
+- **Zone Admin (`ZoneAdmin`):** Manages meters, consumers, operational alerts, usage reports, CSV bulk imports, and tariff/threshold settings within a single assigned zone.
+- **Enterprise Admin (`EnterpriseAdmin`):** Oversees all zones, zone administrators, meters, consumers, cross-zone reports, alerts, audit logs, and organization-wide settings.
+
+Both `frontend-react/` and `frontend-razor/MDMS.Web/` implement feature parity against the shared `backend/MDMS.API/` service. Either frontend can be run and used independently as long as the backend API and PostgreSQL database are running.
+
+---
+
+## 2. Key Features
+
+### Authentication & Security
+- Unified **ASP.NET Core Identity** user store with **JWT Bearer** authentication (`POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`).
+- Default-deny API authorization with role-based policies (`EnterpriseAdmin`, `ZoneAdmin`, `Consumer`) and per-request database-backed scope resolution.
+- Invite-only account provisioning: administrators create accounts and issue expiring, single-use setup links via SMTP (with a simulated email fallback in Development).
+- Forgot-password and password-reset flows (`POST /api/auth/forgot-password`, `POST /api/auth/reset-password`).
+- User profile management, password changes, theme preference (`light` / `dark`), preferred language, and configurable idle auto-logout timeout.
+
+### End-User (Consumer)
+- Consumption summary dashboard with active meter overview and recent billing status.
+- Interactive meter reading history and time-series charts (`kWh`).
+- Monthly bills list, daily consumption/cost breakdown, and server-generated **PDF bill export** (`QuestPDF`).
+- Personal notifications and alert feed, plus email/SMS notification preferences.
+
+### Zone Admin
+- Zone-scoped KPI dashboard and consumption analytics.
+- Meter management: create, update, soft-deactivate, CSV export, and transactional CSV bulk import (template download, preview validation, confirm).
+- Customer management: create, update, soft-deactivate, resend setup links, and transactional CSV bulk import.
+- Operational alert triage (`Open`, `Acknowledged`, `Resolved`).
+- Zone usage and meter usage reports with **CSV** and **PDF** export.
+- Zone-level tariff and alert threshold settings.
+
+### Enterprise Admin
+- Organization-wide dashboard with zone-by-zone consumption comparison and an interactive **Enterprise Zone Map** (Google Maps with automatic OpenStreetMap/Leaflet fallback).
+- Zone lifecycle management (create, edit, soft-deactivate, and assign/manage Zone Admins).
+- Cross-zone meter and user oversight.
+- Enterprise reports (zone comparison, zone usage, meter usage) in **CSV** and **PDF** formats.
+- Organization-wide alert management, immutable audit log viewer with **CSV/PDF** export, and enterprise settings (currency, tariffs, thresholds).
+
+### Internationalization & UI
+- Full UI localization in **English (`en`)**, **Kannada (`kn`)**, and **Hindi (`hi`)**.
+- Persistent light and dark themes across both frontends.
+
+---
+
+## 3. System Architecture
+
+The backend follows a four-layer Clean/Layered Architecture (`MDMS.Domain` -> `MDMS.Application` -> `MDMS.Infrastructure` -> `MDMS.API`), isolating domain entities and application interfaces from EF Core persistence and ASP.NET Core transport concerns.
+
+```mermaid
+flowchart LR
+    React["React SPA (Vite :5173)"] -->|HTTPS/HTTP + Bearer JWT| Api["Shared Backend (MDMS.API :5175 / :7218)"]
+    Razor["Razor MVC (MDMS.Web :5180 / :7180)"] -->|HttpClient + Bearer JWT| Api
+    Browser["Browser"] -->|Cookie MDMS.Auth| Razor
+    Api --> App["MDMS.Application + MDMS.Domain"]
+    Api --> Infra["MDMS.Infrastructure (EF Core + Identity)"]
+    Infra --> Db[("PostgreSQL (MDMS_DB)")]
+```
+
+### Authentication & Authorization Flow
+
+- **Shared API (`MDMS.API`):** Enforces a default-deny `FallbackPolicy`. On every protected request, `JwtBearerEvents.OnTokenValidated` validates the JWT signature, issuer, audience, and lifetime, then resolves the user's current `Status`, Identity role, and `ZoneId` from PostgreSQL via `CurrentUserService`. Deactivated or deleted accounts are rejected immediately even if a token has not yet expired.
+- **React (`frontend-react/`):** Authenticates via Axios (`src/services/http.ts`), stores the short-lived access token in `sessionStorage` (or `localStorage` when "Remember me" is selected), attaches `Authorization: Bearer <token>` to API requests, and validates the active session on startup via `GET /api/auth/me`.
+- **Razor (`frontend-razor/MDMS.Web/`):** Has no direct database access. `AccountController` exchanges credentials with `POST /api/auth/login` and stores the returned JWT inside an encrypted `HttpOnly` cookie (`MDMS.Auth`). `MdmsBearerTokenHandler` attaches the Bearer token on outgoing `IMdmsApiClient` requests, and `OnValidatePrincipal` keeps the cookie synchronized with `GET /api/auth/me`.
+
+---
+
+## 4. Technology Stack
+
+| Layer | Technologies & Verified Versions |
+|---|---|
+| **Backend Runtime & API** | .NET 10 (`net10.0`), ASP.NET Core Web API, `Microsoft.AspNetCore.OpenApi` (`10.0.14`), `Swashbuckle.AspNetCore.SwaggerUI` (`11.0.1`) |
+| **Database & ORM** | PostgreSQL, Entity Framework Core (`Npgsql.EntityFrameworkCore.PostgreSQL` `10.0.0`, `Microsoft.EntityFrameworkCore.Design` `10.0.0`) |
+| **Auth & Security** | ASP.NET Core Identity (`10.0.0`), JWT Bearer (`Microsoft.AspNetCore.Authentication.JwtBearer` `10.0.0`), Cookie Auth (`MDMS.Web`) |
+| **PDF & File Export** | `QuestPDF` (`2026.9.2`, `LicenseType.Community`), server-side CSV export & bulk CSV import |
+| **React Frontend** | React (`19.3.1`), TypeScript (`~6.0.3`), Vite (`8.3.6`), React Router (`7.18.6`), Axios (`1.21.1`), Tailwind CSS (`4.3.5`), Radix UI, Recharts (`3.11.3`), Lucide React (`1.83.0`), Sonner (`2.0.8`), `i18next` (`27.2.11`), `react-i18next` (`18.0.3`) |
+| **Razor Frontend** | ASP.NET Core MVC / Razor Views (`net10.0`), Bootstrap (`5.3.9`), Chart.js (`4.4.7`), `IStringLocalizer` (`.resx`), Geist & Geist Mono fonts |
+| **Mapping** | Google Maps JavaScript API (optional key) with Leaflet / OpenStreetMap fallback |
+| **Testing** | xUnit (`2.9.3`), `Microsoft.AspNetCore.Mvc.Testing` (`10.0.0`), `coverlet.collector` (`6.0.4`) |
+
+---
+
+## 5. Repository Structure
 
 ```text
 MDMS/
-├── backend/                  # Shared ASP.NET Core Web API (MDMS.Domain, MDMS.Application, MDMS.Infrastructure, MDMS.API)
-├── frontend-react/           # Vite + React + TypeScript frontend (shared authenticated API)
-├── frontend-razor/           # ASP.NET Core MVC + Razor Views frontend (MDMS.Web)
-├── docs/                     # Shared requirements, design system, data model, execution plans
-├── references/               # Reference components and original backend source (read-only)
-├── AGENTS.md                 # Monorepo agent instructions
-├── README.md                 # Setup and run instructions
-└── .gitignore                # Monorepo ignore rules
+├── backend/
+│   ├── MDMS.Domain/              # Domain entities, constants, and core relationships
+│   ├── MDMS.Application/         # DTOs, service/query interfaces, configuration options
+│   ├── MDMS.Infrastructure/      # MdmsDbContext, Npgsql config, EF Core Migrations, Seeder, Services
+│   ├── MDMS.API/                 # REST controllers, JWT/CORS middleware, OpenAPI/Swagger setup
+│   └── MDMS.Tests/               # xUnit integration, authorization, and OpenAPI regression tests
+├── frontend-react/               # Vite + React + TypeScript SPA
+│   ├── scripts/                  # i18n parity validation script (check-i18n.mjs)
+│   └── src/                      # app/, features/ (auth, end-user, zone, enterprise-admin), services/, shared/, styles/
+├── frontend-razor/
+│   ├── MDMS.Web/                 # ASP.NET Core MVC + Razor Views web application
+│   └── scripts/                  # i18n parity validation script (check-i18n.mjs)
+├── docs/                         # Requirements, API contracts, design system, data model, i18n, UI guides
+├── references/                   # Historical reference materials (read-only)
+├── AGENTS.md                     # Monorepo engineering and workflow conventions
+└── README.md                     # Repository overview and setup guide
 ```
 
-## Prerequisites
+---
 
-- **.NET 10 SDK** (`10.0.x`) and EF Core CLI (`dotnet tool install --global dotnet-ef` if not already installed)
-- **PostgreSQL** (local binaries, native installation, or Docker) with a database named `MDMS_DB`
-- **Node.js** (LTS) and **npm** (for `frontend-react/`)
+## 6. Prerequisites
 
-## Development ports
+- **.NET 10 SDK** (`10.0.x`)
+- **EF Core CLI** (required for applying/resetting migrations):
+  ```bash
+  dotnet tool install --global dotnet-ef
+  ```
+- **PostgreSQL** (local installation or Docker container) with an empty database named `MDMS_DB`
+- **Node.js** (LTS) and **npm** (required for `frontend-react/` and for running the i18n parity check scripts)
 
-| Application | URL | Notes |
-|---|---|---|
-| React Frontend (`frontend-react/`) | `http://localhost:5173` | Vite dev server |
-| Razor Frontend (`frontend-razor/MDMS.Web/`) | `http://localhost:5180` (HTTP), `https://localhost:7180` (HTTPS) | ASP.NET Core MVC |
-| Shared Backend API (`backend/MDMS.API/`) | `http://localhost:5175` (HTTP), `https://localhost:7218` (HTTPS) | PostgreSQL + Npgsql |
+---
 
-## Database setup (PostgreSQL)
+## 7. Getting Started
 
-1. Ensure PostgreSQL is running and create an empty database named `MDMS_DB` (for example via pgAdmin 4, `createdb MDMS_DB`, or `CREATE DATABASE "MDMS_DB";`).
-2. Configure `ConnectionStrings:DefaultConnection` and the local development seed password (`Seed:DefaultPassword`, used by `--seed` to initialize ASP.NET Core Identity accounts without committing credentials) in `backend/MDMS.API` using **.NET User Secrets** (or environment variables):
+> **Independence:** `frontend-react/` and `frontend-razor/MDMS.Web/` are independent clients. You only need to run the shared `MDMS.API` backend (plus PostgreSQL) and whichever frontend you want to use.
+
+### 1. Clone the Repository
 
 ```bash
-cd backend/MDMS.API
-dotnet user-secrets init
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=MDMS_DB;Username=postgres;Password=<your-password>"
-dotnet user-secrets set "Seed:DefaultPassword" "<your-local-dev-password>"
+git clone <repository-url>
+cd MDMS
 ```
 
-For deployment or managed PostgreSQL (e.g., Neon), use environment variables (`ConnectionStrings__DefaultConnection` and, in non-Production seeding, `Seed__DefaultPassword`):
+### 2. Configure PostgreSQL & Backend Secrets
 
-```powershell
-$env:ConnectionStrings__DefaultConnection="Host=<host>;Port=5432;Database=<db>;Username=<user>;Password=<password>;SslMode=Require"
-$env:Seed__DefaultPassword="<your-local-dev-password>"
-```
+1. Start PostgreSQL and create an empty database named `MDMS_DB`:
+   ```sql
+   CREATE DATABASE "MDMS_DB";
+   ```
+2. Configure the database connection string, required JWT signing key (minimum 32 characters), and local development seed password using **.NET User Secrets** inside `backend/MDMS.API`:
 
-3. Apply EF Core migrations from the repository root (includes unified ASP.NET Core Identity schema `IntegrateUnifiedIdentityAndPhase2Schema`):
+   ```bash
+   cd backend/MDMS.API
+   dotnet user-secrets init
+   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=MDMS_DB;Username=postgres;Password=<your-postgres-password>"
+   dotnet user-secrets set "Jwt:SigningKey" "<at-least-32-character-random-secret>"
+   dotnet user-secrets set "Seed:DefaultPassword" "<your-local-dev-password>"
+   ```
+
+   > `Seed:DefaultPassword` is used only when seeding local development accounts and must be at least 8 characters with 1 uppercase letter, 1 lowercase letter, and 1 digit.
+   >
+   > Alternatively, you can supply these via environment variables (`ConnectionStrings__DefaultConnection`, `Jwt__SigningKey`, `Seed__DefaultPassword`).
+
+3. **Optional — SMTP Email (Account Setup & Password Reset):**
+   If `Smtp:Host` and `Smtp:SenderEmail` are left empty in Development, `SmtpEmailService` uses a simulated fallback (`EmailDeliveryStatus: "SimulatedInDevelopment"`). To test real email delivery (for example, via Gmail SMTP with a 16-character App Password), set `Smtp:Host`, `Smtp:Port` (`587`), `Smtp:UseSsl` (`true`), `Smtp:SenderEmail`, `Smtp:SenderName`, `Smtp:Username`, and `Smtp:Password` in User Secrets. See [backend/README.md](backend/README.md) for details.
+
+### 3. Apply Migrations & Seed Development Data
+
+Run from the **repository root** (`MDMS/`):
 
 ```bash
 dotnet ef database update --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj
-```
-
-4. Populate and verify development seed data (idempotent; does not reset existing user passwords; disabled in Production):
-
-```bash
 dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed
 dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed
 ```
 
-To reset and recreate a **local development** database from scratch (never run against shared/staging/production databases):
+### 4. Start the Shared Backend API
+
+Run from `backend/MDMS.API/`:
+
+```bash
+cd backend/MDMS.API
+dotnet run --launch-profile http
+```
+
+- **HTTP:** `http://localhost:5175` (used by default by both frontends)
+- **HTTPS (with `--launch-profile https`):** `https://localhost:7218`
+- **Swagger UI (Development):** `http://localhost:5175/swagger`
+- **OpenAPI v1 JSON (Development):** `http://localhost:5175/openapi/v1.json`
+
+### 5. Start the React Frontend (Optional)
+
+Run from `frontend-react/`:
+
+```bash
+cd frontend-react
+npm install
+```
+
+Create a local environment file if you need to customize the API URL or Google Maps key:
+
+```bash
+cp .env.example .env.local
+```
+
+Default values in `.env.example` point to `VITE_API_BASE_URL=http://localhost:5175`. Optionally set `VITE_GOOGLE_MAPS_API_KEY` in `.env.local` for Google Maps (if omitted, the Enterprise Zone Map falls back to OpenStreetMap/Leaflet).
+
+Start the Vite dev server:
+
+```bash
+npm run dev
+```
+
+- **React App URL:** `http://localhost:5173`
+
+### 6. Start the Razor Frontend (Optional)
+
+`frontend-razor/MDMS.Web/appsettings.json` points `ApiSettings:BaseUrl` to `http://localhost:5175` by default. Optionally configure `GoogleMaps:ApiKey` via User Secrets or `GoogleMaps__ApiKey` (falls back to Leaflet/OpenStreetMap if omitted).
+
+Run from `frontend-razor/MDMS.Web/`:
+
+```bash
+cd frontend-razor/MDMS.Web
+dotnet run --launch-profile http
+```
+
+- **Razor App URL (HTTP):** `http://localhost:5180`
+- **Razor App URL (HTTPS with `--launch-profile https`):** `https://localhost:7180`
+
+---
+
+## 8. Development Database
+
+### Migration Workflow
+
+- Schema changes live in `backend/MDMS.Infrastructure/Migrations/` (`InitialCreate`, `CompletePhase1Schema`, `IntegrateUnifiedIdentityAndPhase2Schema`, `AddUserPreferencesAndSessionActivity`).
+- Apply pending migrations from the repository root:
+  ```bash
+  dotnet ef database update --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj
+  ```
+
+### Seeding & Verification
+
+- `--seed` runs `MdmsDbSeeder.SeedAsync`, which is idempotent (it does not overwrite existing user passwords) and is **disabled when `ASPNETCORE_ENVIRONMENT=Production`**.
+- `--verify-seed` runs `MdmsSeedValidator.ValidateAsync` to verify entity counts and relational integrity:
+  - `4` Zones (Mangalore, Udupi, Surathkal, Mulki)
+  - `53` Users (1 Enterprise Admin, 4 Zone Admins, 48 Consumers)
+  - `60` Meters, `576` Bills, `17,520` BillDays, `25,536` MeterReadings, `24` Alerts, `40` AuditLogs
+
+### Seeded Development Accounts
+
+All seeded accounts use the local password you configured in `Seed:DefaultPassword`:
+
+| Role | Name | Email | `UserId` | `ZoneId` |
+|---|---|---|---|---|
+| `EnterpriseAdmin` | Vikramaditya Kulkarni | `vikram.kulkarni@example.com` | `53` | `null` |
+| `ZoneAdmin` (Mangalore) | Raghavendra Kamath | `raghavendra.kamath@example.com` | `1` | `1` |
+| `ZoneAdmin` (Udupi) | Meenakshi Bhat | `meenakshi.bhat@example.com` | `14` | `2` |
+| `ZoneAdmin` (Surathkal) | Prashanth Hegde | `prashanth.hegde@example.com` | `27` | `3` |
+| `ZoneAdmin` (Mulki) | Deepika Alva | `deepika.alva@example.com` | `40` | `4` |
+| `Consumer` (Default Demo) | Ananya Shenoy | `ananya.shenoy@example.com` | `2` | `1` |
+
+### Resetting the Local Database
+
+> **Warning (Destructive Operation):** `dotnet ef database drop --force` permanently deletes all data in the target database. Never run this command against shared, staging, or production databases.
+
+Stop any running `MDMS.API` or `MDMS.Web` processes first to avoid file-lock build errors, then run from the repository root:
 
 ```bash
 dotnet ef database drop --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj --force
@@ -71,111 +270,69 @@ dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed
 dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed
 ```
 
-Seeded development accounts (use the password you configured in `Seed:DefaultPassword`):
-- `EnterpriseAdmin`: `vikram.kulkarni@example.com` (`UserId=53`, `ZoneId=null`)
-- `ZoneAdmin` (Mangalore/Udupi/Surathkal/Mulki): `raghavendra.kamath@example.com` (`1`), `meenakshi.bhat@example.com` (`14`), `prashanth.hegde@example.com` (`27`), `deepika.alva@example.com` (`40`)
-- `Consumer` (default demo): `ananya.shenoy@example.com` (`UserId=2`, `ZoneId=1`)
+---
 
-## Running the applications
+## 9. Available Commands
 
-### Enterprise zone map keys
+| Category | Working Directory | Command | Purpose |
+|---|---|---|---|
+| **Run Backend** | `backend/MDMS.API` | `dotnet run --launch-profile http` | Start API on `http://localhost:5175` |
+| **Run React** | `frontend-react` | `npm run dev` | Start Vite dev server on `http://localhost:5173` |
+| **Run Razor** | `frontend-razor/MDMS.Web` | `dotnet run --launch-profile http` | Start MVC app on `http://localhost:5180` |
+| **Build Backend** | `backend/MDMS.API` | `dotnet build` | Build backend API and dependencies |
+| **Build React** | `frontend-react` | `npm run build` | Type-check (`tsc -b`) and production Vite build |
+| **Build Razor** | `frontend-razor/MDMS.Web` | `dotnet build` | Build Razor MVC application |
+| **Test Backend** | Repository root | `dotnet test backend/MDMS.Tests/MDMS.Tests.csproj` | Run xUnit integration & OpenAPI tests |
+| **Lint React** | `frontend-react` | `npm run lint` | Run ESLint checks |
+| **Apply Migrations** | Repository root | `dotnet ef database update --project backend/MDMS.Infrastructure/MDMS.Infrastructure.csproj --startup-project backend/MDMS.API/MDMS.API.csproj` | Apply EF Core migrations to `MDMS_DB` |
+| **Seed Database** | Repository root | `dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --seed` | Populate development seed data |
+| **Verify Seed** | Repository root | `dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed` | Validate seed counts and integrity |
+| **i18n Check (React)** | `frontend-react` | `npm run check:i18n` | Verify translation key parity (`en`, `kn`, `hi`) |
+| **i18n Check (Razor)** | Repository root | `node frontend-razor/scripts/check-i18n.mjs` | Verify `.resx` translation key parity (`en`, `kn`, `hi`) |
 
-- **React:** To use Google Maps, set `VITE_GOOGLE_MAPS_API_KEY` in the ignored `frontend-react/.env.local` file and restart Vite. A Maps Demo Key can be used for local prototyping without billing. If no usable Google key is present, React shows the zone markers on an OpenStreetMap/Leaflet fallback; Google Maps is still required to meet the React brief's provider requirement.
-- **Razor:** Optionally set `GoogleMaps:ApiKey` in local User Secrets (run `dotnet user-secrets init --project frontend-razor/MDMS.Web/MDMS.Web.csproj`, then `dotnet user-secrets set "GoogleMaps:ApiKey" "<restricted-browser-key>" --project frontend-razor/MDMS.Web/MDMS.Web.csproj`) or set the environment variable `GoogleMaps__ApiKey`. If no key is configured or Google Maps fails to load, Razor uses Leaflet with OpenStreetMap tiles and attribution.
-- Both maps use the authenticated `GET /api/dashboards/enterprise/map` response. Zones without valid coordinates are listed without fabricated markers.
+---
 
-### 1. Shared Backend (`backend/MDMS.API/`)
+## 10. Internationalization
 
-```bash
-cd backend/MDMS.API
-dotnet build
-dotnet run --launch-profile http
-```
+Both frontends support **English (`en`)**, **Kannada (`kn`)**, and **Hindi (`hi`)**, with English configured as the fallback locale and regional formatting mapped to `en-IN`, `kn-IN`, and `hi-IN`.
 
-- HTTP: `http://localhost:5175` (HTTPS `https://localhost:7218` / HSTS enforced outside Development)
-- OpenAPI (Development): `http://localhost:5175/openapi/v1.json` (documents the `Bearer` JWT scheme on protected endpoints such as `GET /api/auth/me`)
-- CORS: Configured via `Cors:AllowedOrigins` (Development defaults to `http://localhost:5173` and `http://127.0.0.1:5173`).
-- **Required JWT Configuration (M03+):** `Jwt:Issuer`, `Jwt:Audience`, `Jwt:AccessTokenLifetimeMinutes` (default `60` in `appsettings.json`), and `Jwt:SigningKey` (at least 32 characters; **mandatory** on API startup). Configure `Jwt:SigningKey` via User Secrets or environment variables (never commit signing keys; `Smtp:*` is for M08):
+| Aspect | `frontend-react` | `frontend-razor` (`MDMS.Web`) |
+|---|---|---|
+| **Mechanism** | `i18next` + `react-i18next` | ASP.NET Core `IStringLocalizer<SharedResource>` |
+| **Persistence** | `localStorage` (`mdms-language`) | `MDMS.Culture` cookie (`CookieRequestCultureProvider`) |
+| **Resource Files** | `frontend-react/src/shared/i18n/locales/{en,kn,hi}.ts` | `frontend-razor/MDMS.Web/Resources/SharedResource.{en,kn,hi}.resx` |
+| **Validation** | `npm run check:i18n` | `node frontend-razor/scripts/check-i18n.mjs` |
 
-```bash
-cd backend/MDMS.API
-dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)"
-# Or specify your own >= 32-character secret:
-# dotnet user-secrets set "Jwt:SigningKey" "<at-least-32-character-secret>"
-```
+For key naming conventions, pluralization rules, and instructions for adding new strings or languages, see [docs/I18N.md](docs/I18N.md).
 
-Or via environment variable:
+---
 
-```powershell
-$env:Jwt__SigningKey="<at-least-32-character-secret>"
-```
+## 11. Project Documentation
 
-- **Testing Authentication (`login`, `/me`, `logout`):**
-  1. Sign in via `POST http://localhost:5175/api/auth/login` with JSON `{ "email": "vikram.kulkarni@example.com", "password": "<Seed:DefaultPassword>" }` (or `raghavendra.kamath@example.com` / `ananya.shenoy@example.com`).
-  2. Copy `accessToken` from the response and call `GET http://localhost:5175/api/auth/me` with header `Authorization: Bearer <accessToken>`.
-  3. **Token expiry & logout:** Access tokens expire after `Jwt:AccessTokenLifetimeMinutes` (default `60` minutes). `POST /api/auth/logout` returns `200 OK` and instructs clients to discard the token; stateless JWTs remain valid until expiry unless the account is deactivated/deleted in PostgreSQL.
+- [AGENTS.md](AGENTS.md) — Monorepo conventions, layering rules, security invariants, and workflow guidelines
+- [backend/README.md](backend/README.md) — Detailed backend setup, SMTP configuration, Swagger/OpenAPI usage, and read API reference
+- [frontend-react/AGENTS.md](frontend-react/AGENTS.md) — React-specific architecture and coding conventions
+- [docs/BACKEND.md](docs/BACKEND.md) — Backend architecture, PostgreSQL/EF Core conventions, and integrity rules
+- [docs/DATA_MODEL.md](docs/DATA_MODEL.md) — Database schema, entities, and relationships
+- [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) — Endpoint inventory and request/response contracts
+- [docs/API_CONVENTIONS.md](docs/API_CONVENTIONS.md) — Paging, filtering, sorting, and error response (`ProblemDetails`) conventions
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Typography, color tokens, spacing, and theme specifications
+- [docs/COMPONENTS.md](docs/COMPONENTS.md) — Shared React UI component contracts
+- [docs/DOTNET_MVC_SHARED_UI.md](docs/DOTNET_MVC_SHARED_UI.md) — Shared Razor partials, View Components, and async table contracts
+- [docs/I18N.md](docs/I18N.md) — Internationalization architecture and translation guide
+- [docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md](docs/requirements/dotnet/MDMS_DOTNET_PHASE_1_REQUIREMENTS.md) — .NET & Razor Phase 1 requirements
+- [docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md](docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md) — .NET & Razor Phase 2 requirements
+- [docs/requirements/react/PHASE_1_REQUIREMENTS.md](docs/requirements/react/PHASE_1_REQUIREMENTS.md) — React Phase 1 requirements
+- [docs/requirements/react/PHASE_2_REQUIREMENTS.md](docs/requirements/react/PHASE_2_REQUIREMENTS.md) — React Phase 2 requirements
 
-- **Authorization & Resource Scoping (M04+):** All 57 business `GET` endpoints and `/api/auth/me` require `Authorization: Bearer <accessToken>` under a default-deny `FallbackPolicy` (`POST /api/auth/login` and `POST /api/auth/logout` remain anonymous). Each request resolves current `Status`, Identity role, and `ZoneId` from PostgreSQL once per request (`CurrentUserService`) and enforces zone/owner scoping before filtering, pagination, or aggregation. Unauthenticated frontend requests receive `401 Unauthorized` until React (`M05`) and Razor (`M06`) integrate Bearer authentication.
+---
 
-- Run backend tests:
+## 12. Development Guidelines
 
-```bash
-dotnet test backend/MDMS.Tests/MDMS.Tests.csproj
-```
+- **Backend layering:** Keep controllers in `MDMS.API` thin; place business logic and validation in `MDMS.Application` and EF Core persistence in `MDMS.Infrastructure`. Never expose EF Core entities directly from API endpoints.
+- **Authorization & scoping:** Never trust client-supplied `userId`, `role`, or `zoneId`. Enforce authorization scope in PostgreSQL queries before filtering, counting, sorting, or aggregating.
+- **Razor API boundary:** `MDMS.Web` must have no direct database access and must communicate exclusively through `IMdmsApiClient` and `IAuthApiClient`. Use `[ValidateAntiForgeryToken]` on state-changing `POST` actions and reuse the shared async table mechanism (`mdms-data-table.js`).
+- **Shared UI & i18n parity:** Reuse existing shared components documented in [docs/COMPONENTS.md](docs/COMPONENTS.md) and [docs/DOTNET_MVC_SHARED_UI.md](docs/DOTNET_MVC_SHARED_UI.md), preserve light/dark theme tokens from [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md), and keep `en`, `kn`, and `hi` translation keys synchronized.
+- **Secrets & generated artifacts:** Never commit connection strings, JWT signing keys, SMTP passwords, `.env.local` files, or build artifacts (`bin/`, `obj/`, `node_modules/`, `dist/`).
 
-See [backend/README.md](backend/README.md) for architecture details and [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) for the full endpoint inventory and handoff format.
-
-### 2. Razor Frontend (`frontend-razor/MDMS.Web/`)
-
-```bash
-cd frontend-razor/MDMS.Web
-dotnet build
-dotnet run --launch-profile http
-```
-
-The backend API base URL is configured in `frontend-razor/MDMS.Web/appsettings.json` under `ApiSettings:BaseUrl` (default: `http://localhost:5175`).
-
-The MVC frontend (`frontend-razor/MDMS.Web/`) has no direct database connection and communicates with PostgreSQL exclusively through the shared Backend API (`IMdmsApiClient` with `MdmsBearerTokenHandler`, and `IAuthApiClient` for `/api/auth/*`).
-
-- **Cookie authentication & session behavior (M06+):** Signing in at `/login` (`AccountController`) posts credentials to `POST /api/auth/login` and stores the returned JWT (`access_token`, `expires_at`) inside the encrypted `HttpOnly` `MDMS.Auth` cookie (`SameSite=Lax`, `SecurePolicy=Always` outside Development, `SlidingExpiration=false`, `ExpiresUtc` pinned to backend `ExpiresAtUtc`). `OnValidatePrincipal` verifies session status via `GET /api/auth/me`, and `POST /logout` (antiforgery-protected) calls `POST /api/auth/logout` best-effort and clears the local cookie.
-- **Auth testing:** Start `MDMS.API` (`http://localhost:5175`) with `Jwt:SigningKey` configured, then start `MDMS.Web` (`http://localhost:5180`). Visit `/login`, sign in with any seeded account above, verify role dashboard redirect (`/Enterprise/Dashboard`, `/Zone/Dashboard`, `/user/dashboard`), verify `/Enterprise/Dashboard` rejects `Consumer`/`ZoneAdmin` with `/access-denied`, and verify unauthenticated requests redirect to `/login`.
-- **Remaining M08 dependencies:** Forgot-password, reset-password, and account-setup completion await backend **M08** endpoints. See [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) and [docs/requirements/MDMS_Phase_2_Execution_Plan.md](docs/requirements/MDMS_Phase_2_Execution_Plan.md).
-
-### 3. React Frontend (`frontend-react/`)
-
-In Phase 2 (`M05+`), `frontend-react/` authenticates against the shared `.NET` API (`VITE_API_BASE_URL=http://localhost:5175`, configured in [frontend-react/.env.example](frontend-react/.env.example)) using `apiClient` (`src/services/http.ts`) and `AuthProvider`.
-
-- **Session persistence & security trade-off:** Access tokens (`{ accessToken, expiresAtUtc }`, no passwords or sensitive profile fields) are stored in `sessionStorage` by default, or `localStorage` when "Remember me" is checked, and validated via `GET /api/auth/me` on refresh. Because Web Storage is accessible to same-origin JavaScript, it is exposed to XSS if a script-injection flaw exists; MDMS mitigates this with short-lived JWTs (60 min), strict `GET /api/auth/me` validation, and avoiding `dangerouslySetInnerHTML`.
-- **Remaining M08 dependencies:** Forgot-password, reset-password, and account-setup flows await backend **M08** endpoints. All migrated feature reads and writes use the shared API; there is no JSON Server fallback.
-
-```bash
-cd frontend-react
-npm install
-npm run dev      # Vite dev server on http://localhost:5173 (connects to backend on http://localhost:5175)
-```
-
-Other React verification scripts (run inside `frontend-react/`):
-
-```bash
-npm run build                        # Type-check and production build
-npm run lint                         # ESLint check
-```
-
-## Current integration status & Phase 2 transition
-
-- **Phase 1 baseline (`phase1-baseline`)**: Historical snapshot preserved by the Git tag. Its mock-data setup is not part of the active application.
-- **Phase 2 (active)**: Both frontends use ASP.NET Core Identity + JWT Bearer API security, role/zone/customer authorization, management workflows, CSV/PDF reports, dynamic analytics, the Enterprise map, and persisted notifications without JSON Server or demo identity fallbacks.
-- **Key Phase 2 references**:
-  - [docs/PHASE_2_BASELINE.md](docs/PHASE_2_BASELINE.md) — Verified baseline state, checks, and immediate blockers
-  - [docs/requirements/MDMS_Phase_2_Execution_Plan.md](docs/requirements/MDMS_Phase_2_Execution_Plan.md) — Task ownership, dependencies, and gates
-  - [docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md](docs/requirements/dotnet/MDMS_DOTNET_PHASE_2_REQUIREMENTS.md) — Backend & Razor Phase 2 requirements
-  - [docs/requirements/react/PHASE_2_REQUIREMENTS.md](docs/requirements/react/PHASE_2_REQUIREMENTS.md) — React Phase 2 requirements
-
-## Common setup issues
-
-- **`ConnectionStrings:DefaultConnection` is not configured**: Run `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "..."` inside `backend/MDMS.API`.
-- **`OptionsValidationException: Jwt configuration is invalid` on API startup**: `Jwt:SigningKey` is intentionally empty in `appsettings.json` and must be set in .NET User Secrets (`dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project backend/MDMS.API/MDMS.API.csproj`) or `$env:Jwt__SigningKey`. Also pass `--launch-profile http` when running `MDMS.API` so it listens on `http://localhost:5175` (matching `VITE_API_BASE_URL`).
-- **`Seed:DefaultPassword` missing or rejected during `--seed`**: `Seed:DefaultPassword` is a separate local app password (not your PostgreSQL password) for seeded demo accounts and must be at least 8 characters with 1 uppercase (`A-Z`), 1 lowercase (`a-z`), and 1 digit (`0-9`).
-- **Build failed with `MSB3021` DLL file lock**: Stop any running `MDMS.API` or `MDMS.Web` terminal (`Ctrl+C`) before running `dotnet ef database update` or `--seed`.
-- **PostgreSQL connection refused on `localhost:5432`**: Ensure your local PostgreSQL service/server is started and `MDMS_DB` exists.
-- **`dotnet ef` not found**: Install the global tool with `dotnet tool install --global dotnet-ef`.
+Refer to [AGENTS.md](AGENTS.md) for the complete set of engineering standards and workflow rules.
