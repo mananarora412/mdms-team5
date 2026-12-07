@@ -389,8 +389,8 @@ export default function ZoneMeterDetailsPage() {
         subtitle={
           meter
             ? t("zone.meterDetails.assignedSubtitle", {
-                tariff: meter.tariffCategory,
-                owner: owner?.fullName ?? t("zone.meterDetails.customerFallback", { id: meter.ownerUserId }),
+                customer: owner?.fullName ?? t("zone.meterDetails.customerFallback", { id: meter.ownerUserId }),
+                zone: zone?.zoneName ?? t("common.zone"),
               })
             : t("zone.meterDetails.subtitle")
         }

@@ -40,7 +40,6 @@ import type {
 } from "../types/reports";
 
 const PAGE_SIZE = 10;
-const DEFAULT_SORT = "totalConsumptionKwh";
 const VALID_SORTS = new Set([
   "meterNumber",
   "ownerName",
@@ -91,8 +90,12 @@ export default function ZoneReportsPage() {
   const page = validPage(searchParams.get("page"));
   const search = searchParams.get("search") ?? "";
   const sortParam = searchParams.get("sortBy");
-  const sortColumn = sortParam && VALID_SORTS.has(sortParam) ? sortParam : DEFAULT_SORT;
-  const sortDirection = searchParams.get("sortDir") === "asc" ? "asc" : "desc";
+  const sortDirParam = searchParams.get("sortDir");
+  const sortColumn = sortParam && VALID_SORTS.has(sortParam) ? sortParam : null;
+  const sortDirection =
+    sortColumn && (sortDirParam === "asc" || sortDirParam === "desc")
+      ? sortDirParam
+      : null;
   const boundsKey = `${zoneId}:${reloadTick}`;
   const reportKey = `${zoneId}:${from}:${to}:${meterIdParam}:${page}:${search}:${sortColumn}:${sortDirection}:${reloadTick}`;
   const lifecycleKey = `${zoneId}:${selectedYear ?? "latest"}:${reloadTick}`;
@@ -336,10 +339,10 @@ export default function ZoneReportsPage() {
 
       <form onSubmit={submitFilters} noValidate className="panel p-4 sm:p-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-          <div className="space-y-1.5"><Label htmlFor="report-start-date">{t("zone.reports.startDate")}</Label><Input id="report-start-date" type="date" value={startInput} onChange={(event) => setStartInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
-          <div className="space-y-1.5"><Label htmlFor="report-end-date">{t("zone.reports.endDate")}</Label><Input id="report-end-date" type="date" value={endInput} onChange={(event) => setEndInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
-          <div className="space-y-1.5"><Label htmlFor="report-meter">{t("zone.reports.meterScope")}</Label><Select value={meterInput} onValueChange={setMeterInput} disabled={boundsLoading}><SelectTrigger id="report-meter"><SelectValue placeholder={t("zone.reports.allZoneMeters")} /></SelectTrigger><SelectContent><SelectItem value="all">{t("zone.reports.allZoneMeters")}</SelectItem>{(bounds?.meters ?? []).map((meter) => <SelectItem key={meter.meterId} value={String(meter.meterId)}>{meter.meterNumber} · {meter.tariffCategory}</SelectItem>)}</SelectContent></Select></div>
-          <Button type="submit" className="w-full lg:w-auto" disabled={isBusy}><FileBarChart className="mr-1.5 size-4" />{t("zone.dashboard.generateReport")}</Button>
+          <div className="flex flex-col gap-1.5"><Label htmlFor="report-start-date">{t("zone.reports.startDate")}</Label><Input id="report-start-date" type="date" value={startInput} onChange={(event) => setStartInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
+          <div className="flex flex-col gap-1.5"><Label htmlFor="report-end-date">{t("zone.reports.endDate")}</Label><Input id="report-end-date" type="date" value={endInput} onChange={(event) => setEndInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
+          <div className="flex flex-col gap-1.5"><Label htmlFor="report-meter">{t("zone.reports.meterScope")}</Label><Select value={meterInput} onValueChange={setMeterInput} disabled={boundsLoading}><SelectTrigger id="report-meter"><SelectValue placeholder={t("zone.reports.allZoneMeters")} /></SelectTrigger><SelectContent><SelectItem value="all">{t("zone.reports.allZoneMeters")}</SelectItem>{(bounds?.meters ?? []).map((meter) => <SelectItem key={meter.meterId} value={String(meter.meterId)}>{meter.meterNumber} · {meter.tariffCategory}</SelectItem>)}</SelectContent></Select></div>
+          <Button type="submit" className="h-9 w-full lg:w-auto" disabled={isBusy}><FileBarChart className="mr-1.5 size-4" />{t("zone.dashboard.generateReport")}</Button>
         </div>
         {filterError && <p className="mt-3 text-xs text-destructive">{filterError}</p>}
       </form>
