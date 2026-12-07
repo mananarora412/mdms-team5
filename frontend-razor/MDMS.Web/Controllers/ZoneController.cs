@@ -167,16 +167,20 @@ public sealed class ZoneController(
                 "Active Meters",
                 d.ActiveMeters.ToString("N0", CultureInfo.InvariantCulture),
                 $"{d.TotalMeters} total in zone · {d.DeactivatedMeters} deactivated",
-                metersUrl),
+                metersUrl,
+                Icon: "gauge"),
             new(
                 "Average Usage",
                 usageValue,
-                usageHint),
+                usageHint,
+                Icon: "zap"),
             new(
                 "Pending Alerts",
                 d.PendingAlerts.ToString("N0", CultureInfo.InvariantCulture),
                 $"{d.OpenAlerts} open · {d.AcknowledgedAlerts} acknowledged",
-                alertsUrl),
+                alertsUrl,
+                Icon: "alert-triangle",
+                Tone: d.OpenAlerts > 0 ? "alert" : null),
         };
 
         var seriesResult = seriesTask.Result;
@@ -1730,9 +1734,9 @@ public sealed class ZoneController(
 
         var summaryCards = new List<StatCardViewModel>
         {
-            new("Total Meters", zoneMeters.Length.ToString("N0", CultureInfo.InvariantCulture), "Assigned in current zone"),
-            new("Active Meters", zoneMeters.Count(m => string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase)).ToString("N0", CultureInfo.InvariantCulture), "Currently reporting"),
-            new("Account Status", customer.Status, customer.ZoneName is not null ? $"{customer.ZoneName} Zone" : null),
+            new("Total Meters", zoneMeters.Length.ToString("N0", CultureInfo.InvariantCulture), "Assigned in current zone", Icon: "gauge"),
+            new("Active Meters", zoneMeters.Count(m => string.Equals(m.Status, "Active", StringComparison.OrdinalIgnoreCase)).ToString("N0", CultureInfo.InvariantCulture), "Currently reporting", Icon: "zap"),
+            new("Account Status", customer.Status, customer.ZoneName is not null ? $"{customer.ZoneName} Zone" : null, Icon: "users"),
         };
 
         var rows = zoneMeters.Select(m =>
@@ -2084,9 +2088,9 @@ public sealed class ZoneController(
 
         var summaryCards = new List<StatCardViewModel>
         {
-            new("Total Consumption", totalDisplay, periodLabel),
-            new("Average Daily Usage", avgDailyDisplay, $"{report.ActiveMeterCount} active of {report.MeterCount} meters"),
-            new("Readings Included", report.ReadingCount.ToString("N0", CultureInfo.InvariantCulture), selectedMeterLabel),
+            new("Total Consumption", totalDisplay, periodLabel, Icon: "zap"),
+            new("Average Daily Usage", avgDailyDisplay, $"{report.ActiveMeterCount} active of {report.MeterCount} meters", Icon: "gauge"),
+            new("Readings Included", report.ReadingCount.ToString("N0", CultureInfo.InvariantCulture), selectedMeterLabel, Icon: "activity"),
         };
 
         var exportCsvUrl = Url.Action(nameof(ExportZoneUsageReport), new

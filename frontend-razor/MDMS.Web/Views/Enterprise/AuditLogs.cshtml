@@ -36,10 +36,21 @@
         font-variant-numeric: tabular-nums;
     }
 
-    .audit-status-count.audit-tone-success { color: var(--success); }
-    .audit-status-count.audit-tone-danger { color: var(--destructive); }
-    .audit-status-count.audit-tone-info { color: var(--info); }
-    .audit-status-count.audit-tone-warning { color: var(--warning); }
+    .audit-status-count.audit-tone-success {
+        color: var(--success);
+    }
+
+    .audit-status-count.audit-tone-danger {
+        color: var(--destructive);
+    }
+
+    .audit-status-count.audit-tone-info {
+        color: var(--info);
+    }
+
+    .audit-status-count.audit-tone-warning {
+        color: var(--warning);
+    }
 
     .audit-status-track {
         margin-top: 10px;
@@ -54,10 +65,21 @@
         border-radius: 999px;
     }
 
-    .audit-status-fill.audit-tone-success { background: var(--success); }
-    .audit-status-fill.audit-tone-danger { background: var(--destructive); }
-    .audit-status-fill.audit-tone-info { background: var(--info); }
-    .audit-status-fill.audit-tone-warning { background: var(--warning); }
+    .audit-status-fill.audit-tone-success {
+        background: var(--success);
+    }
+
+    .audit-status-fill.audit-tone-danger {
+        background: var(--destructive);
+    }
+
+    .audit-status-fill.audit-tone-info {
+        background: var(--info);
+    }
+
+    .audit-status-fill.audit-tone-warning {
+        background: var(--warning);
+    }
 
     .audit-status-pct {
         margin: 8px 0 0;
@@ -86,10 +108,10 @@
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
     var identityError = new ErrorStateViewModel(
-        "Identity could not be loaded",
-        Model.IdentityError ?? "The backend returned no identity.",
-        "Choose identity",
-        Url.Action("Index", "Home"));
+    "Identity could not be loaded",
+    Model.IdentityError ?? "The backend returned no identity.",
+    "Choose identity",
+    Url.Action("Index", "Home"));
     <partial name="Components/_ErrorState" model="@identityError" />
 }
 else
@@ -124,14 +146,11 @@ else
                         <div class="audit-status-card">
                             <div class="audit-status-top">
                                 <span class="audit-status-label">@item.Label</span>
-                                <span class="audit-status-count @item.ToneClass">@item.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</span>
+                                <span class="audit-status-count @item.ToneClass">@item.Count.ToString("N0",
+                        System.Globalization.CultureInfo.InvariantCulture)</span>
                             </div>
-                            <div class="audit-status-track"
-                                 role="progressbar"
-                                 aria-label="@item.Label share"
-                                 aria-valuenow="@pctText"
-                                 aria-valuemin="0"
-                                 aria-valuemax="100">
+                            <div class="audit-status-track" role="progressbar" aria-label="@item.Label share"
+                                aria-valuenow="@pctText" aria-valuemin="0" aria-valuemax="100">
                                 <div class="audit-status-fill @item.ToneClass" style="width: @(pctText)%"></div>
                             </div>
                             <p class="audit-status-pct">@pctText% of all activities</p>
@@ -147,45 +166,42 @@ else
             if (Model.FilterValidationError is not null)
             {
                 auditRegionError = new ErrorStateViewModel(
-                    "Invalid filter parameters",
-                    Model.FilterValidationError,
-                    "Reset filters",
-                    Model.ResetUrl);
+                "Invalid filter parameters",
+                Model.FilterValidationError,
+                "Reset filters",
+                Model.ResetUrl);
             }
             else if (Model.AuditLogsError is not null)
             {
                 auditRegionError = new ErrorStateViewModel(
-                    "Audit logs could not be loaded",
-                    Model.AuditLogsError,
-                    "Retry",
-                    Url.Action("AuditLogs", "Enterprise", new
-                    {
-                        userId = Model.Identity.UserId,
-                        search = Model.Search,
-                        filterUserId = Model.FilterUserId,
-                        status = Model.Status,
-                        actionFilter = Model.ActionFilter,
-                        from = Model.From,
-                        to = Model.To,
-                        sortBy = Model.SortBy,
-                        sortDir = Model.SortDir,
-                        page = Model.Page,
-                        pageSize = Model.PageSize
-                    }));
+                "Audit logs could not be loaded",
+                Model.AuditLogsError,
+                "Retry",
+                Url.Action("AuditLogs", "Enterprise", new
+                {
+                    userId = Model.Identity.UserId,
+                    search = Model.Search,
+                    filterUserId = Model.FilterUserId,
+                    status = Model.Status,
+                    actionFilter = Model.ActionFilter,
+                    from = Model.From,
+                    to = Model.To,
+                    sortBy = Model.SortBy,
+                    sortDir = Model.SortDir,
+                    page = Model.Page,
+                    pageSize = Model.PageSize
+                }));
             }
             var auditBadgeText = auditRegionError is null ? $"{Model.TotalCount} logs" : null;
             var auditRegionModel = new AsyncTableRegionViewModel(
-                auditRegionError is null ? Model.AuditLogsTable : null,
-                auditRegionError,
-                auditBadgeText,
-                auditShowReset,
-                Model.ResetUrl);
+            auditRegionError is null ? Model.AuditLogsTable : null,
+            auditRegionError,
+            auditBadgeText,
+            auditShowReset,
+            Model.ResetUrl);
         }
-        <section class="panel"
-                 aria-labelledby="audit-logs-heading"
-                 data-mdms-async-table
-                 data-async-table-id="enterprise-audit-logs"
-                 data-async-table-url="@Url.Action("AuditLogs", "Enterprise")">
+        <section class="panel" aria-labelledby="audit-logs-heading" data-mdms-async-table
+            data-async-table-id="enterprise-audit-logs" data-async-table-url="@Url.Action("AuditLogs", "Enterprise")">
             <div class="panel-heading">
                 <div>
                     <h2 id="audit-logs-heading">Organization Audit Logs</h2>
@@ -199,7 +215,8 @@ else
                 </div>
             </div>
 
-            <form method="get" asp-controller="Enterprise" asp-action="AuditLogs" class="filter-toolbar" role="search" data-async-table-form>
+            <form method="get" asp-controller="Enterprise" asp-action="AuditLogs" class="filter-toolbar" role="search"
+                data-async-table-form>
                 <input type="hidden" name="userId" value="@Model.Identity.UserId" />
                 @if (!string.IsNullOrWhiteSpace(Model.SortBy))
                 {
@@ -211,7 +228,8 @@ else
                 }
                 <div class="filter-field filter-field-search">
                     <label class="filter-label" for="audit-search">Search</label>
-                    <input class="form-control" id="audit-search" name="search" value="@Model.Search" placeholder="Search user, action, or resource" maxlength="100" />
+                    <input class="form-control" id="audit-search" name="search" value="@Model.Search"
+                        placeholder="Search user, action, or resource" maxlength="100" />
                 </div>
                 <div class="filter-field filter-field-select">
                     <label class="filter-label" for="audit-user">User</label>
@@ -233,11 +251,13 @@ else
                 </div>
                 <div class="filter-field filter-field-select">
                     <label class="filter-label" for="audit-action">Action</label>
-                    <input class="form-control" id="audit-action" name="actionFilter" value="@Model.ActionFilter" placeholder="Exact action" maxlength="100" />
+                    <input class="form-control" id="audit-action" name="actionFilter" value="@Model.ActionFilter"
+                        placeholder="Exact action" maxlength="100" />
                 </div>
                 <div class="filter-field filter-field-search">
                     <label class="filter-label" for="audit-resource">Resource</label>
-                    <input class="form-control" id="audit-resource" name="resourceFilter" value="@Model.Resource" placeholder="Filter resource" maxlength="150" />
+                    <input class="form-control" id="audit-resource" name="resourceFilter" value="@Model.Resource"
+                        placeholder="Filter resource" maxlength="150" />
                 </div>
                 <div class="filter-field filter-field-date">
                     <label class="filter-label" for="audit-from">From (IST)</label>
@@ -258,13 +278,24 @@ else
                 </div>
                 <div class="filter-actions">
                     <button class="button button-primary" type="submit">Apply</button>
-                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!auditShowReset)">Reset</a>
+                    <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset
+                        hidden="@(!auditShowReset)">Reset</a>
                 </div>
             </form>
 
             <div class="d-flex flex-wrap justify-content-end gap-2 mb-3" aria-label="Audit log exports">
-                <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs" asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId" asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter" asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To" asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="csv">Export CSV</a>
-                <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs" asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId" asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter" asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To" asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="pdf">Export PDF</a>
+                <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs"
+                    asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId"
+                    asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter"
+                    asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To"
+                    asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="csv">Export
+                    CSV</a>
+                <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs"
+                    asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId"
+                    asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter"
+                    asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To"
+                    asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="pdf">Export
+                    PDF</a>
             </div>
 
             <div class="async-table-region" data-async-table-region aria-busy="false">
@@ -287,14 +318,38 @@ else
             </div>
             <div class="mdms-dialog-body">
                 <dl class="detail-grid mb-0">
-                    <div><dt>Log ID</dt><dd id="audit-detail-id">—</dd></div>
-                    <div><dt>Timestamp</dt><dd id="audit-detail-timestamp">—</dd></div>
-                    <div><dt>User</dt><dd id="audit-detail-user">—</dd></div>
-                    <div><dt>Email</dt><dd id="audit-detail-email">—</dd></div>
-                    <div><dt>Role</dt><dd id="audit-detail-role">—</dd></div>
-                    <div><dt>Status</dt><dd id="audit-detail-status">—</dd></div>
-                    <div class="detail-grid-full"><dt>Action</dt><dd id="audit-detail-action">—</dd></div>
-                    <div class="detail-grid-full"><dt>Resource</dt><dd id="audit-detail-resource">—</dd></div>
+                    <div>
+                        <dt>Log ID</dt>
+                        <dd id="audit-detail-id">—</dd>
+                    </div>
+                    <div>
+                        <dt>Timestamp</dt>
+                        <dd id="audit-detail-timestamp">—</dd>
+                    </div>
+                    <div>
+                        <dt>User</dt>
+                        <dd id="audit-detail-user">—</dd>
+                    </div>
+                    <div>
+                        <dt>Email</dt>
+                        <dd id="audit-detail-email">—</dd>
+                    </div>
+                    <div>
+                        <dt>Role</dt>
+                        <dd id="audit-detail-role">—</dd>
+                    </div>
+                    <div>
+                        <dt>Status</dt>
+                        <dd id="audit-detail-status">—</dd>
+                    </div>
+                    <div class="detail-grid-full">
+                        <dt>Action</dt>
+                        <dd id="audit-detail-action">—</dd>
+                    </div>
+                    <div class="detail-grid-full">
+                        <dt>Resource</dt>
+                        <dd id="audit-detail-resource">—</dd>
+                    </div>
                 </dl>
             </div>
             <div class="mdms-dialog-footer">

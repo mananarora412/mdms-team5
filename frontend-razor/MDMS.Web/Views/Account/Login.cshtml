@@ -40,19 +40,12 @@
                 <label class="auth-label" asp-for="Email">
                     @MdmsUiText.T("Email address") <span class="required-mark" aria-hidden="true">*</span>
                 </label>
-                <input asp-for="Email"
-                       id="login-email"
-                       type="email"
-                       autocomplete="email"
-                       placeholder="name@example.com"
-                       class="form-control auth-input @(emailError is not null ? "is-input-error" : "")"
-                       required
-                       aria-required="true"
-                       aria-invalid="@(emailError is not null ? "true" : "false")"
-                       aria-describedby="@(emailError is not null ? "login-email-error" : null)" />
-                <p id="login-email-error"
-                   role="alert"
-                   class="field-error auth-field-error @(emailError is null ? "d-none" : "")">@emailError</p>
+                <input asp-for="Email" id="login-email" type="email" autocomplete="email" placeholder="name@example.com"
+                    class="form-control auth-input @(emailError is not null ? "is-input-error" : "")" required
+                    aria-required="true" aria-invalid="@(emailError is not null ? "true" : "false")"
+                    aria-describedby="@(emailError is not null ? "login-email-error" : null)" />
+                <p id="login-email-error" role="alert"
+                    class="field-error auth-field-error @(emailError is null ? "d-none" : "")">@emailError</p>
             </div>
 
             <div class="auth-field">
@@ -63,22 +56,14 @@
                     <a href="/forgot-password" class="auth-forgot-link">@MdmsUiText.T("Forgot password?")</a>
                 </div>
                 <div class="password-field-wrap">
-                    <input asp-for="Password"
-                           id="login-password"
-                           type="password"
-                           autocomplete="current-password"
-                           placeholder="••••••••"
-                           class="form-control auth-input auth-password-input @(passwordError is not null ? "is-input-error" : "")"
-                           required
-                           minlength="6"
-                           aria-required="true"
-                           aria-invalid="@(passwordError is not null ? "true" : "false")"
-                           aria-describedby="@(passwordError is not null ? "login-password-error" : null)" />
-                    <button type="button"
-                            class="password-toggle-btn"
-                            data-password-toggle="login-password"
-                            aria-label="Show password"
-                            aria-pressed="false">
+                    <input asp-for="Password" id="login-password" type="password" autocomplete="current-password"
+                        placeholder="••••••••"
+                        class="form-control auth-input auth-password-input @(passwordError is not null ? "is-input-error" : "")"
+                        required minlength="6" aria-required="true"
+                        aria-invalid="@(passwordError is not null ? "true" : "false")"
+                        aria-describedby="@(passwordError is not null ? "login-password-error" : null)" />
+                    <button type="button" class="password-toggle-btn" data-password-toggle="login-password"
+                        aria-label="Show password" aria-pressed="false">
                         <svg class="password-toggle-icon" data-icon-show aria-hidden="true">
                             <use href="#icon-eye"></use>
                         </svg>
@@ -87,16 +72,12 @@
                         </svg>
                     </button>
                 </div>
-                <p id="login-password-error"
-                   role="alert"
-                   class="field-error auth-field-error @(passwordError is null ? "d-none" : "")">@passwordError</p>
+                <p id="login-password-error" role="alert"
+                    class="field-error auth-field-error @(passwordError is null ? "d-none" : "")">@passwordError</p>
             </div>
 
             <div class="auth-remember-row">
-                <input asp-for="RememberMe"
-                       id="remember-me"
-                       type="checkbox"
-                       class="auth-checkbox" />
+                <input asp-for="RememberMe" id="remember-me" type="checkbox" class="auth-checkbox" />
                 <label for="remember-me" class="auth-remember-label">@MdmsUiText.T("Remember me for 30 days")</label>
             </div>
 
@@ -112,9 +93,12 @@
                 </div>
 
                 <div class="role-switcher-grid" role="group" aria-label="Populate seeded development email">
-                    <button type="button" class="dev-seed-btn" data-dev-seed-email="vikram.kulkarni@example.com">Enterprise</button>
-                    <button type="button" class="dev-seed-btn" data-dev-seed-email="raghavendra.kamath@example.com">Zone Admin</button>
-                    <button type="button" class="dev-seed-btn" data-dev-seed-email="ananya.shenoy@example.com">Consumer</button>
+                    <button type="button" class="dev-seed-btn"
+                        data-dev-seed-email="vikram.kulkarni@example.com">Enterprise</button>
+                    <button type="button" class="dev-seed-btn" data-dev-seed-email="raghavendra.kamath@example.com">Zone
+                        Admin</button>
+                    <button type="button" class="dev-seed-btn"
+                        data-dev-seed-email="ananya.shenoy@example.com">Consumer</button>
                 </div>
             </div>
         }
