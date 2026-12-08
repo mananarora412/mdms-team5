@@ -1,3 +1,4 @@
+using MDMS.Application.Billing;
 using MDMS.Application.Configuration;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Entities;
@@ -94,6 +95,9 @@ public static class DependencyInjection
         services.AddScoped<ICommandRecoveryService, CommandRecoveryService>();
         services.AddScoped<IMeterReadingIngestor, MeterReadingIngestor>();
         services.AddScoped<IReadingSimulatorService, ReadingSimulatorService>();
+        services.AddSingleton<ITariffCalculator, TariffCalculator>();
+        services.AddScoped<ITariffSnapshotProvider, TariffSnapshotProvider>();
+        services.AddScoped<IBillingConsumptionAggregator, BillingConsumptionAggregator>();
         services.AddSingleton<SimulatorRoundRobinCursor>();
         services.AddSingleton<ISimulatorRandomSource, DefaultSimulatorRandomSource>();
 

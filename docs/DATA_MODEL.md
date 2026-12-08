@@ -25,7 +25,7 @@
 
 ### Migration & Seed Transition Notes
 - `20261208111346_AddPhase3FoundationSchema` clears obsolete Phase 2 synthetic user-level `BillDays`/`Bills` and deduplicates unresolved `Alerts` before enforcing `FK_Bills_Meters` and `UQ_Alerts_Unresolved_Meter_Rule`.
-- `MdmsDbSeeder` regenerates meter-level `Bills` (with `Slab` and `Fixed` examples, 12th-of-month due dates), reconciled `BillDays`, `Mock` `PaymentTransactions`, `Simulated` `NotificationDeliveries`, and default `RolePermissions`, while preserving `Users`, passwords, `Zones`, `ZoneSettings`, `Meters`, and `MeterReadings`.
+- `MdmsDbSeeder` regenerates meter-level `Bills` (with `Slab` and `Fixed` examples, 12th-of-month due dates), reconciled `BillDays`, `Mock` `PaymentTransactions`, `Simulated` `NotificationDeliveries`, and default `RolePermissions`, while preserving `Users`, passwords, `Zones`, `ZoneSettings`, `Meters`, and `MeterReadings`. In `M06.1`, `MdmsDbSeeder` was updated to reuse `TariffCalculator` (`MidpointRounding.AwayFromZero`), `TariffSnapshotDocument` (`version: 1`), `BillingPeriodHelper`, and `DailyCostAllocator` so `SUM(BillDays.Cost) == TotalAmount - LateFee`.
 
 ---
 

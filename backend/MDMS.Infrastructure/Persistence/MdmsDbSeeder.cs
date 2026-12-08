@@ -1,3 +1,5 @@
+using MDMS.Application.Billing;
+using MDMS.Application.DTOs;
 using MDMS.Domain.Constants;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Identity;
@@ -548,21 +550,27 @@ public static class MdmsDbSeeder
                     MaxReading: g.Max(r => r.ReadingValue),
                     TotalConsumption: g.Sum(r => r.Consumption ?? 0m)));
 
+        var tariffCalculator = new TariffCalculator();
+        var slabConfig = TariffCalculator.CreateOfficialSlabDefault();
+        var fixedConfig = TariffCalculator.CreateFixedDefault();
+        var slabSnapshotJson = TariffSnapshotDocument.Serialize(slabConfig, "INR");
+        var fixedSnapshotJson = TariffSnapshotDocument.Serialize(fixedConfig, "INR");
+
         foreach (var meter in meters.OrderBy(m => m.MeterId))
         {
             var isFixedMode = meter.MeterId % 5 == 0;
-            var tariffMode = isFixedMode ? "Fixed" : "Slab";
-            var tariffSnapshot = isFixedMode
-                ? """{"mode":"Fixed","fixedRatePerKwh":5.00,"lateFee":25.00}"""
-                : """{"mode":"Slab","slab1Rate":3.50,"slab2Rate":4.80,"slab3Rate":6.00,"fixedCharge":50.00,"taxRate":0.05,"lateFee":25.00}""";
+            var tariffMode = isFixedMode ? nameof(TariffMode.Fixed) : nameof(TariffMode.Slab);
+            var tariffConfig = isFixedMode ? fixedConfig : slabConfig;
+            var tariffSnapshot = isFixedMode ? fixedSnapshotJson : slabSnapshotJson;
             var cumulativeReading = 1000.0m + (meter.MeterId * 25m);
 
             for (var mo = 0; mo < 12; mo++)
             {
                 var billingMonth = baseMonth.AddMonths(mo);
-                var periodStart = billingMonth;
-                var periodEnd = billingMonth.AddMonths(1).AddDays(-1);
-                var dueDate = billingMonth.AddMonths(1).AddDays(11); // Official 12th of following month
+                var period = BillingPeriodHelper.GetPeriod(billingMonth, BillingPeriodHelper.DefaultIstTimeZone);
+                var periodStart = period.PeriodStartDate;
+                var periodEnd = period.PeriodEndDate;
+                var dueDate = period.DueDate;
 
                 var statusBucket = (meter.MeterId + mo) % 5;
                 var status = statusBucket switch
@@ -573,7 +581,7 @@ public static class MdmsDbSeeder
                 };
 
                 var daysInMonth = DateTime.DaysInMonth(billingMonth.Year, billingMonth.Month);
-                var monthDays = new List<BillDay>(capacity: daysInMonth);
+                var dailySummaries = new List<DailyConsumptionSummary>(capacity: daysInMonth);
                 var totalConsumption = 0m;
 
                 for (var day = 1; day <= daysInMonth; day++)
@@ -581,12 +589,16 @@ public static class MdmsDbSeeder
                     var readingDate = billingMonth.AddDays(day - 1);
                     decimal consumption;
                     decimal meterReadingValue;
+                    var hasReadings = false;
+                    var readingCount = 0;
 
                     if (dailyReadingsByMeterDate.TryGetValue((meter.MeterId, readingDate), out var dayData) && dayData.TotalConsumption > 0m)
                     {
                         consumption = dayData.TotalConsumption;
                         meterReadingValue = dayData.MaxReading;
                         cumulativeReading = meterReadingValue;
+                        hasReadings = true;
+                        readingCount = 1;
                     }
                     else
                     {
@@ -596,55 +608,27 @@ public static class MdmsDbSeeder
                     }
 
                     totalConsumption += consumption;
-                    monthDays.Add(new BillDay
+                    dailySummaries.Add(new DailyConsumptionSummary(
+                        ReadingDate: readingDate,
+                        Consumption: consumption,
+                        ClosingMeterReading: meterReadingValue,
+                        HasReadings: hasReadings,
+                        ReadingCount: readingCount));
+                }
+
+                var lateFee = status == "Overdue" ? tariffConfig.LateFee : 0m;
+                var tariffResult = tariffCalculator.Calculate(totalConsumption, tariffConfig);
+                var allocation = DailyCostAllocator.Allocate(dailySummaries, tariffResult, lateFee);
+
+                var monthDays = allocation.Days
+                    .Select(d => new BillDay
                     {
-                        ReadingDate = readingDate,
-                        MeterReading = meterReadingValue,
-                        Consumption = consumption,
-                        Cost = 0m
-                    });
-                }
-
-                decimal energyCharge;
-                decimal fixedCharge;
-                decimal taxAmount;
-
-                if (isFixedMode)
-                {
-                    energyCharge = Math.Round(totalConsumption * 5.00m, 2);
-                    fixedCharge = 0m;
-                    taxAmount = 0m;
-                }
-                else
-                {
-                    var s1 = Math.Min(totalConsumption, 100m);
-                    var s2 = Math.Min(Math.Max(totalConsumption - 100m, 0m), 100m);
-                    var s3 = Math.Max(totalConsumption - 200m, 0m);
-                    energyCharge = Math.Round(s1 * 3.50m + s2 * 4.80m + s3 * 6.00m, 2);
-                    fixedCharge = 50.00m;
-                    taxAmount = Math.Round((energyCharge + fixedCharge) * 0.05m, 2);
-                }
-
-                var preLateTotal = Math.Round(energyCharge + fixedCharge + taxAmount, 2);
-                var lateFee = status == "Overdue" ? 25.00m : 0m;
-                var totalAmount = preLateTotal + lateFee;
-
-                // Allocate preLateTotal across BillDays proportionally so SUM(BillDays.Cost) == preLateTotal
-                var allocatedSum = 0m;
-                for (var i = 0; i < monthDays.Count; i++)
-                {
-                    if (i == monthDays.Count - 1)
-                    {
-                        monthDays[i].Cost = preLateTotal - allocatedSum;
-                    }
-                    else
-                    {
-                        var ratio = totalConsumption > 0m ? monthDays[i].Consumption / totalConsumption : 1m / monthDays.Count;
-                        var dayCost = Math.Round(preLateTotal * ratio, 2);
-                        monthDays[i].Cost = dayCost;
-                        allocatedSum += dayCost;
-                    }
-                }
+                        ReadingDate = d.ReadingDate,
+                        MeterReading = d.MeterReading,
+                        Consumption = d.Consumption,
+                        Cost = d.Cost
+                    })
+                    .ToList();
 
                 var bill = new Bill
                 {
@@ -656,11 +640,11 @@ public static class MdmsDbSeeder
                     TotalConsumption = totalConsumption,
                     TariffMode = tariffMode,
                     TariffSnapshotJson = tariffSnapshot,
-                    EnergyCharge = energyCharge,
-                    FixedCharge = fixedCharge,
-                    TaxAmount = taxAmount,
-                    LateFee = lateFee,
-                    TotalAmount = totalAmount,
+                    EnergyCharge = tariffResult.EnergyCharge,
+                    FixedCharge = tariffResult.FixedCharge,
+                    TaxAmount = tariffResult.TaxAmount,
+                    LateFee = allocation.LateFee,
+                    TotalAmount = allocation.TotalWithLateFee,
                     Currency = "INR",
                     DueDate = dueDate,
                     Status = status,
