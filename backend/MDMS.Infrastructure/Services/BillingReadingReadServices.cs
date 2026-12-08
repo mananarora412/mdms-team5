@@ -22,7 +22,19 @@ public sealed class BillReadService(
             .AsNoTracking()
             .OrderByDescending(b => b.BillingMonth)
             .ThenByDescending(b => b.BillId)
-            .Select(b => new BillDto(b.BillId, b.UserId, b.BillingMonth, b.TotalAmount, b.DueDate, b.Status, b.PaidOn, b.CreatedAt))
+            .Select(b => new BillDto(
+                b.BillId,
+                b.UserId,
+                b.BillingMonth,
+                b.TotalAmount,
+                b.DueDate,
+                b.Status,
+                b.PaidOn,
+                b.CreatedAt,
+                b.MeterId,
+                b.Meter.MeterNumber,
+                b.TariffMode,
+                b.Currency))
             .ToListAsync(cancellationToken);
     }
 
@@ -34,7 +46,7 @@ public sealed class BillReadService(
         if (currentUser is { IsZoneAdmin: true })
         {
             var zoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser);
-            query = query.Where(b => b.User.ZoneId == zoneId);
+            query = query.Where(b => b.Meter.ZoneId == zoneId);
         }
         else if (currentUser is { IsConsumer: true })
         {
@@ -42,7 +54,19 @@ public sealed class BillReadService(
         }
 
         return await query
-            .Select(b => new BillDto(b.BillId, b.UserId, b.BillingMonth, b.TotalAmount, b.DueDate, b.Status, b.PaidOn, b.CreatedAt))
+            .Select(b => new BillDto(
+                b.BillId,
+                b.UserId,
+                b.BillingMonth,
+                b.TotalAmount,
+                b.DueDate,
+                b.Status,
+                b.PaidOn,
+                b.CreatedAt,
+                b.MeterId,
+                b.Meter.MeterNumber,
+                b.TariffMode,
+                b.Currency))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -58,13 +82,25 @@ public sealed class BillReadService(
         else if (currentUser is { IsZoneAdmin: true })
         {
             var zoneId = AuthorizationScopeHelper.RequireAuthorizedZoneId(currentUser);
-            query = query.Where(b => b.User.ZoneId == zoneId);
+            query = query.Where(b => b.Meter.ZoneId == zoneId);
         }
 
         return await query
             .OrderByDescending(b => b.BillingMonth)
             .ThenByDescending(b => b.BillId)
-            .Select(b => new BillDto(b.BillId, b.UserId, b.BillingMonth, b.TotalAmount, b.DueDate, b.Status, b.PaidOn, b.CreatedAt))
+            .Select(b => new BillDto(
+                b.BillId,
+                b.UserId,
+                b.BillingMonth,
+                b.TotalAmount,
+                b.DueDate,
+                b.Status,
+                b.PaidOn,
+                b.CreatedAt,
+                b.MeterId,
+                b.Meter.MeterNumber,
+                b.TariffMode,
+                b.Currency))
             .ToListAsync(cancellationToken);
     }
 
@@ -125,7 +161,12 @@ public sealed class BillReadService(
 
         if (effectiveZoneId.HasValue)
         {
-            baseQuery = baseQuery.Where(b => b.User.ZoneId == effectiveZoneId.Value);
+            baseQuery = baseQuery.Where(b => b.Meter.ZoneId == effectiveZoneId.Value);
+        }
+
+        if (query.MeterId.HasValue)
+        {
+            baseQuery = baseQuery.Where(b => b.MeterId == query.MeterId.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(query.Status))
@@ -151,6 +192,7 @@ public sealed class BillReadService(
             baseQuery = baseQuery.Where(b =>
                 (hasBillId && b.BillId == parsedBillId)
                 || EF.Functions.ILike(b.User.FullName, pattern)
+                || EF.Functions.ILike(b.Meter.MeterNumber, pattern)
                 || EF.Functions.ILike(b.Status, pattern)
                 || (b.User.Zone != null && EF.Functions.ILike(b.User.Zone.ZoneName, pattern)));
         }
@@ -187,7 +229,7 @@ public sealed class BillReadService(
             b.BillId,
             b.UserId,
             b.User.FullName,
-            b.User.ZoneId,
+            b.Meter.ZoneId,
             b.User.Zone != null ? b.User.Zone.ZoneName : null,
             b.BillingMonth,
             b.TotalAmount,
@@ -195,8 +237,16 @@ public sealed class BillReadService(
             b.Status,
             b.PaidOn,
             b.CreatedAt,
-            b.BillDays.Sum(d => (decimal?)d.Consumption) ?? 0m,
-            b.BillDays.Count));
+            b.TotalConsumption,
+            b.BillDays.Count,
+            b.MeterId,
+            b.Meter.MeterNumber,
+            b.TariffMode,
+            b.EnergyCharge,
+            b.FixedCharge,
+            b.TaxAmount,
+            b.LateFee,
+            b.Currency));
 
         return ScopedReadResult<PagedResult<BillListItemDto>>.Ok(
             await projected.ToPagedResultAsync(query, cancellationToken));
@@ -230,25 +280,39 @@ public sealed class BillReadService(
 
         if (zoneId.HasValue)
         {
-            billQuery = billQuery.Where(b => b.User.ZoneId == zoneId.Value);
+            billQuery = billQuery.Where(b => b.Meter.ZoneId == zoneId.Value);
         }
 
         var bill = await billQuery
             .Select(b => new
             {
                 b.BillId,
+                b.MeterId,
+                b.Meter.MeterNumber,
                 b.UserId,
                 CustomerName = b.User.FullName,
                 CustomerEmail = b.User.Email ?? string.Empty,
                 CustomerPhone = b.User.PhoneNumber,
-                b.User.ZoneId,
+                ZoneId = (int?)b.Meter.ZoneId,
                 ZoneName = b.User.Zone != null ? b.User.Zone.ZoneName : null,
                 b.BillingMonth,
+                b.BillingPeriodStart,
+                b.BillingPeriodEnd,
+                b.TotalConsumption,
+                b.TariffMode,
+                b.TariffSnapshotJson,
+                b.EnergyCharge,
+                b.FixedCharge,
+                b.TaxAmount,
+                b.LateFee,
                 b.TotalAmount,
+                b.Currency,
                 b.DueDate,
                 b.Status,
                 b.PaidOn,
-                b.CreatedAt
+                b.CreatedAt,
+                b.GeneratedAtUtc,
+                b.LateFeeAppliedAtUtc
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -271,20 +335,7 @@ public sealed class BillReadService(
                 d.Cost))
             .ToListAsync(cancellationToken);
 
-        var meterNumbers = await context.Meters
-            .AsNoTracking()
-            .Where(m => m.OwnerUserId == bill.UserId)
-            .OrderBy(m => m.MeterId)
-            .Select(m => m.MeterNumber)
-            .ToListAsync(cancellationToken);
-
-        var currency = await context.EnterpriseSettings
-            .AsNoTracking()
-            .OrderBy(s => s.SettingId)
-            .Select(s => s.Currency)
-            .FirstOrDefaultAsync(cancellationToken) ?? "INR";
-
-        var totalConsumption = ReportingTimeHelper.Round2(billDays.Sum(d => d.Consumption));
+        var persistedCurrency = string.IsNullOrWhiteSpace(bill.Currency) ? "INR" : bill.Currency.Trim();
 
         return new BillDetailDto(
             bill.BillId,
@@ -300,10 +351,22 @@ public sealed class BillReadService(
             bill.Status,
             bill.PaidOn,
             bill.CreatedAt,
-            totalConsumption,
-            currency,
-            meterNumbers,
-            billDays);
+            bill.TotalConsumption,
+            persistedCurrency,
+            [bill.MeterNumber],
+            billDays,
+            bill.MeterId,
+            bill.MeterNumber,
+            bill.BillingPeriodStart,
+            bill.BillingPeriodEnd,
+            bill.TariffMode,
+            bill.TariffSnapshotJson,
+            bill.EnergyCharge,
+            bill.FixedCharge,
+            bill.TaxAmount,
+            bill.LateFee,
+            bill.GeneratedAtUtc,
+            bill.LateFeeAppliedAtUtc);
     }
 }
 

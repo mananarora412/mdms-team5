@@ -1,3 +1,4 @@
+using MDMS.Application.Billing;
 using MDMS.Application.Configuration;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Entities;
@@ -94,6 +95,11 @@ public static class DependencyInjection
         services.AddScoped<ICommandRecoveryService, CommandRecoveryService>();
         services.AddScoped<IMeterReadingIngestor, MeterReadingIngestor>();
         services.AddScoped<IReadingSimulatorService, ReadingSimulatorService>();
+        services.AddSingleton<ITariffCalculator, TariffCalculator>();
+        services.AddScoped<ITariffSnapshotProvider, TariffSnapshotProvider>();
+        services.AddScoped<IBillingConsumptionAggregator, BillingConsumptionAggregator>();
+        services.AddScoped<IBusinessEventPublisher, BusinessEventPublisher>();
+        services.AddScoped<IBillingService, BillingService>();
         services.AddSingleton<SimulatorRoundRobinCursor>();
         services.AddSingleton<ISimulatorRandomSource, DefaultSimulatorRandomSource>();
 
@@ -103,6 +109,14 @@ public static class DependencyInjection
             .Validate(
                 options => SimulatorOptions.TryValidate(options, out _),
                 "Simulator configuration is invalid. Verify IntervalSeconds (10-30), MaxMetersPerCycle (1-100), BatchSize (1-100), probabilities, multipliers, MaxElapsedGapSeconds (10-3600), and MaxConcurrency (1-16).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<BillingSchedulerOptions>()
+            .Bind(configuration.GetSection(BillingSchedulerOptions.SectionName))
+            .Validate(
+                options => BillingSchedulerOptions.TryValidate(options, out _),
+                "BillingScheduler configuration is invalid. Verify CheckIntervalMinutes (1-1440), OverdueCheckIntervalMinutes (1-1440), GenerationBatchSize (1-500), OverdueBatchSize (1-1000), and OperationTimeoutSeconds (5-3600).")
             .ValidateOnStart();
 
         services.AddRabbitMqMessaging(configuration);

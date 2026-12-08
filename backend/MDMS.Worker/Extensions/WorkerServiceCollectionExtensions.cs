@@ -25,10 +25,11 @@ public static class WorkerServiceCollectionExtensions
         // M05: Continuous smart meter reading simulator
         services.AddHostedService<ReadingSimulatorHostedService>();
 
+        // M06: Scheduled monthly billing and overdue bill processing
+        services.AddHostedService<MonthlyBillingHostedService>();
+        services.AddHostedService<OverdueBillHostedService>();
+
         // Future Phase 3 scheduled jobs register here using the same BackgroundService + IServiceScopeFactory pattern:
-        // - M04: Pending command publish recovery & stale claim recovery
-        // - M05: ReadingSimulatorJob
-        // - M06: MonthlyBillingJob, OverdueBillJob
         // - A01: InactiveMeterScanJob
         // - A02: RetentionCleanupJob
         // - S01: BusinessEventProcessorJob, NotificationReminderAndRetryJob

@@ -471,6 +471,11 @@ internal static class MdmsEndpointDocumentationCatalog
             "List bills for a user",
             "Returns bills belonging to `userId` within authorized scope.");
 
+        d[("Billing", "GenerateMonthlyBills")] = new(
+            billsTag,
+            "Generate monthly meter-level bills (or dry-run preview)",
+            "EnterpriseAdmin-only endpoint to generate meter-level bills for a completed `billingMonth` (`yyyy-MM`) using the active enterprise tariff configuration, or preview eligibility and counts when `dryRun=true` without persisting financial records.");
+
         d[("BillDays", "GetBillDays")] = new(
             billsTag,
             "List all bill day entries",

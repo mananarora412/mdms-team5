@@ -120,6 +120,9 @@ public sealed record BillPagedQuery : PagedQuery
     [Range(1, int.MaxValue, ErrorMessage = "ZoneId must be a positive integer.")]
     public int? ZoneId { get; init; }
 
+    [Range(1, int.MaxValue, ErrorMessage = "MeterId must be a positive integer.")]
+    public int? MeterId { get; init; }
+
     public string? Status { get; init; }
 
     public DateOnly? From { get; init; }

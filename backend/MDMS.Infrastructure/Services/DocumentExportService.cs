@@ -301,9 +301,14 @@ public sealed class DocumentExportService(
             return null;
         }
 
-        var generatedAtIst = ReportingTimeHelper.ToIstDateTime(DateTime.UtcNow);
-        var metersDisplay = bill.MeterNumbers.Count > 0 ? string.Join(", ", bill.MeterNumbers) : "N/A";
-        var periodLabel = bill.BillingMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+        var generatedAtIst = ReportingTimeHelper.ToIstDateTime(bill.GeneratedAtUtc ?? DateTime.UtcNow);
+        var metersDisplay = !string.IsNullOrWhiteSpace(bill.MeterNumber)
+            ? bill.MeterNumber
+            : bill.MeterNumbers.Count > 0 ? string.Join(", ", bill.MeterNumbers) : "N/A";
+        var periodLabel = bill.BillingPeriodStart.HasValue && bill.BillingPeriodEnd.HasValue
+            ? $"{bill.BillingMonth:MMMM yyyy} ({bill.BillingPeriodStart:yyyy-MM-dd} to {bill.BillingPeriodEnd:yyyy-MM-dd})"
+            : bill.BillingMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+        var tariffLabel = BuildTariffSummaryLabel(bill);
 
         var pdfBytes = Document.Create(container =>
         {
@@ -351,13 +356,30 @@ public sealed class DocumentExportService(
                             left.Item().Text($"Meter(s): {metersDisplay}");
                         });
 
-                        row.ConstantItem(200).Column(right =>
+                        row.ConstantItem(220).Column(right =>
                         {
                             right.Spacing(3);
                             right.Item().Text("Billing Summary").Bold().FontColor("#111827");
+                            right.Item().Text($"Tariff: {tariffLabel}");
                             right.Item().Text($"Due Date: {bill.DueDate:yyyy-MM-dd}");
                             right.Item().Text($"Paid On: {(bill.PaidOn.HasValue ? bill.PaidOn.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "Unpaid")}");
-                            right.Item().Text($"Total Consumption: {bill.TotalConsumptionKwh:0.00} kWh");
+                            right.Item().Text($"Total Consumption: {bill.TotalConsumptionKwh:0.######} kWh");
+                            if (bill.EnergyCharge.HasValue)
+                            {
+                                right.Item().Text($"Energy Charge: {bill.Currency} {bill.EnergyCharge.Value:0.00}");
+                            }
+                            if (bill.FixedCharge.HasValue)
+                            {
+                                right.Item().Text($"Fixed Charge: {bill.Currency} {bill.FixedCharge.Value:0.00}");
+                            }
+                            if (bill.TaxAmount.HasValue)
+                            {
+                                right.Item().Text($"Tax: {bill.Currency} {bill.TaxAmount.Value:0.00}");
+                            }
+                            if (bill.LateFee.HasValue)
+                            {
+                                right.Item().Text($"Late Fee: {bill.Currency} {bill.LateFee.Value:0.00}");
+                            }
                             right.Item().Text($"Total Amount: {bill.Currency} {bill.TotalAmount:0.00}").FontSize(11).Bold().FontColor("#9A4D1E");
                         });
                     });
@@ -598,6 +620,25 @@ public sealed class DocumentExportService(
                 });
             });
         }).GeneratePdf();
+    }
+
+    private static string BuildTariffSummaryLabel(BillDetailDto bill)
+    {
+        if (!string.IsNullOrWhiteSpace(bill.TariffSnapshotJson))
+        {
+            try
+            {
+                var snap = TariffSnapshotDocument.Deserialize(bill.TariffSnapshotJson);
+                return string.Equals(snap.Mode, nameof(TariffMode.Fixed), StringComparison.OrdinalIgnoreCase)
+                    ? $"Fixed ({snap.FixedRatePerKwh:0.00}/kWh)"
+                    : $"Slab ({snap.Slab1Rate:0.00}/{snap.Slab2Rate:0.00}/{snap.Slab3Rate:0.00}, Tax {snap.TaxRate * 100m:0.##}%)";
+            }
+            catch
+            {
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(bill.TariffMode) ? "Slab" : bill.TariffMode;
     }
 
     private static bool IsPdf(string? format) =>
