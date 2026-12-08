@@ -45,6 +45,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { formatChartDateRange } from "../../../shared/utils/chartContext";
 
 
 
@@ -218,11 +219,13 @@ export default function EnterpriseDashboard() {
       {/* Average Consumption per Zone (ZoneConsumptionChart pattern) */}
       <ChartCard
         title={t("enterprise.dashboard.consumptionByZone")}
-        description={t("enterprise.dashboard.consumptionByZoneDesc", {
-          period: t(`common.${period.toLowerCase()}`, { defaultValue: period }).toLowerCase(),
-          from: dashboard?.zoneComparison.from ?? "",
-          to: dashboard?.zoneComparison.to ?? "",
-        })}
+        description={[
+          formatChartDateRange(dashboard?.zoneComparison.from, dashboard?.zoneComparison.to, i18n.language),
+          `Average per meter (${t("meters.unitKwh")})`,
+          formatChartDateRange(dashboard?.zoneComparison.previousFrom, dashboard?.zoneComparison.previousTo, i18n.language)
+            ? `vs. ${formatChartDateRange(dashboard?.zoneComparison.previousFrom, dashboard?.zoneComparison.previousTo, i18n.language)}`
+            : null,
+        ].filter(Boolean).join(" · ")}
         controls={<TimeRangeToggle options={["Week", "Month", "Year"]} value={period} onChange={setPeriod} />}
       >
         {zoneChartData.length > 0 ? (
@@ -231,12 +234,17 @@ export default function EnterpriseDashboard() {
               <div className="mb-3 flex flex-wrap items-center gap-4 text-[11.5px] text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <span className="size-2 rounded-[3px] bg-chart-2" />{" "}
-                  {t("enterprise.dashboard.thisPeriod", {
-                    period: t(`common.${period.toLowerCase()}`, { defaultValue: period }).toLowerCase(),
-                  })}
+                  {formatChartDateRange(dashboard?.zoneComparison.from, dashboard?.zoneComparison.to, i18n.language)
+                    ? `${t("common.current")} (${formatChartDateRange(dashboard?.zoneComparison.from, dashboard?.zoneComparison.to, i18n.language)})`
+                    : t("enterprise.dashboard.thisPeriod", {
+                        period: t(`common.${period.toLowerCase()}`, { defaultValue: period }).toLowerCase(),
+                      })}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-[3px] bg-chart-5" /> {t("common.previous")}
+                  <span className="size-2 rounded-[3px] bg-chart-5" />{" "}
+                  {formatChartDateRange(dashboard?.zoneComparison.previousFrom, dashboard?.zoneComparison.previousTo, i18n.language)
+                    ? `${t("common.previous")} (${formatChartDateRange(dashboard?.zoneComparison.previousFrom, dashboard?.zoneComparison.previousTo, i18n.language)})`
+                    : t("common.previous")}
                 </span>
               </div>
 
@@ -271,7 +279,8 @@ export default function EnterpriseDashboard() {
                     <YAxis
                       tickLine={false}
                       axisLine={false}
-                      width={44}
+                      width={62}
+                      unit={` ${t("meters.unitKwh")}`}
                       tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
                     />
                     <Tooltip

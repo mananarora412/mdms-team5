@@ -32,6 +32,12 @@ public sealed class ZoneMeterPreviewFormInput
     [Required(ErrorMessage = "Service address is required.")]
     [StringLength(200, MinimumLength = 5, ErrorMessage = "Service address must be between 5 and 200 characters.")]
     public string? Address { get; set; }
+
+    [Range(-90, 90, ErrorMessage = "Latitude must be between -90 and 90.")]
+    public decimal? Latitude { get; set; }
+
+    [Range(-180, 180, ErrorMessage = "Longitude must be between -180 and 180.")]
+    public decimal? Longitude { get; set; }
 }
 
 public sealed class ZoneMetersViewModel

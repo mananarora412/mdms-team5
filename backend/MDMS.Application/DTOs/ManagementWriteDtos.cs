@@ -132,7 +132,11 @@ public sealed record CreateMeterRequest(
     string? TariffCategory = null,
     string Status = "Active",
     [Range(0, double.MaxValue, ErrorMessage = "LastReading must be non-negative.")]
-    decimal? LastReading = null);
+    decimal? LastReading = null,
+    [Range(-90, 90, ErrorMessage = "Latitude must be between -90 and 90.")]
+    decimal? Latitude = null,
+    [Range(-180, 180, ErrorMessage = "Longitude must be between -180 and 180.")]
+    decimal? Longitude = null);
 
 public sealed record UpdateMeterRequest(
     [Required(ErrorMessage = "Meter number is required.")]
@@ -148,7 +152,11 @@ public sealed record UpdateMeterRequest(
     [StringLength(50, ErrorMessage = "TariffCategory cannot exceed 50 characters.")]
     string? TariffCategory = null,
     [Range(0, double.MaxValue, ErrorMessage = "LastReading must be non-negative.")]
-    decimal? LastReading = null);
+    decimal? LastReading = null,
+    [Range(-90, 90, ErrorMessage = "Latitude must be between -90 and 90.")]
+    decimal? Latitude = null,
+    [Range(-180, 180, ErrorMessage = "Longitude must be between -180 and 180.")]
+    decimal? Longitude = null);
 
 public sealed record UpdateMeterStatusRequest(
     [Required(ErrorMessage = "Status is required.")]

@@ -20,6 +20,7 @@ import {
   EmptyState,
   Input,
   Label,
+  LocationPickerMap,
   Modal,
   PageHeader,
   Select,
@@ -51,7 +52,7 @@ const EMPTY_FORM: ZoneFormValues = {
   location: "",
   pincode: "",
   description: "",
-  adminMode: "existing",
+  adminMode: "new",
   newAdminFullName: "",
   newAdminEmail: "",
   newAdminPhone: "",
@@ -465,36 +466,58 @@ export default function EnterpriseZones() {
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="zone-admin">{t("enterprise.zones.assignedZoneAdmin")}</Label>
-            <Select
-              value={formValues.adminMode === "new" ? "__new__" : formValues.adminUserId}
-              onValueChange={(value) => value === "__new__" && !editingZone ? setFormValues((prev) => ({ ...prev, adminMode: "new", adminUserId: "" })) : setFormValues((prev) => ({ ...prev, adminMode: "existing", adminUserId: value }))}
-            >
-              <SelectTrigger id="zone-admin" error={formErrors.adminUserId}>
-                <SelectValue placeholder={t("enterprise.zones.selectZoneAdmin")} />
-              </SelectTrigger>
-              <SelectContent>
-                {!editingZone && <SelectItem value="__new__">{t("enterprise.zones.createNewAdmin")}</SelectItem>}
-                {zoneAdmins.filter((admin) => admin.status === "Active" && (admin.zoneId === null || admin.zoneId === undefined || admin.zoneId === editingZone?.zoneId)).map((admin) => (
-                  <SelectItem key={admin.userId} value={String(admin.userId)}>
-                    {admin.fullName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {formValues.adminMode === "new" && !editingZone && <div className="mt-3 space-y-3 rounded-lg border border-border p-3">
+          {editingZone ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="zone-admin">{t("enterprise.zones.assignedZoneAdmin")}</Label>
+              <Select
+                value={formValues.adminUserId}
+                onValueChange={(value) => setFormValues((prev) => ({ ...prev, adminMode: "existing", adminUserId: value }))}
+              >
+                <SelectTrigger id="zone-admin" error={formErrors.adminUserId}>
+                  <SelectValue placeholder={t("enterprise.zones.selectZoneAdmin")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {zoneAdmins.filter((admin) => admin.status === "Active" && (admin.zoneId === null || admin.zoneId === undefined || admin.zoneId === editingZone?.zoneId)).map((admin) => (
+                    <SelectItem key={admin.userId} value={String(admin.userId)}>
+                      {admin.fullName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {formErrors.adminUserId && (
+                <p className="text-xs text-destructive">
+                  {formErrors.adminUserId}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3 rounded-lg border border-border p-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("enterprise.zones.createNewAdmin")}</div>
               <div className="space-y-1.5"><Label htmlFor="new-admin-name">{t("enterprise.zones.newAdminName")}</Label><Input id="new-admin-name" required value={formValues.newAdminFullName} onChange={(e) => handleFieldChange("newAdminFullName", e.target.value)} />{formErrors.newAdminFullName && <p className="text-xs text-destructive">{formErrors.newAdminFullName}</p>}</div>
               <div className="space-y-1.5"><Label htmlFor="new-admin-email">{t("enterprise.zones.newAdminEmail")}</Label><Input id="new-admin-email" type="email" required value={formValues.newAdminEmail} onChange={(e) => handleFieldChange("newAdminEmail", e.target.value)} />{formErrors.newAdminEmail && <p className="text-xs text-destructive">{formErrors.newAdminEmail}</p>}</div>
               <div className="space-y-1.5"><Label htmlFor="new-admin-phone">{t("zone.modals.phoneOptional")}</Label><Input id="new-admin-phone" value={formValues.newAdminPhone} onChange={(e) => handleFieldChange("newAdminPhone", e.target.value)} /></div>
               <p className="text-xs text-muted-foreground">{t("enterprise.zones.newAdminEmailHint")}</p>
-            </div>}
-            {formErrors.adminUserId && (
-              <p className="text-xs text-destructive">
-                {formErrors.adminUserId}
-              </p>
-            )}
-          </div>
+            </div>
+          )}
+
+          <LocationPickerMap
+            latitude={formValues.latitude}
+            longitude={formValues.longitude}
+            onSelectLocation={({ latitude, longitude, location, pincode }) => {
+              setFormValues((prev) => ({
+                ...prev,
+                latitude,
+                longitude,
+                location: location ?? prev.location,
+                pincode: pincode ?? prev.pincode,
+              }));
+              setFormErrors((prev) => ({
+                ...prev,
+                ...(location ? { location: undefined } : {}),
+                ...(pincode ? { pincode: undefined } : {}),
+              }));
+            }}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="zone-latitude">{t("enterprise.zones.latitudeOptional")}</Label><Input id="zone-latitude" type="number" min="-90" max="90" step="any" value={formValues.latitude} onChange={(e) => handleFieldChange("latitude", e.target.value)} /></div><div className="space-y-1.5"><Label htmlFor="zone-longitude">{t("enterprise.zones.longitudeOptional")}</Label><Input id="zone-longitude" type="number" min="-180" max="180" step="any" value={formValues.longitude} onChange={(e) => handleFieldChange("longitude", e.target.value)} /></div></div>
 

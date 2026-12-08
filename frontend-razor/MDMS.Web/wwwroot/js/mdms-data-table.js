@@ -293,17 +293,42 @@
         const { form, resetLink, content } = getElements(container);
 
         if (form) {
-            form.addEventListener("submit", (event) => {
-                event.preventDefault();
+            let searchTimer = null;
+            const hasValidDateRange = () => {
+                const fromInput = form.querySelector('input[type="date"][name="from"]');
+                const toInput = form.querySelector('input[type="date"][name="to"]');
+                if (!fromInput || !toInput) return true;
+                if (fromInput.value && toInput.value && fromInput.value > toInput.value) {
+                    return false;
+                }
+                return true;
+            };
+            const triggerFormLoad = () => {
+                if (!hasValidDateRange()) return;
                 const targetUrl = buildUrlFromForm(container, form);
                 loadTable(container, targetUrl, { pushHistory: true });
+            };
+
+            form.addEventListener("submit", (event) => {
+                event.preventDefault();
+                window.clearTimeout(searchTimer);
+                triggerFormLoad();
             });
 
             form.addEventListener("change", (event) => {
                 if (!(event.target instanceof Element)) return;
-                if (!event.target.matches("[data-async-table-pagesize]")) return;
-                const targetUrl = buildUrlFromForm(container, form);
-                loadTable(container, targetUrl, { pushHistory: true });
+                if (event.target.matches("select, input[type='date'], input[type='checkbox'], input[type='radio']")) {
+                    window.clearTimeout(searchTimer);
+                    triggerFormLoad();
+                }
+            });
+
+            form.addEventListener("input", (event) => {
+                const target = event.target;
+                if (!(target instanceof HTMLInputElement)) return;
+                if (target.type === "hidden" || target.type === "date" || target.type === "checkbox" || target.type === "radio") return;
+                window.clearTimeout(searchTimer);
+                searchTimer = window.setTimeout(triggerFormLoad, 300);
             });
         }
 

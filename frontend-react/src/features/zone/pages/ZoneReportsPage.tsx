@@ -21,6 +21,7 @@ import {
   type Column,
 } from "../../../shared/components";
 import { formatLocalizedDateTime, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
+import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { useZone } from "../context/zoneContext";
 import { ZoneMeterLifecycleChart } from "../components/ZoneMeterLifecycleChart";
 import { ZoneUsageTrendChart } from "../components/ZoneUsageTrendChart";
@@ -255,13 +256,16 @@ export default function ZoneReportsPage() {
     }
   };
 
-  const submitFilters = (event: FormEvent) => {
-    event.preventDefault();
-    const validation = validateRange(startInput, endInput);
+  const applyFilterValues = useCallback((nextStart: string, nextEnd: string, nextMeter: string) => {
+    const validation = validateRange(nextStart, nextEnd);
     setFilterError(validation);
     if (validation) return;
-    updateParams({ from: startInput, to: endInput, meterId: meterInput === "all" ? null : meterInput, page: null });
-    toast.success(t("zone.reports.filtersApplied"));
+    updateParams({ from: nextStart, to: nextEnd, meterId: nextMeter === "all" ? null : nextMeter, page: null });
+  }, [updateParams, validateRange]);
+
+  const submitFilters = (event: FormEvent) => {
+    event.preventDefault();
+    applyFilterValues(startInput, endInput, meterInput);
   };
 
   const columns = useMemo<Column<ZoneReportMeterSummary>[]>(() => [
@@ -338,11 +342,54 @@ export default function ZoneReportsPage() {
       </div>}
 
       <form onSubmit={submitFilters} noValidate className="panel p-4 sm:p-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-          <div className="flex flex-col gap-1.5"><Label htmlFor="report-start-date">{t("zone.reports.startDate")}</Label><Input id="report-start-date" type="date" value={startInput} onChange={(event) => setStartInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
-          <div className="flex flex-col gap-1.5"><Label htmlFor="report-end-date">{t("zone.reports.endDate")}</Label><Input id="report-end-date" type="date" value={endInput} onChange={(event) => setEndInput(event.target.value)} disabled={boundsLoading} error={Boolean(filterError)} /></div>
-          <div className="flex flex-col gap-1.5"><Label htmlFor="report-meter">{t("zone.reports.meterScope")}</Label><Select value={meterInput} onValueChange={setMeterInput} disabled={boundsLoading}><SelectTrigger id="report-meter"><SelectValue placeholder={t("zone.reports.allZoneMeters")} /></SelectTrigger><SelectContent><SelectItem value="all">{t("zone.reports.allZoneMeters")}</SelectItem>{(bounds?.meters ?? []).map((meter) => <SelectItem key={meter.meterId} value={String(meter.meterId)}>{meter.meterNumber} · {meter.tariffCategory}</SelectItem>)}</SelectContent></Select></div>
-          <Button type="submit" className="h-9 w-full lg:w-auto" disabled={isBusy}><FileBarChart className="mr-1.5 size-4" />{t("zone.dashboard.generateReport")}</Button>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:items-end">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="report-start-date">{t("zone.reports.startDate")}</Label>
+            <Input
+              id="report-start-date"
+              type="date"
+              value={startInput}
+              onChange={(event) => {
+                const nextStart = event.target.value;
+                setStartInput(nextStart);
+                applyFilterValues(nextStart, endInput, meterInput);
+              }}
+              disabled={boundsLoading}
+              error={Boolean(filterError)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="report-end-date">{t("zone.reports.endDate")}</Label>
+            <Input
+              id="report-end-date"
+              type="date"
+              value={endInput}
+              onChange={(event) => {
+                const nextEnd = event.target.value;
+                setEndInput(nextEnd);
+                applyFilterValues(startInput, nextEnd, meterInput);
+              }}
+              disabled={boundsLoading}
+              error={Boolean(filterError)}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="report-meter">{t("zone.reports.meterScope")}</Label>
+            <Select
+              value={meterInput}
+              onValueChange={(value) => {
+                setMeterInput(value);
+                applyFilterValues(startInput, endInput, value);
+              }}
+              disabled={boundsLoading}
+            >
+              <SelectTrigger id="report-meter"><SelectValue placeholder={t("zone.reports.allZoneMeters")} /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("zone.reports.allZoneMeters")}</SelectItem>
+                {(bounds?.meters ?? []).map((meter) => <SelectItem key={meter.meterId} value={String(meter.meterId)}>{meter.meterNumber} · {meter.tariffCategory}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
         {filterError && <p className="mt-3 text-xs text-destructive">{filterError}</p>}
       </form>
@@ -386,7 +433,15 @@ export default function ZoneReportsPage() {
       ) : null}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <ChartCard title={t("zone.reports.energyUsageTrend")} description={`${selectedMeter?.meterNumber ?? t("zone.reports.allMetersInZone", { zone: zone?.zoneName ?? t("zone.reports.currentZone") })} · ${data?.from ?? from} ${t("common.to").toLowerCase()} ${data?.to ?? to}`} footer={data && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{t("zone.reports.securedSource", { count: data.readingCount })}</span><span className="num font-medium text-foreground">{t("common.total")}: {formatLocalizedNumber(data.totalConsumptionKwh, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)} {data.unit}</span></div>}>
+        <ChartCard
+          title={t("zone.reports.energyUsageTrend")}
+          description={[
+            selectedMeter?.meterNumber ?? t("zone.reports.allMetersInZone", { zone: zone?.zoneName ?? t("zone.reports.currentZone") }),
+            formatChartDateRange(data?.from ?? from, data?.to ?? to, i18n.language) ?? `${data?.from ?? from} ${t("common.to").toLowerCase()} ${data?.to ?? to}`,
+            `${formatGranularityLabel("daily")} (${data?.unit ?? t("meters.unitKwh")})`,
+          ].filter(Boolean).join(" · ")}
+          footer={data && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{t("zone.reports.securedSource", { count: data.readingCount })}</span><span className="num font-medium text-foreground">{t("common.total")}: {formatLocalizedNumber(data.totalConsumptionKwh, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)} {data.unit}</span></div>}
+        >
           {isBusy ? <Skeleton className="h-[300px] w-full rounded-xl" /> : <ZoneUsageTrendChart data={data?.buckets ?? []} granularity="daily" />}
         </ChartCard>
 

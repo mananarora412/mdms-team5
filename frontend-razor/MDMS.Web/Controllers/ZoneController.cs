@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using MDMS.Web;
+using MDMS.Web.Helpers;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
@@ -199,12 +200,17 @@ public sealed class ZoneController(
         else
         {
             var points = seriesResult.Value.Points ?? [];
-            var periodLabel = $"{seriesResult.Value.From.ToString("dd MMM yyyy", culture)} – {seriesResult.Value.To.ToString("dd MMM yyyy", culture)}";
+            var currentRange = ChartContextHelper.FormatDateRange(seriesResult.Value.From, seriesResult.Value.To, culture);
+            var prevRange = ChartContextHelper.FormatDateRange(seriesResult.Value.PreviousFrom, seriesResult.Value.PreviousTo, culture);
+            var granularityLabel = ChartContextHelper.FormatGranularityLabel(seriesResult.Value.Granularity);
+            var chartSubtitle = prevRange is not null
+                ? $"{currentRange} · {granularityLabel} ({seriesResult.Value.Unit}) · vs. {prevRange}"
+                : $"{currentRange} · {granularityLabel} ({seriesResult.Value.Unit})";
             hasChartData = seriesResult.Value.HasData && points.Any(p => p.CurrentKwh > 0 || p.PreviousKwh > 0);
             activeChart = new ChartCardViewModel(
                 "zone-dashboard-consumption-chart",
                 L["Zone_ConsumptionHeading"].Value,
-                BuildZoneDashboardRangeSubtitle(selectedRange, periodLabel),
+                chartSubtitle,
                 L["Zone_ChartAria"].Value,
                 new TimeRangeToggleViewModel("zone-dashboard-range", selectedRange, DashboardRanges),
                 hasChartData ? BuildAnalyticsChartConfig(seriesResult.Value, points) : null);
@@ -447,7 +453,9 @@ public sealed class ZoneController(
                     trimmedAddress,
                     formInput.InstalledDate,
                     trimmedTariff,
-                    formInput.LastReading),
+                    formInput.LastReading,
+                    formInput.Latitude,
+                    formInput.Longitude),
                 cancellationToken);
         }
         else
@@ -465,7 +473,9 @@ public sealed class ZoneController(
                     formInput.InstalledDate,
                     trimmedTariff,
                     requestedStatus,
-                    formInput.LastReading),
+                    formInput.LastReading,
+                    formInput.Latitude,
+                    formInput.Longitude),
                 cancellationToken);
         }
 
@@ -2062,7 +2072,8 @@ public sealed class ZoneController(
 
         var points = report.TrendSeries ?? [];
         var hasChartData = report.HasData && points.Any(p => p.HasData);
-        var periodLabel = $"{report.From.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)} – {report.To.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)}";
+        var periodLabel = ChartContextHelper.FormatDateRange(report.From, report.To) ?? $"{report.From:dd MMM yyyy} – {report.To:dd MMM yyyy}";
+        var granularityLabel = ChartContextHelper.FormatGranularityLabel("daily");
         var totalDisplay = $"{report.TotalConsumptionKwh.ToString("N2", CultureInfo.InvariantCulture)} {report.Unit}";
         var avgDailyDisplay = $"{report.AverageDailyConsumptionKwh.ToString("N2", CultureInfo.InvariantCulture)} {report.Unit}/day";
 
@@ -2070,7 +2081,7 @@ public sealed class ZoneController(
             ? new ChartCardViewModel(
                 "zone-reports-trend-chart",
                 "Energy Usage Trend",
-                $"{periodLabel} · {selectedMeterLabel}",
+                $"{selectedMeterLabel} · {periodLabel} · {granularityLabel} ({report.Unit})",
                 $"Line chart showing zone energy usage trend from {periodLabel}",
                 null,
                 new ChartConfigViewModel(
@@ -2815,6 +2826,8 @@ public sealed class ZoneController(
                             ["meter-address"] = m.Address ?? string.Empty,
                             ["meter-status"] = m.Status,
                             ["meter-last-reading"] = (m.LastReading ?? 0m).ToString(CultureInfo.InvariantCulture),
+                            ["meter-latitude"] = m.Latitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                            ["meter-longitude"] = m.Longitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                         }),
                         new(toggleAction, "#", Variant: isDeactivated ? null : "destructive", DialogTarget: "zone-meter-status-confirm-dialog", Icon: "power", SeparatorBefore: true, DataAttributes: new Dictionary<string, string>
                         {
@@ -3179,22 +3192,26 @@ public sealed class ZoneController(
     private ChartConfigViewModel BuildAnalyticsChartConfig(
         ChartSeriesApiResponse series,
         IReadOnlyList<ChartPointApiResponse> points)
-        => new(
+    {
+        var currentRange = ChartContextHelper.FormatDateRange(series.From, series.To);
+        var prevRange = ChartContextHelper.FormatDateRange(series.PreviousFrom, series.PreviousTo);
+        return new(
             "line",
             points.Select(p => p.Label).ToArray(),
             [
                 new ChartDatasetViewModel(
-                    $"{L["Common_Current"].Value} ({series.Unit})",
+                    currentRange is not null ? $"{L["Common_Current"].Value} ({currentRange})" : $"{L["Common_Current"].Value} ({series.Unit})",
                     points.Select(p => p.CurrentKwh).ToArray(),
                     ColorToken: "--chart-1",
                     Fill: true),
                 new ChartDatasetViewModel(
-                    $"{L["Common_Previous"].Value} ({series.Unit})",
+                    prevRange is not null ? $"{L["Common_Previous"].Value} ({prevRange})" : $"{L["Common_Previous"].Value} ({series.Unit})",
                     points.Select(p => p.PreviousKwh).ToArray(),
                     ColorToken: "--chart-4",
                     Fill: false),
             ],
             series.Unit);
+    }
 
     private string BuildZoneDashboardRangeSubtitle(string range, string? periodLabel)
     {

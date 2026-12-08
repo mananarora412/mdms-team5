@@ -15,6 +15,8 @@ import type { MeterConsumptionPoint } from "../types/meterDetails";
 
 export interface MeterUsageChartProps {
   data: MeterConsumptionPoint[];
+  currentLabel?: string;
+  previousLabel?: string;
 }
 
 interface CustomTooltipProps {
@@ -26,7 +28,12 @@ interface CustomTooltipProps {
   }>;
 }
 
-function MeterChartTooltip({ active, payload }: CustomTooltipProps) {
+function MeterChartTooltip({
+  active,
+  payload,
+  currentLabel,
+  previousLabel,
+}: CustomTooltipProps & { currentLabel?: string; previousLabel?: string }) {
   const { t, i18n } = useTranslation();
   if (!active || !payload || payload.length === 0) {
     return null;
@@ -45,12 +52,12 @@ function MeterChartTooltip({ active, payload }: CustomTooltipProps) {
       title={title}
       rows={[
         {
-          label: t("common.current"),
+          label: currentLabel ?? t("common.current"),
           value: `${formatLocalizedNumber(point.currentKwh, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)} ${unit}`,
           color: "var(--chart-1)",
         },
         {
-          label: t("common.previous"),
+          label: previousLabel ?? t("common.previous"),
           value: `${formatLocalizedNumber(point.previousKwh, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)} ${unit}`,
           color: "var(--chart-4)",
           dashed: true,
@@ -60,7 +67,7 @@ function MeterChartTooltip({ active, payload }: CustomTooltipProps) {
   );
 }
 
-export function MeterUsageChart({ data }: MeterUsageChartProps) {
+export function MeterUsageChart({ data, currentLabel, previousLabel }: MeterUsageChartProps) {
   const { t } = useTranslation();
   const gradientId = useId();
 
@@ -76,6 +83,16 @@ export function MeterUsageChart({ data }: MeterUsageChartProps) {
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="h-0.5 w-3 rounded-full bg-chart-1" />
+          {currentLabel ?? t("common.current")}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 border-t border-dashed border-chart-4" />
+          {previousLabel ?? t("common.previous")}
+        </span>
+      </div>
       <div
         className="h-[300px] w-full"
         role="img"
@@ -125,7 +142,7 @@ export function MeterUsageChart({ data }: MeterUsageChartProps) {
             />
 
             <Tooltip
-              content={<MeterChartTooltip />}
+              content={<MeterChartTooltip currentLabel={currentLabel} previousLabel={previousLabel} />}
               cursor={{
                 stroke: "var(--border-strong)",
                 strokeDasharray: "3 3",

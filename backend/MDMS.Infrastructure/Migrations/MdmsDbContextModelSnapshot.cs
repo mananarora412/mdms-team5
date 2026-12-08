@@ -268,6 +268,12 @@ namespace MDMS.Infrastructure.Migrations
                         .HasColumnType("decimal(12, 2)")
                         .HasDefaultValue(0m);
 
+                    b.Property<decimal?>("Latitude")
+                        .HasColumnType("decimal(9, 6)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasColumnType("decimal(9, 6)");
+
                     b.Property<string>("MeterNumber")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -303,6 +309,10 @@ namespace MDMS.Infrastructure.Migrations
 
                     b.ToTable("Meters", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Meters_Latitude", "\"Latitude\" IS NULL OR (\"Latitude\" >= -90 AND \"Latitude\" <= 90)");
+
+                            t.HasCheckConstraint("CK_Meters_Longitude", "\"Longitude\" IS NULL OR (\"Longitude\" >= -180 AND \"Longitude\" <= 180)");
+
                             t.HasCheckConstraint("CK_Meters_Status", "\"Status\" IN ('Active', 'Deactivated', 'Pending')");
                         });
                 });

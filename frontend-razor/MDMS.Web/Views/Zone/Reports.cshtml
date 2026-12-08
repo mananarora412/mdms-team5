@@ -62,7 +62,7 @@ else
                 }
             </div>
 
-            <form method="get" asp-controller="Zone" asp-action="Reports" class="filter-toolbar" role="search">
+            <form method="get" asp-controller="Zone" asp-action="Reports" class="filter-toolbar" role="search" id="zone-reports-filter-form">
                 <input type="hidden" name="year" value="@Model.SelectedYear" />
                 @if (!string.IsNullOrWhiteSpace(Model.SortBy))
                 {
@@ -92,7 +92,7 @@ else
                     </select>
                 </div>
                 <div class="filter-actions">
-                    <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
+                    <noscript><button class="button button-primary" type="submit">@L["Common_Apply"]</button></noscript>
                     @if (Model.HasActiveFilters)
                     {
                         <a class="button button-secondary" href="@Model.ResetUrl">@L["Common_Reset"]</a>
@@ -279,4 +279,31 @@ else
             </section>
         }
     </div>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById("zone-reports-filter-form");
+            if (!form) return;
+            const fromInput = document.getElementById("reports-from");
+            const toInput = document.getElementById("reports-to");
+            const meterSelect = document.getElementById("reports-meter");
+            const isValidRange = () => {
+                const fromVal = fromInput?.value?.trim() || "";
+                const toVal = toInput?.value?.trim() || "";
+                if ((fromVal && !toVal) || (!fromVal && toVal)) return false;
+                if (fromVal && toVal && fromVal > toVal) return false;
+                return true;
+            };
+            const trySubmit = () => {
+                if (isValidRange()) {
+                    form.submit();
+                }
+            };
+            fromInput?.addEventListener("change", trySubmit);
+            toInput?.addEventListener("change", trySubmit);
+            meterSelect?.addEventListener("change", trySubmit);
+        })();
+    </script>
 }

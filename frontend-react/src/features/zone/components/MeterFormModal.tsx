@@ -5,6 +5,7 @@ import {
   Button,
   Input,
   Label,
+  LocationPickerMap,
   Modal,
   Select,
   SelectContent,
@@ -23,6 +24,8 @@ export interface MeterFormValues {
   status: string;
   installedDate: string;
   lastReading: string;
+  latitude: string;
+  longitude: string;
 }
 
 export type MeterFormErrors = Partial<Record<keyof MeterFormValues, string>>;
@@ -66,6 +69,8 @@ function getInitialValues(
       status: initialMeter.status || "Active",
       installedDate: initialMeter.installedDate || getTodayIsoDate(),
       lastReading: String(initialMeter.lastReading ?? 0),
+      latitude: initialMeter.latitude != null ? String(initialMeter.latitude) : "",
+      longitude: initialMeter.longitude != null ? String(initialMeter.longitude) : "",
     };
   }
 
@@ -77,6 +82,8 @@ function getInitialValues(
     status: "Active",
     installedDate: getTodayIsoDate(),
     lastReading: "0",
+    latitude: "",
+    longitude: "",
   };
 }
 
@@ -366,6 +373,48 @@ function MeterFormContent({
           {getFieldError("address") && (
             <p className="text-xs text-destructive">{getFieldError("address")}</p>
           )}
+        </div>
+
+        <LocationPickerMap
+          latitude={values.latitude}
+          longitude={values.longitude}
+          onSelectLocation={({ latitude, longitude, location }) => {
+            setValues((prev) => ({
+              ...prev,
+              latitude,
+              longitude,
+              address: prev.address.trim() ? prev.address : (location ?? prev.address),
+            }));
+          }}
+        />
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="meter-latitude">{t("enterprise.zones.latitudeOptional")}</Label>
+            <Input
+              id="meter-latitude"
+              type="number"
+              min="-90"
+              max="90"
+              step="any"
+              value={values.latitude}
+              disabled={submitting}
+              onChange={(e) => updateField("latitude", e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="meter-longitude">{t("enterprise.zones.longitudeOptional")}</Label>
+            <Input
+              id="meter-longitude"
+              type="number"
+              min="-180"
+              max="180"
+              step="any"
+              value={values.longitude}
+              disabled={submitting}
+              onChange={(e) => updateField("longitude", e.target.value)}
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

@@ -14,6 +14,7 @@ import {
   type TimeRange,
 } from "../../../shared/components";
 import { formatLocalizedDate, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
+import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { isApiError } from "../../../shared/types/api";
 import { ConsumptionTooltip } from "../components/ConsumptionTooltip";
 import { getConsumptionAnalytics, getEndUserDashboard } from "../services/endUserService";
@@ -130,6 +131,26 @@ export default function Dashboard() {
   const hasChartData = Boolean(analytics?.hasData && series.length > 0);
   const decimals = range === "Day" ? 2 : range === "Year" ? 0 : 1;
   const changePct = analytics?.changePercent ?? null;
+  const currentRangeLabel = formatChartDateRange(analytics?.from, analytics?.to, i18n.language);
+  const previousRangeLabel = formatChartDateRange(
+    analytics?.previousFrom,
+    analytics?.previousTo,
+    i18n.language,
+  );
+  const chartDescription = analytics
+    ? [
+        currentRangeLabel,
+        `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : t("endUser.dashboard.consumptionOverviewDesc");
+  const currentLegendLabel = currentRangeLabel
+    ? `${t("common.current")} (${currentRangeLabel})`
+    : t("common.current");
+  const previousLegendLabel = previousRangeLabel
+    ? `${t("common.previous")} (${previousRangeLabel})`
+    : t("common.previous");
 
   const primaryMeterNumber =
     dashboard?.sourceMeterNumber ?? dashboard?.meters[0]?.meterNumber ?? t("endUser.dashboard.noMeters");
@@ -309,7 +330,7 @@ export default function Dashboard() {
 
       <ChartCard
         title={t("endUser.dashboard.consumptionOverview")}
-        description={t("endUser.dashboard.consumptionOverviewDesc")}
+        description={chartDescription}
         controls={<TimeRangeToggle<TimeRange> value={range} onChange={setRange} />}
       >
         {analytics && hasChartData && (
@@ -375,7 +396,9 @@ export default function Dashboard() {
               </div>
             </div>
             <div>
-              <div className="eyebrow">{t("endUser.dashboard.vsPrevious")}</div>
+              <div className="eyebrow">
+                {previousRangeLabel ? `vs. ${previousRangeLabel}` : t("endUser.dashboard.vsPrevious")}
+              </div>
               <div
                 className={`num mt-1 text-[20px] font-semibold tracking-[-0.02em] ${
                   changePct == null
@@ -387,15 +410,15 @@ export default function Dashboard() {
               >
                 {changePct == null
                   ? "—"
-                  : `${changePct >= 0 ? "+" : ""}${formatLocalizedNumber(changePct, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)}%`}
+                  : `${changePct > 0 ? "↑ " : changePct < 0 ? "↓ " : ""}${formatLocalizedNumber(Math.abs(changePct), { minimumFractionDigits: 1, maximumFractionDigits: 1 }, i18n.language)}%`}
               </div>
             </div>
             <div className="ml-auto hidden items-center gap-4 text-[11.5px] text-muted-foreground md:flex">
               <span className="flex items-center gap-1.5">
-                <span className="h-0.5 w-3 rounded-full bg-chart-1" /> {t("common.current")}
+                <span className="h-0.5 w-3 rounded-full bg-chart-1" /> {currentLegendLabel}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-3 border-t border-dashed border-chart-4" /> {t("common.previous")}
+                <span className="w-3 border-t border-dashed border-chart-4" /> {previousLegendLabel}
               </span>
             </div>
           </div>
@@ -417,7 +440,7 @@ export default function Dashboard() {
             />
           ) : hasChartData ? (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={series} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+              <AreaChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="usage-fill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.18} />
@@ -435,10 +458,17 @@ export default function Dashboard() {
                 <YAxis
                   tickLine={false}
                   axisLine={false}
+                  width={58}
+                  unit={` ${analytics?.unit ?? "kWh"}`}
                   tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
                 />
                 <Tooltip
-                  content={<ConsumptionTooltip />}
+                  content={
+                    <ConsumptionTooltip
+                      currentLabel={currentLegendLabel}
+                      previousLabel={previousLegendLabel}
+                    />
+                  }
                   cursor={{ stroke: "var(--border-strong)", strokeWidth: 1 }}
                 />
                 <Area

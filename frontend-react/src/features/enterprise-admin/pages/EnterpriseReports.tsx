@@ -28,6 +28,7 @@ import {
   type TimeRange,
 } from "../../../shared/components";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
+import { formatChartDateRange } from "../../../shared/utils/chartContext";
 import { exportEnterpriseZoneComparison, getEnterpriseReportsData } from "../services/enterpriseReportsService";
 import type { EnterpriseReportZone, ZoneComparisonReportDto } from "../services/enterpriseReportsService";
 import { toast } from "sonner";
@@ -232,17 +233,27 @@ export default function EnterpriseReports() {
       {/* Grouped Bar Chart: Zone-wise Consumption Comparison (§3.8) */}
       <ChartCard
         title={t("enterprise.reports.zoneWiseTitle")}
-        description={t("enterprise.reports.zoneWiseDesc", { period: localizedPeriod })}
+        description={[
+          formatChartDateRange(report?.from, report?.to, i18n.language),
+          `Total consumption (${t("meters.unitKwh")})`,
+          formatChartDateRange(report?.previousFrom, report?.previousTo, i18n.language)
+            ? `vs. ${formatChartDateRange(report?.previousFrom, report?.previousTo, i18n.language)}`
+            : null,
+        ].filter(Boolean).join(" · ") || t("enterprise.reports.zoneWiseDesc", { period: localizedPeriod })}
         controls={<TimeRangeToggle options={["Week", "Month", "Year"]} value={period} onChange={setPeriod} />}
       >
-        <div className="mb-3 flex items-center gap-4 text-[11.5px] text-muted-foreground">
+        <div className="mb-3 flex flex-wrap items-center gap-4 text-[11.5px] text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-[3px] bg-chart-2" />
-            {t("endUser.meterData.currentPeriod")}
+            {formatChartDateRange(report?.from, report?.to, i18n.language)
+              ? `${t("endUser.meterData.currentPeriod")} (${formatChartDateRange(report?.from, report?.to, i18n.language)})`
+              : t("endUser.meterData.currentPeriod")}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-[3px] bg-chart-5" />
-            {t("endUser.meterData.previousPeriod")}
+            {formatChartDateRange(report?.previousFrom, report?.previousTo, i18n.language)
+              ? `${t("endUser.meterData.previousPeriod")} (${formatChartDateRange(report?.previousFrom, report?.previousTo, i18n.language)})`
+              : t("endUser.meterData.previousPeriod")}
           </span>
         </div>
 
@@ -266,7 +277,8 @@ export default function EnterpriseReports() {
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  width={52}
+                  width={62}
+                  unit={` ${t("meters.unitKwh")}`}
                   tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
                 />
                 <Tooltip

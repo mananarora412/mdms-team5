@@ -31,6 +31,8 @@ interface MeterDto {
   installedDate: string | null;
   tariffCategory: string | null;
   lastReading: number | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 function toZoneMeter(meter: MeterDto): ZoneMeter {
@@ -44,6 +46,8 @@ function toZoneMeter(meter: MeterDto): ZoneMeter {
     installedDate: meter.installedDate ?? "",
     tariffCategory: meter.tariffCategory ?? "",
     lastReading: meter.lastReading ?? 0,
+    latitude: meter.latitude ?? null,
+    longitude: meter.longitude ?? null,
   };
 }
 
@@ -59,6 +63,8 @@ interface MeterListItemDto {
   installedDate: string | null;
   tariffCategory: string | null;
   lastReading: number | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 interface UserListItemDto {
@@ -86,6 +92,8 @@ function toZoneMeterRow(meter: MeterListItemDto): ZoneMeterRow {
     installedDate: meter.installedDate ?? "",
     tariffCategory: meter.tariffCategory ?? "",
     lastReading: meter.lastReading ?? 0,
+    latitude: meter.latitude ?? null,
+    longitude: meter.longitude ?? null,
   };
 }
 
@@ -160,6 +168,8 @@ export async function createZoneMeter(
     tariffCategory: payload.tariffCategory || null,
     status: payload.status,
     lastReading: payload.lastReading ?? null,
+    latitude: payload.latitude ?? null,
+    longitude: payload.longitude ?? null,
   });
   return toZoneMeter(response.data);
 }
@@ -177,6 +187,8 @@ export async function updateZoneMeter(
     installedDate: payload.installedDate || null,
     tariffCategory: payload.tariffCategory || null,
     lastReading: payload.lastReading ?? null,
+    latitude: payload.latitude ?? null,
+    longitude: payload.longitude ?? null,
   });
   return toZoneMeter(response.data);
 }

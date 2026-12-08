@@ -155,6 +155,8 @@ public partial class MdmsDbContext : IdentityDbContext<User, IdentityRole<int>, 
             entity.ToTable("Meters", t =>
             {
                 t.HasCheckConstraint("CK_Meters_Status", "\"Status\" IN ('Active', 'Deactivated', 'Pending')");
+                t.HasCheckConstraint("CK_Meters_Latitude", "\"Latitude\" IS NULL OR (\"Latitude\" >= -90 AND \"Latitude\" <= 90)");
+                t.HasCheckConstraint("CK_Meters_Longitude", "\"Longitude\" IS NULL OR (\"Longitude\" >= -180 AND \"Longitude\" <= 180)");
             });
 
             entity.HasKey(e => e.MeterId).HasName("PK__Meters__59223BAC9DDB08D1");
@@ -162,6 +164,8 @@ public partial class MdmsDbContext : IdentityDbContext<User, IdentityRole<int>, 
             entity.HasIndex(e => e.MeterNumber, "UQ__Meters__999CDEB35953FCA8").IsUnique();
 
             entity.Property(e => e.Address).HasMaxLength(300);
+            entity.Property(e => e.Latitude).HasColumnType("decimal(9, 6)");
+            entity.Property(e => e.Longitude).HasColumnType("decimal(9, 6)");
             entity.Property(e => e.LastReading)
                 .HasDefaultValue(0m)
                 .HasColumnType("decimal(12, 2)");

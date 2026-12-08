@@ -100,7 +100,7 @@ else
                     </select>
                 </div>
                 <div class="filter-actions">
-                    <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
+                    <noscript><button class="button button-primary" type="submit">@L["Common_Apply"]</button></noscript>
                     <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset hidden="@(!zonesShowReset)">@L["Common_Reset"]</a>
                 </div>
             </form>
@@ -138,18 +138,45 @@ else
                 <p class="supporting-copy mt-0 mb-3">@L["Enterprise_ChangesSavedBackend"]</p>
 
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.ZoneName", L["Enterprise_ZoneNameLabel"].Value, Model.FormInput.ZoneName, Placeholder: L["Enterprise_ZoneNamePlaceholder"].Value, ErrorMessage: FieldError("ZoneName"), Required: true))' />
-                <div class="form-field" id="existing-zone-admin-field"><label for="field-FormInput.AdminUserId">@L["Enterprise_AssignedZoneAdminLabel"]</label><select class="form-select" id="field-FormInput.AdminUserId" name="FormInput.AdminUserId" aria-describedby="@(FieldError("AdminUserId") is not null ? "field-FormInput.AdminUserId-error" : null)" aria-invalid="@(FieldError("AdminUserId") is not null ? "true" : "false")"><option value="">@L["Enterprise_SelectZoneAdmin"]</option>@foreach (var admin in Model.ZoneAdminOptions){<option value="@admin.UserId" data-assigned-zone-id="@admin.ZoneId" selected="@admin.Selected">@(string.IsNullOrWhiteSpace(admin.ZoneName) ? admin.FullName : L["Enterprise_AdminAssignedTo", admin.FullName, admin.ZoneName].Value)</option>}</select>@if (FieldError("AdminUserId") is string adminError){<small id="field-FormInput.AdminUserId-error" class="field-error">@adminError</small>}<small class="field-help">@L["Enterprise_ZoneAdminSelectHelp"]</small></div>
-                <label class="form-check mb-2" id="new-zone-admin-toggle"><input class="form-check-input" type="checkbox" id="zone-create-new-admin" name="FormInput.CreateNewAdmin" value="true" checked="@(Model.FormInput.CreateNewAdmin ? "checked" : null)" /><span class="form-check-label">@L["Enterprise_CreateNewZoneAdmin"]</span></label>
-                <div id="new-zone-admin-fields" hidden>
-                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminFullName", L["Enterprise_NewAdminNameLabel"].Value, Model.FormInput.NewAdminFullName ?? string.Empty, ErrorMessage: FieldError("NewAdminFullName")) )' />
-                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminEmail", L["Enterprise_NewAdminEmailLabel"].Value, Model.FormInput.NewAdminEmail ?? string.Empty, InputType: "email", ErrorMessage: FieldError("NewAdminEmail")) )' />
-                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminPhone", L["Enterprise_NewAdminPhoneOptional"].Value, Model.FormInput.NewAdminPhone ?? string.Empty) )' />
-                    <p class="supporting-copy">@L["Enterprise_NewAdminEmailHint"]</p>
+                <input type="hidden" id="zone-create-new-admin" name="FormInput.CreateNewAdmin" value="@(Model.FormInput.ZoneId.HasValue ? "false" : "true")" />
+                <div class="form-field" id="existing-zone-admin-field" hidden="@(!Model.FormInput.ZoneId.HasValue)">
+                    <label for="field-FormInput.AdminUserId">@L["Enterprise_AssignedZoneAdminLabel"]</label>
+                    <select class="form-select" id="field-FormInput.AdminUserId" name="FormInput.AdminUserId" aria-describedby="@(FieldError("AdminUserId") is not null ? "field-FormInput.AdminUserId-error" : null)" aria-invalid="@(FieldError("AdminUserId") is not null ? "true" : "false")">
+                        <option value="">@L["Enterprise_SelectZoneAdmin"]</option>
+                        @foreach (var admin in Model.ZoneAdminOptions)
+                        {
+                            <option value="@admin.UserId" data-assigned-zone-id="@admin.ZoneId" selected="@(!Model.FormInput.CreateNewAdmin && admin.Selected)">@(string.IsNullOrWhiteSpace(admin.ZoneName) ? admin.FullName : L["Enterprise_AdminAssignedTo", admin.FullName, admin.ZoneName].Value)</option>
+                        }
+                    </select>
+                    @if (FieldError("AdminUserId") is string adminError){<small id="field-FormInput.AdminUserId-error" class="field-error">@adminError</small>}
+                    <small class="field-help">@L["Enterprise_ZoneAdminSelectHelp"]</small>
                 </div>
+                <div id="new-zone-admin-fields" class="zone-admin-fields-box mb-3" hidden="@(Model.FormInput.ZoneId.HasValue)">
+                    <div class="zone-admin-fields-heading">@L["Enterprise_CreateNewZoneAdmin"]</div>
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminFullName", L["Enterprise_NewAdminNameLabel"].Value, Model.FormInput.NewAdminFullName ?? string.Empty, ErrorMessage: FieldError("NewAdminFullName"), Required: true))' />
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminEmail", L["Enterprise_NewAdminEmailLabel"].Value, Model.FormInput.NewAdminEmail ?? string.Empty, InputType: "email", ErrorMessage: FieldError("NewAdminEmail"), Required: true))' />
+                    <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.NewAdminPhone", L["Enterprise_NewAdminPhoneOptional"].Value, Model.FormInput.NewAdminPhone ?? string.Empty))' />
+                    <p class="supporting-copy mb-0">@L["Enterprise_NewAdminEmailHint"]</p>
+                </div>
+                <div class="location-picker-box mb-3"
+                     data-mdms-location-picker
+                     data-lat-input-id="field-FormInput.Latitude"
+                     data-lng-input-id="field-FormInput.Longitude"
+                     data-location-input-id="field-FormInput.Location"
+                     data-pincode-input-id="field-FormInput.Pincode">
+                    <div class="form-field mb-2">
+                        <label for="zone-location-search">Search location</label>
+                        <input class="form-control" id="zone-location-search" type="search" placeholder="Search by city, locality, or address (min. 3 characters)..." data-location-search />
+                        <small class="field-help">Search or click the map to pick coordinates. Drag the marker to fine-tune.</small>
+                    </div>
+                    <ul class="location-picker-results" data-location-results hidden></ul>
+                    <div class="location-picker-map" data-location-map style="height: 210px; border-radius: 0.5rem; overflow: hidden; border: 1px solid var(--border); background: var(--muted);"></div>
+                    <small class="field-help d-block mt-1" data-location-status aria-live="polite"></small>
+                </div>
+                <div class="row"><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Latitude", L["Enterprise_LatitudeOptional"].Value, Model.FormInput.Latitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Longitude", L["Enterprise_LongitudeOptional"].Value, Model.FormInput.Longitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div></div>
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Location", L["Enterprise_LocationLabel"].Value, Model.FormInput.Location, Placeholder: L["Enterprise_LocationPlaceholder"].Value, ErrorMessage: FieldError("Location"), Required: true))' />
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Pincode", L["Enterprise_PinCodeLabel"].Value, Model.FormInput.Pincode, Placeholder: L["Enterprise_PinCodePlaceholder"].Value, HelpText: L["Enterprise_PinCodeHelp"].Value, ErrorMessage: FieldError("Pincode"), Required: true))' />
                 <partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Description", L["Enterprise_Description"].Value, Model.FormInput.Description ?? string.Empty, InputType: "textarea", Placeholder: L["Enterprise_OptionalZoneNotes"].Value, ErrorMessage: FieldError("Description")))' />
-                <div class="row"><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Latitude", L["Enterprise_LatitudeOptional"].Value, Model.FormInput.Latitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div><div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Longitude", L["Enterprise_LongitudeOptional"].Value, Model.FormInput.Longitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number"))' /></div></div>
             </div>
 
             <div class="mdms-dialog-footer">
@@ -171,6 +198,7 @@ else
 }
 
 @section Scripts {
+    <script src="~/js/location-picker-map.js" asp-append-version="true"></script>
     <script>
         (() => {
             const modal = document.getElementById("zone-form-modal");
@@ -184,17 +212,26 @@ else
             const locationInput = document.getElementById("field-FormInput.Location");
             const pincodeInput = document.getElementById("field-FormInput.Pincode");
             const descriptionInput = document.getElementById("field-FormInput.Description");
-            const newAdminToggle = document.getElementById("zone-create-new-admin");
-            const newAdminFields = document.getElementById("new-zone-admin-fields");
+            const latitudeInput = document.getElementById("field-FormInput.Latitude");
+            const longitudeInput = document.getElementById("field-FormInput.Longitude");
+            const createNewAdminInput = document.getElementById("zone-create-new-admin");
             const existingAdminField = document.getElementById("existing-zone-admin-field");
-            const newAdminToggleLabel = document.getElementById("new-zone-admin-toggle");
+            const newAdminFields = document.getElementById("new-zone-admin-fields");
+            const newAdminNameInput = document.getElementById("field-FormInput.NewAdminFullName");
+            const newAdminEmailInput = document.getElementById("field-FormInput.NewAdminEmail");
+            const locationPickerRoot = modal.querySelector("[data-mdms-location-picker]");
+
+            [latitudeInput, longitudeInput].forEach((input) => {
+                if (input) input.setAttribute("step", "any");
+            });
 
             const syncAdminFields = () => {
-                const useNew = Boolean(newAdminToggle?.checked) && !idInput?.value;
-                if (newAdminFields) newAdminFields.hidden = !useNew;
+                const editingZoneId = idInput?.value || "";
+                const useNew = !editingZoneId;
+                if (createNewAdminInput) createNewAdminInput.value = useNew ? "true" : "false";
                 if (existingAdminField) existingAdminField.hidden = useNew;
                 if (adminSelect) {
-                    const editingZoneId = idInput?.value || "";
+                    adminSelect.name = useNew ? "" : "FormInput.AdminUserId";
                     [...adminSelect.options].forEach((option) => {
                         if (!option.value) return;
                         const assignedZoneId = option.dataset.assignedZoneId || "";
@@ -202,8 +239,10 @@ else
                     });
                     if (adminSelect.selectedOptions[0]?.hidden) adminSelect.value = "";
                 }
+                if (newAdminFields) newAdminFields.hidden = !useNew;
+                if (newAdminNameInput) newAdminNameInput.required = useNew;
+                if (newAdminEmailInput) newAdminEmailInput.required = useNew;
             };
-            newAdminToggle?.addEventListener("change", syncAdminFields);
 
             if (pincodeInput) {
                 pincodeInput.setAttribute("pattern", "\\d{6}");
@@ -219,8 +258,6 @@ else
                 if (trigger.dataset.dialogTarget === "zone-form-modal") {
                     const editId = trigger.dataset.zoneEditId;
                     if (editId) {
-                        if (newAdminToggleLabel) newAdminToggleLabel.hidden = true;
-                        if (newAdminToggle) newAdminToggle.checked = false;
                         if (titleEl) titleEl.textContent = @Html.Raw(JsonSerializer.Serialize(L["Enterprise_EditZone"].Value));
                         if (idInput) idInput.value = editId;
                         if (nameInput) nameInput.value = trigger.dataset.zoneName || "";
@@ -231,9 +268,9 @@ else
                         if (locationInput) locationInput.value = trigger.dataset.zoneLocation || "";
                         if (pincodeInput) pincodeInput.value = trigger.dataset.zonePincode || "";
                         if (descriptionInput) descriptionInput.value = trigger.dataset.zoneDescription || "";
+                        if (latitudeInput) latitudeInput.value = trigger.dataset.zoneLatitude || "";
+                        if (longitudeInput) longitudeInput.value = trigger.dataset.zoneLongitude || "";
                     } else {
-                        if (newAdminToggleLabel) newAdminToggleLabel.hidden = false;
-                        if (newAdminToggle) newAdminToggle.checked = false;
                         if (titleEl) titleEl.textContent = @Html.Raw(JsonSerializer.Serialize(L["Enterprise_AddZone"].Value));
                         if (idInput) idInput.value = "";
                         if (nameInput) nameInput.value = "";
@@ -244,8 +281,11 @@ else
                         if (locationInput) locationInput.value = "";
                         if (pincodeInput) pincodeInput.value = "";
                         if (descriptionInput) descriptionInput.value = "";
+                        if (latitudeInput) latitudeInput.value = "";
+                        if (longitudeInput) longitudeInput.value = "";
                     }
                     syncAdminFields();
+                    locationPickerRoot?.dispatchEvent(new CustomEvent("mdms:locationpickersync"));
                 }
 
                 if (trigger.dataset.dialogTarget === "zone-status-confirm-dialog" && confirmDialog) {
@@ -291,6 +331,7 @@ else
                 if (typeof modal.showModal === "function") {
                     modal.showModal();
                     syncAdminFields();
+                    locationPickerRoot?.dispatchEvent(new CustomEvent("mdms:locationpickersync"));
                 }
                 </text>
             }

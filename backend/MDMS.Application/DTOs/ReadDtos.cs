@@ -56,7 +56,9 @@ public sealed record MeterDto(
     string Status,
     DateOnly? InstalledDate,
     string? TariffCategory,
-    decimal? LastReading);
+    decimal? LastReading,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public sealed record MeterReadingDto(
     long ReadingId,

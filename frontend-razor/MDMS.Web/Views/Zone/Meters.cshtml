@@ -158,7 +158,7 @@ else
                 </select>
             </div>
             <div class="filter-actions">
-                <button class="button button-primary" type="submit">@L["Common_Apply"]</button>
+                <noscript><button class="button button-primary" type="submit">@L["Common_Apply"]</button></noscript>
                 <a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset
                     hidden="@(!metersShowReset)">@L["Common_Reset"]</a>
             </div>
@@ -224,6 +224,24 @@ else
                     model='@(new FormFieldViewModel("FormInput.LastReading", L["Zone_LastReadingKwh"].Value, (Model.FormInput.LastReading ?? 0m).ToString("0.##", CultureInfo.InvariantCulture), InputType: "number", Placeholder: "0", ErrorMessage: FieldError("LastReading"), Required: false))' />
                 <partial name="Components/_FormField"
                     model='@(new FormFieldViewModel("FormInput.Address", L["Zone_ServiceAddress"].Value, Model.FormInput.Address ?? string.Empty, InputType: "textarea", Placeholder: L["Zone_InstallationAddress"].Value, ErrorMessage: FieldError("Address"), Required: true))' />
+                <div class="location-picker-box mb-3"
+                     data-mdms-location-picker
+                     data-lat-input-id="field-FormInput.Latitude"
+                     data-lng-input-id="field-FormInput.Longitude"
+                     data-location-input-id="field-FormInput.Address">
+                    <div class="form-field mb-2">
+                        <label for="meter-location-search">Search location</label>
+                        <input class="form-control" id="meter-location-search" type="search" placeholder="Search by city, locality, or address (min. 3 characters)..." data-location-search />
+                        <small class="field-help">Search or click the map to pick meter coordinates. Drag the marker to fine-tune.</small>
+                    </div>
+                    <ul class="location-picker-results" data-location-results hidden></ul>
+                    <div class="location-picker-map" data-location-map style="height: 200px; border-radius: 0.5rem; overflow: hidden; border: 1px solid var(--border); background: var(--muted);"></div>
+                    <small class="field-help d-block mt-1" data-location-status aria-live="polite"></small>
+                </div>
+                <div class="row">
+                    <div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Latitude", L["Enterprise_LatitudeOptional"].Value, Model.FormInput.Latitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number", ErrorMessage: FieldError("Latitude")))' /></div>
+                    <div class="col-md-6"><partial name="Components/_FormField" model='@(new FormFieldViewModel("FormInput.Longitude", L["Enterprise_LongitudeOptional"].Value, Model.FormInput.Longitude?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, InputType: "number", ErrorMessage: FieldError("Longitude")))' /></div>
+                </div>
             </div>
             <div class="mdms-dialog-footer">
                 <button class="button button-secondary" type="button" data-close-meter-modal>@L["Common_Cancel"]</button>
@@ -407,6 +425,7 @@ else
 }
 
 @section Scripts {
+    <script src="~/js/location-picker-map.js" asp-append-version="true"></script>
     <script>
         (() => {
             const formModal = document.getElementById("zone-meter-form-modal");
@@ -428,6 +447,13 @@ else
             const installedInput = document.getElementById("field-FormInput.InstalledDate");
             const readingInput = document.getElementById("field-FormInput.LastReading");
             const addressInput = document.getElementById("field-FormInput.Address");
+            const latitudeInput = document.getElementById("field-FormInput.Latitude");
+            const longitudeInput = document.getElementById("field-FormInput.Longitude");
+            const locationPickerRoot = formModal.querySelector("[data-mdms-location-picker]");
+
+            [latitudeInput, longitudeInput].forEach((input) => {
+                if (input) input.setAttribute("step", "any");
+            });
 
             const toggleIdInput = document.getElementById("zone-meter-toggle-id");
             const toggleTargetInput = document.getElementById("zone-meter-toggle-target");
@@ -477,6 +503,9 @@ else
                         readingInput.value = isEdit ? (trigger.dataset.meterLastReading || "0") : "0";
                     }
                     if (addressInput) addressInput.value = isEdit ? (trigger.dataset.meterAddress || "") : "";
+                    if (latitudeInput) latitudeInput.value = isEdit ? (trigger.dataset.meterLatitude || "") : "";
+                    if (longitudeInput) longitudeInput.value = isEdit ? (trigger.dataset.meterLongitude || "") : "";
+                    locationPickerRoot?.dispatchEvent(new CustomEvent("mdms:locationpickersync"));
                 }
 
                 if (trigger.dataset.dialogTarget === "zone-meter-status-confirm-dialog" && confirmDialog) {

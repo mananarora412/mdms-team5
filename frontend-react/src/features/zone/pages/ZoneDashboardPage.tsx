@@ -13,6 +13,7 @@ import {
 } from "../../../shared/components";
 import { ROUTES } from "../../../app/routePaths";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
+import { formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { useZone } from "../context/zoneContext";
 import {
   getZoneConsumptionAnalytics,
@@ -152,8 +153,14 @@ export default function ZoneDashboardPage() {
     Month: t("zone.dashboard.rangeDescMonth"),
     Year: t("zone.dashboard.rangeDescYear"),
   };
-  const chartDescription = seriesResult?.periodLabel
-    ? `${rangeDescriptor[range]} (${seriesResult.periodLabel}).`
+  const chartDescription = seriesResult
+    ? [
+        seriesResult.periodLabel,
+        `${formatGranularityLabel(seriesResult.granularity)} (${seriesResult.unit})`,
+        data?.metrics.comparisonPeriodLabel ? `vs. ${data.metrics.comparisonPeriodLabel}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
     : `${rangeDescriptor[range]}.`;
 
   const deltaPercent = data?.metrics.usageDeltaPercent ?? null;
@@ -340,7 +347,11 @@ export default function ZoneDashboardPage() {
                 </Button>
               </div>
             ) : hasChartData ? (
-              <ZoneConsumptionChart data={chartData} />
+              <ZoneConsumptionChart
+                data={chartData}
+                currentLabel={seriesResult?.periodLabel ? `${t("common.current")} (${seriesResult.periodLabel})` : undefined}
+                previousLabel={data?.metrics.comparisonPeriodLabel ? `${t("common.previous")} (${data.metrics.comparisonPeriodLabel})` : undefined}
+              />
             ) : (
               <EmptyState
                 icon={Zap}
