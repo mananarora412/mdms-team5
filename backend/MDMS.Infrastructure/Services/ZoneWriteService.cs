@@ -86,6 +86,8 @@ public sealed class ZoneWriteService(
         dbContext.Zones.Add(zone);
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        dbContext.ZoneSettings.Add(ZoneSettingDefaults.CreateDefault(zone.ZoneId));
+
         if (existingAdmin is not null)
         {
             existingAdmin.ZoneId = zone.ZoneId;

@@ -253,80 +253,12 @@ public static class MdmsDbSeeder
             }
         }
 
+        AssignMissingMeterCoordinates(zones, meters);
+
         context.Meters.AddRange(meters);
         await context.SaveChangesAsync(cancellationToken);
 
-        // 6 & 7. Twelve monthly bills per customer (576 total) with reconciled BillDays
-        var baseMonth = new DateOnly(2025, 11, 1);
-        var bills = new List<Bill>(capacity: consumers.Count * 12);
-        var pendingBillDays = new List<(Bill Bill, BillDay Day)>(capacity: consumers.Count * 366);
-
-        foreach (var (user, customerNo, _, _) in consumers)
-        {
-            var rate = (customerNo % 3 == 0) ? 8.50m : 6.50m;
-            var cumulativeReading = 1000.0m + (user.Id * 25m);
-
-            for (var mo = 0; mo < 12; mo++)
-            {
-                var billingMonth = baseMonth.AddMonths(mo);
-                var statusBucket = (user.Id + mo) % 5;
-                var status = statusBucket switch
-                {
-                    0 or 1 or 2 => "Paid",
-                    3 => "Pending",
-                    _ => "Overdue"
-                };
-
-                var daysInMonth = DateTime.DaysInMonth(billingMonth.Year, billingMonth.Month);
-                var monthDays = new List<BillDay>(capacity: daysInMonth);
-                var monthCostTotal = 0m;
-
-                for (var day = 1; day <= daysInMonth; day++)
-                {
-                    var consumption = Math.Round(4.0m + ((user.Id * 7 + billingMonth.Month * 3 + day) % 120) / 10.0m, 2);
-                    cumulativeReading += consumption;
-                    var cost = Math.Round(consumption * rate, 2);
-                    monthCostTotal += cost;
-
-                    monthDays.Add(new BillDay
-                    {
-                        ReadingDate = billingMonth.AddDays(day - 1),
-                        MeterReading = Math.Round(cumulativeReading, 2),
-                        Consumption = consumption,
-                        Cost = cost
-                    });
-                }
-
-                var bill = new Bill
-                {
-                    UserId = user.Id,
-                    BillingMonth = billingMonth,
-                    TotalAmount = Math.Round(monthCostTotal, 2),
-                    DueDate = billingMonth.AddMonths(1).AddDays(14),
-                    Status = status,
-                    PaidOn = status == "Paid" ? billingMonth.AddMonths(1).AddDays(5) : null,
-                    CreatedAt = nowUtc
-                };
-
-                bills.Add(bill);
-                foreach (var bd in monthDays)
-                {
-                    pendingBillDays.Add((bill, bd));
-                }
-            }
-        }
-
-        context.Bills.AddRange(bills);
-        await context.SaveChangesAsync(cancellationToken);
-
-        foreach (var (bill, day) in pendingBillDays)
-        {
-            day.BillId = bill.BillId;
-        }
-        context.BillDays.AddRange(pendingBillDays.Select(x => x.Day));
-        await context.SaveChangesAsync(cancellationToken);
-
-        // 8. MeterReadings: 393 days across all 60 meters + 120 days of hourly readings for 12 demo meters
+        // 6. MeterReadings: 393 days across all 60 meters + 120 days of hourly readings for 12 demo meters
         var zoneNameById = zones.ToDictionary(z => z.ZoneId, z => z.ZoneName);
         var meterReadings = BuildMeterReadings(meters, zoneNameById, existingKeys: null, out var latestByMeter);
         context.MeterReadings.AddRange(meterReadings);
@@ -337,6 +269,22 @@ public static class MdmsDbSeeder
                 meter.LastReading = latest;
             }
         }
+
+        // 7 & 8. Twelve monthly meter-level bills per meter (720 total) with reconciled BillDays & Mock PaymentTransactions
+        var (bills, pendingBillDays) = BuildSeedMeterBillsAndDays(meters, meterReadings, nowUtc);
+        context.Bills.AddRange(bills);
+        await context.SaveChangesAsync(cancellationToken);
+
+        foreach (var (bill, day) in pendingBillDays)
+        {
+            day.BillId = bill.BillId;
+        }
+        context.BillDays.AddRange(pendingBillDays.Select(x => x.Day));
+        await context.SaveChangesAsync(cancellationToken);
+
+        var seedPayments = BuildSeedMockPayments(bills, nowUtc);
+        context.PaymentTransactions.AddRange(seedPayments);
+        await context.SaveChangesAsync(cancellationToken);
 
         // 9. 24 realistic alerts distributed evenly across all 4 zones (6 per zone)
         var alertMeters = meters
@@ -349,27 +297,39 @@ public static class MdmsDbSeeder
         {
             var rn = idx + 1;
             var zoneName = zoneNameById[meter.ZoneId];
-            var (title, description, severity) = (rn % 4) switch
+            var (ruleType, title, description, severity, observed, threshold) = (rn % 4) switch
             {
                 0 => (
+                    "HighConsumption",
                     $"Sustained peak load exceeded — {zoneName}",
                     $"Meter {meter.MeterNumber} recorded 28.40 kWh in 24 hours, exceeding the 25.00 kWh {zoneName} zone threshold.",
-                    "Critical"
+                    "Critical",
+                    28.40m,
+                    25.00m
                 ),
                 1 => (
+                    "InactiveMeter",
                     $"AMI telemetry timeout — {zoneName}",
-                    $"No automated interval packet received from meter {meter.MeterNumber} for 12 consecutive hours.",
-                    "Warning"
+                    $"No automated interval packet received from meter {meter.MeterNumber} for 32 consecutive days.",
+                    "Warning",
+                    32.00m,
+                    30.00m
                 ),
                 2 => (
+                    "AbnormalFrequency",
                     $"Irregular interval spike — {zoneName}",
-                    $"Abrupt evening load jump observed on {meter.TariffCategory?.ToLowerInvariant() ?? "domestic"} meter {meter.MeterNumber}.",
-                    "Warning"
+                    $"Observed reading cadence exceeded 3.5x expected frequency on {meter.TariffCategory?.ToLowerInvariant() ?? "domestic"} meter {meter.MeterNumber}.",
+                    "Warning",
+                    3.50m,
+                    3.00m
                 ),
                 _ => (
+                    "Manual",
                     $"Scheduled firmware sync completed — {zoneName}",
                     $"Meter {meter.MeterNumber} completed routine time-of-use tariff sync with zero packet loss.",
-                    "Info"
+                    "Info",
+                    (decimal?)null,
+                    (decimal?)null
                 )
             };
 
@@ -379,6 +339,7 @@ public static class MdmsDbSeeder
                 1 => "Acknowledged",
                 _ => "Resolved"
             };
+            var createdAt = nowUtc.AddHours(-rn * 5);
 
             return new Alert
             {
@@ -388,7 +349,15 @@ public static class MdmsDbSeeder
                 Description = description,
                 Severity = severity,
                 Status = status,
-                CreatedAt = nowUtc.AddHours(-rn * 5)
+                RuleType = ruleType,
+                ObservedValue = observed,
+                ThresholdValue = threshold,
+                EvaluationWindowStartUtc = createdAt.AddHours(-24),
+                EvaluationWindowEndUtc = createdAt,
+                AcknowledgedAtUtc = status is "Acknowledged" or "Resolved" ? createdAt.AddHours(1) : null,
+                ResolvedAtUtc = status == "Resolved" ? createdAt.AddHours(2) : null,
+                ResolutionNote = status == "Resolved" ? "Seeded baseline alert resolved." : null,
+                CreatedAt = createdAt
             };
         }).ToList();
 
@@ -517,20 +486,11 @@ public static class MdmsDbSeeder
         context.AuditLogs.AddRange(auditLogs);
 
         // 12. One ZoneSetting row per zone
-        var zoneSettings = zones.Select(z => new ZoneSetting
-        {
-            ZoneId = z.ZoneId,
-            HighConsumptionThreshold = 25.00m,
-            LowConsumptionThreshold = 2.00m,
-            AbnormalReadingFrequency = 3,
-            InactiveMeterDuration = 30,
-            EmailNotifications = true,
-            Smsnotifications = false
-        }).ToList();
+        var zoneSettings = zones.Select(z => ZoneSettingDefaults.CreateDefault(z.ZoneId)).ToList();
 
         context.ZoneSettings.AddRange(zoneSettings);
 
-        // 13. Enterprise-wide settings
+        // 13. Enterprise-wide settings & default role permissions matrix
         context.EnterpriseSettings.Add(new EnterpriseSetting
         {
             DataRetentionPeriod = 365,
@@ -540,13 +500,254 @@ public static class MdmsDbSeeder
             DefaultLanguage = "English",
             Currency = "INR",
             EmailNotifications = true,
-            Smsnotifications = false
+            Smsnotifications = false,
+            TariffMode = "Slab",
+            FixedTariffRate = 5.00m,
+            DateFormat = "dd/MM/yyyy"
         });
 
+        context.RolePermissions.AddRange(RolePermissionDefaults.CreateAll(nowUtc));
+
         await context.SaveChangesAsync(cancellationToken);
+
+        var seedDeliveries = notifications.Select(n => new NotificationDelivery
+        {
+            NotificationId = n.NotificationId,
+            EventId = $"seed-notif-{n.NotificationId}",
+            RecipientUserId = n.UserId,
+            NotificationType = n.Type ?? "Billing",
+            Channel = "InApp",
+            Status = "Simulated",
+            AttemptCount = 1,
+            LastAttemptAtUtc = n.CreatedAt ?? nowUtc,
+            ProviderAcceptedAtUtc = n.CreatedAt ?? nowUtc,
+            CreatedAtUtc = n.CreatedAt ?? nowUtc
+        }).ToList();
+        context.NotificationDeliveries.AddRange(seedDeliveries);
+        await context.SaveChangesAsync(cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
         return true;
+    }
+
+    private static (List<Bill> Bills, List<(Bill Bill, BillDay Day)> PendingBillDays) BuildSeedMeterBillsAndDays(
+        List<Meter> meters,
+        List<MeterReading> readings,
+        DateTime nowUtc)
+    {
+        var baseMonth = new DateOnly(2025, 11, 1);
+        var bills = new List<Bill>(capacity: meters.Count * 12);
+        var pendingBillDays = new List<(Bill Bill, BillDay Day)>(capacity: meters.Count * 366);
+
+        var dailyReadingsByMeterDate = readings
+            .GroupBy(r => (r.MeterId, DateOnly.FromDateTime(r.ReadingTime)))
+            .ToDictionary(
+                g => g.Key,
+                g => (
+                    MaxReading: g.Max(r => r.ReadingValue),
+                    TotalConsumption: g.Sum(r => r.Consumption ?? 0m)));
+
+        foreach (var meter in meters.OrderBy(m => m.MeterId))
+        {
+            var isFixedMode = meter.MeterId % 5 == 0;
+            var tariffMode = isFixedMode ? "Fixed" : "Slab";
+            var tariffSnapshot = isFixedMode
+                ? """{"mode":"Fixed","fixedRatePerKwh":5.00,"lateFee":25.00}"""
+                : """{"mode":"Slab","slab1Rate":3.50,"slab2Rate":4.80,"slab3Rate":6.00,"fixedCharge":50.00,"taxRate":0.05,"lateFee":25.00}""";
+            var cumulativeReading = 1000.0m + (meter.MeterId * 25m);
+
+            for (var mo = 0; mo < 12; mo++)
+            {
+                var billingMonth = baseMonth.AddMonths(mo);
+                var periodStart = billingMonth;
+                var periodEnd = billingMonth.AddMonths(1).AddDays(-1);
+                var dueDate = billingMonth.AddMonths(1).AddDays(11); // Official 12th of following month
+
+                var statusBucket = (meter.MeterId + mo) % 5;
+                var status = statusBucket switch
+                {
+                    0 or 1 or 2 => "Paid",
+                    3 => "Pending",
+                    _ => "Overdue"
+                };
+
+                var daysInMonth = DateTime.DaysInMonth(billingMonth.Year, billingMonth.Month);
+                var monthDays = new List<BillDay>(capacity: daysInMonth);
+                var totalConsumption = 0m;
+
+                for (var day = 1; day <= daysInMonth; day++)
+                {
+                    var readingDate = billingMonth.AddDays(day - 1);
+                    decimal consumption;
+                    decimal meterReadingValue;
+
+                    if (dailyReadingsByMeterDate.TryGetValue((meter.MeterId, readingDate), out var dayData) && dayData.TotalConsumption > 0m)
+                    {
+                        consumption = dayData.TotalConsumption;
+                        meterReadingValue = dayData.MaxReading;
+                        cumulativeReading = meterReadingValue;
+                    }
+                    else
+                    {
+                        consumption = Math.Round(4.0m + ((meter.MeterId * 7 + billingMonth.Month * 3 + day) % 120) / 10.0m, 2);
+                        cumulativeReading += consumption;
+                        meterReadingValue = cumulativeReading;
+                    }
+
+                    totalConsumption += consumption;
+                    monthDays.Add(new BillDay
+                    {
+                        ReadingDate = readingDate,
+                        MeterReading = meterReadingValue,
+                        Consumption = consumption,
+                        Cost = 0m
+                    });
+                }
+
+                decimal energyCharge;
+                decimal fixedCharge;
+                decimal taxAmount;
+
+                if (isFixedMode)
+                {
+                    energyCharge = Math.Round(totalConsumption * 5.00m, 2);
+                    fixedCharge = 0m;
+                    taxAmount = 0m;
+                }
+                else
+                {
+                    var s1 = Math.Min(totalConsumption, 100m);
+                    var s2 = Math.Min(Math.Max(totalConsumption - 100m, 0m), 100m);
+                    var s3 = Math.Max(totalConsumption - 200m, 0m);
+                    energyCharge = Math.Round(s1 * 3.50m + s2 * 4.80m + s3 * 6.00m, 2);
+                    fixedCharge = 50.00m;
+                    taxAmount = Math.Round((energyCharge + fixedCharge) * 0.05m, 2);
+                }
+
+                var preLateTotal = Math.Round(energyCharge + fixedCharge + taxAmount, 2);
+                var lateFee = status == "Overdue" ? 25.00m : 0m;
+                var totalAmount = preLateTotal + lateFee;
+
+                // Allocate preLateTotal across BillDays proportionally so SUM(BillDays.Cost) == preLateTotal
+                var allocatedSum = 0m;
+                for (var i = 0; i < monthDays.Count; i++)
+                {
+                    if (i == monthDays.Count - 1)
+                    {
+                        monthDays[i].Cost = preLateTotal - allocatedSum;
+                    }
+                    else
+                    {
+                        var ratio = totalConsumption > 0m ? monthDays[i].Consumption / totalConsumption : 1m / monthDays.Count;
+                        var dayCost = Math.Round(preLateTotal * ratio, 2);
+                        monthDays[i].Cost = dayCost;
+                        allocatedSum += dayCost;
+                    }
+                }
+
+                var bill = new Bill
+                {
+                    MeterId = meter.MeterId,
+                    UserId = meter.OwnerUserId,
+                    BillingMonth = billingMonth,
+                    BillingPeriodStart = periodStart,
+                    BillingPeriodEnd = periodEnd,
+                    TotalConsumption = totalConsumption,
+                    TariffMode = tariffMode,
+                    TariffSnapshotJson = tariffSnapshot,
+                    EnergyCharge = energyCharge,
+                    FixedCharge = fixedCharge,
+                    TaxAmount = taxAmount,
+                    LateFee = lateFee,
+                    TotalAmount = totalAmount,
+                    Currency = "INR",
+                    DueDate = dueDate,
+                    Status = status,
+                    PaidOn = status == "Paid" ? billingMonth.AddMonths(1).AddDays(5) : null,
+                    CreatedAt = nowUtc,
+                    GeneratedAtUtc = nowUtc,
+                    LateFeeAppliedAtUtc = lateFee > 0m ? nowUtc : null,
+                    ConcurrencyStamp = Guid.NewGuid()
+                };
+
+                bills.Add(bill);
+                foreach (var bd in monthDays)
+                {
+                    pendingBillDays.Add((bill, bd));
+                }
+            }
+        }
+
+        return (bills, pendingBillDays);
+    }
+
+    private static List<PaymentTransaction> BuildSeedMockPayments(List<Bill> bills, DateTime nowUtc) =>
+        bills
+            .Where(b => b.Status == "Paid")
+            .Select(b =>
+            {
+                var paidAt = b.PaidOn.HasValue
+                    ? new DateTime(b.PaidOn.Value.Year, b.PaidOn.Value.Month, b.PaidOn.Value.Day, 10, 0, 0, DateTimeKind.Utc)
+                    : nowUtc;
+                return new PaymentTransaction
+                {
+                    BillId = b.BillId,
+                    UserId = b.UserId,
+                    Provider = "Mock",
+                    PaymentMethod = "Simulated",
+                    Amount = b.TotalAmount,
+                    AmountMinorUnits = (long)Math.Round(b.TotalAmount * 100m, 0),
+                    ReservedAmount = b.TotalAmount,
+                    Currency = b.Currency,
+                    Status = "Succeeded",
+                    IdempotencyKey = $"seed-pay-{b.BillId}",
+                    GatewayOrderId = $"MOCK-ORD-SEED-{b.BillId:D6}",
+                    GatewayPaymentId = $"MOCK-PAY-SEED-{b.BillId:D6}",
+                    ReceiptNumber = $"RCP-SEED-{b.BillId:D6}",
+                    CreatedAtUtc = paidAt,
+                    VerifiedAtUtc = paidAt,
+                    CompletedAtUtc = paidAt,
+                    ConcurrencyStamp = Guid.NewGuid()
+                };
+            })
+            .ToList();
+
+    private static bool AssignMissingMeterCoordinates(IEnumerable<Zone> zones, IEnumerable<Meter> meters)
+    {
+        var zoneLookup = zones
+            .Where(z => z.Latitude.HasValue && z.Longitude.HasValue)
+            .ToDictionary(z => z.ZoneId);
+        var updated = false;
+
+        foreach (var group in meters.GroupBy(m => m.ZoneId))
+        {
+            if (!zoneLookup.TryGetValue(group.Key, out var zone))
+            {
+                continue;
+            }
+
+            var index = 0;
+            foreach (var meter in group)
+            {
+                if (meter.Latitude.HasValue && meter.Longitude.HasValue)
+                {
+                    index++;
+                    continue;
+                }
+
+                var angle = index * 2.399963229728653; // golden angle in radians
+                var radius = 0.004 + (index % 6) * 0.0032;
+                var latOffset = Math.Round((decimal)(Math.Sin(angle) * radius), 6);
+                var lngOffset = Math.Round((decimal)(Math.Cos(angle) * radius), 6);
+                meter.Latitude ??= Math.Clamp(zone.Latitude!.Value + latOffset, -90m, 90m);
+                meter.Longitude ??= Math.Clamp(zone.Longitude!.Value + lngOffset, -180m, 180m);
+                updated = true;
+                index++;
+            }
+        }
+
+        return updated;
     }
 
     private static string BuildSyntheticEmail(string fullName)
@@ -584,32 +785,27 @@ public static class MdmsDbSeeder
         }
 
         // Backfill missing meter coordinates around each zone's coordinates
-        var zoneLookup = zones
-            .Where(z => z.Latitude.HasValue && z.Longitude.HasValue)
-            .ToDictionary(z => z.ZoneId);
         var metersWithoutCoords = await context.Meters
             .Where(m => m.Latitude == null || m.Longitude == null)
             .OrderBy(m => m.MeterId)
             .ToListAsync(cancellationToken);
-        foreach (var group in metersWithoutCoords.GroupBy(m => m.ZoneId))
+        if (AssignMissingMeterCoordinates(zones, metersWithoutCoords))
         {
-            if (!zoneLookup.TryGetValue(group.Key, out var zone))
-            {
-                continue;
-            }
+            changed = true;
+        }
 
-            var index = 0;
-            foreach (var meter in group)
-            {
-                var angle = index * 2.399963229728653; // golden angle in radians
-                var radius = 0.004 + (index % 6) * 0.0032;
-                var latOffset = Math.Round((decimal)(Math.Sin(angle) * radius), 6);
-                var lngOffset = Math.Round((decimal)(Math.Cos(angle) * radius), 6);
-                meter.Latitude ??= Math.Clamp(zone.Latitude!.Value + latOffset, -90m, 90m);
-                meter.Longitude ??= Math.Clamp(zone.Longitude!.Value + lngOffset, -180m, 180m);
-                changed = true;
-                index++;
-            }
+        // Backfill missing default ZoneSettings for zones without a ZoneSetting row (never overwrite existing)
+        var existingZoneSettingIds = await context.ZoneSettings
+            .Select(zs => zs.ZoneId)
+            .ToHashSetAsync(cancellationToken);
+        var missingZoneSettings = zones
+            .Where(z => !existingZoneSettingIds.Contains(z.ZoneId))
+            .Select(z => ZoneSettingDefaults.CreateDefault(z.ZoneId))
+            .ToList();
+        if (missingZoneSettings.Count > 0)
+        {
+            context.ZoneSettings.AddRange(missingZoneSettings);
+            changed = true;
         }
 
         var users = await context.Users.OrderBy(u => u.Id).ToListAsync(cancellationToken);
@@ -732,6 +928,71 @@ public static class MdmsDbSeeder
         {
             context.MeterReadings.AddRange(missingReadings);
             changed = true;
+        }
+
+        // Backfill missing default RolePermissions (never overwrite existing customized entries)
+        var existingPermissionKeys = (await context.RolePermissions
+            .Select(p => new { p.RoleName, p.PermissionKey })
+            .ToListAsync(cancellationToken))
+            .Select(p => (p.RoleName, p.PermissionKey))
+            .ToHashSet();
+        var missingPermissions = RolePermissionDefaults.CreateAll(nowUtc)
+            .Where(p => !existingPermissionKeys.Contains((p.RoleName, p.PermissionKey)))
+            .ToList();
+        if (missingPermissions.Count > 0)
+        {
+            context.RolePermissions.AddRange(missingPermissions);
+            changed = true;
+        }
+
+        // Regenerate meter-level bills & mock payments if Bills table was cleared during Phase 2 -> Phase 3 migration
+        var hasBills = await context.Bills.AnyAsync(cancellationToken);
+        if (!hasBills && meters.Count > 0)
+        {
+            var allReadings = await context.MeterReadings
+                .AsNoTracking()
+                .Where(r => r.ReadingTime >= new DateTime(2025, 11, 1, 0, 0, 0, DateTimeKind.Utc)
+                    && r.ReadingTime <= new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc))
+                .ToListAsync(cancellationToken);
+            var (bills, pendingBillDays) = BuildSeedMeterBillsAndDays(meters, allReadings, nowUtc);
+            context.Bills.AddRange(bills);
+            await context.SaveChangesAsync(cancellationToken);
+
+            foreach (var (bill, day) in pendingBillDays)
+            {
+                day.BillId = bill.BillId;
+            }
+            context.BillDays.AddRange(pendingBillDays.Select(x => x.Day));
+            await context.SaveChangesAsync(cancellationToken);
+
+            var mockPayments = BuildSeedMockPayments(bills, nowUtc);
+            context.PaymentTransactions.AddRange(mockPayments);
+            changed = true;
+        }
+
+        // Backfill simulated NotificationDeliveries for existing seeded notifications if none exist yet
+        if (!await context.NotificationDeliveries.AnyAsync(cancellationToken))
+        {
+            var existingNotifications = await context.Notifications
+                .OrderBy(n => n.NotificationId)
+                .ToListAsync(cancellationToken);
+            if (existingNotifications.Count > 0)
+            {
+                context.NotificationDeliveries.AddRange(existingNotifications.Select(n => new NotificationDelivery
+                {
+                    NotificationId = n.NotificationId,
+                    EventId = $"seed-notif-{n.NotificationId}",
+                    RecipientUserId = n.UserId,
+                    NotificationType = n.Type ?? "Billing",
+                    Channel = "InApp",
+                    Status = "Simulated",
+                    AttemptCount = 1,
+                    LastAttemptAtUtc = n.CreatedAt ?? nowUtc,
+                    ProviderAcceptedAtUtc = n.CreatedAt ?? nowUtc,
+                    CreatedAtUtc = n.CreatedAt ?? nowUtc
+                }));
+                changed = true;
+            }
         }
 
         if (!changed)

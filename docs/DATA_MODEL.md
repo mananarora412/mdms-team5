@@ -1,3 +1,34 @@
+# MDMS PostgreSQL Data Model (Phase 3 Foundation — M02)
+
+> **Authoritative Schema:** `backend/MDMS.Domain/Entities/` + `backend/MDMS.Infrastructure/Persistence/MdmsDbContext.cs` + `backend/MDMS.Infrastructure/Migrations/` (latest: `20261208111346_AddPhase3FoundationSchema`).
+
+## Phase 3 Schema Summary (Implemented in M02)
+
+### Core & Phase 3 Entities
+| Table | PK | Key Columns, Precision & Constraints |
+|---|---|---|
+| `Users` (`User : IdentityUser<int>`) | `UserId` (`int`) | `ZoneId` (`int?`), `Phone` (`varchar(15)`), `Status` (`Active\|Deactivated\|Pending`), `LastActivityAtUtc`, `UQ_AspNetUserRoles_UserId` |
+| `Zones` / `ZoneSettings` | `ZoneId` / `SettingId` | `Latitude`/`Longitude` (`decimal(9,6)`), `ZoneSettings` 1:1 with `Zones` (`High=25.00`, `Low=2.00`, `AbnormalFreq=3`, `InactiveDays=30`) |
+| `Meters` | `MeterId` (`int`) | `OwnerUserId`, `ZoneId`, `LastReading` (`decimal(16,6)`), `ExpectedReportingIntervalSeconds` (`int?`), `LastAlertEvaluatedReadingId` (`bigint?`), `IX_Meters_ZoneId_Status` |
+| `MeterReadings` | `ReadingId` (`bigint`) | `ReadingValue` (`decimal(16,6)`), `Consumption` (`decimal(16,6)?`), `ReadingTime` (UTC), `UQ_MeterReadings_Time (MeterId, ReadingTime)` |
+| `Bills` | `BillId` (`int`) | `MeterId` (`int NOT NULL`, `Restrict`), `UserId` (`int`, `Restrict`), `BillingMonth`, `BillingPeriodStart`/`End`, `TotalConsumption` (`decimal(16,6)`), `TariffMode` (`Slab\|Fixed`), `TariffSnapshotJson` (`jsonb`), `EnergyCharge`, `FixedCharge`, `TaxAmount`, `LateFee`, `TotalAmount` (`decimal(12,2)`), `Currency` (`INR`), `DueDate` (12th), `ConcurrencyStamp`, `UQ_Bills_Meter_Month`, `IX_Bills_Status_DueDate` |
+| `BillDays` | `BillDayId` (`int`) | `MeterReading` (`decimal(16,6)`), `Consumption` (`decimal(16,6)`), `Cost` (`decimal(12,2)`), `UQ_BillDays_Date (BillId, ReadingDate)` |
+| `PaymentTransactions` | `PaymentTransactionId` (`bigint`) | `BillId`, `UserId`, `Provider` (`Mock\|Razorpay`), `Amount`/`ReservedAmount` (`decimal(12,2)`), `AmountMinorUnits` (`bigint`), `Status` (`Created\|PendingVerification\|CapturedUnapplied\|Succeeded\|Failed\|Cancelled\|Expired`), `ConcurrencyStamp`, `UQ_PaymentTransactions_SucceededBill`, `UQ_PaymentTransactions_ActiveOrder`, `UQ_PaymentTransactions_GatewayPaymentId`, `UQ_PaymentTransactions_GatewayOrderId`, `UQ_PaymentTransactions_IdempotencyKey` |
+| `BulkCommandRequests` | `RequestId` (`bigint`) | `CorrelationId` (`uuid`), `IdempotencyKey`, `CommandType` (`PingMeter\|RequestLatestReading`), `Status` (`Pending\|InProgress\|Completed\|CompletedWithErrors\|Failed`) |
+| `MeterCommands` | `CommandId` (`bigint`) | `RequestId`, `MeterId` (`Restrict`), `Status` (`Pending\|Queued\|Processing\|Succeeded\|Failed`), `AttemptCount`, `MessageId`, `ResultSummary`, `ResultPayloadJson` (`jsonb`), `ClaimedAtUtc`, `LeaseExpiresAtUtc`, `UQ_MeterCommands_Request_Meter` |
+| `Alerts` | `AlertId` (`int`) | `RuleType` (`HighConsumption\|LowConsumption\|AbnormalFrequency\|InactiveMeter\|Manual`), `ObservedValue`/`ThresholdValue` (`decimal(16,6)?`), `EvaluationWindowStartUtc`/`EndUtc`, `AcknowledgedByUserId`/`AtUtc`, `ResolvedByUserId`/`AtUtc`, `ResolutionNote`, `UQ_Alerts_Unresolved_Meter_Rule` (`Open\|Acknowledged`), `IX_Alerts_ZoneId_Status_Severity` |
+| `Notifications` | `NotificationId` (`int`) | `EventId`, `RelatedEntityType`, `RelatedEntityId`, `UQ_Notifications_Event_User` |
+| `NotificationDeliveries` | `DeliveryId` (`bigint`) | `EventId`, `RecipientUserId`, `Channel` (`InApp\|Email\|Sms`), `Status` (`Pending\|Processing\|ProviderAccepted\|ConfirmedDelivered\|RetryableFailed\|TerminalFailed\|Simulated\|SuppressedByPreference`), `ProviderAcceptedAtUtc`, `ConfirmedDeliveredAtUtc`, `UQ_NotificationDeliveries_Event_User_Channel` |
+| `BusinessEvents` | `EventId` (`varchar(100)`) | `EventType`, `SchemaVersion`, `PayloadJson` (`jsonb`), `CorrelationId`, `Status` (`Pending\|Processing\|Completed\|Failed`), `AttemptCount`, `NextAttemptAtUtc`, `ClaimedAtUtc`, `LeaseExpiresAtUtc` |
+| `EnterpriseSettings` | `SettingId` (`int`) | Adds `TariffMode` (`Slab\|Fixed`), `FixedTariffRate` (`decimal(10,2)` default `5.00`), `DateFormat` (`dd/MM/yyyy`), `LastRetentionRunAtUtc`, `LastRetentionSummary` |
+| `RolePermissions` | `PermissionId` (`int`) | `RoleName`, `PermissionKey`, `IsGranted`, `UQ_RolePermissions_Role_Key` |
+
+### Migration & Seed Transition Notes
+- `20261208111346_AddPhase3FoundationSchema` clears obsolete Phase 2 synthetic user-level `BillDays`/`Bills` and deduplicates unresolved `Alerts` before enforcing `FK_Bills_Meters` and `UQ_Alerts_Unresolved_Meter_Rule`.
+- `MdmsDbSeeder` regenerates meter-level `Bills` (with `Slab` and `Fixed` examples, 12th-of-month due dates), reconciled `BillDays`, `Mock` `PaymentTransactions`, `Simulated` `NotificationDeliveries`, and default `RolePermissions`, while preserving `Users`, passwords, `Zones`, `ZoneSettings`, `Meters`, and `MeterReadings`.
+
+---
+
 # Historical Phase 1 JSON Mock Data Model
 
 > This is a historical reference for the retired Phase 1 JSON Server dataset. A08 removed `db.json`, its generator/validator, and the JSON Server dependency from the active React application. Do not use this document to seed or run the Phase 2 PostgreSQL database; use the backend migrations and seeder instead.

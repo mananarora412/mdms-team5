@@ -24,7 +24,15 @@ public partial class Meter
 
     public decimal? LastReading { get; set; }
 
+    public int? ExpectedReportingIntervalSeconds { get; set; }
+
+    public long? LastAlertEvaluatedReadingId { get; set; }
+
     public virtual ICollection<Alert> Alerts { get; set; } = new List<Alert>();
+
+    public virtual ICollection<Bill> Bills { get; set; } = new List<Bill>();
+
+    public virtual ICollection<MeterCommand> MeterCommands { get; set; } = new List<MeterCommand>();
 
     public virtual ICollection<MeterReading> MeterReadings { get; set; } = new List<MeterReading>();
 

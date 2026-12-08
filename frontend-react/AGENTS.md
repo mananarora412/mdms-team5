@@ -4,16 +4,18 @@
 
 MDMS (Meter Data Management System) is a Vite + React + TypeScript application for three roles: End-user, Zone Admin and Enterprise. Use `MDMS` throughout as the application name.
 
-**Active phase: Phase 2 (Behaviour and Access).** Phase 2 migrates the application from the Phase 1 JSON Server prototype to the shared, JWT-secured ASP.NET Core Web API (`VITE_API_BASE_URL`), with real login, role/zone guards, server-side tables, CRUD persistence, CSV/PDF workflows, API-derived charts, Google Map, and persisted notifications. JSON Server (`db.json`) remains only on the preserved `phase1-baseline` tag and pre-migration branches; do not treat it or demo role switching as valid Phase 2 patterns.
+**Active phase: Phase 3 (Depth and Integration).** Phase 3 builds live reading updates (SignalR with polling fallback), official slab & fixed-rate billing views, Razorpay Test Mode & mock checkout with PDF receipts, bulk meter commands, automated alerts, notification delivery, enterprise policy/audit completeness, automated Vitest UI tests, and deployment on top of the Phase 2 JWT-secured ASP.NET Core Web API (`VITE_API_BASE_URL`). Both `frontend-react/` and `frontend-razor/` share the same backend and must maintain functional parity.
 
 ## Required context
 
 | Reference (relative to `frontend-react/`)        | Use                                                                                                                                         |
 |-------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
-| `../AGENTS.md`                                  | Monorepo-wide Phase 2 architecture, security rules, ownership, and workflow.                                                                |
-| `../docs/requirements/react/PHASE_2_REQUIREMENTS.md` | Phase 2 functional requirements, authentication, CRUD, server-side tables, charts, map, and evaluation criteria.                        |
-| `../docs/requirements/react/PHASE_1_REQUIREMENTS.md` | Retained Phase 1 screen structure, navigation, and shared UI requirements.                                                              |
-| `../docs/requirements/MDMS_Phase_2_Execution_Plan.md` | Authoritative task IDs, dependencies, and handoff gates.                                                                                    |
+| `../AGENTS.md`                                  | Monorepo-wide Phase 3 architecture, security rules, ownership, and workflow.                                                                |
+| `../docs/requirements/PHASE_3_DECISIONS.md`     | Authoritative Phase 3 project decisions, tariff/payment conflict resolutions, and technical constraints.                                    |
+| `../docs/PHASE_3_FOUNDATION_DESIGN.md`          | Shared Phase 3 API contracts, DTOs, SignalR invalidation payloads, and handoff specifications.                                              |
+| `../docs/requirements/react/PHASE_3_REQUIREMENTS.md` | Phase 3 functional requirements, official tariff, payments, live data, alerts, quality/Vitest, and evaluation criteria.                 |
+| `../docs/requirements/react/PHASE_2_REQUIREMENTS.md` | Retained Phase 2 behaviour, authentication, and server-side table requirements.                                                         |
+| `../docs/requirements/MDMS_PHASE_3_EXECUTION_PLAN.md` | Authoritative task IDs, dependencies, and handoff gates.                                                                                |
 | `../docs/DESIGN_SYSTEM.md`                      | Visual direction, UI conventions, component patterns, responsiveness and accessibility.                                                     |
 | `../docs/COMPONENTS.md`                         | Shared reusable component API contracts, props, types, usage patterns and DataTable integration guidelines.                                 |
 | `src/styles/globals.css`                        | Semantic design tokens, Tailwind CSS v4 theme mappings and shared utilities.                                                                |
@@ -32,11 +34,11 @@ The requirements govern scope and behavior; the design system governs visual int
 - Follow the feature-based structure in the brief: `auth`, `end-user`, `zone` and `enterprise`, with components, pages, services and types. Keep genuinely reusable code shared.
 - Centralize routes in `src/app/routes.tsx` using `createBrowserRouter`, `RouterProvider`, nested layouts, lazy-loaded pages and an error element.
 - Use one shared `AppLayout` with role-configured navigation, a persistent theme switch and the shared Profile and Settings page.
-- Use the named `apiClient` from `src/services/http.ts` (`VITE_API_BASE_URL`) and typed feature service functions for all Phase 2 backend endpoints. Never make raw HTTP calls inside JSX or fall back to JSON Server/mock data when a secured backend request fails.
-- Use `useAuth()` (`AuthProvider`) for authenticated user identity (`user.userId`, `user.role`, `user.zoneId`, `user.zoneName`, `logout`) and `RequireAuth` / `PublicOnlyRoute` in `src/app/routes.tsx`. Never hardcode demo user IDs, roles, or zones, and never log tokens or credentials.
+- Use the named `apiClient` from `src/services/http.ts` (`VITE_API_BASE_URL`) and typed feature service functions for all backend endpoints. Never make raw HTTP calls inside JSX or fall back to JSON Server/mock data when a secured backend request fails.
+- Use `useAuth()` (`AuthProvider`) for authenticated user identity (`user.userId`, `user.role`, `user.zoneId`, `user.zoneName`, `logout`) and `RequireAuth` / `PublicOnlyRoute` in `src/app/routes.tsx`. Never hardcode demo user IDs, roles, or zones, and never log tokens, Razorpay secrets, or credentials.
 - Reuse shared backend contracts in `src/shared/types/api.ts`: numeric `EntityId`/`LongEntityId`, `MdmsRole` (`"EnterpriseAdmin" | "ZoneAdmin" | "Consumer"`), `PagedQuery`/`PagedResult<T>`, `toDataTablePage`, `toPagedQueryParams`, and `ApiError`/`isApiError` (`ProblemDetails`/`ValidationProblemDetails`).
-- **Migration status:** A01 and S04–S08 have migrated their feature services to the shared API. Do not restore JSON Server dependencies or services, mock-data fallbacks, or demo IDs in the active Phase 2 application; the Phase 1 baseline remains available only through its preserved tag/history.
-- Reuse the existing dependencies and conventions. Add only dependencies necessary for the assigned task. Avoid unrelated refactors and speculative abstractions.
+- **Backend-centralized business logic:** Do not implement client-side tariff arithmetic, alert rule evaluation, or payment verification; consume authoritative backend responses and SignalR invalidations (`M09`) with bounded polling fallback.
+- Reuse existing shared components and dependencies (`DataTable`, `ChartCard`, `LocationPickerMap`, `chartContext.ts`, `sonner`). Add only dependencies necessary for the assigned task (e.g., SignalR client, Vitest/Testing Library). Avoid unrelated refactors and speculative abstractions.
 - Whenever a shared component is created or its public API or behavior is modified, update `docs/COMPONENTS.md` as part of the same task. Document its purpose, import path, props, types, usage patterns, relevant behavior and integration constraints. Keep the documentation concise and consistent with the actual implementation.
 
 ## UI consistency
@@ -49,10 +51,10 @@ The requirements govern scope and behavior; the design system governs visual int
 
 ## Data consistency
 
-- In Phase 2, consume the shared authenticated `.NET` API (`VITE_API_BASE_URL`) using typed DTOs and numeric domain IDs; derive role/zone scope from the authenticated session (`AuthContext` / `me`), not client-side demo IDs.
-- Each meter belongs to exactly one customer and one zone; customers may own multiple meters. Keep IDs, relationships, statuses and displayed totals consistent with the backend.
+- In Phase 3, consume the shared authenticated `.NET` API (`VITE_API_BASE_URL`) using typed DTOs and numeric domain IDs; derive role/zone scope from the authenticated session (`AuthContext` / `me`), not client-side demo IDs.
+- Each meter belongs to exactly one customer and one zone; customers may own multiple meters. Keep IDs, relationships, statuses, and displayed totals consistent with the backend.
 - Use server-side `/paged` endpoints for search, filtering, sorting and pagination, preserving URL query state (`useSearchParams`) where required. Do not fetch all records merely to filter them in the browser.
-- Coordinate changes to shared API client (`src/services/http.ts`), auth session, and data contracts with Manan (`M05`); do not maintain parallel JSON Server datasets in Phase 2 features.
+- Coordinate changes to shared API client (`src/services/http.ts`), SignalR client (`M09`), auth session, and data contracts with Manan before editing; do not independently change agreed shared interfaces.
 
 ## Team workflow and execution
 

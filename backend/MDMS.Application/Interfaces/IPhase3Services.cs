@@ -1,0 +1,199 @@
+using MDMS.Application.DTOs;
+using MDMS.Application.Events;
+
+namespace MDMS.Application.Interfaces;
+
+/// <summary>
+/// Common transactional ingestion boundary for simulator and command-acquired meter readings (M05 — Manan).
+/// </summary>
+public interface IMeterReadingIngestor
+{
+    Task<ReadingIngestionResult> IngestAsync(IngestReadingCommand command, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Pure tariff calculation engine supporting official Slab and Fixed modes (M06 — Manan).
+/// </summary>
+public interface ITariffCalculator
+{
+    TariffCalculationResult Calculate(decimal units, TariffConfigSnapshot config);
+}
+
+/// <summary>
+/// Monthly and manual meter-level billing orchestration and overdue processing (M06 — Manan).
+/// </summary>
+public interface IBillingService
+{
+    Task<GenerateBillsResponse> GenerateMonthlyBillsAsync(
+        GenerateBillsRequest request,
+        int? actorUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<int> ProcessOverdueBillsAsync(CancellationToken cancellationToken = default);
+}
+
+public sealed record GatewayOrderResult(
+    bool Succeeded,
+    string? GatewayOrderId,
+    string? ErrorCode = null,
+    string? ErrorMessage = null);
+
+public sealed record GatewayVerificationResult(
+    bool Succeeded,
+    bool IsSignatureValid,
+    bool IsCaptured,
+    string? GatewayPaymentId,
+    string? ErrorCode = null,
+    string? ErrorMessage = null);
+
+/// <summary>
+/// Provider abstraction implemented by MockPaymentGateway and RazorpayPaymentGateway (M07 — Manan).
+/// </summary>
+public interface IPaymentGateway
+{
+    string ProviderName { get; }
+
+    Task<GatewayOrderResult> CreateOrderAsync(
+        int billId,
+        long amountMinorUnits,
+        string currency,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default);
+
+    Task<GatewayVerificationResult> VerifyPaymentAsync(
+        string gatewayOrderId,
+        string gatewayPaymentId,
+        string? signature,
+        long expectedAmountMinorUnits,
+        string expectedCurrency,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Backend payment lifecycle, concurrency reservation, verification, and webhook reconciliation (M07 — Manan).
+/// </summary>
+public interface IPaymentService
+{
+    Task<PaymentOrderResponseDto> CreateOrderAsync(
+        int billId,
+        int actorUserId,
+        CreatePaymentOrderRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<PaymentResultDto> ExecuteMockAsync(
+        int billId,
+        int actorUserId,
+        ExecuteMockPaymentRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<PaymentResultDto> VerifyRazorpayAsync(
+        int actorUserId,
+        VerifyRazorpayPaymentRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task HandleRazorpayWebhookAsync(
+        string rawBody,
+        string signatureHeader,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Publishes persisted meter commands to RabbitMQ after database commit (M03/M04 — Manan).
+/// </summary>
+public interface IBulkCommandPublisher
+{
+    Task<bool> PublishAsync(MeterCommandMessage message, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Evaluates the 4 automated alert rules against committed readings and inactivity windows (A01 — Aroma).
+/// </summary>
+public interface IAlertEvaluator
+{
+    Task<int> EvaluateBatchAsync(ReadingEvaluationBatch batch, CancellationToken cancellationToken = default);
+
+    Task<int> EvaluateInactiveMetersAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Dispatches preference-aware InApp, Email, and SMS notifications with bounded retries (S01 — Sai Varsha).
+/// </summary>
+public interface INotificationDispatcher
+{
+    Task DispatchEventAsync(
+        string eventId,
+        string eventType,
+        string payloadJson,
+        Guid correlationId,
+        CancellationToken cancellationToken = default);
+
+    Task<int> RetryPendingDeliveriesAsync(CancellationToken cancellationToken = default);
+}
+
+public sealed record SmsSendResult(
+    bool Accepted,
+    bool IsSimulated,
+    string? ProviderMessageId = null,
+    string? ErrorCode = null,
+    string? ErrorMessage = null);
+
+/// <summary>
+/// Provider-independent SMS transport interface (M08 — Manan).
+/// </summary>
+public interface ISmsSender
+{
+    Task<SmsSendResult> SendAsync(
+        string phoneNumber,
+        string message,
+        string? templateId = null,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Generic templated email delivery abstraction for automated notifications (S01 — Sai Varsha).
+/// </summary>
+public interface INotificationEmailSender
+{
+    Task<EmailSendResult> SendNotificationEmailAsync(
+        string recipientEmail,
+        string recipientName,
+        string subject,
+        string htmlBody,
+        string plainTextBody,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Persists durable BusinessEvents within the caller's DbContext transaction (M02/M06/M07/A01).
+/// </summary>
+public interface IBusinessEventPublisher
+{
+    void Stage<TPayload>(BusinessEventEnvelope<TPayload> envelope);
+}
+
+/// <summary>
+/// Claims and dispatches pending BusinessEvents with bounded retries (Worker / S01).
+/// </summary>
+public interface IBusinessEventProcessor
+{
+    Task<int> ProcessPendingAsync(int batchSize, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Executes retention dry-runs and bounded cleanup while preserving billing/financial records (A02 — Aroma).
+/// </summary>
+public interface IRetentionService
+{
+    Task<RetentionRunResultDto> RunAsync(
+        bool dryRun,
+        int? actorUserId,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Publishes best-effort SignalR invalidations via Worker-to-API bridge or in-process hub (M09 — Manan).
+/// </summary>
+public interface IRealtimeNotifier
+{
+    Task PublishInvalidationAsync(RealtimeInvalidationEvent invalidation, CancellationToken cancellationToken = default);
+}

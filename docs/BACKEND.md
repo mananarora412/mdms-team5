@@ -106,3 +106,15 @@ For backend or database changes, verify:
 5. Runtime `GET` endpoint checks against live PostgreSQL data, `404` handling, DTO contract compatibility, and `/openapi/v1.json` accessibility.
 
 Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
+
+---
+
+## 11. Phase 3 Shared Foundation (M02)
+
+- **Implemented in M02 (`MDMS.Domain`, `MDMS.Application`, `MDMS.Infrastructure`):**
+  - Entities & EF Core migration `20261208111346_AddPhase3FoundationSchema`: `Bills` (meter-level, `TariffMode`, charge lines, `ConcurrencyStamp`), `PaymentTransactions`, `BulkCommandRequests`, `MeterCommands`, `NotificationDeliveries`, `BusinessEvents`, `RolePermissions`, `Alerts` rule/lifecycle fields, `EnterpriseSettings` tariff/date-format/retention fields, and `decimal(16,6)` reading/consumption precision.
+  - Shared DTOs & enums: `Phase3Enums.cs`, `Phase3BillingPaymentDtos.cs`, `Phase3OperationsDtos.cs`.
+  - Shared service interfaces (`IPhase3Services.cs`): `IMeterReadingIngestor`, `ITariffCalculator`, `IBillingService`, `IPaymentGateway`, `IPaymentService`, `IBulkCommandPublisher`, `IAlertEvaluator`, `INotificationDispatcher`, `ISmsSender`, `INotificationEmailSender`, `IBusinessEventPublisher`, `IBusinessEventProcessor`, `IRetentionService`, `IRealtimeNotifier`.
+  - Shared event & configuration contracts: `Phase3Events.cs` (`MeterCommandMessage`, `BusinessEventEnvelope<T>`, `ReadingEvaluationBatch`, `RealtimeInvalidationEvent`, `SignalRInvalidationMessage`) and `Phase3Options.cs` (`RabbitMq`, `Worker`, `Simulator`, `BillingScheduler`, `BusinessEvents`, `Payments`, `Razorpay`, `Sms`, `NotificationDelivery`, `InternalRealtime`, `SignalR`, `RetentionScheduler`).
+- **System-Level Boundaries:** Future `MDMS.Worker` (`M03`) and scheduled jobs must resolve scoped services via `IServiceScopeFactory` and pass `ActorUserId = null` to `IAuditWriter`, never calling HTTP-scoped `ICurrentUserService.GetRequiredUser()`.
+- **Planned Infrastructure (Not Yet Implemented in M02):** `MDMS.Worker` & RabbitMQ (`M03`/`M04`), `ReadingSimulator` & `IMeterReadingIngestor` (`M05`), `ITariffCalculator`/`IBillingService` (`M06`), Razorpay/Mock `IPaymentService` (`M07`), `ISmsSender` (`M08`), `MdmsHub` SignalR & Worker-to-API bridge (`M09`), `IAlertEvaluator` (`A01`), `IRetentionService` (`A02`), `INotificationDispatcher` (`S01`), and payment history/receipt PDFs (`S02`).

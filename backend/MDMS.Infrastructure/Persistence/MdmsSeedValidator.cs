@@ -48,8 +48,14 @@ public static class MdmsSeedValidator
         summary.Add($"Counts: Bills={billCount}, BillDays={billDayCount}, MeterReadings={readingCount}, Alerts={alertCount}, Notifications={notificationCount}, AuditLogs={auditLogCount}");
         summary.Add($"Counts: ZoneSettings={zoneSettingCount}, EnterpriseSettings={enterpriseSettingCount}, UserNotificationPreferences={prefCount}, UserStatusHistories={historyCount}");
 
+        var seededZoneNames = new[] { "Mangalore", "Udupi", "Surathkal", "Mulki" };
+        var seededZoneIds = await context.Zones
+            .Where(z => seededZoneNames.Contains(z.ZoneName))
+            .Select(z => z.ZoneId)
+            .ToListAsync(cancellationToken);
+
         if (zoneCount < 4) failures.Add($"Expected >= 4 Zones, found {zoneCount}.");
-        if (zoneAdminCount < zoneCount) failures.Add($"Expected >= {zoneCount} ZoneAdmins, found {zoneAdminCount}.");
+        if (zoneAdminCount < 4) failures.Add($"Expected >= 4 ZoneAdmins, found {zoneAdminCount}.");
         if (consumerCount < 48) failures.Add($"Expected >= 48 Consumers, found {consumerCount}.");
         if (enterpriseAdminCount < 1) failures.Add($"Expected >= 1 EnterpriseAdmin with ZoneId=null, found {enterpriseAdminCount}.");
         if (meterCount < 60) failures.Add($"Expected >= 60 Meters, found {meterCount}.");
@@ -57,9 +63,9 @@ public static class MdmsSeedValidator
         if (alertCount < 20) failures.Add($"Expected >= 20 Alerts, found {alertCount}.");
         if (notificationCount < 15) failures.Add($"Expected >= 15 Notifications, found {notificationCount}.");
         if (auditLogCount < 30) failures.Add($"Expected >= 30 AuditLogs, found {auditLogCount}.");
-        if (zoneSettingCount != zoneCount) failures.Add($"Expected ZoneSettings ({zoneSettingCount}) == Zones ({zoneCount}).");
+        if (zoneSettingCount < zoneCount) failures.Add($"Expected ZoneSettings ({zoneSettingCount}) >= Zones ({zoneCount}); {zoneCount - zoneSettingCount} zone(s) missing ZoneSetting.");
         if (enterpriseSettingCount < 1) failures.Add($"Expected >= 1 EnterpriseSetting, found {enterpriseSettingCount}.");
-        if (prefCount < userCount) failures.Add($"Expected UserNotificationPreferences ({prefCount}) >= Users ({userCount}).");
+        if (prefCount < 53) failures.Add($"Expected >= 53 UserNotificationPreferences for seeded users, found {prefCount}.");
         if (historyCount < userCount) failures.Add($"Expected UserStatusHistories ({historyCount}) >= Users ({userCount}).");
 
         // Identity single-role invariant & password hashes
@@ -68,23 +74,36 @@ public static class MdmsSeedValidator
         if (usersWithoutSingleRole > 0) failures.Add($"Found {usersWithoutSingleRole} users without exactly 1 Identity role.");
 
         var usersWithoutPasswordHash = await context.Users
-            .CountAsync(u => string.IsNullOrEmpty(u.PasswordHash), cancellationToken);
-        if (usersWithoutPasswordHash > 0) failures.Add($"Found {usersWithoutPasswordHash} seeded users missing PasswordHash.");
+            .CountAsync(u => string.IsNullOrEmpty(u.PasswordHash) && u.Status != "Pending", cancellationToken);
+        if (usersWithoutPasswordHash > 0) failures.Add($"Found {usersWithoutPasswordHash} non-pending users missing PasswordHash.");
 
-        // Zone coordinates
+        // Zone coordinates (seeded zones require coordinates; any provided coordinates must be in valid range)
         var invalidZoneCoords = await context.Zones
-            .CountAsync(z => z.Latitude == null || z.Longitude == null || z.Latitude < -90m || z.Latitude > 90m || z.Longitude < -180m || z.Longitude > 180m, cancellationToken);
-        if (invalidZoneCoords > 0) failures.Add($"Found {invalidZoneCoords} zones with missing or out-of-range coordinates.");
+            .CountAsync(z =>
+                (seededZoneIds.Contains(z.ZoneId) && (z.Latitude == null || z.Longitude == null)) ||
+                (z.Latitude != null && (z.Latitude < -90m || z.Latitude > 90m)) ||
+                (z.Longitude != null && (z.Longitude < -180m || z.Longitude > 180m)),
+                cancellationToken);
+        if (invalidZoneCoords > 0) failures.Add($"Found {invalidZoneCoords} zones with missing seeded coordinates or out-of-range coordinates.");
 
-        // Consumers per zone >= 12
-        var consumersPerZone = await context.Users
-            .Where(u => context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)))
-            .GroupBy(u => u.ZoneId)
+        // Every consumer must belong to a zone (data-integrity invariant)
+        var consumersWithoutZone = await context.Users
+            .CountAsync(u =>
+                u.ZoneId == null &&
+                context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)),
+                cancellationToken);
+        if (consumersWithoutZone > 0) failures.Add($"Found {consumersWithoutZone} consumers with ZoneId=null.");
+
+        // Seeded zones must have at least 12 consumers each (demo seed expectation; user-created zones may have fewer)
+        var consumersPerSeededZone = await context.Users
+            .Where(u => u.ZoneId != null && seededZoneIds.Contains(u.ZoneId.Value) &&
+                context.UserRoles.Any(ur => ur.UserId == u.Id && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.Consumer)))
+            .GroupBy(u => u.ZoneId!.Value)
             .Select(g => new { ZoneId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
-        if (consumersPerZone.Any(z => z.ZoneId == null || z.Count < 12) || consumersPerZone.Count < zoneCount)
+        if (consumersPerSeededZone.Count < seededZoneIds.Count || consumersPerSeededZone.Any(z => z.Count < 12))
         {
-            failures.Add("Not all zones have at least 12 consumers.");
+            failures.Add("Not all seeded zones have at least 12 consumers.");
         }
 
         // Multi-meter customers
@@ -94,12 +113,14 @@ public static class MdmsSeedValidator
         summary.Add($"Multi-meter customers: {multiMeterCustomers}");
         if (multiMeterCustomers < 1) failures.Add("Expected at least 1 customer owning multiple meters.");
 
-        // Zone admin assignments
+        // Zone admin assignments (seeded zones require an admin; any assigned admin must be ZoneAdmin in that zone)
         var invalidZoneAdmins = await context.Zones
-            .Where(z => z.AdminUserId == null || z.AdminUser!.ZoneId != z.ZoneId ||
-                !context.UserRoles.Any(ur => ur.UserId == z.AdminUserId && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.ZoneAdmin)))
+            .Where(z =>
+                (seededZoneIds.Contains(z.ZoneId) && z.AdminUserId == null) ||
+                (z.AdminUserId != null && (z.AdminUser!.ZoneId != z.ZoneId ||
+                    !context.UserRoles.Any(ur => ur.UserId == z.AdminUserId && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == MdmsRoles.ZoneAdmin)))))
             .CountAsync(cancellationToken);
-        if (invalidZoneAdmins > 0) failures.Add($"Found {invalidZoneAdmins} zones with missing or mismatched ZoneAdmin.");
+        if (invalidZoneAdmins > 0) failures.Add($"Found {invalidZoneAdmins} zones with missing seeded ZoneAdmin or mismatched ZoneAdmin assignment.");
 
         // Meter owner-zone consistency
         var mismatchedMeters = await context.Meters
@@ -119,14 +140,38 @@ public static class MdmsSeedValidator
             .Select(b => new
             {
                 b.BillId,
-                b.TotalAmount,
+                PreLateTotal = b.TotalAmount - b.LateFee,
                 DayCostSum = b.BillDays.Sum(d => (decimal?)d.Cost) ?? 0m,
                 DayCount = b.BillDays.Count
             })
-            .Where(x => x.DayCount == 0 || Math.Abs(x.TotalAmount - x.DayCostSum) > 0.01m)
+            .Where(x => x.DayCount == 0 || Math.Abs(x.PreLateTotal - x.DayCostSum) > 0.01m)
             .CountAsync(cancellationToken);
         summary.Add($"Bills with mismatched BillDay cost sums: {mismatchedBills}");
-        if (mismatchedBills > 0) failures.Add($"Found {mismatchedBills} bills where TotalAmount != SUM(BillDays.Cost) or BillDays is empty.");
+        if (mismatchedBills > 0) failures.Add($"Found {mismatchedBills} bills where (TotalAmount - LateFee) != SUM(BillDays.Cost) or BillDays is empty.");
+
+        // Phase 3: Meter-level billing & mock payment consistency
+        var invalidTariffModes = await context.Bills
+            .CountAsync(b => b.TariffMode != "Slab" && b.TariffMode != "Fixed", cancellationToken);
+        if (invalidTariffModes > 0) failures.Add($"Found {invalidTariffModes} bills with invalid TariffMode.");
+
+        var paidBillsWithoutSucceededPayment = await context.Bills
+            .CountAsync(b => b.Status == "Paid" && !b.PaymentTransactions.Any(p => p.Status == "Succeeded"), cancellationToken);
+        if (paidBillsWithoutSucceededPayment > 0) failures.Add($"Found {paidBillsWithoutSucceededPayment} Paid bills without a Succeeded PaymentTransaction.");
+
+        var unpaidBillsWithSucceededPayment = await context.Bills
+            .CountAsync(b => b.Status != "Paid" && b.PaymentTransactions.Any(p => p.Status == "Succeeded"), cancellationToken);
+        if (unpaidBillsWithSucceededPayment > 0) failures.Add($"Found {unpaidBillsWithSucceededPayment} non-Paid bills with a Succeeded PaymentTransaction.");
+
+        // Phase 3: Default RolePermissions completeness & EnterpriseSettings tariff validity
+        var rolePermissionCount = await context.RolePermissions.CountAsync(cancellationToken);
+        if (rolePermissionCount < RolePermissionDefaults.Entries.Count)
+        {
+            failures.Add($"Expected >= {RolePermissionDefaults.Entries.Count} RolePermissions, found {rolePermissionCount}.");
+        }
+
+        var invalidEnterpriseSettings = await context.EnterpriseSettings
+            .CountAsync(s => (s.TariffMode != "Slab" && s.TariffMode != "Fixed") || s.FixedTariffRate <= 0m, cancellationToken);
+        if (invalidEnterpriseSettings > 0) failures.Add($"Found {invalidEnterpriseSettings} EnterpriseSettings with invalid TariffMode or FixedTariffRate.");
 
         // Reading coverage: at least 12 distinct months for at least 1 meter & >= 90 days of 24 hourly readings without double-counting
         var readingTimes = await context.MeterReadings

@@ -360,6 +360,9 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
             marker.on("click", () => {
               marker.openPopup();
               setSelectedZone(zone);
+              setZoneMeters([]);
+              setMetersError(null);
+              setMetersLoading(true);
             });
           });
           if (bounds.length === 1) leafletMap.setView(bounds[0], 10);
@@ -454,6 +457,9 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
             marker.addListener("click", () => {
               openDetails();
               setSelectedZone(zone);
+              setZoneMeters([]);
+              setMetersError(null);
+              setMetersLoading(true);
             });
             return marker;
           });
@@ -524,16 +530,11 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
 
   useEffect(() => {
     if (!selectedZone) {
-      setZoneMeters([]);
-      setMetersError(null);
-      setMetersLoading(false);
       showZonesRef.current?.();
       return;
     }
 
     const controller = new AbortController();
-    setMetersLoading(true);
-    setMetersError(null);
 
     apiClient
       .get<PagedResult<ZoneMeterItem>>("/api/meters/paged", {
@@ -567,6 +568,10 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
 
   const handleBackToAllZones = () => {
     setSelectedZone(null);
+    setZoneMeters([]);
+    setMetersError(null);
+    setMetersLoading(false);
+    showZonesRef.current?.();
   };
 
   return (
