@@ -88,9 +88,15 @@ public sealed class WorkerOptions
     public const string SectionName = "Worker";
 
     public bool EnableCommandConsumer { get; set; } = false;
+    public bool EnableCommandRecovery { get; set; } = true;
     public int MaxCommandAttempts { get; set; } = 3;
     public int StaleClaimTimeoutSeconds { get; set; } = 120;
+    public int StaleQueuedThresholdSeconds { get; set; } = 60;
+    public int PendingPublishGraceSeconds { get; set; } = 5;
     public int PendingPublishRecoveryIntervalSeconds { get; set; } = 30;
+    public int RecoveryBatchSize { get; set; } = 50;
+    public int CommandRetryDelayMs { get; set; } = 500;
+    public int CommandExecutionTimeoutSeconds { get; set; } = 30;
     public int ShutdownTimeoutSeconds { get; set; } = 30;
 
     public static bool TryValidate(WorkerOptions options, out string error)
@@ -109,15 +115,75 @@ public sealed class WorkerOptions
             return false;
         }
 
+        if (options.StaleQueuedThresholdSeconds < 10)
+        {
+            error = "Worker:StaleQueuedThresholdSeconds must be at least 10 seconds.";
+            return false;
+        }
+
+        if (options.PendingPublishGraceSeconds < 1)
+        {
+            error = "Worker:PendingPublishGraceSeconds must be at least 1 second.";
+            return false;
+        }
+
         if (options.PendingPublishRecoveryIntervalSeconds < 5)
         {
             error = "Worker:PendingPublishRecoveryIntervalSeconds must be at least 5 seconds.";
             return false;
         }
 
+        if (options.RecoveryBatchSize is < 1 or > 500)
+        {
+            error = "Worker:RecoveryBatchSize must be between 1 and 500.";
+            return false;
+        }
+
+        if (options.CommandRetryDelayMs < 0)
+        {
+            error = "Worker:CommandRetryDelayMs cannot be negative.";
+            return false;
+        }
+
+        if (options.CommandExecutionTimeoutSeconds < 1)
+        {
+            error = "Worker:CommandExecutionTimeoutSeconds must be at least 1 second.";
+            return false;
+        }
+
         if (options.ShutdownTimeoutSeconds < 1)
         {
             error = "Worker:ShutdownTimeoutSeconds must be at least 1 second.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+}
+
+public sealed class BulkCommandOptions
+{
+    public const string SectionName = "BulkCommands";
+
+    public int MaxBatchSize { get; set; } = 200;
+    public int SimulatedPingLatencyMinMs { get; set; } = 15;
+    public int SimulatedPingLatencyMaxMs { get; set; } = 85;
+    public int[] SimulatedUnreachableMeterIds { get; set; } = [];
+
+    public static bool TryValidate(BulkCommandOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.MaxBatchSize is < 1 or > 1000)
+        {
+            error = "BulkCommands:MaxBatchSize must be between 1 and 1000.";
+            return false;
+        }
+
+        if (options.SimulatedPingLatencyMinMs < 0 || options.SimulatedPingLatencyMaxMs < options.SimulatedPingLatencyMinMs)
+        {
+            error = "BulkCommands:SimulatedPingLatencyMinMs and SimulatedPingLatencyMaxMs must be non-negative with Max >= Min.";
             return false;
         }
 

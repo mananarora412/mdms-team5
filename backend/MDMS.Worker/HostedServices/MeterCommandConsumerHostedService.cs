@@ -47,7 +47,9 @@ public sealed class MeterCommandConsumerHostedService(
         {
             try
             {
-                await consumer.StartAsync(cancellationToken: stoppingToken);
+                await consumer.StartAsync(
+                    retryNackDelayOverride: TimeSpan.FromMilliseconds(_workerOptions.CommandRetryDelayMs),
+                    cancellationToken: stoppingToken);
                 await Task.Delay(Timeout.InfiniteTimeSpan, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

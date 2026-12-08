@@ -18,8 +18,9 @@ public static class WorkerServiceCollectionExtensions
             options.ShutdownTimeout = TimeSpan.FromSeconds(Math.Max(1, shutdownTimeoutSeconds));
         });
 
-        // M03/M04: Bulk meter command consumer (safely gated by Worker:EnableCommandConsumer=false until M04)
+        // M03/M04: Bulk meter command consumer and PostgreSQL-backed durable recovery
         services.AddHostedService<MeterCommandConsumerHostedService>();
+        services.AddHostedService<CommandRecoveryHostedService>();
 
         // Future Phase 3 scheduled jobs register here using the same BackgroundService + IServiceScopeFactory pattern:
         // - M04: Pending command publish recovery & stale claim recovery

@@ -88,6 +88,10 @@ public static class DependencyInjection
         services.AddScoped<ICsvImportService, CsvImportService>();
         services.AddScoped<IMeterExportAndBulkService, MeterExportAndBulkService>();
         services.AddScoped<IDocumentExportService, DocumentExportService>();
+        services.AddScoped<IMeterCommandService, MeterCommandService>();
+        services.AddScoped<IMeterPingSimulator, SimulatedMeterPingSimulator>();
+        services.AddScoped<IMeterCommandMessageHandler, MeterCommandMessageHandler>();
+        services.AddScoped<ICommandRecoveryService, CommandRecoveryService>();
 
         services.AddRabbitMqMessaging(configuration);
 
@@ -109,7 +113,15 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(WorkerOptions.SectionName))
             .Validate(
                 options => WorkerOptions.TryValidate(options, out _),
-                "Worker configuration is invalid. Verify MaxCommandAttempts, StaleClaimTimeoutSeconds, PendingPublishRecoveryIntervalSeconds, and ShutdownTimeoutSeconds.")
+                "Worker configuration is invalid. Verify MaxCommandAttempts, StaleClaimTimeoutSeconds, StaleQueuedThresholdSeconds, PendingPublishGraceSeconds, PendingPublishRecoveryIntervalSeconds, RecoveryBatchSize, CommandRetryDelayMs, CommandExecutionTimeoutSeconds, and ShutdownTimeoutSeconds.")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<BulkCommandOptions>()
+            .Bind(configuration.GetSection(BulkCommandOptions.SectionName))
+            .Validate(
+                options => BulkCommandOptions.TryValidate(options, out _),
+                "BulkCommands configuration is invalid. Verify MaxBatchSize and SimulatedPingLatencyMinMs/MaxMs.")
             .ValidateOnStart();
 
         services.AddSingleton<IRabbitMqConnectionManager>(sp =>

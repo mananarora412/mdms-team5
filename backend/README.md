@@ -696,8 +696,10 @@ Both `MDMS.API` and `MDMS.Worker` share the `ConnectionStrings:DefaultConnection
   - `PrefetchCount`: `10`
   - `AutomaticRecoveryEnabled`: `true`, `NetworkRecoveryIntervalSeconds`: `10`, `ConnectionTimeoutSeconds`: `15`, `PublishTimeoutSeconds`: `10`, `ConnectRetryAttempts`: `5`, `ConnectRetryBaseDelayMs`: `500`
 - **Worker (`Worker__*`):**
-  - `EnableCommandConsumer`: `false` (default safe gate until `M04` implements `IMeterCommandMessageHandler`)
-  - `MaxCommandAttempts`: `3`, `StaleClaimTimeoutSeconds`: `120`, `PendingPublishRecoveryIntervalSeconds`: `30`, `ShutdownTimeoutSeconds`: `30`
+  - `EnableCommandConsumer`: `false` in `appsettings.json` (production/default), `true` in `appsettings.Development.json` (enabled for local M04 testing)
+  - `EnableCommandRecovery`: `true`, `MaxCommandAttempts`: `3`, `StaleClaimTimeoutSeconds`: `120`, `StaleQueuedThresholdSeconds`: `60`, `PendingPublishGraceSeconds`: `5`, `PendingPublishRecoveryIntervalSeconds`: `30`, `RecoveryBatchSize`: `50`, `CommandRetryDelayMs`: `500`, `CommandExecutionTimeoutSeconds`: `30`, `ShutdownTimeoutSeconds`: `30`
+- **BulkCommands (`BulkCommands__*`):**
+  - `MaxBatchSize`: `200`, `SimulatedPingLatencyMinMs`: `15`, `SimulatedPingLatencyMaxMs`: `85`, `SimulatedUnreachableMeterIds`: `[]`
 
 ### Local Worker Startup & Integration Test Commands
 
@@ -713,6 +715,9 @@ dotnet run --project backend/MDMS.Worker/MDMS.Worker.csproj
 
 # Run M03 unit and live RabbitMQ integration tests
 dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M03RabbitMq"
+
+# Run M04 bulk meter command unit, reliability, and E2E integration tests
+dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M04BulkCommandsTests"
 ```
 
 ### A03 Docker Handoff Notes
@@ -720,5 +725,5 @@ dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M0
 - **Worker project:** `backend/MDMS.Worker/MDMS.Worker.csproj` (`net10.0`, references `MDMS.Application` and `MDMS.Infrastructure`, no `MDMS.API` reference).
 - **Publish / Entrypoint:** `dotnet publish backend/MDMS.Worker/MDMS.Worker.csproj -c Release -o /app/publish` → `dotnet MDMS.Worker.dll`.
 - **RabbitMQ client / broker:** `RabbitMQ.Client` `7.3.0`, verified against `rabbitmq:4-management` (AMQP `5672`).
-- **Required container env vars:** `ConnectionStrings__DefaultConnection` (using Compose PostgreSQL service hostname), `RabbitMq__HostName` (Compose RabbitMQ service hostname, not `localhost`), `RabbitMq__UserName`, `RabbitMq__Password`, `Worker__EnableCommandConsumer=false` (until `M04`).
-- **Startup & shutdown behavior:** Worker does not run EF migrations/seeds on startup, tolerates transient broker startup delays via bounded retry, and drains in-flight deliveries gracefully on `SIGTERM` within `Worker:ShutdownTimeoutSeconds`.
+- **Required container env vars:** `ConnectionStrings__DefaultConnection` (using Compose PostgreSQL service hostname), `RabbitMq__HostName` (Compose RabbitMQ service hostname, not `localhost`), `RabbitMq__UserName`, `RabbitMq__Password`, `Worker__EnableCommandConsumer=true`, `Worker__EnableCommandRecovery=true`.
+- **Startup & shutdown behavior:** Worker does not run EF migrations/seeds on startup, tolerates transient broker startup delays via bounded retry, runs `CommandRecoveryHostedService` alongside `MeterCommandConsumerHostedService`, and drains in-flight deliveries gracefully on `SIGTERM` within `Worker:ShutdownTimeoutSeconds`.

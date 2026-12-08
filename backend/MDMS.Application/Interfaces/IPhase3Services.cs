@@ -132,6 +132,56 @@ public interface IMeterCommandMessageHandler
 }
 
 /// <summary>
+/// API-facing bulk meter command submission and scoped history/status query service (M04 — Manan).
+/// </summary>
+public interface IMeterCommandService
+{
+    Task<MutationResult<BulkCommandSubmissionResponse>> SubmitBulkAsync(
+        SubmitBulkCommandRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ScopedReadResult<PagedResult<BulkCommandRequestDto>>> GetPagedRequestsAsync(
+        BulkCommandPagedQuery query,
+        CancellationToken cancellationToken = default);
+
+    Task<ScopedReadResult<BulkCommandSummaryDto>> GetRequestSummaryAsync(
+        long requestId,
+        CancellationToken cancellationToken = default);
+
+    Task<ScopedReadResult<PagedResult<MeterCommandDto>>> GetPagedCommandsAsync(
+        long requestId,
+        MeterCommandPagedQuery query,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record PingSimulationResult(
+    bool Reachable,
+    int LatencyMs,
+    bool IsTransientFailure,
+    string? FailureReason = null);
+
+/// <summary>
+/// Deterministic, testable Ping Meter simulator used by Worker command processing (M04 — Manan).
+/// </summary>
+public interface IMeterPingSimulator
+{
+    Task<PingSimulationResult> PingAsync(
+        int meterId,
+        string meterNumber,
+        string meterStatus,
+        int attemptNumber,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Durable PostgreSQL-backed recovery for unpublished, stale queued, and stale processing meter commands (M04 — Manan).
+/// </summary>
+public interface ICommandRecoveryService
+{
+    Task<int> RecoverPendingAndStaleCommandsAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Evaluates the 4 automated alert rules against committed readings and inactivity windows (A01 — Aroma).
 /// </summary>
 public interface IAlertEvaluator
