@@ -30,6 +30,12 @@ namespace MDMS.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("AlertId"));
 
+                    b.Property<DateTime?>("AcknowledgedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("AcknowledgedByUserId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -39,8 +45,35 @@ namespace MDMS.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<DateTime?>("EvaluationWindowEndUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EvaluationWindowStartUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int?>("MeterId")
                         .HasColumnType("integer");
+
+                    b.Property<decimal?>("ObservedValue")
+                        .HasColumnType("decimal(16, 6)");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ResolvedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RuleType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("Manual");
 
                     b.Property<string>("Severity")
                         .IsRequired()
@@ -56,6 +89,9 @@ namespace MDMS.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasDefaultValue("Open");
 
+                    b.Property<decimal?>("ThresholdValue")
+                        .HasColumnType("decimal(16, 6)");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -67,12 +103,20 @@ namespace MDMS.Infrastructure.Migrations
                     b.HasKey("AlertId")
                         .HasName("PK__Alerts__EBB16A8DDE7441B7");
 
-                    b.HasIndex("MeterId");
+                    b.HasIndex("AcknowledgedByUserId");
 
-                    b.HasIndex("ZoneId");
+                    b.HasIndex("ResolvedByUserId");
+
+                    b.HasIndex(new[] { "ZoneId", "Status", "Severity" }, "IX_Alerts_ZoneId_Status_Severity");
+
+                    b.HasIndex(new[] { "MeterId", "RuleType" }, "UQ_Alerts_Unresolved_Meter_Rule")
+                        .IsUnique()
+                        .HasFilter("\"MeterId\" IS NOT NULL AND \"Status\" IN ('Open', 'Acknowledged')");
 
                     b.ToTable("Alerts", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Alerts_RuleType", "\"RuleType\" IN ('HighConsumption', 'LowConsumption', 'AbnormalFrequency', 'InactiveMeter', 'Manual')");
+
                             t.HasCheckConstraint("CK_Alerts_Severity", "\"Severity\" IN ('Critical', 'Warning', 'Info')");
 
                             t.HasCheckConstraint("CK_Alerts_Status", "\"Status\" IN ('Open', 'Acknowledged', 'Resolved')");
@@ -132,13 +176,51 @@ namespace MDMS.Infrastructure.Migrations
                     b.Property<DateOnly>("BillingMonth")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly>("BillingPeriodEnd")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("BillingPeriodStart")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("INR");
+
                     b.Property<DateOnly>("DueDate")
                         .HasColumnType("date");
+
+                    b.Property<decimal>("EnergyCharge")
+                        .HasColumnType("decimal(12, 2)");
+
+                    b.Property<decimal>("FixedCharge")
+                        .HasColumnType("decimal(12, 2)");
+
+                    b.Property<DateTime>("GeneratedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<decimal>("LateFee")
+                        .HasColumnType("decimal(12, 2)");
+
+                    b.Property<DateTime?>("LateFeeAppliedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MeterId")
+                        .HasColumnType("integer");
 
                     b.Property<DateOnly?>("PaidOn")
                         .HasColumnType("date");
@@ -149,8 +231,28 @@ namespace MDMS.Infrastructure.Migrations
                         .IsUnicode(false)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("TariffMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Slab");
+
+                    b.Property<string>("TariffSnapshotJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValue("{}");
+
+                    b.Property<decimal>("TaxAmount")
+                        .HasColumnType("decimal(12, 2)");
+
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("decimal(12, 2)");
+
+                    b.Property<decimal>("TotalConsumption")
+                        .HasColumnType("decimal(16, 6)");
 
                     b.Property<int>("UserId")
                         .HasColumnType("integer");
@@ -158,12 +260,22 @@ namespace MDMS.Infrastructure.Migrations
                     b.HasKey("BillId")
                         .HasName("PK__Bills__11F2FC6A824E4F36");
 
-                    b.HasIndex(new[] { "UserId", "BillingMonth" }, "UQ_Bills_User_Month")
+                    b.HasIndex(new[] { "Status", "DueDate" }, "IX_Bills_Status_DueDate");
+
+                    b.HasIndex(new[] { "UserId", "BillingMonth" }, "IX_Bills_UserId_BillingMonth");
+
+                    b.HasIndex(new[] { "MeterId", "BillingMonth" }, "UQ_Bills_Meter_Month")
                         .IsUnique();
 
                     b.ToTable("Bills", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Bills_NonNegativeAmounts", "\"TotalConsumption\" >= 0 AND \"EnergyCharge\" >= 0 AND \"FixedCharge\" >= 0 AND \"TaxAmount\" >= 0 AND \"LateFee\" >= 0 AND \"TotalAmount\" >= 0");
+
+                            t.HasCheckConstraint("CK_Bills_PeriodOrder", "\"BillingPeriodEnd\" >= \"BillingPeriodStart\"");
+
                             t.HasCheckConstraint("CK_Bills_Status", "\"Status\" IN ('Paid', 'Pending', 'Overdue')");
+
+                            t.HasCheckConstraint("CK_Bills_TariffMode", "\"TariffMode\" IN ('Slab', 'Fixed')");
                         });
                 });
 
@@ -179,13 +291,13 @@ namespace MDMS.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<decimal>("Consumption")
-                        .HasColumnType("decimal(12, 2)");
+                        .HasColumnType("decimal(16, 6)");
 
                     b.Property<decimal>("Cost")
                         .HasColumnType("decimal(12, 2)");
 
                     b.Property<decimal>("MeterReading")
-                        .HasColumnType("decimal(12, 2)");
+                        .HasColumnType("decimal(16, 6)");
 
                     b.Property<DateOnly>("ReadingDate")
                         .HasColumnType("date");
@@ -197,6 +309,147 @@ namespace MDMS.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("BillDays");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.BulkCommandRequest", b =>
+                {
+                    b.Property<long>("RequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("RequestId"));
+
+                    b.Property<string>("CommandType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("RequestedByRole")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("RequestedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ScopeZoneId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<int>("TotalCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("RequestId")
+                        .HasName("PK_BulkCommandRequests");
+
+                    b.HasIndex(new[] { "RequestedByUserId", "CreatedAtUtc" }, "IX_BulkCommandRequests_RequestedBy_CreatedAt");
+
+                    b.HasIndex(new[] { "CorrelationId" }, "UQ_BulkCommandRequests_CorrelationId")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "RequestedByUserId", "IdempotencyKey" }, "UQ_BulkCommandRequests_User_IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
+                    b.ToTable("BulkCommandRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BulkCommandRequests_CommandType", "\"CommandType\" IN ('PingMeter', 'RequestLatestReading')");
+
+                            t.HasCheckConstraint("CK_BulkCommandRequests_Status", "\"Status\" IN ('Pending', 'InProgress', 'Completed', 'CompletedWithErrors', 'Failed')");
+
+                            t.HasCheckConstraint("CK_BulkCommandRequests_TotalCount", "\"TotalCount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.BusinessEvent", b =>
+                {
+                    b.Property<string>("EventId")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ClaimedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime?>("ProcessedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SchemaVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Pending");
+
+                    b.HasKey("EventId")
+                        .HasName("PK_BusinessEvents");
+
+                    b.HasIndex(new[] { "Status", "NextAttemptAtUtc" }, "IX_BusinessEvents_Status_NextAttemptAtUtc");
+
+                    b.ToTable("BusinessEvents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BusinessEvents_Status", "\"Status\" IN ('Pending', 'Processing', 'Completed', 'Failed')");
+                        });
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.EnterpriseSetting", b =>
@@ -223,6 +476,14 @@ namespace MDMS.Infrastructure.Migrations
                     b.Property<int?>("DataRetentionPeriod")
                         .HasColumnType("integer");
 
+                    b.Property<string>("DateFormat")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("dd/MM/yyyy");
+
                     b.Property<string>("DefaultLanguage")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -232,11 +493,31 @@ namespace MDMS.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<decimal>("FixedTariffRate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(10, 2)")
+                        .HasDefaultValue(5.00m);
+
+                    b.Property<DateTime?>("LastRetentionRunAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastRetentionSummary")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<bool?>("Smsnotifications")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("SMSNotifications");
+
+                    b.Property<string>("TariffMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Slab");
 
                     b.Property<string>("TimeZone")
                         .HasMaxLength(100)
@@ -245,7 +526,12 @@ namespace MDMS.Infrastructure.Migrations
                     b.HasKey("SettingId")
                         .HasName("PK__Enterpri__54372B1DA79F2616");
 
-                    b.ToTable("EnterpriseSettings");
+                    b.ToTable("EnterpriseSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EnterpriseSettings_FixedTariffRate", "\"FixedTariffRate\" > 0");
+
+                            t.HasCheckConstraint("CK_EnterpriseSettings_TariffMode", "\"TariffMode\" IN ('Slab', 'Fixed')");
+                        });
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.Meter", b =>
@@ -260,12 +546,18 @@ namespace MDMS.Infrastructure.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<int?>("ExpectedReportingIntervalSeconds")
+                        .HasColumnType("integer");
+
                     b.Property<DateOnly?>("InstalledDate")
                         .HasColumnType("date");
 
+                    b.Property<long?>("LastAlertEvaluatedReadingId")
+                        .HasColumnType("bigint");
+
                     b.Property<decimal?>("LastReading")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("decimal(12, 2)")
+                        .HasColumnType("decimal(16, 6)")
                         .HasDefaultValue(0m);
 
                     b.Property<decimal?>("Latitude")
@@ -304,6 +596,8 @@ namespace MDMS.Infrastructure.Migrations
 
                     b.HasIndex("OwnerUserId");
 
+                    b.HasIndex(new[] { "ZoneId", "Status" }, "IX_Meters_ZoneId_Status");
+
                     b.HasIndex(new[] { "MeterNumber" }, "UQ__Meters__999CDEB35953FCA8")
                         .IsUnique();
 
@@ -317,6 +611,83 @@ namespace MDMS.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MDMS.Domain.Entities.MeterCommand", b =>
+                {
+                    b.Property<long>("CommandId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("CommandId"));
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ClaimedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CommandType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MessageId")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("MeterId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("QueuedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("RequestId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("ResultPayloadJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("ResultSummary")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Pending");
+
+                    b.HasKey("CommandId")
+                        .HasName("PK_MeterCommands");
+
+                    b.HasIndex("MeterId");
+
+                    b.HasIndex(new[] { "Status", "ClaimedAtUtc" }, "IX_MeterCommands_Status_ClaimedAtUtc");
+
+                    b.HasIndex(new[] { "RequestId", "MeterId" }, "UQ_MeterCommands_Request_Meter")
+                        .IsUnique();
+
+                    b.ToTable("MeterCommands", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MeterCommands_CommandType", "\"CommandType\" IN ('PingMeter', 'RequestLatestReading')");
+
+                            t.HasCheckConstraint("CK_MeterCommands_Status", "\"Status\" IN ('Pending', 'Queued', 'Processing', 'Succeeded', 'Failed')");
+                        });
+                });
+
             modelBuilder.Entity("MDMS.Domain.Entities.MeterReading", b =>
                 {
                     b.Property<long>("ReadingId")
@@ -326,7 +697,7 @@ namespace MDMS.Infrastructure.Migrations
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("ReadingId"));
 
                     b.Property<decimal?>("Consumption")
-                        .HasColumnType("decimal(12, 2)");
+                        .HasColumnType("decimal(16, 6)");
 
                     b.Property<int>("MeterId")
                         .HasColumnType("integer");
@@ -339,7 +710,7 @@ namespace MDMS.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal>("ReadingValue")
-                        .HasColumnType("decimal(12, 2)");
+                        .HasColumnType("decimal(16, 6)");
 
                     b.Property<string>("Source")
                         .ValueGeneratedOnAdd()
@@ -370,12 +741,25 @@ namespace MDMS.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
+                    b.Property<string>("EventId")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<bool>("IsRead")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Message")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<long?>("RelatedEntityId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RelatedEntityType")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -395,7 +779,289 @@ namespace MDMS.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex(new[] { "EventId", "UserId" }, "UQ_Notifications_Event_User")
+                        .IsUnique()
+                        .HasFilter("\"EventId\" IS NOT NULL");
+
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.Property<long>("DeliveryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("DeliveryId"));
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("ClaimedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ConfirmedDeliveredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("EventId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("LastAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("NotificationId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NotificationType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("ProviderAcceptedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(150)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("RecipientUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Pending");
+
+                    b.HasKey("DeliveryId")
+                        .HasName("PK_NotificationDeliveries");
+
+                    b.HasIndex("NotificationId");
+
+                    b.HasIndex("RecipientUserId");
+
+                    b.HasIndex(new[] { "Status", "NextAttemptAtUtc" }, "IX_NotificationDeliveries_Status_NextAttemptAtUtc");
+
+                    b.HasIndex(new[] { "EventId", "RecipientUserId", "Channel" }, "UQ_NotificationDeliveries_Event_User_Channel")
+                        .IsUnique();
+
+                    b.ToTable("NotificationDeliveries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_NotificationDeliveries_Channel", "\"Channel\" IN ('InApp', 'Email', 'Sms')");
+
+                            t.HasCheckConstraint("CK_NotificationDeliveries_Status", "\"Status\" IN ('Pending', 'Processing', 'ProviderAccepted', 'ConfirmedDelivered', 'RetryableFailed', 'TerminalFailed', 'Simulated', 'SuppressedByPreference')");
+                        });
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.PaymentTransaction", b =>
+                {
+                    b.Property<long>("PaymentTransactionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("PaymentTransactionId"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(12, 2)");
+
+                    b.Property<long>("AmountMinorUnits")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("BillId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("INR");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("GatewayOrderId")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("GatewayPaymentId")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("GatewaySignature")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ReceiptNumber")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ReconciliationNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("ReservedAmount")
+                        .HasColumnType("decimal(12, 2)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Created");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("VerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("PaymentTransactionId")
+                        .HasName("PK_PaymentTransactions");
+
+                    b.HasIndex(new[] { "UserId", "CreatedAtUtc" }, "IX_PaymentTransactions_UserId_CreatedAtUtc");
+
+                    b.HasIndex(new[] { "BillId" }, "UQ_PaymentTransactions_ActiveOrder")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Created', 'PendingVerification')");
+
+                    b.HasIndex(new[] { "Provider", "GatewayOrderId" }, "UQ_PaymentTransactions_GatewayOrderId")
+                        .IsUnique()
+                        .HasFilter("\"GatewayOrderId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "Provider", "GatewayPaymentId" }, "UQ_PaymentTransactions_GatewayPaymentId")
+                        .IsUnique()
+                        .HasFilter("\"GatewayPaymentId\" IS NOT NULL");
+
+                    b.HasIndex(new[] { "BillId", "IdempotencyKey" }, "UQ_PaymentTransactions_IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "BillId" }, "UQ_PaymentTransactions_SucceededBill")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Succeeded'");
+
+                    b.ToTable("PaymentTransactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentTransactions_Amounts", "\"Amount\" >= 0 AND \"AmountMinorUnits\" >= 0 AND \"ReservedAmount\" >= 0");
+
+                            t.HasCheckConstraint("CK_PaymentTransactions_Provider", "\"Provider\" IN ('Mock', 'Razorpay')");
+
+                            t.HasCheckConstraint("CK_PaymentTransactions_Status", "\"Status\" IN ('Created', 'PendingVerification', 'CapturedUnapplied', 'Succeeded', 'Failed', 'Cancelled', 'Expired')");
+                        });
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.RolePermission", b =>
+                {
+                    b.Property<int>("PermissionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PermissionId"));
+
+                    b.Property<bool>("IsGranted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("PermissionKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("PermissionId")
+                        .HasName("PK_RolePermissions");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex(new[] { "RoleName", "PermissionKey" }, "UQ_RolePermissions_Role_Key")
+                        .IsUnique();
+
+                    b.ToTable("RolePermissions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RolePermissions_RoleName", "\"RoleName\" IN ('EnterpriseAdmin', 'ZoneAdmin', 'Consumer')");
+                        });
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.User", b =>
@@ -859,10 +1525,20 @@ namespace MDMS.Infrastructure.Migrations
 
             modelBuilder.Entity("MDMS.Domain.Entities.Alert", b =>
                 {
+                    b.HasOne("MDMS.Domain.Entities.User", "AcknowledgedByUser")
+                        .WithMany()
+                        .HasForeignKey("AcknowledgedByUserId")
+                        .HasConstraintName("FK_Alerts_AcknowledgedByUser");
+
                     b.HasOne("MDMS.Domain.Entities.Meter", "Meter")
                         .WithMany("Alerts")
                         .HasForeignKey("MeterId")
                         .HasConstraintName("FK__Alerts__MeterId__5FB337D6");
+
+                    b.HasOne("MDMS.Domain.Entities.User", "ResolvedByUser")
+                        .WithMany()
+                        .HasForeignKey("ResolvedByUserId")
+                        .HasConstraintName("FK_Alerts_ResolvedByUser");
 
                     b.HasOne("MDMS.Domain.Entities.Zone", "Zone")
                         .WithMany("Alerts")
@@ -870,7 +1546,11 @@ namespace MDMS.Infrastructure.Migrations
                         .IsRequired()
                         .HasConstraintName("FK__Alerts__ZoneId__5EBF139D");
 
+                    b.Navigation("AcknowledgedByUser");
+
                     b.Navigation("Meter");
+
+                    b.Navigation("ResolvedByUser");
 
                     b.Navigation("Zone");
                 });
@@ -887,11 +1567,21 @@ namespace MDMS.Infrastructure.Migrations
 
             modelBuilder.Entity("MDMS.Domain.Entities.Bill", b =>
                 {
+                    b.HasOne("MDMS.Domain.Entities.Meter", "Meter")
+                        .WithMany("Bills")
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_Bills_Meters");
+
                     b.HasOne("MDMS.Domain.Entities.User", "User")
                         .WithMany("Bills")
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_Bills_Users");
+
+                    b.Navigation("Meter");
 
                     b.Navigation("User");
                 });
@@ -907,6 +1597,18 @@ namespace MDMS.Infrastructure.Migrations
                     b.Navigation("Bill");
                 });
 
+            modelBuilder.Entity("MDMS.Domain.Entities.BulkCommandRequest", b =>
+                {
+                    b.HasOne("MDMS.Domain.Entities.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_BulkCommandRequests_Users");
+
+                    b.Navigation("RequestedByUser");
+                });
+
             modelBuilder.Entity("MDMS.Domain.Entities.Meter", b =>
                 {
                     b.HasOne("MDMS.Domain.Entities.User", "User")
@@ -916,6 +1618,27 @@ namespace MDMS.Infrastructure.Migrations
                         .HasConstraintName("FK_Meters_Users");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.MeterCommand", b =>
+                {
+                    b.HasOne("MDMS.Domain.Entities.Meter", "Meter")
+                        .WithMany("MeterCommands")
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_MeterCommands_Meters");
+
+                    b.HasOne("MDMS.Domain.Entities.BulkCommandRequest", "Request")
+                        .WithMany("MeterCommands")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_MeterCommands_BulkCommandRequests");
+
+                    b.Navigation("Meter");
+
+                    b.Navigation("Request");
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.MeterReading", b =>
@@ -938,6 +1661,56 @@ namespace MDMS.Infrastructure.Migrations
                         .HasConstraintName("FK__Notificat__UserI__6477ECF3");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.NotificationDelivery", b =>
+                {
+                    b.HasOne("MDMS.Domain.Entities.Notification", "Notification")
+                        .WithMany("NotificationDeliveries")
+                        .HasForeignKey("NotificationId")
+                        .HasConstraintName("FK_NotificationDeliveries_Notifications");
+
+                    b.HasOne("MDMS.Domain.Entities.User", "RecipientUser")
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_NotificationDeliveries_Users");
+
+                    b.Navigation("Notification");
+
+                    b.Navigation("RecipientUser");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.PaymentTransaction", b =>
+                {
+                    b.HasOne("MDMS.Domain.Entities.Bill", "Bill")
+                        .WithMany("PaymentTransactions")
+                        .HasForeignKey("BillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_PaymentTransactions_Bills");
+
+                    b.HasOne("MDMS.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_PaymentTransactions_Users");
+
+                    b.Navigation("Bill");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.RolePermission", b =>
+                {
+                    b.HasOne("MDMS.Domain.Entities.User", "UpdatedByUser")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .HasConstraintName("FK_RolePermissions_Users");
+
+                    b.Navigation("UpdatedByUser");
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.User", b =>
@@ -1061,13 +1834,29 @@ namespace MDMS.Infrastructure.Migrations
             modelBuilder.Entity("MDMS.Domain.Entities.Bill", b =>
                 {
                     b.Navigation("BillDays");
+
+                    b.Navigation("PaymentTransactions");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.BulkCommandRequest", b =>
+                {
+                    b.Navigation("MeterCommands");
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.Meter", b =>
                 {
                     b.Navigation("Alerts");
 
+                    b.Navigation("Bills");
+
+                    b.Navigation("MeterCommands");
+
                     b.Navigation("MeterReadings");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.Notification", b =>
+                {
+                    b.Navigation("NotificationDeliveries");
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.User", b =>

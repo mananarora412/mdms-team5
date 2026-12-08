@@ -1,0 +1,156 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace MDMS.Application.DTOs;
+
+public sealed record SubmitBulkCommandRequest(
+    [Required] string CommandType,
+    [Required, MinLength(1), MaxLength(200)] IReadOnlyList<int> MeterIds,
+    [StringLength(100)] string? IdempotencyKey = null);
+
+public sealed record BulkCommandSubmissionResponse(
+    long RequestId,
+    Guid CorrelationId,
+    string CommandType,
+    int TotalCount,
+    string Status,
+    DateTime CreatedAtUtc);
+
+public sealed record BulkCommandRequestDto(
+    long RequestId,
+    Guid CorrelationId,
+    int RequestedByUserId,
+    string RequestedByName,
+    string RequestedByRole,
+    int? ScopeZoneId,
+    string CommandType,
+    int TotalCount,
+    string Status,
+    DateTime CreatedAtUtc,
+    DateTime? CompletedAtUtc);
+
+public sealed record BulkCommandSummaryDto(
+    long RequestId,
+    Guid CorrelationId,
+    string CommandType,
+    string Status,
+    int TotalCount,
+    int PendingCount,
+    int QueuedCount,
+    int ProcessingCount,
+    int SucceededCount,
+    int FailedCount,
+    DateTime CreatedAtUtc,
+    DateTime? CompletedAtUtc);
+
+public sealed record MeterCommandDto(
+    long CommandId,
+    long RequestId,
+    int MeterId,
+    string MeterNumber,
+    int ZoneId,
+    string CommandType,
+    string Status,
+    int AttemptCount,
+    string? ResultSummary,
+    string? ResultPayloadJson,
+    string? ErrorMessage,
+    DateTime? QueuedAtUtc,
+    DateTime? ClaimedAtUtc,
+    DateTime? CompletedAtUtc);
+
+public sealed record BulkCommandPagedQuery : PagedQuery
+{
+    public string? CommandType { get; set; }
+    public string? Status { get; set; }
+}
+
+public sealed record IngestReadingCommand(
+    int MeterId,
+    DateTime ReadingTimeUtc,
+    decimal? ReadingValue,
+    decimal? IntervalConsumption,
+    string Source,
+    string? Notes = null,
+    bool AllowReset = false);
+
+public sealed record ReadingIngestionResult(
+    bool Accepted,
+    bool DuplicateIgnored,
+    long? ReadingId,
+    decimal? ResultingReadingValue,
+    decimal? IntervalConsumption,
+    string? RejectionReason = null);
+
+public sealed record LiveMeterSyncDto(
+    int MeterId,
+    string MeterNumber,
+    decimal? LastReading,
+    DateTime? LastSyncedAtUtc,
+    string Status);
+
+public sealed record Phase3EnterprisePolicyDto(
+    int SettingId,
+    int? DataRetentionPeriod,
+    int? AutoLogoutTimer,
+    int? AuditLogRetention,
+    string? TimeZone,
+    string? DefaultLanguage,
+    string? Currency,
+    bool? EmailNotifications,
+    bool? SmsNotifications,
+    string TariffMode,
+    decimal FixedTariffRate,
+    string DateFormat,
+    DateTime? LastRetentionRunAtUtc,
+    string? LastRetentionSummary);
+
+public sealed record UpdateEnterprisePolicyExtensionsRequest(
+    [Required] string TariffMode,
+    [Range(0.01, 1000.00)] decimal FixedTariffRate,
+    [Required, StringLength(30)] string DateFormat);
+
+public sealed record RolePermissionDto(
+    int PermissionId,
+    string RoleName,
+    string PermissionKey,
+    bool IsGranted,
+    DateTime UpdatedAtUtc);
+
+public sealed record RolePermissionItemUpdate(
+    [Required] string RoleName,
+    [Required] string PermissionKey,
+    bool IsGranted);
+
+public sealed record UpdateRolePermissionsRequest(
+    [Required, MinLength(1)] IReadOnlyList<RolePermissionItemUpdate> Permissions);
+
+public sealed record RetentionRunRequest(bool DryRun = true);
+
+public sealed record RetentionRunResultDto(
+    bool DryRun,
+    int ReadingsAffected,
+    int AuditLogsAffected,
+    int ReadingsPreservedForBilling,
+    DateTime ExecutedAtUtc,
+    string Summary);
+
+public sealed record NotificationDeliveryDto(
+    long DeliveryId,
+    int? NotificationId,
+    string EventId,
+    int RecipientUserId,
+    string NotificationType,
+    string Channel,
+    string Status,
+    string? ProviderMessageId,
+    int AttemptCount,
+    DateTime? ProviderAcceptedAtUtc,
+    DateTime? ConfirmedDeliveredAtUtc,
+    string? ErrorMessage,
+    DateTime CreatedAtUtc);
+
+public sealed record NotificationDeliveryPagedQuery : PagedQuery
+{
+    public string? Channel { get; set; }
+    public string? Status { get; set; }
+}

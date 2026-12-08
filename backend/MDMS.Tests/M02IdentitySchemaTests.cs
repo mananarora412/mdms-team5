@@ -245,6 +245,95 @@ public sealed class M02IdentitySchemaTests : IAsyncLifetime
         Assert.DoesNotContain(nameof(User.ConcurrencyStamp), userDtoProps);
     }
 
+    [Fact]
+    public async Task ZoneCreate_ProvisionsDefaultZoneSetting_AndValidatorAllowsManualZoneWithFewerConsumers()
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var auditWriter = scope.ServiceProvider.GetRequiredService<IAuditWriter>();
+        var timeProvider = scope.ServiceProvider.GetRequiredService<TimeProvider>();
+
+        var enterpriseAdmin = await dbContext.Users.FirstAsync(u => u.Email == "vikram.kulkarni@example.com");
+        var adminContext = new TestCurrentUserService(
+            new CurrentUserContext(enterpriseAdmin.Id, MdmsRoles.EnterpriseAdmin, null, "Active"));
+
+        var zoneWriteService = new ZoneWriteService(
+            dbContext,
+            userManager,
+            new NoOpAccountProvisioningService(),
+            adminContext,
+            auditWriter,
+            timeProvider);
+
+        var createResult = await zoneWriteService.CreateAsync(new CreateZoneRequest(
+            ZoneName: "Puttur Manual Zone",
+            Location: "Puttur, Dakshina Kannada",
+            Pincode: "574201",
+            Latitude: 12.759600m,
+            Longitude: 75.202200m));
+
+        Assert.True(createResult.Succeeded);
+        Assert.NotNull(createResult.Value);
+        var createdZoneId = createResult.Value!.Zone.ZoneId;
+
+        var setting = await dbContext.ZoneSettings.SingleOrDefaultAsync(zs => zs.ZoneId == createdZoneId);
+        Assert.NotNull(setting);
+        Assert.Equal(ZoneSettingDefaults.HighConsumptionThreshold, setting!.HighConsumptionThreshold);
+        Assert.Equal(ZoneSettingDefaults.LowConsumptionThreshold, setting.LowConsumptionThreshold);
+        Assert.Equal(ZoneSettingDefaults.AbnormalReadingFrequency, setting.AbnormalReadingFrequency);
+        Assert.Equal(ZoneSettingDefaults.InactiveMeterDuration, setting.InactiveMeterDuration);
+        Assert.Equal(ZoneSettingDefaults.EmailNotifications, setting.EmailNotifications);
+        Assert.Equal(ZoneSettingDefaults.SmsNotifications, setting.Smsnotifications);
+
+        // Manually created zone with 0 consumers and no AdminUserId should pass MdmsSeedValidator
+        var validation = await MdmsSeedValidator.ValidateAsync(dbContext);
+        Assert.True(validation.Passed, string.Join(Environment.NewLine, validation.Failures));
+    }
+
+    [Fact]
+    public async Task SeedBackfill_ProvisionsMissingZoneSettings_WithoutOverwritingCustomizedSettings()
+    {
+        using var scope = _serviceProvider.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var roleService = scope.ServiceProvider.GetRequiredService<SingleRoleAssignmentService>();
+
+        // Customize Zone 1's existing settings
+        var zone1Setting = await dbContext.ZoneSettings.SingleAsync(zs => zs.ZoneId == 1);
+        zone1Setting.HighConsumptionThreshold = 42.50m;
+        zone1Setting.Smsnotifications = true;
+
+        // Add a legacy/manual zone without a ZoneSetting row
+        var legacyZone = new Zone
+        {
+            ZoneName = "Legacy Missing Settings Zone",
+            Status = "Active",
+            Latitude = 12.800000m,
+            Longitude = 74.900000m,
+            CreatedAt = DateTime.UtcNow
+        };
+        dbContext.Zones.Add(legacyZone);
+        await dbContext.SaveChangesAsync();
+
+        var backfilled = await MdmsDbSeeder.SeedAsync(dbContext, userManager, roleService, "TestSeedPass@2026!");
+        Assert.True(backfilled);
+
+        // Second pass should be a no-op
+        var secondPass = await MdmsDbSeeder.SeedAsync(dbContext, userManager, roleService, "TestSeedPass@2026!");
+        Assert.False(secondPass);
+
+        // Legacy zone now has default ZoneSettings
+        var legacySetting = await dbContext.ZoneSettings.SingleOrDefaultAsync(zs => zs.ZoneId == legacyZone.ZoneId);
+        Assert.NotNull(legacySetting);
+        Assert.Equal(ZoneSettingDefaults.HighConsumptionThreshold, legacySetting!.HighConsumptionThreshold);
+
+        // Customized Zone 1 settings were preserved
+        var zone1SettingAfter = await dbContext.ZoneSettings.AsNoTracking().SingleAsync(zs => zs.ZoneId == 1);
+        Assert.Equal(42.50m, zone1SettingAfter.HighConsumptionThreshold);
+        Assert.True(zone1SettingAfter.Smsnotifications);
+    }
+
     private static string ResolveBaseConnectionString()
     {
         var envConn = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
@@ -273,5 +362,27 @@ public sealed class M02IdentitySchemaTests : IAsyncLifetime
         public CurrentUserContext? CurrentUser => context;
         public bool IsAuthenticated => true;
         public CurrentUserContext GetRequiredUser() => context;
+    }
+
+    private sealed class NoOpAccountProvisioningService : IAccountProvisioningService
+    {
+        public Task<MutationResult<ProvisionedUserResult>> ProvisionUserAsync(
+            ProvisionUserCommand command,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("Not used in this test.");
+
+        public Task<MutationResult<ProvisionedUserResult>> ResendSetupLinkAsync(
+            int targetUserId,
+            int actorUserId,
+            string? clientApp = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("Not used in this test.");
+
+        public Task<(string DeliveryStatus, string? DeliveryMessage)> DispatchPendingSetupEmailAsync(
+            int targetUserId,
+            int actorUserId,
+            string? clientApp = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException("Not used in this test.");
     }
 }

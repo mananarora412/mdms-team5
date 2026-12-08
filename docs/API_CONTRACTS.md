@@ -601,3 +601,18 @@ function ExampleHeaderStatus() {
 ### G6 | Download Error & Validation Semantics
 - Invalid `format`, `from > to`, mismatched `from`/`to`, invalid `sortBy`, or non-positive IDs return `400 Bad Request` (`ValidationProblemDetails`).
 - Missing target resources return `404 Not Found`; cross-zone or cross-user requests return `403 Forbidden`.
+
+---
+
+## Phase 3 Planned Endpoints (Contract Handoff — Not Yet Implemented in M02)
+
+> **Status:** **Planned (Approved Contracts in `MDMS.Application`, Controllers Not Yet Implemented).** Do not treat these routes as active runtime endpoints until their respective implementation tasks (`M04`–`M10`, `A01`–`A02`, `S01`–`S02`) land.
+
+- **Billing (`M06`):** `POST /api/billing/generate` (`EnterpriseOnly`), `GET /api/bills/{id}/details` (extended with `Phase3BillDetailDto` fields).
+- **Payments (`M07`, `S02`):** `POST /api/bills/{id}/payments/order`, `POST /api/bills/{id}/payments/mock`, `POST /api/payments/razorpay/verify`, `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256), `GET /api/payments/paged`, `GET /api/payments/{id}/receipt` (`application/pdf`).
+- **Bulk Meter Commands (`M04`):** `POST /api/meter-commands/bulk`, `GET /api/meter-commands/paged`, `GET /api/meter-commands/{requestId}`, `GET /api/meter-commands/{requestId}/commands`.
+- **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata), `GET /api/notifications/deliveries/paged`.
+- **Enterprise Policies & Retention (`M10`, `A02`):** `PUT /api/EnterpriseSettings/current` (extended with `tariffMode`, `fixedTariffRate`, `dateFormat`), `GET/PUT /api/EnterpriseSettings/permissions`, `POST /api/EnterpriseSettings/retention/run`.
+- **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` and internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`).
+
+See [PHASE_3_FOUNDATION_DESIGN.md](PHASE_3_FOUNDATION_DESIGN.md) §7 for full DTOs, validation rules, and representative payloads.

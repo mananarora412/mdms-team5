@@ -132,7 +132,9 @@ export function LocationPickerMap({ latitude, longitude, onSelectLocation }: Loc
   const markerRef = useRef<LeafletMarkerLike | null>(null);
   const leafletRef = useRef<LeafletGlobal | null>(null);
   const onSelectRef = useRef(onSelectLocation);
-  onSelectRef.current = onSelectLocation;
+  useEffect(() => {
+    onSelectRef.current = onSelectLocation;
+  }, [onSelectLocation]);
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<NominatimResult[]>([]);
@@ -272,10 +274,6 @@ export function LocationPickerMap({ latitude, longitude, onSelectLocation }: Loc
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 3) {
-      setResults([]);
-      setSearchError(null);
-      setHasSearched(false);
-      setSearching(false);
       return;
     }
 
@@ -310,6 +308,16 @@ export function LocationPickerMap({ latitude, longitude, onSelectLocation }: Loc
       controller.abort();
     };
   }, [query, t]);
+
+  const handleQueryChange = (nextQuery: string) => {
+    setQuery(nextQuery);
+    if (nextQuery.trim().length < 3) {
+      setResults([]);
+      setSearchError(null);
+      setHasSearched(false);
+      setSearching(false);
+    }
+  };
 
   const handleChooseResult = (item: NominatimResult) => {
     const lat = Number(item.lat);
@@ -348,7 +356,7 @@ export function LocationPickerMap({ latitude, longitude, onSelectLocation }: Loc
             className="pl-8 pr-8"
             placeholder={t("enterprise.locationPicker.searchPlaceholder")}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => handleQueryChange(e.target.value)}
           />
           {searching && (
             <Loader2 className="absolute right-2.5 top-2.5 size-4 animate-spin text-muted-foreground" aria-hidden="true" />
