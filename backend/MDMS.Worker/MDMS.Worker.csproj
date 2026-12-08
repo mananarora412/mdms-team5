@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>e8c4f1d2-9b3a-4f10-8e2c-7d5a1b6c9e03</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MDMS.Application\MDMS.Application.csproj" />
+    <ProjectReference Include="..\MDMS.Infrastructure\MDMS.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

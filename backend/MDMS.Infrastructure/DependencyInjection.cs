@@ -1,12 +1,16 @@
+using MDMS.Application.Configuration;
 using MDMS.Application.Interfaces;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Identity;
+using MDMS.Infrastructure.Messaging;
 using MDMS.Infrastructure.Persistence;
 using MDMS.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace MDMS.Infrastructure;
 
@@ -84,6 +88,38 @@ public static class DependencyInjection
         services.AddScoped<ICsvImportService, CsvImportService>();
         services.AddScoped<IMeterExportAndBulkService, MeterExportAndBulkService>();
         services.AddScoped<IDocumentExportService, DocumentExportService>();
+
+        services.AddRabbitMqMessaging(configuration);
+
+        return services;
+    }
+
+    public static IServiceCollection AddRabbitMqMessaging(this IServiceCollection services, IConfiguration configuration)
+    {
+        services
+            .AddOptions<RabbitMqOptions>()
+            .Bind(configuration.GetSection(RabbitMqOptions.SectionName))
+            .Validate(
+                options => RabbitMqOptions.TryValidate(options, out _),
+                "RabbitMq configuration is invalid. Verify HostName, Port (1-65535), VirtualHost, UserName, ExchangeName, QueueName, RoutingKey, PrefetchCount, and timeout/retry settings.")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<WorkerOptions>()
+            .Bind(configuration.GetSection(WorkerOptions.SectionName))
+            .Validate(
+                options => WorkerOptions.TryValidate(options, out _),
+                "Worker configuration is invalid. Verify MaxCommandAttempts, StaleClaimTimeoutSeconds, PendingPublishRecoveryIntervalSeconds, and ShutdownTimeoutSeconds.")
+            .ValidateOnStart();
+
+        services.AddSingleton<IRabbitMqConnectionManager>(sp =>
+            new RabbitMqConnectionManager(
+                sp.GetRequiredService<IOptions<RabbitMqOptions>>(),
+                sp.GetRequiredService<ILogger<RabbitMqConnectionManager>>()));
+
+        services.AddSingleton<IRabbitMqTopologyManager, RabbitMqTopologyManager>();
+        services.AddSingleton<IBulkCommandPublisher, RabbitMqBulkCommandPublisher>();
+        services.AddSingleton<RabbitMqCommandConsumer>();
 
         return services;
     }
