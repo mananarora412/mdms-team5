@@ -287,8 +287,53 @@ public sealed class BillingSchedulerOptions
 {
     public const string SectionName = "BillingScheduler";
 
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; } = false;
     public int CheckIntervalMinutes { get; set; } = 60;
+    public bool EnableMonthlyGeneration { get; set; } = true;
+    public bool EnableMissedScheduleCatchUp { get; set; } = true;
+    public bool EnableOverdueProcessing { get; set; } = true;
+    public int OverdueCheckIntervalMinutes { get; set; } = 60;
+    public int GenerationBatchSize { get; set; } = 50;
+    public int OverdueBatchSize { get; set; } = 100;
+    public int OperationTimeoutSeconds { get; set; } = 120;
+
+    public static bool TryValidate(BillingSchedulerOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.CheckIntervalMinutes is < 1 or > 1440)
+        {
+            error = "BillingScheduler:CheckIntervalMinutes must be between 1 and 1440.";
+            return false;
+        }
+
+        if (options.OverdueCheckIntervalMinutes is < 1 or > 1440)
+        {
+            error = "BillingScheduler:OverdueCheckIntervalMinutes must be between 1 and 1440.";
+            return false;
+        }
+
+        if (options.GenerationBatchSize is < 1 or > 500)
+        {
+            error = "BillingScheduler:GenerationBatchSize must be between 1 and 500.";
+            return false;
+        }
+
+        if (options.OverdueBatchSize is < 1 or > 1000)
+        {
+            error = "BillingScheduler:OverdueBatchSize must be between 1 and 1000.";
+            return false;
+        }
+
+        if (options.OperationTimeoutSeconds is < 5 or > 3600)
+        {
+            error = "BillingScheduler:OperationTimeoutSeconds must be between 5 and 3600.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }
 
 public sealed class BusinessEventOptions

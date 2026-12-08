@@ -1,4 +1,5 @@
 using MDMS.Application.Billing;
+using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Events;
 using MDMS.Application.Interfaces;
@@ -6,12 +7,13 @@ using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace MDMS.Infrastructure.Services;
 
 /// <summary>
-/// Transactional meter-level monthly bill generation service (M06.2).
+/// Transactional meter-level monthly bill generation and overdue processing service (M06.2 / M06.3).
 /// Reuses M06.1 tariff, period, consumption aggregation, and daily cost allocation services.
 /// </summary>
 public sealed class BillingService(
@@ -23,10 +25,12 @@ public sealed class BillingService(
     IBusinessEventPublisher businessEventPublisher,
     TimeProvider timeProvider,
     ILogger<BillingService> logger,
-    IRealtimeNotifier? realtimeNotifier = null) : IBillingService
+    IRealtimeNotifier? realtimeNotifier = null,
+    IOptions<BillingSchedulerOptions>? schedulerOptions = null) : IBillingService
 {
     public const int MaxMetersPerBatch = 50;
     public const int MaxRequestedMeterIds = 500;
+    public const int DefaultOverdueBatchSize = 100;
 
     public async Task<GenerateBillsResponse> GenerateMonthlyBillsAsync(
         GenerateBillsRequest request,
@@ -163,7 +167,11 @@ public sealed class BillingService(
 
         var batchCorrelationId = Guid.NewGuid();
 
-        foreach (var batch in eligibleCandidates.Chunk(MaxMetersPerBatch))
+        var generationBatchSize = schedulerOptions?.Value.GenerationBatchSize is > 0 and <= 500
+            ? schedulerOptions.Value.GenerationBatchSize
+            : MaxMetersPerBatch;
+
+        foreach (var batch in eligibleCandidates.Chunk(generationBatchSize))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -234,8 +242,224 @@ public sealed class BillingService(
             SkippedItems: skippedItems);
     }
 
-    public Task<int> ProcessOverdueBillsAsync(CancellationToken cancellationToken = default) =>
-        throw new NotImplementedException("Automated overdue bill processing is scheduled for M06.3.");
+    public async Task<int> ProcessOverdueBillsAsync(CancellationToken cancellationToken = default)
+    {
+        var (_, _, timeZoneId) = await snapshotProvider.GetActiveBillingContextAsync(cancellationToken);
+        var businessTimeZone = BillingPeriodHelper.ResolveTimeZoneOrDefault(timeZoneId);
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var currentBusinessDate = BillingPeriodHelper.ToBusinessDate(utcNow, businessTimeZone);
+
+        var overdueBatchSize = schedulerOptions?.Value.OverdueBatchSize is > 0 and <= 1000
+            ? schedulerOptions.Value.OverdueBatchSize
+            : DefaultOverdueBatchSize;
+
+        var candidateBills = await dbContext.Bills
+            .AsNoTracking()
+            .Where(b => b.Status == "Pending"
+                && b.DueDate < currentBusinessDate
+                && b.LateFeeAppliedAtUtc == null)
+            .OrderBy(b => b.DueDate)
+            .ThenBy(b => b.BillId)
+            .Take(overdueBatchSize)
+            .Select(b => new { b.BillId, b.Meter.ZoneId })
+            .ToListAsync(cancellationToken);
+
+        if (candidateBills.Count == 0)
+        {
+            return 0;
+        }
+
+        var correlationId = Guid.NewGuid();
+        var transitionedCount = 0;
+
+        foreach (var candidate in candidateBills)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var transitioned = await TransitionSingleBillOverdueAsync(
+                billId: candidate.BillId,
+                zoneId: candidate.ZoneId,
+                currentBusinessDate: currentBusinessDate,
+                utcNow: utcNow,
+                correlationId: correlationId,
+                cancellationToken: cancellationToken);
+
+            if (transitioned)
+            {
+                transitionedCount++;
+            }
+        }
+
+        return transitionedCount;
+    }
+
+    private async Task<bool> TransitionSingleBillOverdueAsync(
+        int billId,
+        int zoneId,
+        DateOnly currentBusinessDate,
+        DateTime utcNow,
+        Guid correlationId,
+        CancellationToken cancellationToken)
+    {
+        Bill? lockedBill;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            lockedBill = await dbContext.Bills
+                .FromSqlInterpolated($"SELECT * FROM \"Bills\" WHERE \"BillId\" = {billId} FOR UPDATE")
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (lockedBill is null
+                || !string.Equals(lockedBill.Status, "Pending", StringComparison.Ordinal)
+                || lockedBill.DueDate >= currentBusinessDate
+                || lockedBill.LateFeeAppliedAtUtc.HasValue)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                dbContext.ChangeTracker.Clear();
+                return false;
+            }
+
+            // Protect bills that already have a succeeded or captured-unapplied payment transaction.
+            var hasCapturedOrSucceededPayment = await dbContext.PaymentTransactions
+                .AsNoTracking()
+                .AnyAsync(
+                    p => p.BillId == lockedBill.BillId
+                        && (p.Status == "Succeeded" || p.Status == "CapturedUnapplied"),
+                    cancellationToken);
+
+            if (hasCapturedOrSucceededPayment)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                dbContext.ChangeTracker.Clear();
+                return false;
+            }
+
+            var lateFee = ResolveLateFeeFromSnapshot(lockedBill.TariffSnapshotJson);
+            var newTotalAmount = TariffCalculator.Round2(
+                lockedBill.EnergyCharge + lockedBill.FixedCharge + lockedBill.TaxAmount + lateFee);
+
+            // Coordinate with active checkout reservations (Created / PendingVerification):
+            // Never leave an active order with a stale ReservedAmount after late fee increases TotalAmount.
+            var activeReservations = await dbContext.PaymentTransactions
+                .FromSqlInterpolated(
+                    $"""
+                    SELECT * FROM "PaymentTransactions"
+                    WHERE "BillId" = {lockedBill.BillId} AND "Status" IN ('Created', 'PendingVerification')
+                    FOR UPDATE
+                    """)
+                .ToListAsync(cancellationToken);
+
+            foreach (var reservation in activeReservations)
+            {
+                if (reservation.ReservedAmount != newTotalAmount)
+                {
+                    reservation.Status = "Expired";
+                    reservation.FailureCode = "bill_amount_updated";
+                    reservation.FailureReason = "Bill became overdue and payable amount increased; create a new payment order.";
+                    reservation.ReconciliationNote = $"Invalidated by overdue processing at {utcNow:O} before applying late fee.";
+                    reservation.ConcurrencyStamp = Guid.NewGuid();
+                }
+            }
+
+            lockedBill.Status = "Overdue";
+            lockedBill.LateFee = lateFee;
+            lockedBill.TotalAmount = newTotalAmount;
+            lockedBill.LateFeeAppliedAtUtc = utcNow;
+            lockedBill.ConcurrencyStamp = Guid.NewGuid();
+
+            var overdueEventId = $"bill-overdue:{lockedBill.BillId}";
+            var eventAlreadyExists = await dbContext.BusinessEvents
+                .AsNoTracking()
+                .AnyAsync(e => e.EventId == overdueEventId, cancellationToken);
+
+            if (!eventAlreadyExists)
+            {
+                businessEventPublisher.Stage(new BusinessEventEnvelope<BillOverduePayload>(
+                    EventId: overdueEventId,
+                    EventType: "BillOverdue",
+                    SchemaVersion: 1,
+                    OccurredAtUtc: utcNow,
+                    CorrelationId: correlationId,
+                    Payload: new BillOverduePayload(
+                        BillId: lockedBill.BillId,
+                        MeterId: lockedBill.MeterId,
+                        UserId: lockedBill.UserId,
+                        ZoneId: zoneId,
+                        BillingMonth: lockedBill.BillingMonth,
+                        LateFee: lockedBill.LateFee,
+                        TotalAmount: lockedBill.TotalAmount,
+                        Currency: lockedBill.Currency,
+                        DueDate: lockedBill.DueDate)));
+            }
+
+            auditWriter.Add(new AuditEntry(
+                ActorUserId: null,
+                Action: "Billing.ProcessOverdue",
+                Resource: $"Bill:{lockedBill.BillId}",
+                Status: "Success",
+                Details: $"Marked Bill {lockedBill.BillId} Overdue with LateFee={lockedBill.Currency} {lockedBill.LateFee:0.00}, Total={lockedBill.Currency} {lockedBill.TotalAmount:0.00}",
+                TimestampUtc: utcNow));
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            dbContext.ChangeTracker.Clear();
+        }
+        catch (OperationCanceledException)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            dbContext.ChangeTracker.Clear();
+            throw;
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            dbContext.ChangeTracker.Clear();
+            logger.LogError(ex, "Failed to process overdue transition for Bill {BillId}.", billId);
+            return false;
+        }
+
+        if (realtimeNotifier is not null)
+        {
+            try
+            {
+                await realtimeNotifier.PublishInvalidationAsync(
+                    new RealtimeInvalidationEvent(
+                        EventType: "BillOverdue",
+                        ScopeType: "User",
+                        ScopeId: lockedBill.UserId,
+                        EntityId: lockedBill.BillId,
+                        OccurredAtUtc: utcNow,
+                        CorrelationId: correlationId),
+                    cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Post-commit realtime invalidation failed for overdue Bill {BillId}.", lockedBill.BillId);
+            }
+        }
+
+        return true;
+    }
+
+    private static decimal ResolveLateFeeFromSnapshot(string? tariffSnapshotJson)
+    {
+        if (!string.IsNullOrWhiteSpace(tariffSnapshotJson))
+        {
+            try
+            {
+                var doc = TariffSnapshotDocument.Deserialize(tariffSnapshotJson);
+                if (doc.LateFee >= 0m)
+                {
+                    return TariffCalculator.Round2(doc.LateFee);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        return TariffCalculator.OfficialLateFee;
+    }
 
     private async Task<(bool Generated, string? SkipReason)> PersistMeterBillAsync(
         CandidateMeter meter,

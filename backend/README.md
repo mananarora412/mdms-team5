@@ -704,6 +704,10 @@ Both `MDMS.API` and `MDMS.Worker` share the `ConnectionStrings:DefaultConnection
   - `Enabled`: `false` in `appsettings.json`, `true` in `appsettings.Development.json` (set `Simulator__Enabled=true` in Docker Compose when live simulation is desired; run **only one** simulator-enabled Worker instance in the current deployment architecture)
   - `IntervalSeconds`: `20` (valid range `10–30`), `MaxMetersPerCycle`: `10` (`1–100`), `BatchSize`: `10` (`1–100`), `MeterSelectionStrategy`: `RoundRobin` (default throughput: up to `30` readings/min, `1,800`/hour, `43,200`/day; ~`41,040`/day with 5% gaps)
   - `EnableSpikes`: `true`, `EnableGaps`: `true`, `RandomVariationPercent`: `0.15`, `SpikeProbability`: `0.03`, `SpikeMultiplierMin`: `2.5`, `SpikeMultiplierMax`: `4.0`, `GapProbability`: `0.05`, `MaxElapsedGapSeconds`: `300`, `MaxConcurrency`: `4`
+- **BillingScheduler (`BillingScheduler__*` — M06.3):**
+  - `Enabled`: `false` in `appsettings.json` (set `BillingScheduler__Enabled=true` when scheduled monthly generation & overdue processing should run)
+  - `CheckIntervalMinutes`: `60` (`1–1440`), `EnableMonthlyGeneration`: `true`, `EnableMissedScheduleCatchUp`: `true` (bounded catch-up for the latest eligible completed month only)
+  - `EnableOverdueProcessing`: `true`, `OverdueCheckIntervalMinutes`: `60` (`1–1440`), `GenerationBatchSize`: `50` (`1–500`), `OverdueBatchSize`: `100` (`1–1000`), `OperationTimeoutSeconds`: `120` (`5–3600`)
 
 ### Local Worker Startup & Integration Test Commands
 
@@ -725,6 +729,9 @@ dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M0
 
 # Run M05 reading ingestion, simulator, and analytics tests
 dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M05ReadingSimulatorAndIngestionTests"
+
+# Run M06 tariff, aggregation, bill generation, scheduled billing, and overdue tests
+dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M06"
 ```
 
 ### A03 Docker Handoff Notes
@@ -732,5 +739,5 @@ dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M0
 - **Worker project:** `backend/MDMS.Worker/MDMS.Worker.csproj` (`net10.0`, references `MDMS.Application` and `MDMS.Infrastructure`, no `MDMS.API` reference).
 - **Publish / Entrypoint:** `dotnet publish backend/MDMS.Worker/MDMS.Worker.csproj -c Release -o /app/publish` → `dotnet MDMS.Worker.dll`.
 - **RabbitMQ client / broker:** `RabbitMQ.Client` `7.3.0`, verified against `rabbitmq:4-management` (AMQP `5672`).
-- **Required container env vars:** `ConnectionStrings__DefaultConnection` (using Compose PostgreSQL service hostname), `RabbitMq__HostName` (Compose RabbitMQ service hostname, not `localhost`), `RabbitMq__UserName`, `RabbitMq__Password`, `Worker__EnableCommandConsumer=true`, `Worker__EnableCommandRecovery=true`.
+- **Required container env vars:** `ConnectionStrings__DefaultConnection` (using Compose PostgreSQL service hostname), `RabbitMq__HostName` (Compose RabbitMQ service hostname, not `localhost`), `RabbitMq__UserName`, `RabbitMq__Password`, `Worker__EnableCommandConsumer=true`, `Worker__EnableCommandRecovery=true`, and optional `BillingScheduler__Enabled=true` (plus `BillingScheduler__EnableMonthlyGeneration`, `BillingScheduler__EnableMissedScheduleCatchUp`, `BillingScheduler__EnableOverdueProcessing`).
 - **Startup & shutdown behavior:** Worker does not run EF migrations/seeds on startup, tolerates transient broker startup delays via bounded retry, runs `CommandRecoveryHostedService` alongside `MeterCommandConsumerHostedService`, and drains in-flight deliveries gracefully on `SIGTERM` within `Worker:ShutdownTimeoutSeconds`.

@@ -111,6 +111,14 @@ public static class DependencyInjection
                 "Simulator configuration is invalid. Verify IntervalSeconds (10-30), MaxMetersPerCycle (1-100), BatchSize (1-100), probabilities, multipliers, MaxElapsedGapSeconds (10-3600), and MaxConcurrency (1-16).")
             .ValidateOnStart();
 
+        services
+            .AddOptions<BillingSchedulerOptions>()
+            .Bind(configuration.GetSection(BillingSchedulerOptions.SectionName))
+            .Validate(
+                options => BillingSchedulerOptions.TryValidate(options, out _),
+                "BillingScheduler configuration is invalid. Verify CheckIntervalMinutes (1-1440), OverdueCheckIntervalMinutes (1-1440), GenerationBatchSize (1-500), OverdueBatchSize (1-1000), and OperationTimeoutSeconds (5-3600).")
+            .ValidateOnStart();
+
         services.AddRabbitMqMessaging(configuration);
 
         return services;

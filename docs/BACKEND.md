@@ -207,4 +207,27 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
   - **Dry-Run (`dryRun = true`):** Executes identical validation, eligibility, aggregation, tariff calculation, and daily allocation without persisting `Bills`, `BillDays`, `BusinessEvents`, or `AuditLogs`.
   - **Manual Endpoint (`BillingController` — `POST /api/billing/generate`):** Restricted to `EnterpriseAdminOnly`, accepts `GenerateBillsRequest` (`billingMonth`, `meterIds?`, `dryRun`), rejects invalid/incomplete months and duplicate/empty `meterIds` with `400 Bad Request` (`ValidationProblemDetails`), and returns `GenerateBillsResponse`.
   - **Read & PDF Compatibility:** `BillReadService` and `DocumentExportService.ExportBillPdfAsync` project persisted `MeterId`, `MeterNumber`, `BillingPeriodStart`/`End`, `TariffMode`, `TariffSnapshotJson`, `EnergyCharge`, `FixedCharge`, `TaxAmount`, `LateFee`, `Currency`, and `TotalConsumption` directly from `Bills` without recalculating from current `EnterpriseSettings`.
-  - **Preliminary `M07` Payment Handoff:** `M07` payment services must consume persisted `Bill.TotalAmount`, `Bill.Currency`, `Bill.Status`, `Bill.TariffSnapshotJson`, `Bill.ConcurrencyStamp`, `Bill.MeterId`, and `Bill.UserId` directly rather than recalculating tariff charges. `M06.3` will add `ProcessOverdueBillsAsync` to transition unpaid `Pending` bills past `DueDate` to `Overdue` with `LateFee`.
+  - **Preliminary `M07` Payment Handoff:** `M07` payment services must consume persisted `Bill.TotalAmount`, `Bill.Currency`, `Bill.Status`, `Bill.TariffSnapshotJson`, `Bill.ConcurrencyStamp`, `Bill.MeterId`, and `Bill.UserId` directly rather than recalculating tariff charges. `M06.3` adds `ProcessOverdueBillsAsync` to transition unpaid `Pending` bills past `DueDate` to `Overdue` with `LateFee`.
+
+---
+
+## 16. Scheduled Billing, Overdue Processing & Team Handoffs (`M06.3` — M06 Complete)
+
+> **Status:** `M06` is complete across `M06.1`, `M06.2`, and `M06.3`.
+
+- **Scheduled Monthly Billing (`MonthlyBillingHostedService` in `MDMS.Worker`):**
+  - Controlled by `BillingScheduler:Enabled && BillingScheduler:EnableMonthlyGeneration`, guarded by `SemaphoreSlim(1, 1)` and `OperationTimeoutSeconds`, ticking on `CheckIntervalMinutes`.
+  - Resolves `BillingPeriodHelper.GetDefaultPrecedingBillingMonth(utcNow, businessTimeZone)` and invokes `IBillingService.GenerateMonthlyBillsAsync(..., actorUserId: null)`.
+  - **Bounded Missed-Schedule Recovery (`EnableMissedScheduleCatchUp = true`):** If the Worker was offline on the 1st of the month, startup/ticks generate **only the latest eligible completed month** (never years of historical months). Database `UQ_Bills_Meter_Month` and `BillingService` pre-checks ensure partial runs resume safely without duplicate bills or `BillGenerated` events.
+- **Overdue Processing (`BillingService.ProcessOverdueBillsAsync` & `OverdueBillHostedService`):**
+  - Controlled by `BillingScheduler:Enabled && BillingScheduler:EnableOverdueProcessing`, ticking on `OverdueCheckIntervalMinutes`, bounded by `OverdueBatchSize` (`100` default).
+  - Selects `Pending` bills with `DueDate < currentBusinessDate` (in `EnterpriseSettings.TimeZone`; a bill due Dec 12 never becomes overdue during Dec 12) and `LateFeeAppliedAtUtc == null`.
+  - Acquires `SELECT * FROM "Bills" WHERE "BillId" = @id FOR UPDATE` per bill, protects bills with `Succeeded` or `CapturedUnapplied` payments, reads `LateFee` from persisted `TariffSnapshotJson` (INR `25.00` default), updates `Status = "Overdue"`, `LateFee`, `TotalAmount`, `LateFeeAppliedAtUtc`, and rotates `ConcurrencyStamp`, while staging `BillOverdue` (`EventId = "bill-overdue:{billId}"`) and `AuditLog` (`Billing.ProcessOverdue`, `ActorUserId = null`) atomically.
+- **`M07` Payment Coordination & Handoff:**
+  - `M07` must read persisted `Bill.TotalAmount`, `Bill.Currency`, `Bill.Status` (`Pending` or `Overdue` eligible; `Paid` rejected), `Bill.TariffSnapshotJson`, `Bill.ConcurrencyStamp`, `Bill.MeterId`, and `Bill.UserId` without recalculating tariffs.
+  - When `ProcessOverdueBillsAsync` transitions a `Pending` bill to `Overdue` and increases `TotalAmount`, any active `Created` or `PendingVerification` `PaymentTransaction` with `ReservedAmount != newTotalAmount` is atomically marked `Expired` (`FailureCode = "bill_amount_updated"`) with rotated `ConcurrencyStamp` inside the same `FOR UPDATE` transaction. This frees `UQ_PaymentTransactions_ActiveOrder` for a fresh checkout at the updated amount and prevents `M07` from verifying an underfunded order. `M07` must check `ConcurrencyStamp` / `ReservedAmount == Bill.TotalAmount` and `Bill.Status != "Paid"` before applying payment.
+- **Downstream Handoffs (`S01`, `S02`, `A02`, `A03`, Frontends):**
+  - **`S01`:** Consumes `BillGenerated` (`EventId = "bill-generated:{billId}"`, `BillGeneratedPayload`) and `BillOverdue` (`EventId = "bill-overdue:{billId}"`, `BillOverduePayload`) from `BusinessEvents`.
+  - **`S02` & Frontends:** Consume `BillDto`, `BillListItemDto`, `BillDetailDto` (including `MeterId`, `MeterNumber`, `BillingPeriodStart`/`End`, `TariffMode`, `TariffSnapshotJson`, `EnergyCharge`, `FixedCharge`, `TaxAmount`, `LateFee`, `Currency`), `POST /api/billing/generate`, and `GET /api/bills/{id}/pdf` (polling until `M09` SignalR).
+  - **`A02`:** Retention must preserve `Bills`, `BillDays`, `PaymentTransactions`, unbilled readings, and the latest boundary reading per meter prior to unbilled periods.
+  - **`A03`:** Configure `BillingScheduler__*` environment variables (`Enabled`, `CheckIntervalMinutes`, `EnableMonthlyGeneration`, `EnableMissedScheduleCatchUp`, `EnableOverdueProcessing`, `OverdueCheckIntervalMinutes`, `GenerationBatchSize`, `OverdueBatchSize`, `OperationTimeoutSeconds`).
