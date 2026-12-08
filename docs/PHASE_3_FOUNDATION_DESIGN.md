@@ -301,7 +301,7 @@ erDiagram
 | Method & Canonical Route | Policy / Scope | Purpose | Key Request / Response Fields |
 |---|---|---|---|
 | `POST /api/billing/generate` | `EnterpriseOnly` | Generate bills for a month (`BillingMonth` `yyyy-MM`, optional `MeterIds[]`) | Req: `{ billingMonth, meterIds?, dryRun }` → Res: `{ billingMonth, tariffMode, generatedCount, skippedCount, skippedItems[] }` |
-| `GET /api/bills/{id}/details` | `AllRoles` (scoped) | Extended bill + charge breakdown + `BillDays` | Adds `meterId`, `meterNumber`, `tariffMode`, `energyCharge`, `fixedCharge`, `taxAmount`, `lateFee`, `currency`, `generatedAtUtc` |
+| `GET /api/bills/{id}/details` | `AllRoles` (scoped) | Extended bill + charge breakdown + `BillDays` (`M06.2` extends `BillDetailDto` with trailing Phase 3 fields) | Adds `meterId`, `meterNumber`, `billingPeriodStart`, `billingPeriodEnd`, `tariffMode`, `tariffSnapshotJson`, `energyCharge`, `fixedCharge`, `taxAmount`, `lateFee`, `currency`, `generatedAtUtc`, `lateFeeAppliedAtUtc` |
 | `POST /api/bills/{id}/payments/order` | `ConsumerOnly` (own bill) | Create Razorpay Test Mode order or Mock order | Req: `{ provider, paymentMethod, idempotencyKey }` → Res: `{ paymentTransactionId, provider, orderId, amountMinorUnits, currency, razorpayKeyId? }` |
 | `POST /api/bills/{id}/payments/mock` | `ConsumerOnly` (own bill) | Execute simulated mock payment | Req: `{ paymentTransactionId, paymentMethod, simulateOutcome? }` → Res: `PaymentResultDto` |
 | `POST /api/payments/razorpay/verify` | `ConsumerOnly` (own bill) | Verify Razorpay checkout signature & capture | Req: `{ paymentTransactionId, razorpayOrderId, razorpayPaymentId, razorpaySignature }` → Res: `PaymentResultDto` |

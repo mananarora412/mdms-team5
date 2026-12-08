@@ -104,7 +104,15 @@ public sealed record BillListItemDto(
     DateOnly? PaidOn,
     DateTime? CreatedAt,
     decimal TotalConsumptionKwh,
-    int BillDayCount);
+    int BillDayCount,
+    int? MeterId = null,
+    string? MeterNumber = null,
+    string? TariffMode = null,
+    decimal? EnergyCharge = null,
+    decimal? FixedCharge = null,
+    decimal? TaxAmount = null,
+    decimal? LateFee = null,
+    string? Currency = null);
 
 public sealed record BillDetailDto(
     int BillId,
@@ -123,7 +131,19 @@ public sealed record BillDetailDto(
     decimal TotalConsumptionKwh,
     string Currency,
     IReadOnlyList<string> MeterNumbers,
-    IReadOnlyList<BillDayDto> BillDays);
+    IReadOnlyList<BillDayDto> BillDays,
+    int? MeterId = null,
+    string? MeterNumber = null,
+    DateOnly? BillingPeriodStart = null,
+    DateOnly? BillingPeriodEnd = null,
+    string? TariffMode = null,
+    string? TariffSnapshotJson = null,
+    decimal? EnergyCharge = null,
+    decimal? FixedCharge = null,
+    decimal? TaxAmount = null,
+    decimal? LateFee = null,
+    DateTime? GeneratedAtUtc = null,
+    DateTime? LateFeeAppliedAtUtc = null);
 
 public sealed record MeterReadingListItemDto(
     long ReadingId,

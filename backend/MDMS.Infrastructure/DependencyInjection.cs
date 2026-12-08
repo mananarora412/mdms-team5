@@ -98,6 +98,8 @@ public static class DependencyInjection
         services.AddSingleton<ITariffCalculator, TariffCalculator>();
         services.AddScoped<ITariffSnapshotProvider, TariffSnapshotProvider>();
         services.AddScoped<IBillingConsumptionAggregator, BillingConsumptionAggregator>();
+        services.AddScoped<IBusinessEventPublisher, BusinessEventPublisher>();
+        services.AddScoped<IBillingService, BillingService>();
         services.AddSingleton<SimulatorRoundRobinCursor>();
         services.AddSingleton<ISimulatorRandomSource, DefaultSimulatorRandomSource>();
 

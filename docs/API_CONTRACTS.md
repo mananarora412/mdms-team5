@@ -128,14 +128,16 @@ All endpoints below are currently **Implemented (Phase 1 Unauthenticated)**. "In
 | `GET /api/meterreadings/{id:long}` | Get reading by ID | `id` | `MeterReadingDto` | Scoped by role/zone/owner |
 | `GET /api/meterreadings/meter/{meterId:int}` | Readings for a meter | `meterId` | `IReadOnlyList<MeterReadingDto>` | Scoped by role/zone/owner |
 
-### Bills & Bill Days (`BillsController` — `/api/bills`, `BillDaysController` — `/api/billdays`)
-| Method & Route | Purpose | Parameters | Response DTO | Intended Phase 2 Scope |
+### Bills & Bill Days (`BillsController` — `/api/bills`, `BillingController` — `/api/billing`, `BillDaysController` — `/api/billdays`)
+| Method & Route | Purpose | Parameters | Response DTO | Intended Scope |
 |---|---|---|---|---|
+| `POST /api/billing/generate` | Generate monthly meter-level bills or dry-run preview (`M06.2`) | Body: `GenerateBillsRequest` (`billingMonth` `yyyy-MM`, `meterIds?`, `dryRun`) | `GenerateBillsResponse` (`billingMonth`, `tariffMode`, `dryRun`, `generatedCount`, `skippedCount`, `skippedItems[]`) | `EnterpriseAdmin` only (`403` for `ZoneAdmin`/`Consumer`; `400` for invalid/incomplete month or duplicate/invalid `meterIds`) |
 | `GET /api/bills` | List all bills | — | `IReadOnlyList<BillDto>` | `EnterpriseAdmin` |
-| `GET /api/bills/paged` | Paged/filtered bills | `userId`, `status`, `from`, `to`, `search`, `page`, `pageSize`, `sortBy`, `sortDir` | `PagedResult<BillListItemDto>` | `EnterpriseAdmin`; `ZoneAdmin` (own zone); `Consumer` (own) |
-| `GET /api/bills/{id:int}` | Get bill by ID | `id` | `BillDto` | Scoped by role/zone/owner |
-| `GET /api/bills/{id:int}/details` | Bill with daily breakdown | `id`, `userId?` | `BillDetailDto` | Scoped by role/zone/owner |
-| `GET /api/bills/user/{userId:int}` | Bills for a user | `userId` | `IReadOnlyList<BillDto>` | `EnterpriseAdmin`; `Consumer` (self) |
+| `GET /api/bills/paged` | Paged/filtered bills | `userId`, `zoneId`, `meterId`, `status`, `from`, `to`, `search`, `page`, `pageSize`, `sortBy`, `sortDir` | `PagedResult<BillListItemDto>` (includes `meterId`, `meterNumber`, `tariffMode`, `energyCharge`, `fixedCharge`, `taxAmount`, `lateFee`, `currency`) | `EnterpriseAdmin`; `ZoneAdmin` (own zone); `Consumer` (own) |
+| `GET /api/bills/{id:int}` | Get bill by ID | `id` | `BillDto` (includes `meterId`, `meterNumber`, `tariffMode`, `currency`) | Scoped by role/zone/owner |
+| `GET /api/bills/{id:int}/details` | Bill with daily breakdown & persisted tariff snapshot | `id`, `userId?`, `zoneId?` | `BillDetailDto` (includes `meterId`, `meterNumber`, `billingPeriodStart`, `billingPeriodEnd`, `tariffMode`, `tariffSnapshotJson`, `energyCharge`, `fixedCharge`, `taxAmount`, `lateFee`, `currency`, `generatedAtUtc`, `lateFeeAppliedAtUtc`, `billDays`) | Scoped by role/zone/owner |
+| `GET /api/bills/{id:int}/pdf` | Download bill PDF statement | `id`, `userId?`, `zoneId?` | `application/pdf` (persisted meter, period, tariff snapshot, charge lines, `BillDays`) | Scoped by role/zone/owner |
+| `GET /api/bills/user/{userId:int}` | Bills for a user | `userId` | `IReadOnlyList<BillDto>` (supports multiple meter-level bills per month) | `EnterpriseAdmin`; `ZoneAdmin` (own zone); `Consumer` (self) |
 | `GET /api/billdays` | List all bill days | — | `IReadOnlyList<BillDayDto>` | `EnterpriseAdmin` |
 | `GET /api/billdays/paged` | Paged bill days | `billId?`, `page`, `pageSize`, `sortBy`, `sortDir` | `PagedResult<BillDayDto>` | Scoped by role/owner |
 | `GET /api/billdays/{id}` | Get bill day by ID | `id` | `BillDayDto` | Scoped by role/owner |

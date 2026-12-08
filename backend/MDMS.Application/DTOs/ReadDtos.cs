@@ -26,7 +26,11 @@ public sealed record BillDto(
     DateOnly DueDate,
     string Status,
     DateOnly? PaidOn,
-    DateTime? CreatedAt);
+    DateTime? CreatedAt,
+    int? MeterId = null,
+    string? MeterNumber = null,
+    string? TariffMode = null,
+    string? Currency = null);
 
 public sealed record BillDayDto(
     int BillDayId,
