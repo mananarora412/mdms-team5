@@ -203,6 +203,84 @@ public sealed class SimulatorOptions
     public int BatchSize { get; set; } = 10;
     public bool EnableSpikes { get; set; } = true;
     public bool EnableGaps { get; set; } = true;
+    public decimal RandomVariationPercent { get; set; } = 0.15m;
+    public double SpikeProbability { get; set; } = 0.03;
+    public decimal SpikeMultiplierMin { get; set; } = 2.5m;
+    public decimal SpikeMultiplierMax { get; set; } = 4.0m;
+    public double GapProbability { get; set; } = 0.05;
+    public int MaxElapsedGapSeconds { get; set; } = 300;
+    public int MaxConcurrency { get; set; } = 4;
+    public int? ExpectedReportingIntervalSecondsOverride { get; set; }
+
+    public int EffectiveMaxMetersPerCycle => Math.Min(MaxMetersPerCycle, BatchSize);
+
+    public static bool TryValidate(SimulatorOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.IntervalSeconds is < 10 or > 30)
+        {
+            error = "Simulator:IntervalSeconds must be between 10 and 30 seconds.";
+            return false;
+        }
+
+        if (options.MaxMetersPerCycle is < 1 or > 100)
+        {
+            error = "Simulator:MaxMetersPerCycle must be between 1 and 100.";
+            return false;
+        }
+
+        if (options.BatchSize is < 1 or > 100)
+        {
+            error = "Simulator:BatchSize must be between 1 and 100.";
+            return false;
+        }
+
+        if (options.RandomVariationPercent is < 0m or > 0.50m)
+        {
+            error = "Simulator:RandomVariationPercent must be between 0 and 0.50.";
+            return false;
+        }
+
+        if (options.SpikeProbability is < 0.0 or > 1.0)
+        {
+            error = "Simulator:SpikeProbability must be between 0.0 and 1.0.";
+            return false;
+        }
+
+        if (options.SpikeMultiplierMin < 1.0m || options.SpikeMultiplierMax < options.SpikeMultiplierMin)
+        {
+            error = "Simulator:SpikeMultiplierMin must be >= 1.0 and SpikeMultiplierMax >= SpikeMultiplierMin.";
+            return false;
+        }
+
+        if (options.GapProbability is < 0.0 or > 1.0)
+        {
+            error = "Simulator:GapProbability must be between 0.0 and 1.0.";
+            return false;
+        }
+
+        if (options.MaxElapsedGapSeconds is < 10 or > 3600)
+        {
+            error = "Simulator:MaxElapsedGapSeconds must be between 10 and 3600.";
+            return false;
+        }
+
+        if (options.MaxConcurrency is < 1 or > 16)
+        {
+            error = "Simulator:MaxConcurrency must be between 1 and 16.";
+            return false;
+        }
+
+        if (options.ExpectedReportingIntervalSecondsOverride is <= 0)
+        {
+            error = "Simulator:ExpectedReportingIntervalSecondsOverride must be positive when configured.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }
 
 public sealed class BillingSchedulerOptions

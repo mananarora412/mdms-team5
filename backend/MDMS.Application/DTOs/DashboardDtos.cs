@@ -21,7 +21,8 @@ public sealed record EnterpriseDashboardDto(
     string Unit,
     string Currency,
     IReadOnlyList<ZoneConsumptionAverageDto> ZoneConsumptionAverages,
-    IReadOnlyList<EnterpriseRecentAlertDto> RecentCriticalAlerts);
+    IReadOnlyList<EnterpriseRecentAlertDto> RecentCriticalAlerts,
+    DateTime? LastSyncedAtUtc = null);
 
 public sealed record ZoneConsumptionAverageDto(
     int ZoneId,

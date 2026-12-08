@@ -120,6 +120,15 @@ public sealed record ReadingIngestionResult(
     decimal? IntervalConsumption,
     string? RejectionReason = null);
 
+public sealed record SimulatorCycleResult(
+    int ActiveMeterCount,
+    int SelectedCount,
+    int IngestedCount,
+    int DuplicateCount,
+    int SkippedGapCount,
+    int FailedCount,
+    int EffectiveExpectedReportingIntervalSeconds);
+
 public sealed record LiveMeterSyncDto(
     int MeterId,
     string MeterNumber,

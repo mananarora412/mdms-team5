@@ -22,6 +22,9 @@ public static class WorkerServiceCollectionExtensions
         services.AddHostedService<MeterCommandConsumerHostedService>();
         services.AddHostedService<CommandRecoveryHostedService>();
 
+        // M05: Continuous smart meter reading simulator
+        services.AddHostedService<ReadingSimulatorHostedService>();
+
         // Future Phase 3 scheduled jobs register here using the same BackgroundService + IServiceScopeFactory pattern:
         // - M04: Pending command publish recovery & stale claim recovery
         // - M05: ReadingSimulatorJob

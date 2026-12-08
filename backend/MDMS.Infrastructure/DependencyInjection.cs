@@ -92,6 +92,18 @@ public static class DependencyInjection
         services.AddScoped<IMeterPingSimulator, SimulatedMeterPingSimulator>();
         services.AddScoped<IMeterCommandMessageHandler, MeterCommandMessageHandler>();
         services.AddScoped<ICommandRecoveryService, CommandRecoveryService>();
+        services.AddScoped<IMeterReadingIngestor, MeterReadingIngestor>();
+        services.AddScoped<IReadingSimulatorService, ReadingSimulatorService>();
+        services.AddSingleton<SimulatorRoundRobinCursor>();
+        services.AddSingleton<ISimulatorRandomSource, DefaultSimulatorRandomSource>();
+
+        services
+            .AddOptions<SimulatorOptions>()
+            .Bind(configuration.GetSection(SimulatorOptions.SectionName))
+            .Validate(
+                options => SimulatorOptions.TryValidate(options, out _),
+                "Simulator configuration is invalid. Verify IntervalSeconds (10-30), MaxMetersPerCycle (1-100), BatchSize (1-100), probabilities, multipliers, MaxElapsedGapSeconds (10-3600), and MaxConcurrency (1-16).")
+            .ValidateOnStart();
 
         services.AddRabbitMqMessaging(configuration);
 

@@ -67,12 +67,18 @@ internal static class ReportingTimeHelper
 
     public static bool IsDailyRollup(DateTime readingTimeUtc, string? notes)
     {
+        if (!string.IsNullOrWhiteSpace(notes)
+            && notes.Contains("Simulated", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         var utc = readingTimeUtc.Kind == DateTimeKind.Utc
             ? readingTimeUtc
             : DateTime.SpecifyKind(readingTimeUtc, DateTimeKind.Utc);
         var hasRollupNote = !string.IsNullOrWhiteSpace(notes)
             && notes.Contains("daily rollup", StringComparison.OrdinalIgnoreCase);
-        return hasRollupNote || (utc.Hour == 23 && utc.Minute == 59);
+        return hasRollupNote || (utc.Hour == 23 && utc.Minute == 59 && utc.Second == 0 && utc.Millisecond == 0);
     }
 
     /// <summary>

@@ -12,6 +12,22 @@ public interface IMeterReadingIngestor
 }
 
 /// <summary>
+/// Executes a single bounded, fair simulation cycle over active meters (M05 — Manan).
+/// </summary>
+public interface IReadingSimulatorService
+{
+    Task<SimulatorCycleResult> RunCycleAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Injectable randomness abstraction for deterministic simulator testing (M05).
+/// </summary>
+public interface ISimulatorRandomSource
+{
+    double NextDouble();
+}
+
+/// <summary>
 /// Pure tariff calculation engine supporting official Slab and Fixed modes (M06 — Manan).
 /// </summary>
 public interface ITariffCalculator
