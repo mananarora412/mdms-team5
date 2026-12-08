@@ -55,6 +55,8 @@ export interface CreateZoneMeterPayload {
   tariffCategory?: string;
   status: "Active" | "Deactivated";
   lastReading?: number;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface UpdateZoneMeterPayload {
@@ -65,6 +67,8 @@ export interface UpdateZoneMeterPayload {
   installedDate?: string;
   tariffCategory?: string;
   lastReading?: number;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface MeterImportRowInput {

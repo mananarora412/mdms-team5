@@ -48,6 +48,11 @@
                 validateDates();
             }
         });
+        input?.addEventListener("change", () => {
+            if (validateDates()) {
+                form?.submit();
+            }
+        });
     });
 
     meterSelect?.addEventListener("change", () => {

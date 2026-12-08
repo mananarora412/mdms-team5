@@ -137,6 +137,10 @@
                     ticks: {
                         color: palette.mutedText,
                         font: { family: palette.fontFamily, size: 11 },
+                        callback: (value) => {
+                            const formatted = typeof value === "number" ? value.toLocaleString() : value;
+                            return config.unit ? `${formatted} ${config.unit}` : formatted;
+                        },
                     },
                 },
             };

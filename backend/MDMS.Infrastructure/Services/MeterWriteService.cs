@@ -67,6 +67,8 @@ public sealed class MeterWriteService(
             OwnerUserId = request.OwnerUserId,
             ZoneId = effectiveZoneId,
             Address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim(),
+            Latitude = request.Latitude,
+            Longitude = request.Longitude,
             InstalledDate = request.InstalledDate,
             TariffCategory = string.IsNullOrWhiteSpace(request.TariffCategory) ? null : request.TariffCategory.Trim(),
             Status = normalizedStatus,
@@ -143,6 +145,8 @@ public sealed class MeterWriteService(
         meter.OwnerUserId = request.OwnerUserId;
         meter.ZoneId = request.ZoneId;
         meter.Address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
+        meter.Latitude = request.Latitude;
+        meter.Longitude = request.Longitude;
         meter.InstalledDate = request.InstalledDate;
         meter.TariffCategory = string.IsNullOrWhiteSpace(request.TariffCategory) ? null : request.TariffCategory.Trim();
         if (request.LastReading.HasValue)
@@ -340,5 +344,7 @@ public sealed class MeterWriteService(
             meter.Status,
             meter.InstalledDate,
             meter.TariffCategory,
-            meter.LastReading);
+            meter.LastReading,
+            meter.Latitude,
+            meter.Longitude);
 }

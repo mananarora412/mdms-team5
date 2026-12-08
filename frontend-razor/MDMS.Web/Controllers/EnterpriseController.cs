@@ -1,5 +1,6 @@
 using System.Globalization;
 using MDMS.Web;
+using MDMS.Web.Helpers;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
@@ -119,8 +120,13 @@ public sealed class EnterpriseController(
         var comparison = comparisonResult.Value;
         var zoneComparisons = comparison?.Zones ?? [];
         var hasChartData = comparisonResult.IsSuccess && comparison is { HasData: true } && zoneComparisons.Any(z => z.HasData);
-        var periodDisplay = comparison is null ? L[$"Common_{selectedTimeRange}"].Value : $"{comparison.From.ToString("dd MMM yyyy", culture)} – {comparison.To.ToString("dd MMM yyyy", culture)}";
-        var consumptionSubtitle = L["Enterprise_ConsumptionSubtitle", L[$"Common_{selectedTimeRange}"].Value, periodDisplay].Value;
+        var currentRange = comparison is not null ? ChartContextHelper.FormatDateRange(comparison.From, comparison.To, culture) : null;
+        var prevRange = comparison is not null ? ChartContextHelper.FormatDateRange(comparison.PreviousFrom, comparison.PreviousTo, culture) : null;
+        var consumptionSubtitle = comparison is not null
+            ? (prevRange is not null
+                ? $"{currentRange} · Total consumption ({comparison.Unit}) · vs. {prevRange}"
+                : $"{currentRange} · Total consumption ({comparison.Unit})")
+            : L["Enterprise_ConsumptionSubtitle", L[$"Common_{selectedTimeRange}"].Value, L[$"Common_{selectedTimeRange}"].Value].Value;
 
         ChartCardViewModel? consumptionChart = null;
         if (hasChartData)
@@ -139,11 +145,11 @@ public sealed class EnterpriseController(
                     Datasets:
                     [
                         new ChartDatasetViewModel(
-                            Label: L["EndUser_CurrentPeriod"].Value,
+                            Label: currentRange is not null ? $"{L["EndUser_CurrentPeriod"].Value} ({currentRange})" : L["EndUser_CurrentPeriod"].Value,
                             Data: currentValues,
                             ColorIndex: 1),
                         new ChartDatasetViewModel(
-                            Label: L["EndUser_PreviousPeriod"].Value,
+                            Label: prevRange is not null ? $"{L["EndUser_PreviousPeriod"].Value} ({prevRange})" : L["EndUser_PreviousPeriod"].Value,
                             Data: previousValues,
                             ColorIndex: 4)
                     ],
@@ -198,6 +204,48 @@ public sealed class EnterpriseController(
             HeatmapPeriodLinks = heatmapPeriodLinks,
             HeatmapError = heatmapResult.IsSuccess ? null : heatmapResult.ErrorMessage ?? "Zone consumption heat-map could not be loaded.",
             Heatmap = heatmapResult.Value,
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ZoneMetersJson(int zoneId, CancellationToken cancellationToken)
+    {
+        if (zoneId <= 0)
+        {
+            return BadRequest(new { message = "A valid zoneId is required." });
+        }
+
+        var result = await apiClient.GetMetersPagedAsync(
+            new MeterPagedApiQuery
+            {
+                ZoneId = zoneId,
+                Page = 1,
+                PageSize = 100,
+                SortBy = "meterNumber",
+                SortDir = "asc",
+            },
+            cancellationToken);
+
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return StatusCode(502, new { message = result.ErrorMessage ?? "Unable to load meters for this zone." });
+        }
+
+        return Json(new
+        {
+            items = result.Value.Items.Select(m => new
+            {
+                m.MeterId,
+                m.MeterNumber,
+                m.OwnerName,
+                m.Address,
+                m.Status,
+                m.TariffCategory,
+                m.LastReading,
+                m.Latitude,
+                m.Longitude,
+            }),
+            totalCount = result.Value.TotalCount,
         });
     }
 
@@ -268,12 +316,38 @@ public sealed class EnterpriseController(
                 cancellationToken);
         }
 
-        if ((!formInput.CreateNewAdmin && !formInput.AdminUserId.HasValue) || (formInput.CreateNewAdmin && (formInput.ZoneId.HasValue || string.IsNullOrWhiteSpace(formInput.NewAdminFullName) || string.IsNullOrWhiteSpace(formInput.NewAdminEmail))))
+        if (!formInput.CreateNewAdmin && !formInput.AdminUserId.HasValue)
         {
-            var key = formInput.CreateNewAdmin ? "NewAdminEmail" : "AdminUserId";
-            var message = formInput.CreateNewAdmin ? "A new administrator requires a full name and valid email and can only be provisioned when creating a zone." : "Select a Zone Admin or choose to create one.";
-            ModelState.AddModelError($"FormInput.{key}", message);
-            return await BuildZonesViewAsync(userId, search, status, sortBy, sortDir, page, pageSize, formInput, new Dictionary<string, string> { [key] = message }, true, null, cancellationToken);
+            const string message = "Select a Zone Admin or choose to create one.";
+            ModelState.AddModelError("FormInput.AdminUserId", message);
+            return await BuildZonesViewAsync(userId, search, status, sortBy, sortDir, page, pageSize, formInput, new Dictionary<string, string> { ["AdminUserId"] = message }, true, null, cancellationToken);
+        }
+
+        if (formInput.CreateNewAdmin)
+        {
+            var newAdminErrors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (formInput.ZoneId.HasValue)
+            {
+                const string message = "A new administrator can only be provisioned when creating a zone.";
+                ModelState.AddModelError("FormInput.AdminUserId", message);
+                newAdminErrors["AdminUserId"] = message;
+            }
+            if (string.IsNullOrWhiteSpace(formInput.NewAdminFullName))
+            {
+                const string message = "Enter the new Zone Admin's full name.";
+                ModelState.AddModelError("FormInput.NewAdminFullName", message);
+                newAdminErrors["NewAdminFullName"] = message;
+            }
+            if (string.IsNullOrWhiteSpace(formInput.NewAdminEmail))
+            {
+                const string message = "Enter a valid email address for the new Zone Admin.";
+                ModelState.AddModelError("FormInput.NewAdminEmail", message);
+                newAdminErrors["NewAdminEmail"] = message;
+            }
+            if (newAdminErrors.Count > 0)
+            {
+                return await BuildZonesViewAsync(userId, search, status, sortBy, sortDir, page, pageSize, formInput, newAdminErrors, true, null, cancellationToken);
+            }
         }
 
         var existingCoordinates = formInput.ZoneId is > 0

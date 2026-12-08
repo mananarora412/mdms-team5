@@ -88,7 +88,7 @@
                 </div>
 
                 <div class="meter-filter-actions">
-                    <button type="submit" class="button button-secondary meter-filter-btn">@L["Common_Apply"]</button>
+                    <noscript><button type="submit" class="button button-secondary meter-filter-btn">@L["Common_Apply"]</button></noscript>
                     @if (Model.HasActiveFilters)
                     {
                         <a href="@Model.ResetUrl" class="text-link meter-reset-link">@L["Common_Reset"]</a>

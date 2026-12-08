@@ -201,8 +201,15 @@ else
                 else
                 {
                     <script type="application/json" id="enterprise-zone-map-data">@Html.Raw(mapDataJson)</script>
-                    <div id="enterprise-zone-map" class="enterprise-zone-map" data-google-maps-key="@googleMapsApiKey" role="region" aria-label="@L["Enterprise_ZoneMapAria"]"></div>
+                    <div id="enterprise-zone-map"
+                         class="enterprise-zone-map"
+                         data-google-maps-key="@googleMapsApiKey"
+                         data-zone-meters-url="@Url.Action("ZoneMetersJson", "Enterprise")"
+                         data-zone-details-base-url="@Url.Action("ZoneDetails", "Enterprise")"
+                         role="region"
+                         aria-label="@L["Enterprise_ZoneMapAria"]"></div>
                     <p id="enterprise-zone-map-status" class="stat-hint mt-2" role="status" aria-live="polite">@L["Enterprise_LoadingMap"]</p>
+                    <div id="enterprise-zone-drilldown" class="enterprise-zone-drilldown mt-3" hidden aria-live="polite"></div>
                 }
             </section>
 

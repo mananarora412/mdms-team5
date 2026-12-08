@@ -583,6 +583,35 @@ public static class MdmsDbSeeder
             }
         }
 
+        // Backfill missing meter coordinates around each zone's coordinates
+        var zoneLookup = zones
+            .Where(z => z.Latitude.HasValue && z.Longitude.HasValue)
+            .ToDictionary(z => z.ZoneId);
+        var metersWithoutCoords = await context.Meters
+            .Where(m => m.Latitude == null || m.Longitude == null)
+            .OrderBy(m => m.MeterId)
+            .ToListAsync(cancellationToken);
+        foreach (var group in metersWithoutCoords.GroupBy(m => m.ZoneId))
+        {
+            if (!zoneLookup.TryGetValue(group.Key, out var zone))
+            {
+                continue;
+            }
+
+            var index = 0;
+            foreach (var meter in group)
+            {
+                var angle = index * 2.399963229728653; // golden angle in radians
+                var radius = 0.004 + (index % 6) * 0.0032;
+                var latOffset = Math.Round((decimal)(Math.Sin(angle) * radius), 6);
+                var lngOffset = Math.Round((decimal)(Math.Cos(angle) * radius), 6);
+                meter.Latitude ??= Math.Clamp(zone.Latitude!.Value + latOffset, -90m, 90m);
+                meter.Longitude ??= Math.Clamp(zone.Longitude!.Value + lngOffset, -180m, 180m);
+                changed = true;
+                index++;
+            }
+        }
+
         var users = await context.Users.OrderBy(u => u.Id).ToListAsync(cancellationToken);
 
         // Ensure every seeded user has normalized Identity fields and its single authoritative role

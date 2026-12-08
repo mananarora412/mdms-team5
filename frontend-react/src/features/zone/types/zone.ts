@@ -38,6 +38,8 @@ export interface ZoneMeter {
   installedDate: string;
   tariffCategory: string;
   lastReading: number;
+  latitude?: number | null;
+  longitude?: number | null;
   lastSynced?: string;
   dataSource?: string;
 }

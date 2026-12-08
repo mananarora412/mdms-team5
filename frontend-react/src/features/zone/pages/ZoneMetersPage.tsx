@@ -318,6 +318,10 @@ export default function ZoneMetersPage() {
       const ownerUserId = Number(values.ownerUserId);
       const lastReading =
         values.lastReading.trim() !== "" ? Number(values.lastReading) : undefined;
+      const latitude =
+        values.latitude.trim() !== "" ? Number(values.latitude) : null;
+      const longitude =
+        values.longitude.trim() !== "" ? Number(values.longitude) : null;
 
       try {
         if (mode === "add") {
@@ -330,6 +334,8 @@ export default function ZoneMetersPage() {
             tariffCategory: values.tariffCategory || undefined,
             status: values.status === "Deactivated" ? "Deactivated" : "Active",
             lastReading,
+            latitude,
+            longitude,
           });
           setFormOpen(false);
           setReloadTick((t) => t + 1);
@@ -344,6 +350,8 @@ export default function ZoneMetersPage() {
             installedDate: values.installedDate || undefined,
             tariffCategory: values.tariffCategory || undefined,
             lastReading,
+            latitude,
+            longitude,
           });
           setFormOpen(false);
           setReloadTick((t) => t + 1);

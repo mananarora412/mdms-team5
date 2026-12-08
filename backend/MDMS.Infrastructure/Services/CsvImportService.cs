@@ -414,7 +414,9 @@ public sealed class CsvImportService(
             m.Status,
             m.InstalledDate,
             m.TariffCategory,
-            m.LastReading)).ToList();
+            m.LastReading,
+            m.Latitude,
+            m.Longitude)).ToList();
 
         return MutationResult<ConfirmMeterImportResponse>.Ok(new ConfirmMeterImportResponse(dtos.Count, dtos));
     }

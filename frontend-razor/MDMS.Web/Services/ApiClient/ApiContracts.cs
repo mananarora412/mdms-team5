@@ -10,7 +10,7 @@ public sealed record ChangePasswordApiRequest(string CurrentPassword, string New
 public sealed record UpdateNotificationPreferenceApiRequest(bool EmailNotifications, bool SmsNotifications);
 public sealed record UserProfileApiResponse(int UserId, string FullName, string Email, string? Phone, string Role, int? ZoneId, string? ZoneName, string Status, DateTime? CreatedAt, DateTime? UpdatedAt);
 public sealed record ChangePasswordApiResponse(string Message, string AccessToken, string TokenType, DateTime ExpiresAtUtc, int ExpiresInSeconds, AuthUserApiResponse User);
-public sealed record UpdateMeterApiRequest(string MeterNumber, int OwnerUserId, int ZoneId, string? Address = null, DateOnly? InstalledDate = null, string? TariffCategory = null, decimal? LastReading = null);
+public sealed record UpdateMeterApiRequest(string MeterNumber, int OwnerUserId, int ZoneId, string? Address = null, DateOnly? InstalledDate = null, string? TariffCategory = null, decimal? LastReading = null, decimal? Latitude = null, decimal? Longitude = null);
 public sealed record ZoneMutationApiResponse(ZoneApiResponse Zone, string? AdminEmailDeliveryStatus, string? AdminEmailDeliveryMessage, int AffectedMeterCount);
 public sealed record UserMutationApiResponse(UserApiResponse User, string? EmailDeliveryStatus = null, string? EmailDeliveryMessage = null, int AffectedMeterCount = 0);
 public sealed record MeterMutationApiResponse(MeterApiResponse Meter);
@@ -49,7 +49,9 @@ public sealed record MeterApiResponse(
     string Status,
     DateOnly? InstalledDate,
     string? TariffCategory,
-    decimal? LastReading);
+    decimal? LastReading,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public sealed record AlertApiResponse(
     int AlertId,
@@ -435,7 +437,9 @@ public sealed record MeterListItemApiResponse(
     string Status,
     DateOnly? InstalledDate,
     string? TariffCategory,
-    decimal? LastReading);
+    decimal? LastReading,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public sealed record MeterDetailApiResponse(
     int MeterId,
@@ -611,7 +615,9 @@ public sealed record CreateMeterApiRequest(
     DateOnly? InstalledDate = null,
     string? TariffCategory = null,
     string Status = "Active",
-    decimal? LastReading = null);
+    decimal? LastReading = null,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public sealed record UpdateMeterStatusApiRequest(
     string Status,
@@ -668,7 +674,9 @@ public sealed record MeterImportRowApiInput(
     DateOnly? InstalledDate = null,
     string? TariffCategory = null,
     string Status = "Active",
-    decimal? LastReading = null);
+    decimal? LastReading = null,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public sealed record MeterImportPreviewRowApiResponse(
     int RowNumber,

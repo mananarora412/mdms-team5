@@ -774,7 +774,7 @@
   <data name="Enterprise_MeterWillBeDeactivated" xml:space="preserve"><value>{0} will be deactivated.</value></data>
   <data name="Enterprise_MetersLower" xml:space="preserve"><value>meters</value></data>
   <data name="Enterprise_MissingDataZones" xml:space="preserve"><value>No interval readings recorded in this period for: {0}.</value></data>
-  <data name="Enterprise_NewAdminEmailHint" xml:space="preserve"><value>The backend provisions a one-time setup link and returns safe email delivery status.</value></data>
+  <data name="Enterprise_NewAdminEmailHint" xml:space="preserve"><value>A single-use setup link will be sent to this email address.</value></data>
   <data name="Enterprise_NewAdminEmailLabel" xml:space="preserve"><value>Administrator email</value></data>
   <data name="Enterprise_NewAdminNameLabel" xml:space="preserve"><value>Administrator full name</value></data>
   <data name="Enterprise_NewAdminPhoneOptional" xml:space="preserve"><value>Administrator phone (optional)</value></data>

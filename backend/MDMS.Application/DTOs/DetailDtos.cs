@@ -68,7 +68,9 @@ public sealed record MeterListItemDto(
     string Status,
     DateOnly? InstalledDate,
     string? TariffCategory,
-    decimal? LastReading);
+    decimal? LastReading,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public sealed record MeterDetailDto(
     int MeterId,
@@ -85,7 +87,9 @@ public sealed record MeterDetailDto(
     string? TariffCategory,
     decimal? LastReading,
     DateTime? LastSyncedAt,
-    string? LastReadingSource);
+    string? LastReadingSource,
+    decimal? Latitude = null,
+    decimal? Longitude = null);
 
 public sealed record BillListItemDto(
     int BillId,

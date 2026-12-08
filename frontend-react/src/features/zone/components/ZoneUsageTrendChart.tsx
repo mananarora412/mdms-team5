@@ -85,6 +85,16 @@ export function ZoneUsageTrendChart({
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-4 text-[11.5px] text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="h-0.5 w-3 rounded-full bg-chart-1" />
+          {t("endUser.billDetails.totalConsumption")} ({t("meters.unitKwh")})
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-3 border-t border-dashed border-chart-2" />
+          {t("endUser.meterData.previousPeriod")} ({t("meters.unitKwh")})
+        </span>
+      </div>
       <div
         className="h-[300px] w-full"
         role="img"

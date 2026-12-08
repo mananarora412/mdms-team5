@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "../../../shared/components/ui/select";
 import { formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
+import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { isApiError, type SortDirection } from "../../../shared/types/api";
 import { ConsumptionTooltip } from "../components/ConsumptionTooltip";
 import {
@@ -274,6 +275,27 @@ export default function MeterDataPage() {
   const series = analytics?.points ?? [];
   const hasChartData = Boolean(!dateRangeError && analytics?.hasData && series.length > 0);
   const hasFilters = Boolean(selectedMeterId || fromDate || toDate);
+  const currentRangeLabel = formatChartDateRange(analytics?.from, analytics?.to, i18n.language);
+  const previousRangeLabel = formatChartDateRange(
+    analytics?.previousFrom,
+    analytics?.previousTo,
+    i18n.language,
+  );
+  const chartDescription = analytics
+    ? [
+        currentRangeLabel,
+        `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`,
+        previousRangeLabel ? `vs. ${previousRangeLabel}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : t("endUser.meterData.comparisonDesc");
+  const currentLegendLabel = currentRangeLabel
+    ? `${t("endUser.meterData.currentPeriod")} (${currentRangeLabel})`
+    : t("endUser.meterData.currentPeriod");
+  const previousLegendLabel = previousRangeLabel
+    ? `${t("endUser.meterData.previousPeriod")} (${previousRangeLabel})`
+    : t("endUser.meterData.previousPeriod");
 
   return (
     <div className="space-y-6">
@@ -285,7 +307,7 @@ export default function MeterDataPage() {
 
       <ChartCard
         title={t("endUser.meterData.comparisonTitle")}
-        description={t("endUser.meterData.comparisonDesc")}
+        description={chartDescription}
         controls={
           <TimeRangeToggle<ConsumptionRange>
             options={RANGE_OPTIONS}
@@ -358,14 +380,14 @@ export default function MeterDataPage() {
               {t("common.reset")}
             </Button>
           )}
-          <div className="ml-auto flex items-center gap-4 text-[11.5px] text-muted-foreground">
+          <div className="ml-auto flex flex-wrap items-center gap-4 text-[11.5px] text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span className="h-0.5 w-3 rounded-full bg-chart-1" />
-              {t("endUser.meterData.currentPeriod")}
+              {currentLegendLabel}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-3 border-t border-dashed border-chart-4" />
-              {t("endUser.meterData.previousPeriod")}
+              {previousLegendLabel}
             </span>
           </div>
         </div>
@@ -392,7 +414,7 @@ export default function MeterDataPage() {
             />
           ) : hasChartData ? (
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={series} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+              <LineChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis
                   dataKey="label"
@@ -404,13 +426,15 @@ export default function MeterDataPage() {
                 <YAxis
                   tickLine={false}
                   axisLine={false}
+                  width={58}
+                  unit={` ${analytics?.unit ?? "kWh"}`}
                   tick={{ fill: "var(--subtle-foreground)", fontSize: 11 }}
                 />
                 <Tooltip
                   content={
                     <ConsumptionTooltip
-                      currentLabel={t("endUser.meterData.currentPeriod")}
-                      previousLabel={t("endUser.meterData.previousPeriod")}
+                      currentLabel={currentLegendLabel}
+                      previousLabel={previousLegendLabel}
                     />
                   }
                   cursor={{ stroke: "var(--border-strong)", strokeWidth: 1 }}

@@ -456,7 +456,9 @@ public sealed class UserReadService(
                 m.Status,
                 m.InstalledDate,
                 m.TariffCategory,
-                m.LastReading))
+                m.LastReading,
+                m.Latitude,
+                m.Longitude))
             .ToListAsync(cancellationToken);
 
         return new UserDetailDto(
@@ -526,7 +528,7 @@ public sealed class MeterReadService(
         return await context.Meters
             .AsNoTracking()
             .OrderBy(m => m.MeterId)
-            .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading))
+            .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading, m.Latitude, m.Longitude))
             .ToListAsync(cancellationToken);
     }
 
@@ -546,7 +548,7 @@ public sealed class MeterReadService(
         }
 
         return await query
-            .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading))
+            .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading, m.Latitude, m.Longitude))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -566,7 +568,7 @@ public sealed class MeterReadService(
             .AsNoTracking()
             .Where(m => m.ZoneId == zoneId)
             .OrderBy(m => m.MeterId)
-            .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading))
+            .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading, m.Latitude, m.Longitude))
             .ToListAsync(cancellationToken);
     }
 
@@ -587,7 +589,7 @@ public sealed class MeterReadService(
 
         return await query
             .OrderBy(m => m.MeterId)
-            .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading))
+            .Select(m => new MeterDto(m.MeterId, m.MeterNumber, m.OwnerUserId, m.ZoneId, m.Address, m.Status, m.InstalledDate, m.TariffCategory, m.LastReading, m.Latitude, m.Longitude))
             .ToListAsync(cancellationToken);
     }
 
@@ -747,7 +749,9 @@ public sealed class MeterReadService(
             x.m.Status,
             x.m.InstalledDate,
             x.m.TariffCategory,
-            x.m.LastReading));
+            x.m.LastReading,
+            x.m.Latitude,
+            x.m.Longitude));
 
         return ScopedReadResult<IQueryable<MeterListItemDto>>.Ok(projected);
     }
@@ -812,7 +816,9 @@ public sealed class MeterReadService(
                     .OrderByDescending(r => r.ReadingTime)
                     .ThenByDescending(r => r.ReadingId)
                     .Select(r => r.Source)
-                    .FirstOrDefault()))
+                    .FirstOrDefault(),
+                x.m.Latitude,
+                x.m.Longitude))
             .FirstOrDefaultAsync(cancellationToken);
     }
 }

@@ -20,6 +20,7 @@ export * from "./PageHeader";
 export * from "./StatCard";
 export * from "./StatusBadge";
 export * from "./ChartCard";
+export * from "./LocationPickerMap";
 export * from "./TimeRangeToggle";
 
 // Data Presentation & Feedback Components

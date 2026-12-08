@@ -12,6 +12,10 @@ public partial class Meter
 
     public string? Address { get; set; }
 
+    public decimal? Latitude { get; set; }
+
+    public decimal? Longitude { get; set; }
+
     public string Status { get; set; } = null!;
 
     public DateOnly? InstalledDate { get; set; }

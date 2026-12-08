@@ -2510,3 +2510,79 @@ nav.pagination .page-summary {
     stroke-linecap: round;
     stroke-linejoin: round;
 }
+
+.location-picker-results {
+    list-style: none;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    max-height: 10rem;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--card);
+}
+
+.location-picker-results li+li {
+    border-top: 1px solid var(--border);
+}
+
+.location-picker-result-btn {
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.65rem;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 0.8125rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.location-picker-result-btn:hover,
+.location-picker-result-btn:focus-visible {
+    background: var(--surface-hover);
+    outline: none;
+}
+
+.enterprise-zone-drilldown-card {
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface);
+    color: var(--foreground);
+}
+
+.enterprise-zone-drilldown-title {
+    color: var(--foreground);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+    background: var(--popover);
+    color: var(--popover-foreground);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-pop);
+}
+
+.leaflet-popup-close-button {
+    color: var(--muted-foreground) !important;
+}
+
+.location-picker-box,
+.zone-admin-fields-box {
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface);
+}
+
+.zone-admin-fields-heading {
+    margin-bottom: 0.65rem;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}

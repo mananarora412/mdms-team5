@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { MapPin } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, MapPin } from "lucide-react";
 
-import { formatLocalizedNumber } from "../../../shared/i18n/format";
+import { Button, StatusBadge } from "../../../shared/components";
+import { apiClient } from "../../../services/http";
+import type { PagedResult } from "../../../shared/types/api";
+import { formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 
 export interface EnterpriseMapZone {
   zoneId: number;
@@ -21,12 +25,25 @@ export interface EnterpriseMapZone {
   hasConsumptionData: boolean;
 }
 
+interface ZoneMeterItem {
+  meterId: number;
+  meterNumber: string;
+  ownerName: string;
+  address: string | null;
+  status: string;
+  tariffCategory: string | null;
+  lastReading: number | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 interface GoogleMapBounds {
   extend(position: { lat: number; lng: number }): void;
 }
 
 interface GoogleMapInstance {
   fitBounds(bounds: GoogleMapBounds): void;
+  setCenter(center: { lat: number; lng: number }): void;
   setZoom(zoom: number): void;
 }
 
@@ -49,6 +66,11 @@ interface GoogleMapsApi {
 
 type LeafletPosition = [number, number];
 
+interface LeafletLayerGroup {
+  addTo(map: LeafletMapInstance): LeafletLayerGroup;
+  clearLayers(): void;
+}
+
 interface LeafletMapInstance {
   setView(center: LeafletPosition, zoom: number): LeafletMapInstance;
   fitBounds(bounds: LeafletPosition[], options?: Record<string, unknown>): void;
@@ -56,7 +78,7 @@ interface LeafletMapInstance {
 }
 
 interface LeafletMarker {
-  addTo(map: LeafletMapInstance): LeafletMarker;
+  addTo(target: LeafletMapInstance | LeafletLayerGroup): LeafletMarker;
   bindPopup(content: HTMLElement): LeafletMarker;
   on(eventName: string, handler: () => void): void;
   openPopup(): void;
@@ -69,6 +91,7 @@ interface LeafletLayer {
 interface LeafletApi {
   map(element: HTMLElement, options: Record<string, unknown>): LeafletMapInstance;
   tileLayer(url: string, options: Record<string, unknown>): LeafletLayer;
+  layerGroup(): LeafletLayerGroup;
   marker(position: LeafletPosition, options: Record<string, unknown>): LeafletMarker;
   divIcon(options: Record<string, unknown>): unknown;
 }
@@ -85,6 +108,32 @@ declare global {
 const GOOGLE_MAPS_SCRIPT_ID = "mdms-google-maps-script";
 const LEAFLET_SCRIPT_ID = "mdms-leaflet-script";
 const LEAFLET_STYLE_ID = "mdms-leaflet-style";
+
+function getMeterStatusColor(status: string): string {
+  switch (status.trim().toLowerCase()) {
+    case "active":
+      return "#16a34a";
+    case "pending":
+      return "#d97706";
+    case "deactivated":
+      return "#dc2626";
+    default:
+      return "#64748b";
+  }
+}
+
+function isValidCoordinate(lat: number | null, lng: number | null): boolean {
+  return (
+    lat !== null &&
+    lng !== null &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
 
 function loadGoogleMaps(apiKey: string): Promise<GoogleMapsApi> {
   if (window.google?.maps) return Promise.resolve(window.google.maps);
@@ -158,7 +207,7 @@ function loadLeaflet(): Promise<LeafletApi> {
   return window.mdmsLeafletLoader;
 }
 
-function makeInfoContent(
+function makeZoneInfoContent(
   zone: EnterpriseMapZone,
   periodLabel: string | null,
   unit: string,
@@ -173,9 +222,8 @@ function makeInfoContent(
   content.append(heading);
 
   const details = [
-    t("enterprise.map.usersSummary", {
-      users: formatLocalizedNumber(zone.userCount, undefined, language),
-      customers: formatLocalizedNumber(zone.customerCount, undefined, language),
+    t("enterprise.map.consumersSummary", {
+      count: zone.customerCount,
     }),
     `${zone.hasConsumptionData ? formatLocalizedNumber(zone.currentMonthConsumptionKwh, { maximumFractionDigits: 2 }, language) : t("enterprise.map.noData")} ${unit} · ${periodLabel ?? t("enterprise.dashboard.currentMonth").toLowerCase()}`,
     t("enterprise.map.unresolvedCriticalAlerts", {
@@ -195,6 +243,40 @@ function makeInfoContent(
   return content;
 }
 
+function makeMeterInfoContent(
+  meter: ZoneMeterItem,
+  unit: string,
+  t: TFunction,
+  language: string,
+) {
+  const content = document.createElement("div");
+  content.className = "min-w-44 space-y-1 text-xs";
+
+  const heading = document.createElement("strong");
+  heading.textContent = `${meter.meterNumber} (${meter.status})`;
+  content.append(heading);
+
+  const lines = [
+    meter.ownerName,
+    meter.address || t("enterprise.map.noAddress"),
+    [
+      meter.tariffCategory,
+      meter.lastReading != null
+        ? `${formatLocalizedNumber(meter.lastReading, { maximumFractionDigits: 2 }, language)} ${unit}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  ].filter(Boolean);
+
+  for (const text of lines) {
+    const line = document.createElement("div");
+    line.textContent = text;
+    content.append(line);
+  }
+  return content;
+}
+
 interface EnterpriseZoneMapProps {
   zones: EnterpriseMapZone[];
   unit: string;
@@ -206,23 +288,31 @@ interface EnterpriseZoneMapProps {
 export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, error = null }: EnterpriseZoneMapProps) {
   const { t, i18n } = useTranslation();
   const mapElement = useRef<HTMLDivElement>(null);
+  const showZonesRef = useRef<(() => void) | null>(null);
+  const showMetersRef = useRef<((zone: EnterpriseMapZone, meters: ZoneMeterItem[]) => void) | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapProvider, setMapProvider] = useState<string | null>(null);
   const [mapMessage, setMapMessage] = useState<string | null>(null);
   const [forceOpenStreetMap, setForceOpenStreetMap] = useState(false);
+  const [selectedZone, setSelectedZone] = useState<EnterpriseMapZone | null>(null);
+  const [zoneMeters, setZoneMeters] = useState<ZoneMeterItem[]>([]);
+  const [metersLoading, setMetersLoading] = useState(false);
+  const [metersError, setMetersError] = useState<string | null>(null);
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY?.trim() ?? "";
+
   const visibleZones = useMemo(
     () => zones.filter((zone) => zone.zoneName.trim().toLocaleLowerCase() !== "a03 test zone"),
     [zones],
   );
   const locatedZones = useMemo(
-    () => visibleZones.filter((zone) => zone.latitude !== null && zone.longitude !== null
-      && Number.isFinite(zone.latitude) && Number.isFinite(zone.longitude)
-      && zone.latitude >= -90 && zone.latitude <= 90
-      && zone.longitude >= -180 && zone.longitude <= 180),
+    () => visibleZones.filter((zone) => isValidCoordinate(zone.latitude, zone.longitude)),
     [visibleZones],
   );
   const unlocatedZones = useMemo(() => visibleZones.filter((zone) => !locatedZones.includes(zone)), [visibleZones, locatedZones]);
+  const locatedMeters = useMemo(
+    () => zoneMeters.filter((meter) => isValidCoordinate(meter.latitude, meter.longitude)),
+    [zoneMeters],
+  );
 
   useEffect(() => {
     if (loading || error || !mapElement.current || locatedZones.length === 0) {
@@ -231,7 +321,7 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
     }
 
     let cancelled = false;
-    let markers: GoogleMapMarker[] = [];
+    let activeGoogleMarkers: GoogleMapMarker[] = [];
     let leafletMap: LeafletMapInstance | null = null;
     setMapError(null);
     setMapProvider(null);
@@ -247,24 +337,67 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
           maxZoom: 19,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
         }).addTo(leafletMap);
-        const bounds: LeafletPosition[] = [];
-        locatedZones.forEach((zone) => {
-          const position: LeafletPosition = [zone.latitude!, zone.longitude!];
-          bounds.push(position);
-          const marker = leaflet.marker(position, {
-            title: zone.zoneName,
-            icon: leaflet.divIcon({
-              className: "enterprise-zone-map-marker-icon",
-              html: '<span class="enterprise-map-marker"></span>',
-              iconSize: [16, 16],
-              iconAnchor: [8, 8],
-            }),
-          }).addTo(leafletMap!);
-          marker.bindPopup(makeInfoContent(zone, periodLabel, unit, t, i18n.language));
-          marker.on("mouseover", () => marker.openPopup());
-        });
-        if (bounds.length === 1) leafletMap.setView(bounds[0], 10);
-        else leafletMap.fitBounds(bounds, { padding: [24, 24] });
+        const markerLayer = leaflet.layerGroup().addTo(leafletMap);
+
+        const renderLeafletZones = () => {
+          if (!leafletMap) return;
+          markerLayer.clearLayers();
+          const bounds: LeafletPosition[] = [];
+          locatedZones.forEach((zone) => {
+            const position: LeafletPosition = [zone.latitude!, zone.longitude!];
+            bounds.push(position);
+            const marker = leaflet.marker(position, {
+              title: zone.zoneName,
+              icon: leaflet.divIcon({
+                className: "enterprise-zone-map-marker-icon",
+                html: '<span class="enterprise-map-marker"></span>',
+                iconSize: [16, 16],
+                iconAnchor: [8, 8],
+              }),
+            }).addTo(markerLayer);
+            marker.bindPopup(makeZoneInfoContent(zone, periodLabel, unit, t, i18n.language));
+            marker.on("mouseover", () => marker.openPopup());
+            marker.on("click", () => {
+              marker.openPopup();
+              setSelectedZone(zone);
+            });
+          });
+          if (bounds.length === 1) leafletMap.setView(bounds[0], 10);
+          else leafletMap.fitBounds(bounds, { padding: [24, 24] });
+        };
+
+        const renderLeafletMeters = (zone: EnterpriseMapZone, meters: ZoneMeterItem[]) => {
+          if (!leafletMap) return;
+          markerLayer.clearLayers();
+          if (meters.length === 0) {
+            leafletMap.setView([zone.latitude!, zone.longitude!], 13);
+            return;
+          }
+          const bounds: LeafletPosition[] = [];
+          meters.forEach((meter) => {
+            const position: LeafletPosition = [meter.latitude!, meter.longitude!];
+            bounds.push(position);
+            const color = getMeterStatusColor(meter.status);
+            const marker = leaflet.marker(position, {
+              title: `${meter.meterNumber} (${meter.status})`,
+              icon: leaflet.divIcon({
+                className: "enterprise-zone-map-marker-icon",
+                html: `<span style="display:block;width:14px;height:14px;border-radius:999px;background:${color};border:2px solid #ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.35);"></span>`,
+                iconSize: [14, 14],
+                iconAnchor: [7, 7],
+              }),
+            }).addTo(markerLayer);
+            marker.bindPopup(makeMeterInfoContent(meter, unit, t, i18n.language));
+            marker.on("mouseover", () => marker.openPopup());
+            marker.on("click", () => marker.openPopup());
+          });
+          if (bounds.length === 1) leafletMap.setView(bounds[0], 14);
+          else leafletMap.fitBounds(bounds, { padding: [28, 28] });
+        };
+
+        showZonesRef.current = renderLeafletZones;
+        showMetersRef.current = renderLeafletMeters;
+        renderLeafletZones();
         setMapProvider("OpenStreetMap");
         setMapMessage(`${reason} ${t("enterprise.map.osmAttribution")}`);
       } catch (fallbackError: unknown) {
@@ -294,27 +427,83 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
           clickableIcons: false,
           fullscreenControl: true,
         });
-        const bounds = new maps.LatLngBounds();
         const infoWindow = new maps.InfoWindow();
-        markers = locatedZones.map((zone) => {
-          const position = { lat: zone.latitude!, lng: zone.longitude! };
-          bounds.extend(position);
-          const marker = new maps.Marker({
-            map,
-            position,
-            title: zone.zoneName,
-            icon: { path: 0, fillColor: "#dc2626", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 8 },
+
+        const clearGoogleMarkers = () => {
+          activeGoogleMarkers.forEach((m) => m.setMap(null));
+          activeGoogleMarkers = [];
+        };
+
+        const renderGoogleZones = () => {
+          clearGoogleMarkers();
+          const bounds = new maps.LatLngBounds();
+          activeGoogleMarkers = locatedZones.map((zone) => {
+            const position = { lat: zone.latitude!, lng: zone.longitude! };
+            bounds.extend(position);
+            const marker = new maps.Marker({
+              map,
+              position,
+              title: zone.zoneName,
+              icon: { path: 0, fillColor: "#dc2626", fillOpacity: 1, strokeColor: "#ffffff", strokeWeight: 2, scale: 8 },
+            });
+            const openDetails = () => {
+              infoWindow.setContent(makeZoneInfoContent(zone, periodLabel, unit, t, i18n.language));
+              infoWindow.open({ map, anchor: marker });
+            };
+            marker.addListener("mouseover", openDetails);
+            marker.addListener("click", () => {
+              openDetails();
+              setSelectedZone(zone);
+            });
+            return marker;
           });
-          const openDetails = () => {
-            infoWindow.setContent(makeInfoContent(zone, periodLabel, unit, t, i18n.language));
-            infoWindow.open({ map, anchor: marker });
-          };
-          marker.addListener("mouseover", openDetails);
-          marker.addListener("click", openDetails);
-          return marker;
-        });
-        if (locatedZones.length === 1) map.setZoom(10);
-        else map.fitBounds(bounds);
+          if (locatedZones.length === 1) map.setZoom(10);
+          else map.fitBounds(bounds);
+        };
+
+        const renderGoogleMeters = (zone: EnterpriseMapZone, meters: ZoneMeterItem[]) => {
+          clearGoogleMarkers();
+          if (meters.length === 0) {
+            map.setCenter({ lat: zone.latitude!, lng: zone.longitude! });
+            map.setZoom(13);
+            return;
+          }
+          const bounds = new maps.LatLngBounds();
+          activeGoogleMarkers = meters.map((meter) => {
+            const position = { lat: meter.latitude!, lng: meter.longitude! };
+            bounds.extend(position);
+            const marker = new maps.Marker({
+              map,
+              position,
+              title: `${meter.meterNumber} (${meter.status})`,
+              icon: {
+                path: 0,
+                fillColor: getMeterStatusColor(meter.status),
+                fillOpacity: 1,
+                strokeColor: "#ffffff",
+                strokeWeight: 2,
+                scale: 7,
+              },
+            });
+            const openMeter = () => {
+              infoWindow.setContent(makeMeterInfoContent(meter, unit, t, i18n.language));
+              infoWindow.open({ map, anchor: marker });
+            };
+            marker.addListener("mouseover", openMeter);
+            marker.addListener("click", openMeter);
+            return marker;
+          });
+          if (meters.length === 1) {
+            map.setCenter({ lat: meters[0].latitude!, lng: meters[0].longitude! });
+            map.setZoom(14);
+          } else {
+            map.fitBounds(bounds);
+          }
+        };
+
+        showZonesRef.current = renderGoogleZones;
+        showMetersRef.current = renderGoogleMeters;
+        renderGoogleZones();
         setMapProvider("Google Maps");
       } catch (loadError: unknown) {
         const reason = loadError instanceof Error ? loadError.message : t("enterprise.map.googleFailed");
@@ -326,10 +515,59 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
 
     return () => {
       cancelled = true;
-      markers.forEach((marker) => marker.setMap(null));
+      showZonesRef.current = null;
+      showMetersRef.current = null;
+      activeGoogleMarkers.forEach((marker) => marker.setMap(null));
       leafletMap?.remove();
     };
   }, [apiKey, error, forceOpenStreetMap, loading, locatedZones, periodLabel, unit, t, i18n.language]);
+
+  useEffect(() => {
+    if (!selectedZone) {
+      setZoneMeters([]);
+      setMetersError(null);
+      setMetersLoading(false);
+      showZonesRef.current?.();
+      return;
+    }
+
+    const controller = new AbortController();
+    setMetersLoading(true);
+    setMetersError(null);
+
+    apiClient
+      .get<PagedResult<ZoneMeterItem>>("/api/meters/paged", {
+        params: {
+          zoneId: selectedZone.zoneId,
+          page: 1,
+          pageSize: 100,
+          sortBy: "meterNumber",
+          sortDir: "asc",
+        },
+        signal: controller.signal,
+      })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const items = res.data.items;
+        setZoneMeters(items);
+        const located = items.filter((m) => isValidCoordinate(m.latitude, m.longitude));
+        showMetersRef.current?.(selectedZone, located);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setMetersError(err instanceof Error ? err.message : t("enterprise.map.drilldownLoadError"));
+        setZoneMeters([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setMetersLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [selectedZone, t]);
+
+  const handleBackToAllZones = () => {
+    setSelectedZone(null);
+  };
 
   return (
     <section className="panel space-y-4 p-5" aria-labelledby="enterprise-zone-map-heading">
@@ -373,6 +611,76 @@ export function EnterpriseZoneMap({ zones, unit, periodLabel, loading = false, e
         <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-sm text-destructive">{mapError}</div>
       ) : (
         <div ref={mapElement} className="h-[360px] overflow-hidden rounded-xl border border-border bg-muted" role="region" aria-label={t("enterprise.map.regionAria", { count: locatedZones.length })} />
+      )}
+
+      {selectedZone && (
+        <div className="rounded-xl border border-border bg-muted/25 p-4 space-y-2.5" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {t("enterprise.map.drilldownTitle", { zone: selectedZone.zoneName })}
+                </h3>
+                <StatusBadge status={selectedZone.status} />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t("enterprise.map.drilldownMetersSummary", {
+                  active: formatLocalizedNumber(selectedZone.activeMeterCount, undefined, i18n.language),
+                  total: formatLocalizedNumber(selectedZone.meterCount, undefined, i18n.language),
+                })}
+                {selectedZone.location ? ` · ${selectedZone.location}` : ""}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={handleBackToAllZones}>
+                <ArrowLeft className="mr-1.5 size-3.5" aria-hidden="true" />
+                {t("enterprise.map.backToAllZones")}
+              </Button>
+              <Button asChild variant="secondary" size="sm">
+                <Link to={`/enterprise/zones/${selectedZone.zoneId}`}>
+                  {t("enterprise.map.drilldownViewZone")}
+                </Link>
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: "#16a34a" }} />
+              {translateStatusLabel("Active", t)}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: "#d97706" }} />
+              {translateStatusLabel("Pending", t)}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: "#dc2626" }} />
+              {translateStatusLabel("Deactivated", t)}
+            </span>
+          </div>
+
+          {metersLoading ? (
+            <p className="text-xs text-muted-foreground">Loading meter markers...</p>
+          ) : metersError ? (
+            <div role="alert" className="rounded-lg border border-destructive/25 bg-destructive-soft p-3 text-xs text-destructive">
+              {metersError}
+            </div>
+          ) : zoneMeters.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{t("enterprise.map.drilldownNoMeters")}</p>
+          ) : locatedMeters.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              0 of {zoneMeters.length} meters have coordinates. Edit meters in Zone Management to place markers on the map.
+            </p>
+          ) : locatedMeters.length < zoneMeters.length ? (
+            <p className="text-xs text-muted-foreground">
+              Showing {locatedMeters.length} of {zoneMeters.length} meters on the map ({zoneMeters.length - locatedMeters.length} missing coordinates).
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Showing {locatedMeters.length} meter {locatedMeters.length === 1 ? "marker" : "markers"} on the map.
+            </p>
+          )}
+        </div>
       )}
 
       {mapMessage && !loading && !error && <p className="text-xs text-muted-foreground">{mapProvider}: {mapMessage}</p>}
