@@ -610,9 +610,31 @@ function ExampleHeaderStatus() {
 
 - **Billing (`M06`):** `POST /api/billing/generate` (`EnterpriseOnly`), `GET /api/bills/{id}/details` (extended with `Phase3BillDetailDto` fields).
 - **Payments (`M07`, `S02`):** `POST /api/bills/{id}/payments/order`, `POST /api/bills/{id}/payments/mock`, `POST /api/payments/razorpay/verify`, `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256), `GET /api/payments/paged`, `GET /api/payments/{id}/receipt` (`application/pdf`).
-- **Bulk Meter Commands (`M04`):** `POST /api/meter-commands/bulk`, `GET /api/meter-commands/paged`, `GET /api/meter-commands/{requestId}`, `GET /api/meter-commands/{requestId}/commands`.
 - **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata), `GET /api/notifications/deliveries/paged`.
 - **Enterprise Policies & Retention (`M10`, `A02`):** `PUT /api/EnterpriseSettings/current` (extended with `tariffMode`, `fixedTariffRate`, `dateFormat`), `GET/PUT /api/EnterpriseSettings/permissions`, `POST /api/EnterpriseSettings/retention/run`.
 - **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` and internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`).
 
 See [PHASE_3_FOUNDATION_DESIGN.md](PHASE_3_FOUNDATION_DESIGN.md) §7 for full DTOs, validation rules, and representative payloads.
+
+---
+
+## Bulk Meter Commands API (`M04` — Implemented)
+
+All endpoints below require `MdmsPolicies.AdminOrZoneAdmin` (`EnterpriseAdmin` or `ZoneAdmin`). `Consumer` requests receive `403 Forbidden`. Zone Admins are strictly scoped to their assigned `ZoneId` and receive `403 Forbidden` on cross-zone submissions or `404 Not Found` on foreign-zone batch lookups.
+
+| Method & Route | Purpose | Request / Query | Response |
+|---|---|---|---|
+| `POST /api/meter-commands/bulk` | Submit asynchronous bulk meter command | `{ commandType, meterIds, idempotencyKey? }` | `202 Accepted` (`BulkCommandSubmissionResponse`) |
+| `GET /api/meter-commands/paged` | Paged bulk command batch history | `BulkCommandPagedQuery` (`commandType`, `status`, `zoneId`, `search`, `sortBy`, `sortDir`, `page`, `pageSize`) | `200 OK` (`PagedResult<BulkCommandRequestDto>`) |
+| `GET /api/meter-commands/{requestId}` | Batch summary + per-status counts | `requestId` (`long`) | `200 OK` (`BulkCommandSummaryDto`) |
+| `GET /api/meter-commands/{requestId}/commands` | Paged individual meter command results | `MeterCommandPagedQuery` (`status`, `search`, `sortBy`, `sortDir`, `page`, `pageSize`) | `200 OK` (`PagedResult<MeterCommandDto>`) |
+
+- **Supported `commandType` values:** `PingMeter`, `RequestLatestReading`.
+- **Validation (`400 ValidationProblemDetails`):** Empty `meterIds`, non-positive IDs, duplicate `meterIds`, batch size exceeding `BulkCommands:MaxBatchSize` (default `200`), missing meters, or non-`Active` meters (`Deactivated`/`Pending`).
+- **Idempotency:** Optional `idempotencyKey` (max 100 chars, unique per `(RequestedByUserId, IdempotencyKey)`). Replaying the same key with matching `commandType` and `meterIds` returns the existing `BulkCommandSubmissionResponse` (`202 Accepted`); reusing a key with a different payload returns `409 Conflict` (`idempotency_key_conflict`).
+- **Batch `status` values:** `Pending`, `InProgress`, `Completed`, `CompletedWithErrors`, `Failed`.
+- **Individual `MeterCommand` `status` values:** `Pending`, `Queued`, `Processing`, `Succeeded`, `Failed`.
+- **Result Payloads (`ResultPayloadJson`):**
+  - `PingMeter` (success): `{ "meterId": 1, "meterNumber": "KA-MNG-0001", "commandType": "PingMeter", "reachable": true, "latencyMs": 16, "gatewayStatus": "Online", "executedAtUtc": "...", "failureReason": null }`
+  - `RequestLatestReading` (success): `{ "meterId": 1, "meterNumber": "KA-MNG-0001", "commandType": "RequestLatestReading", "hasReading": true, "readingId": 123, "readingTimeUtc": "...", "readingValue": 1452.300000, "consumption": 12.450000, "source": "SmartMeter", "executedAtUtc": "..." }`
+  - `RequestLatestReading` (no readings): Command transitions to `Failed` with `errorMessage: "No readings available for this meter."` and `{ ..., "hasReading": false, "failureReason": "..." }`.

@@ -861,6 +861,63 @@ internal static class MdmsEndpointDocumentationCatalog
             "List audit logs for a user",
             "Returns audit log entries associated with `userId`.");
 
+        // =====================================================================
+        // 16. Bulk Meter Commands (MeterCommandsController — 4)
+        // =====================================================================
+        const string meterCommandsTag = "Bulk Meter Commands";
+
+        d[("MeterCommands", "SubmitBulkCommand")] = new(
+            meterCommandsTag,
+            "Submit an asynchronous bulk meter command",
+            "Validates command type (`PingMeter` or `RequestLatestReading`), active meter eligibility, batch size, and role/zone scope; " +
+            "persists the batch and individual `MeterCommands` transactionally in PostgreSQL; and publishes `MeterCommandMessage` payloads to RabbitMQ. " +
+            "Supports optional `idempotencyKey` per requesting user.",
+            RequestExample: Obj(
+                ("commandType", "PingMeter"),
+                ("meterIds", Arr(1, 2, 3)),
+                ("idempotencyKey", "batch-20261208-001")),
+            ResponseExample: Obj(
+                ("requestId", 42),
+                ("correlationId", "8f3c6a9e-4c1b-4a3b-9e6c-2d1b7a8c9f01"),
+                ("commandType", "PingMeter"),
+                ("totalCount", 3),
+                ("status", "InProgress"),
+                ("createdAtUtc", "2026-12-08T15:00:00Z")));
+
+        d[("MeterCommands", "GetPagedRequests")] = new(
+            meterCommandsTag,
+            "List bulk meter command requests (paged)",
+            "Server-side filtered, sorted, and paginated bulk meter command history. Zone Admins only see requests scoped to their assigned zone. " +
+            "Filters: `commandType` (`PingMeter`, `RequestLatestReading`), `status` (`Pending`, `InProgress`, `Completed`, `CompletedWithErrors`, `Failed`), `zoneId`. " +
+            "`sortBy`: `requestId`, `createdAtUtc` (default), `completedAtUtc`, `commandType`, `status`, `totalCount`, `requestedByName`.");
+
+        d[("MeterCommands", "GetRequestSummary")] = new(
+            meterCommandsTag,
+            "Get bulk meter command batch summary",
+            "Returns aggregate batch status and per-status command counts (`pendingCount`, `queuedCount`, `processingCount`, `succeededCount`, `failedCount`) for `requestId`.",
+            ParameterDescriptions: Params(("requestId", "Bulk command request ID.")),
+            ResponseExample: Obj(
+                ("requestId", 42),
+                ("correlationId", "8f3c6a9e-4c1b-4a3b-9e6c-2d1b7a8c9f01"),
+                ("commandType", "PingMeter"),
+                ("status", "Completed"),
+                ("totalCount", 3),
+                ("pendingCount", 0),
+                ("queuedCount", 0),
+                ("processingCount", 0),
+                ("succeededCount", 3),
+                ("failedCount", 0),
+                ("createdAtUtc", "2026-12-08T15:00:00Z"),
+                ("completedAtUtc", "2026-12-08T15:00:02Z")));
+
+        d[("MeterCommands", "GetPagedCommands")] = new(
+            meterCommandsTag,
+            "List individual meter commands for a batch (paged)",
+            "Returns server-side filtered, sorted, and paginated individual `MeterCommandDto` execution results for `requestId`. " +
+            "Filter: `status` (`Pending`, `Queued`, `Processing`, `Succeeded`, `Failed`). " +
+            "`sortBy`: `commandId` (default), `meterId`, `meterNumber`, `status`, `attemptCount`, `queuedAtUtc`, `claimedAtUtc`, `completedAtUtc`.",
+            ParameterDescriptions: Params(("requestId", "Bulk command request ID.")));
+
         return d;
     }
 

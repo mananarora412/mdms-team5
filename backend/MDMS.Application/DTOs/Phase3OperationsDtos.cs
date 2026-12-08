@@ -62,6 +62,45 @@ public sealed record BulkCommandPagedQuery : PagedQuery
 {
     public string? CommandType { get; set; }
     public string? Status { get; set; }
+
+    [Range(1, int.MaxValue, ErrorMessage = "ZoneId must be a positive integer.")]
+    public int? ZoneId { get; set; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+
+        if (QueryValidationHelper.ValidateAllowlist(CommandType, nameof(CommandType), "PingMeter", "RequestLatestReading") is { } cmdErr)
+            yield return cmdErr;
+
+        if (QueryValidationHelper.ValidateAllowlist(Status, nameof(Status), "Pending", "InProgress", "Completed", "CompletedWithErrors", "Failed") is { } statusErr)
+            yield return statusErr;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                SortBy,
+                nameof(SortBy),
+                "requestId", "createdAtUtc", "completedAtUtc", "commandType", "status", "totalCount", "requestedByName") is { } sortErr)
+            yield return sortErr;
+    }
+}
+
+public sealed record MeterCommandPagedQuery : PagedQuery
+{
+    public string? Status { get; set; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+
+        if (QueryValidationHelper.ValidateAllowlist(Status, nameof(Status), "Pending", "Queued", "Processing", "Succeeded", "Failed") is { } statusErr)
+            yield return statusErr;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                SortBy,
+                nameof(SortBy),
+                "commandId", "meterId", "meterNumber", "status", "attemptCount", "queuedAtUtc", "claimedAtUtc", "completedAtUtc") is { } sortErr)
+            yield return sortErr;
+    }
 }
 
 public sealed record IngestReadingCommand(
