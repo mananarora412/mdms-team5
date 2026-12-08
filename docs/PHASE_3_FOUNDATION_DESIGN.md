@@ -455,7 +455,8 @@ erDiagram
 
 ---
 
-## 15. M02 Implementation Status
+## 15. M02 & M03 Implementation Status
 
 - **Implemented & Verified in M02:** EF Core entities, `MdmsDbContext` configurations, migration `20261208111346_AddPhase3FoundationSchema`, updated `MdmsDbSeeder` & `MdmsSeedValidator`, `Phase3Enums.cs`, `Phase3BillingPaymentDtos.cs`, `Phase3OperationsDtos.cs`, `Phase3Events.cs`, `IPhase3Services.cs`, `Phase3Options.cs`, and PostgreSQL constraint/upgrade tests (`M02Phase3FoundationTests`).
-- **Pending in Later Tasks:** Business engines (`M03`–`M10`, `A01`–`A03`, `S01`–`S02`) and frontend integrations (`M11`–`M12`, `A04`–`A05`, `S03`–`S04`).
+- **Implemented & Verified in M03:** `backend/MDMS.Worker` (`net10.0`), `RabbitMQ.Client` `7.3.0` connection/topology/publisher/consumer infrastructure (`MDMS.Infrastructure/Messaging/`), `IBulkCommandPublisher` (`RabbitMqBulkCommandPublisher`), `IMeterCommandMessageHandler` / `CommandProcessingOutcome`, `RabbitMqOptions`/`WorkerOptions` validation, production consumer safety gate (`Worker:EnableCommandConsumer = false`), and unit + live RabbitMQ integration tests (`M03RabbitMqUnitTests`, `M03RabbitMqIntegrationTests`).
+- **Pending in Later Tasks:** Bulk command endpoints & execution (`M04`), business engines (`M05`–`M10`, `A01`–`A03`, `S01`–`S02`), and frontend integrations (`M11`–`M12`, `A04`–`A05`, `S03`–`S04`).

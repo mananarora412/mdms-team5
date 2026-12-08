@@ -11,7 +11,10 @@ public sealed record MeterCommandMessage(
     long BatchRequestId,
     int MeterId,
     string CommandType,
-    DateTime OccurredAtUtc);
+    DateTime OccurredAtUtc)
+{
+    public const int CurrentSchemaVersion = 1;
+}
 
 /// <summary>
 /// Versioned envelope for durable PostgreSQL-backed business events.

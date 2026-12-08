@@ -675,3 +675,50 @@ All 32 baseline `GET` endpoints above remain unchanged for backward compatibilit
 | `GET /api/users/{userId}/notification-preferences` | — | — | `UserNotificationPreferenceDto` |
 
 > **JSON naming note (`smsNotifications` vs `smsnotifications`):** Existing baseline `GET /api/zonesettings*` and `GET /api/enterprisesettings*` endpoints retain `smsnotifications` for backward compatibility. New contracts (`ZoneSettingDetailDto` and `UserNotificationPreferenceDto`) use standard camelCase `smsNotifications`.
+
+---
+
+## RabbitMQ & `MDMS.Worker` Setup (M03)
+
+### Local Development Configuration
+
+Both `MDMS.API` and `MDMS.Worker` share the `ConnectionStrings:DefaultConnection`, `RabbitMq`, and `Worker` configuration sections:
+
+- **RabbitMQ (`RabbitMq__*`):**
+  - `HostName`: `localhost` (in Docker Compose, set `RabbitMq__HostName=rabbitmq` or the Compose service name)
+  - `Port`: `5672`
+  - `VirtualHost`: `/`
+  - `UserName`: `guest`
+  - `Password`: *(User Secrets or `RabbitMq__Password` environment variable; `guest` for local Docker RabbitMQ)*
+  - `ExchangeName`: `mdms.commands` (Direct, durable)
+  - `QueueName`: `mdms.meter-commands` (durable)
+  - `RoutingKey`: `meter.command`
+  - `PrefetchCount`: `10`
+  - `AutomaticRecoveryEnabled`: `true`, `NetworkRecoveryIntervalSeconds`: `10`, `ConnectionTimeoutSeconds`: `15`, `PublishTimeoutSeconds`: `10`, `ConnectRetryAttempts`: `5`, `ConnectRetryBaseDelayMs`: `500`
+- **Worker (`Worker__*`):**
+  - `EnableCommandConsumer`: `false` (default safe gate until `M04` implements `IMeterCommandMessageHandler`)
+  - `MaxCommandAttempts`: `3`, `StaleClaimTimeoutSeconds`: `120`, `PendingPublishRecoveryIntervalSeconds`: `30`, `ShutdownTimeoutSeconds`: `30`
+
+### Local Worker Startup & Integration Test Commands
+
+```powershell
+# Configure local Worker secrets (never commit secrets)
+cd backend/MDMS.Worker
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=MDMS_DB;Username=postgres;Password=<your-password>"
+dotnet user-secrets set "RabbitMq:Password" "guest"
+
+# Build & run Worker
+dotnet build backend/MDMS.Worker/MDMS.Worker.csproj
+dotnet run --project backend/MDMS.Worker/MDMS.Worker.csproj
+
+# Run M03 unit and live RabbitMQ integration tests
+dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M03RabbitMq"
+```
+
+### A03 Docker Handoff Notes
+
+- **Worker project:** `backend/MDMS.Worker/MDMS.Worker.csproj` (`net10.0`, references `MDMS.Application` and `MDMS.Infrastructure`, no `MDMS.API` reference).
+- **Publish / Entrypoint:** `dotnet publish backend/MDMS.Worker/MDMS.Worker.csproj -c Release -o /app/publish` → `dotnet MDMS.Worker.dll`.
+- **RabbitMQ client / broker:** `RabbitMQ.Client` `7.3.0`, verified against `rabbitmq:4-management` (AMQP `5672`).
+- **Required container env vars:** `ConnectionStrings__DefaultConnection` (using Compose PostgreSQL service hostname), `RabbitMq__HostName` (Compose RabbitMQ service hostname, not `localhost`), `RabbitMq__UserName`, `RabbitMq__Password`, `Worker__EnableCommandConsumer=false` (until `M04`).
+- **Startup & shutdown behavior:** Worker does not run EF migrations/seeds on startup, tolerates transient broker startup delays via bounded retry, and drains in-flight deliveries gracefully on `SIGTERM` within `Worker:ShutdownTimeoutSeconds`.

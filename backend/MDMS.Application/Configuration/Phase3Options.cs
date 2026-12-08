@@ -15,15 +15,115 @@ public sealed class RabbitMqOptions
     public string QueueName { get; set; } = "mdms.meter-commands";
     public string RoutingKey { get; set; } = "meter.command";
     public ushort PrefetchCount { get; set; } = 10;
+    public bool AutomaticRecoveryEnabled { get; set; } = true;
+    public int NetworkRecoveryIntervalSeconds { get; set; } = 10;
+    public int ConnectionTimeoutSeconds { get; set; } = 15;
+    public int PublishTimeoutSeconds { get; set; } = 10;
+    public int ConnectRetryAttempts { get; set; } = 5;
+    public int ConnectRetryBaseDelayMs { get; set; } = 500;
+
+    public static bool TryValidate(RabbitMqOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (string.IsNullOrWhiteSpace(options.HostName))
+        {
+            error = "RabbitMq:HostName must be configured.";
+            return false;
+        }
+
+        if (options.Port is < 1 or > 65535)
+        {
+            error = "RabbitMq:Port must be between 1 and 65535.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(options.VirtualHost))
+        {
+            error = "RabbitMq:VirtualHost must be configured.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(options.UserName))
+        {
+            error = "RabbitMq:UserName must be configured.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(options.ExchangeName) ||
+            string.IsNullOrWhiteSpace(options.QueueName) ||
+            string.IsNullOrWhiteSpace(options.RoutingKey))
+        {
+            error = "RabbitMq:ExchangeName, RabbitMq:QueueName, and RabbitMq:RoutingKey must be configured.";
+            return false;
+        }
+
+        if (options.PrefetchCount < 1)
+        {
+            error = "RabbitMq:PrefetchCount must be at least 1.";
+            return false;
+        }
+
+        if (options.NetworkRecoveryIntervalSeconds < 1 ||
+            options.ConnectionTimeoutSeconds < 1 ||
+            options.PublishTimeoutSeconds < 1)
+        {
+            error = "RabbitMq timeout and recovery intervals must be at least 1 second.";
+            return false;
+        }
+
+        if (options.ConnectRetryAttempts < 1 || options.ConnectRetryBaseDelayMs < 50)
+        {
+            error = "RabbitMq:ConnectRetryAttempts must be >= 1 and ConnectRetryBaseDelayMs >= 50.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }
 
 public sealed class WorkerOptions
 {
     public const string SectionName = "Worker";
 
+    public bool EnableCommandConsumer { get; set; } = false;
     public int MaxCommandAttempts { get; set; } = 3;
     public int StaleClaimTimeoutSeconds { get; set; } = 120;
     public int PendingPublishRecoveryIntervalSeconds { get; set; } = 30;
+    public int ShutdownTimeoutSeconds { get; set; } = 30;
+
+    public static bool TryValidate(WorkerOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.MaxCommandAttempts < 1)
+        {
+            error = "Worker:MaxCommandAttempts must be at least 1.";
+            return false;
+        }
+
+        if (options.StaleClaimTimeoutSeconds < 10)
+        {
+            error = "Worker:StaleClaimTimeoutSeconds must be at least 10 seconds.";
+            return false;
+        }
+
+        if (options.PendingPublishRecoveryIntervalSeconds < 5)
+        {
+            error = "Worker:PendingPublishRecoveryIntervalSeconds must be at least 5 seconds.";
+            return false;
+        }
+
+        if (options.ShutdownTimeoutSeconds < 1)
+        {
+            error = "Worker:ShutdownTimeoutSeconds must be at least 1 second.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }
 
 public sealed class SimulatorOptions

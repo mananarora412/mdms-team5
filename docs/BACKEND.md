@@ -117,4 +117,29 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
   - Shared service interfaces (`IPhase3Services.cs`): `IMeterReadingIngestor`, `ITariffCalculator`, `IBillingService`, `IPaymentGateway`, `IPaymentService`, `IBulkCommandPublisher`, `IAlertEvaluator`, `INotificationDispatcher`, `ISmsSender`, `INotificationEmailSender`, `IBusinessEventPublisher`, `IBusinessEventProcessor`, `IRetentionService`, `IRealtimeNotifier`.
   - Shared event & configuration contracts: `Phase3Events.cs` (`MeterCommandMessage`, `BusinessEventEnvelope<T>`, `ReadingEvaluationBatch`, `RealtimeInvalidationEvent`, `SignalRInvalidationMessage`) and `Phase3Options.cs` (`RabbitMq`, `Worker`, `Simulator`, `BillingScheduler`, `BusinessEvents`, `Payments`, `Razorpay`, `Sms`, `NotificationDelivery`, `InternalRealtime`, `SignalR`, `RetentionScheduler`).
 - **System-Level Boundaries:** Future `MDMS.Worker` (`M03`) and scheduled jobs must resolve scoped services via `IServiceScopeFactory` and pass `ActorUserId = null` to `IAuditWriter`, never calling HTTP-scoped `ICurrentUserService.GetRequiredUser()`.
-- **Planned Infrastructure (Not Yet Implemented in M02):** `MDMS.Worker` & RabbitMQ (`M03`/`M04`), `ReadingSimulator` & `IMeterReadingIngestor` (`M05`), `ITariffCalculator`/`IBillingService` (`M06`), Razorpay/Mock `IPaymentService` (`M07`), `ISmsSender` (`M08`), `MdmsHub` SignalR & Worker-to-API bridge (`M09`), `IAlertEvaluator` (`A01`), `IRetentionService` (`A02`), `INotificationDispatcher` (`S01`), and payment history/receipt PDFs (`S02`).
+- **Planned Infrastructure (Not Yet Implemented in M02):** `ReadingSimulator` & `IMeterReadingIngestor` (`M05`), `ITariffCalculator`/`IBillingService` (`M06`), Razorpay/Mock `IPaymentService` (`M07`), `ISmsSender` (`M08`), `MdmsHub` SignalR & Worker-to-API bridge (`M09`), `IAlertEvaluator` (`A01`), `IRetentionService` (`A02`), `INotificationDispatcher` (`S01`), and payment history/receipt PDFs (`S02`).
+
+---
+
+## 12. RabbitMQ & `.NET` Worker Foundation (`M03`)
+
+- **Worker Project:** `backend/MDMS.Worker/MDMS.Worker.csproj` (`net10.0`, `Microsoft.NET.Sdk.Worker`). References `MDMS.Application` and `MDMS.Infrastructure` (no reference to `MDMS.API`).
+- **Startup Safety:** `MDMS.Worker` calls `AddInfrastructure` and `AddMdmsWorkerServices`, binds and validates `RabbitMqOptions` and `WorkerOptions` on startup, and **never** executes EF Core migrations or `MdmsDbSeeder` on startup.
+- **Extension Pattern for Future Jobs:** Register new `BackgroundService` jobs in `MDMS.Worker/Extensions/WorkerServiceCollectionExtensions.cs` using `IServiceScopeFactory` (`CreateAsyncScope()`) per unit of work and `ActorUserId = null` for system-initiated `IAuditWriter` entries.
+- **RabbitMQ Client & Lifecycle (`MDMS.Infrastructure/Messaging/`):**
+  - Uses `RabbitMQ.Client` `7.3.0` asynchronous APIs (`CreateConnectionAsync`, `CreateChannelAsync`, `BasicPublishAsync`, `AsyncEventingBasicConsumer`).
+  - `RabbitMqConnectionManager` (Singleton) maintains a single lazy shared `IConnection` with bounded exponential backoff retries (`ConnectRetryAttempts`, `ConnectRetryBaseDelayMs`) and automatic connection/topology recovery (`AutomaticRecoveryEnabled`, `NetworkRecoveryIntervalSeconds`).
+  - RabbitMQ unavailability does **not** block `MDMS.API` startup or unrelated HTTP endpoints.
+- **Messaging Topology (`RabbitMqTopologyManager`):**
+  - Programmatically and idempotently declares durable direct exchange `mdms.commands`, durable queue `mdms.meter-commands`, and routing key `meter.command`.
+  - Detects incompatible pre-existing topology (`OperationInterruptedException`) and fails clearly without automatically deleting or recreating queues.
+- **Command Publisher (`RabbitMqBulkCommandPublisher` : `IBulkCommandPublisher`):**
+  - Owns a dedicated synchronized publisher channel with publisher confirmations (`publisherConfirmationsEnabled: true`, `publisherConfirmationTrackingEnabled: true`) and `BasicReturnAsync` unroutable detection (`mandatory: true`).
+  - Publishes persistent JSON messages (`MeterCommandMessage`, `SchemaVersion = 1`) with `MessageId`, `CorrelationId`, `CommandId`, `BatchRequestId`, `MeterId`, `CommandType`, and `OccurredAtUtc`.
+  - Returns `false` if broker confirmation fails, times out, or message is unroutable; never reports success before broker confirmation.
+- **Consumer Infrastructure (`RabbitMqCommandConsumer` & `MeterCommandConsumerHostedService`):**
+  - Manual acknowledgment mode (`autoAck: false`), configurable prefetch (`PrefetchCount`), `AsyncServiceScope` resolution of `IMeterCommandMessageHandler` per message, and graceful shutdown draining in-flight deliveries.
+  - Validates JSON, required fields, and `SchemaVersion == 1`; malformed or unsupported messages are rejected (`requeue: false`).
+  - Processes `CommandProcessingOutcome`: `Succeeded` -> `BasicAckAsync`; `TerminalFailure` -> `BasicNackAsync(requeue: false)`; `RetryableFailure` -> bounded delay + single `BasicNackAsync(requeue: true)` on first delivery, dropping on redelivery (`requeue: false`) to prevent infinite requeue loops.
+  - **Production Safety:** `Worker:EnableCommandConsumer` defaults to `false` until `M04` provides the real `IMeterCommandMessageHandler`.
+- **M04 Boundaries (Not Implemented in M03):** Bulk command API endpoints, `BulkCommandRequests`/`MeterCommands` persistence, atomic command claiming, `PingMeter`/`RequestLatestReading` execution, pending-publish/stale-claim recovery, and batch aggregation remain `M04`. RabbitMQ provides at-least-once delivery; PostgreSQL remains the authoritative source of command state and idempotency.

@@ -105,6 +105,32 @@ public interface IBulkCommandPublisher
     Task<bool> PublishAsync(MeterCommandMessage message, CancellationToken cancellationToken = default);
 }
 
+public enum CommandProcessingStatus
+{
+    Succeeded = 0,
+    RetryableFailure = 1,
+    TerminalFailure = 2
+}
+
+public sealed record CommandProcessingOutcome(
+    CommandProcessingStatus Status,
+    string? Reason = null)
+{
+    public static CommandProcessingOutcome Succeeded() => new(CommandProcessingStatus.Succeeded);
+
+    public static CommandProcessingOutcome Retryable(string reason) => new(CommandProcessingStatus.RetryableFailure, reason);
+
+    public static CommandProcessingOutcome Terminal(string reason) => new(CommandProcessingStatus.TerminalFailure, reason);
+}
+
+/// <summary>
+/// Scoped handler invoked by the Worker RabbitMQ consumer for each validated MeterCommandMessage (implemented in M04).
+/// </summary>
+public interface IMeterCommandMessageHandler
+{
+    Task<CommandProcessingOutcome> HandleAsync(MeterCommandMessage message, CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// Evaluates the 4 automated alert rules against committed readings and inactivity windows (A01 — Aroma).
 /// </summary>
