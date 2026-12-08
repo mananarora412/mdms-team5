@@ -638,3 +638,12 @@ All endpoints below require `MdmsPolicies.AdminOrZoneAdmin` (`EnterpriseAdmin` o
   - `PingMeter` (success): `{ "meterId": 1, "meterNumber": "KA-MNG-0001", "commandType": "PingMeter", "reachable": true, "latencyMs": 16, "gatewayStatus": "Online", "executedAtUtc": "...", "failureReason": null }`
   - `RequestLatestReading` (success): `{ "meterId": 1, "meterNumber": "KA-MNG-0001", "commandType": "RequestLatestReading", "hasReading": true, "readingId": 123, "readingTimeUtc": "...", "readingValue": 1452.300000, "consumption": 12.450000, "source": "SmartMeter", "executedAtUtc": "..." }`
   - `RequestLatestReading` (no readings): Command transitions to `Failed` with `errorMessage: "No readings available for this meter."` and `{ ..., "hasReading": false, "failureReason": "..." }`.
+
+---
+
+## Reading Ingestion, Simulator & Last-Sync Semantics (`M05` — Implemented)
+
+- **`EnterpriseDashboardDto` (`GET /api/dashboards/enterprise`):** Includes `lastSyncedAtUtc` (`DateTime?`, UTC `MAX(MeterReadings.ReadingTime)` across the enterprise, `null` when no readings exist) alongside `asOfDate` and deduplicated `zoneConsumptionAverages`.
+- **`ZoneDashboardDto` (`GET /api/dashboards/zone`):** Exposes `latestReadingAt` (`DateTime?`, UTC `MAX(MeterReadings.ReadingTime)` in the authorized zone) and deduplicated daily/monthly series.
+- **`EndUserDashboardDto` (`GET /api/dashboards/end-user`) & `MeterDetailDto` (`GET /api/meters/{id}/details`):** Expose `lastSyncedAt` (`DateTime?`, UTC `MAX(MeterReadings.ReadingTime)` within the consumer's/meter's authorized scope).
+- **Polling Guidance (Pre-M09):** Until SignalR (`M09`) is active, frontends may refresh dashboard/reading queries on bounded polling intervals or manual refresh; PostgreSQL remains authoritative and `lastSyncedAt` / `lastSyncedAtUtc` reflects the latest committed reading timestamp (never server request time).

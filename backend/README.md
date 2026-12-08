@@ -700,6 +700,10 @@ Both `MDMS.API` and `MDMS.Worker` share the `ConnectionStrings:DefaultConnection
   - `EnableCommandRecovery`: `true`, `MaxCommandAttempts`: `3`, `StaleClaimTimeoutSeconds`: `120`, `StaleQueuedThresholdSeconds`: `60`, `PendingPublishGraceSeconds`: `5`, `PendingPublishRecoveryIntervalSeconds`: `30`, `RecoveryBatchSize`: `50`, `CommandRetryDelayMs`: `500`, `CommandExecutionTimeoutSeconds`: `30`, `ShutdownTimeoutSeconds`: `30`
 - **BulkCommands (`BulkCommands__*`):**
   - `MaxBatchSize`: `200`, `SimulatedPingLatencyMinMs`: `15`, `SimulatedPingLatencyMaxMs`: `85`, `SimulatedUnreachableMeterIds`: `[]`
+- **Simulator (`Simulator__*` — M05):**
+  - `Enabled`: `false` in `appsettings.json`, `true` in `appsettings.Development.json` (set `Simulator__Enabled=true` in Docker Compose when live simulation is desired; run **only one** simulator-enabled Worker instance in the current deployment architecture)
+  - `IntervalSeconds`: `20` (valid range `10–30`), `MaxMetersPerCycle`: `10` (`1–100`), `BatchSize`: `10` (`1–100`), `MeterSelectionStrategy`: `RoundRobin` (default throughput: up to `30` readings/min, `1,800`/hour, `43,200`/day; ~`41,040`/day with 5% gaps)
+  - `EnableSpikes`: `true`, `EnableGaps`: `true`, `RandomVariationPercent`: `0.15`, `SpikeProbability`: `0.03`, `SpikeMultiplierMin`: `2.5`, `SpikeMultiplierMax`: `4.0`, `GapProbability`: `0.05`, `MaxElapsedGapSeconds`: `300`, `MaxConcurrency`: `4`
 
 ### Local Worker Startup & Integration Test Commands
 
@@ -709,7 +713,7 @@ cd backend/MDMS.Worker
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=MDMS_DB;Username=postgres;Password=<your-password>"
 dotnet user-secrets set "RabbitMq:Password" "guest"
 
-# Build & run Worker
+# Build & run Worker (runs M04 command consumer + recovery + M05 reading simulator in Development)
 dotnet build backend/MDMS.Worker/MDMS.Worker.csproj
 dotnet run --project backend/MDMS.Worker/MDMS.Worker.csproj
 
@@ -718,6 +722,9 @@ dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M0
 
 # Run M04 bulk meter command unit, reliability, and E2E integration tests
 dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M04BulkCommandsTests"
+
+# Run M05 reading ingestion, simulator, and analytics tests
+dotnet test backend/MDMS.Tests/MDMS.Tests.csproj --filter "FullyQualifiedName~M05ReadingSimulatorAndIngestionTests"
 ```
 
 ### A03 Docker Handoff Notes

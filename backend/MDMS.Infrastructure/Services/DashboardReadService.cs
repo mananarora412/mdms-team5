@@ -82,23 +82,63 @@ public sealed class DashboardReadService(
 
         if (window is not null)
         {
-            currentByZone = await context.MeterReadings
+            var rawReadings = await context.MeterReadings
                 .AsNoTracking()
-                .Where(r => r.ReadingTime >= window.CurrentStartUtc
-                    && r.ReadingTime < window.CurrentEndUtc
+                .Where(r => ((r.ReadingTime >= window.CurrentStartUtc && r.ReadingTime < window.CurrentEndUtc)
+                        || (r.ReadingTime >= window.PreviousStartUtc && r.ReadingTime < window.PreviousEndUtc))
                     && r.Consumption != null)
-                .GroupBy(r => r.Meter.ZoneId)
-                .Select(g => new { ZoneId = g.Key, TotalKwh = g.Sum(r => r.Consumption!.Value) })
-                .ToDictionaryAsync(x => x.ZoneId, x => x.TotalKwh, cancellationToken);
+                .Select(r => new
+                {
+                    r.Meter.ZoneId,
+                    r.MeterId,
+                    r.ReadingTime,
+                    Consumption = r.Consumption!.Value,
+                    r.Notes
+                })
+                .ToListAsync(cancellationToken);
 
-            previousByZone = await context.MeterReadings
-                .AsNoTracking()
-                .Where(r => r.ReadingTime >= window.PreviousStartUtc
-                    && r.ReadingTime < window.PreviousEndUtc
-                    && r.Consumption != null)
-                .GroupBy(r => r.Meter.ZoneId)
-                .Select(g => new { ZoneId = g.Key, TotalKwh = g.Sum(r => r.Consumption!.Value) })
-                .ToDictionaryAsync(x => x.ZoneId, x => x.TotalKwh, cancellationToken);
+            foreach (var zoneGroup in rawReadings.GroupBy(x => x.ZoneId))
+            {
+                var deduped = ReportingTimeHelper.DeduplicateHourlyAndDailyRollups(
+                    zoneGroup.Select(x => new ReportingTimeHelper.ConsumptionSample(
+                        x.MeterId,
+                        x.ReadingTime,
+                        x.Consumption,
+                        x.Notes)));
+
+                decimal currSum = 0m;
+                decimal prevSum = 0m;
+                bool hasCurr = false;
+                bool hasPrev = false;
+
+                foreach (var sample in deduped)
+                {
+                    var sampleUtc = sample.ReadingTime.Kind == DateTimeKind.Utc
+                        ? sample.ReadingTime
+                        : DateTime.SpecifyKind(sample.ReadingTime, DateTimeKind.Utc);
+
+                    if (sampleUtc >= window.CurrentStartUtc && sampleUtc < window.CurrentEndUtc)
+                    {
+                        currSum += sample.Consumption;
+                        hasCurr = true;
+                    }
+                    else if (sampleUtc >= window.PreviousStartUtc && sampleUtc < window.PreviousEndUtc)
+                    {
+                        prevSum += sample.Consumption;
+                        hasPrev = true;
+                    }
+                }
+
+                if (hasCurr)
+                {
+                    currentByZone[zoneGroup.Key] = currSum;
+                }
+
+                if (hasPrev)
+                {
+                    previousByZone[zoneGroup.Key] = prevSum;
+                }
+            }
         }
 
         var zoneAverages = new List<ZoneConsumptionAverageDto>(zones.Count);
@@ -168,7 +208,8 @@ public sealed class DashboardReadService(
             Unit: ConsumptionUnit,
             Currency: currency,
             ZoneConsumptionAverages: zoneAverages,
-            RecentCriticalAlerts: recentCriticalAlerts);
+            RecentCriticalAlerts: recentCriticalAlerts,
+            LastSyncedAtUtc: latestReadingUtc.HasValue ? DateTime.SpecifyKind(latestReadingUtc.Value, DateTimeKind.Utc) : null);
     }
 
     public async Task<EnterpriseMapSummaryDto> GetEnterpriseMapSummaryAsync(CancellationToken cancellationToken = default)
@@ -383,20 +424,23 @@ public sealed class DashboardReadService(
             : IstDayStartUtc(weekWindowStart);
 
         // Fetch only bounded ReadingTime + Consumption pairs for this zone across the comparison window.
-        var readings = await context.MeterReadings
+        var rawReadings = await context.MeterReadings
             .AsNoTracking()
             .Where(r => r.Meter.ZoneId == zoneId
                 && r.ReadingTime >= queryStartUtc
-                && r.ReadingTime < window.CurrentEndUtc)
-            .Select(r => new { r.ReadingTime, r.Consumption })
+                && r.ReadingTime < window.CurrentEndUtc
+                && r.Consumption != null)
+            .Select(r => new ReportingTimeHelper.ConsumptionSample(r.MeterId, r.ReadingTime, r.Consumption!.Value, r.Notes))
             .ToListAsync(cancellationToken);
+
+        var readings = ReportingTimeHelper.DeduplicateHourlyAndDailyRollups(rawReadings);
 
         var dailyTotals = new Dictionary<DateOnly, (decimal Total, int Count)>();
         foreach (var reading in readings)
         {
             var istDate = ToIstDate(reading.ReadingTime);
             var existing = dailyTotals.GetValueOrDefault(istDate);
-            dailyTotals[istDate] = (existing.Total + (reading.Consumption ?? 0m), existing.Count + 1);
+            dailyTotals[istDate] = (existing.Total + reading.Consumption, existing.Count + 1);
         }
 
         var rawCurrentTotal = SumDailyTotals(dailyTotals, window.CurrentStartDate, window.LatestDate, out var hasCurrentData);
@@ -514,24 +558,34 @@ public sealed class DashboardReadService(
             var dayStartUtc = IstDayStartUtc(latestReadingDate.Value);
             var periodEndUtc = IstDayStartUtc(latestReadingDate.Value.AddDays(1));
 
-            var consumptionAgg = await context.MeterReadings
+            var rawUserReadings = await context.MeterReadings
                 .AsNoTracking()
                 .Where(r => r.Meter.OwnerUserId == userId
                     && r.ReadingTime >= monthStartUtc
                     && r.ReadingTime < periodEndUtc
                     && r.Consumption != null)
-                .GroupBy(_ => 1)
-                .Select(g => new
-                {
-                    MonthTotal = g.Sum(r => r.Consumption!.Value),
-                    LatestDayTotal = g.Where(r => r.ReadingTime >= dayStartUtc).Sum(r => r.Consumption!.Value)
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+                .Select(r => new ReportingTimeHelper.ConsumptionSample(r.MeterId, r.ReadingTime, r.Consumption!.Value, r.Notes))
+                .ToListAsync(cancellationToken);
 
-            if (consumptionAgg is not null)
+            var dedupedUserReadings = ReportingTimeHelper.DeduplicateHourlyAndDailyRollups(rawUserReadings);
+            if (dedupedUserReadings.Count > 0)
             {
-                currentMonthConsumption = Round2(consumptionAgg.MonthTotal);
-                latestDayConsumption = Round2(consumptionAgg.LatestDayTotal);
+                decimal monthTotal = 0m;
+                decimal latestDayTotal = 0m;
+                foreach (var sample in dedupedUserReadings)
+                {
+                    var sampleUtc = sample.ReadingTime.Kind == DateTimeKind.Utc
+                        ? sample.ReadingTime
+                        : DateTime.SpecifyKind(sample.ReadingTime, DateTimeKind.Utc);
+                    monthTotal += sample.Consumption;
+                    if (sampleUtc >= dayStartUtc)
+                    {
+                        latestDayTotal += sample.Consumption;
+                    }
+                }
+
+                currentMonthConsumption = Round2(monthTotal);
+                latestDayConsumption = Round2(latestDayTotal);
                 hasConsumptionData = true;
             }
         }
