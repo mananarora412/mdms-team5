@@ -51,7 +51,14 @@ export type MDMSStatus =
   | "Online"
   | "online"
   | "Offline"
-  | "offline";
+  | "offline"
+  | "Succeeded"
+  | "Created"
+  | "PendingVerification"
+  | "CapturedUnapplied"
+  | "Failed"
+  | "Cancelled"
+  | "Expired";
 
 const statusToneMap: Record<string, { tone: BadgeTone; pulse?: boolean }> = {
   active: { tone: "success" },
@@ -68,6 +75,13 @@ const statusToneMap: Record<string, { tone: BadgeTone; pulse?: boolean }> = {
   deactivated: { tone: "neutral" },
   offline: { tone: "neutral" },
   maintenance: { tone: "warning" },
+  succeeded: { tone: "success" },
+  created: { tone: "info" },
+  pendingverification: { tone: "warning" },
+  capturedunapplied: { tone: "warning", pulse: true },
+  failed: { tone: "danger" },
+  cancelled: { tone: "neutral" },
+  expired: { tone: "neutral" },
 };
 
 export interface StatusBadgeProps extends VariantProps<typeof badgeVariants> {

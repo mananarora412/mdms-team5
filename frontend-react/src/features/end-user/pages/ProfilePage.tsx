@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "../../auth/context/useAuth";
 import { Button, Input, Label, PageHeader, PasswordInput, Switch, Tabs, TabsContent, TabsList, TabsTrigger } from "../../../shared/components";
@@ -23,6 +23,9 @@ const ROLE_PROFILE_COPY: Record<UserRole, { accountDescriptionKey: string; idLab
 
 export default function ProfilePage() {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab");
+  const activeTab = rawTab === "security" || rawTab === "notifications" ? rawTab : "profile";
   const outletContext = useOutletContext<{ role?: UserRole } | null>();
   const { role: authRole, refreshSession, replaceSession } = useAuth();
   const role = outletContext?.role ?? authRole ?? "end-user";
@@ -151,7 +154,16 @@ export default function ProfilePage() {
 
   return <div className="space-y-5">
     <PageHeader title={t("pages.profileSettings")} subtitle={t("profile.subtitle")} />
-    <Tabs defaultValue="profile" className="space-y-4">
+    <Tabs
+      value={activeTab}
+      onValueChange={(nextTab) => {
+        const next = new URLSearchParams(searchParams);
+        if (nextTab === "profile") next.delete("tab");
+        else next.set("tab", nextTab);
+        setSearchParams(next, { replace: true });
+      }}
+      className="space-y-4"
+    >
       <TabsList aria-label={t("profile.sectionsAria")}><TabsTrigger value="profile">{t("profile.tabProfile")}</TabsTrigger><TabsTrigger value="security">{t("profile.tabSecurity")}</TabsTrigger><TabsTrigger value="notifications">{t("profile.tabNotifications")}</TabsTrigger></TabsList>
       <TabsContent value="profile">
         <form onSubmit={saveProfile} className="panel max-w-2xl space-y-5 p-5 sm:p-6">

@@ -887,4 +887,75 @@
   <data name="EndUser_VsPrevious" xml:space="preserve"><value>vs previous</value></data>
   <data name="Zone_AbnormalFreqLabel" xml:space="preserve"><value>Abnormal Reading Frequency</value></data>
   <data name="Zone_AbnormalFreqHelp" xml:space="preserve"><value>Minimum number of abnormal readings before raising an alert.</value></data>
+  <data name="EndUser_LiveBadge" xml:space="preserve"><value>Live</value></data>
+  <data name="EndUser_LateFeeIncluded" xml:space="preserve"><value>+{0} late fee</value></data>
+  <data name="EndUser_BillingPeriod" xml:space="preserve"><value>Billing period</value></data>
+  <data name="EndUser_TariffMode" xml:space="preserve"><value>Tariff mode</value></data>
+  <data name="EndUser_ChargeBreakdownTitle" xml:space="preserve"><value>Charge breakdown</value></data>
+  <data name="EndUser_ReconciledNote" xml:space="preserve"><value>Reconciles daily charges, fixed charge, tax, and late fee with the statement total.</value></data>
+  <data name="EndUser_EnergyCharge" xml:space="preserve"><value>Energy charge</value></data>
+  <data name="EndUser_FixedCharge" xml:space="preserve"><value>Fixed charge</value></data>
+  <data name="EndUser_TaxAmount" xml:space="preserve"><value>Tax</value></data>
+  <data name="EndUser_LateFee" xml:space="preserve"><value>Late fee</value></data>
+  <data name="EndUser_DailyConsumptionSubtotalLabel" xml:space="preserve"><value>Daily consumption cost sum ({0})</value></data>
+  <data name="EndUser_NotificationPreferencesLink" xml:space="preserve"><value>Notification Preferences</value></data>
+  <data name="EndUser_ChannelEmail" xml:space="preserve"><value>Email</value></data>
+  <data name="EndUser_ChannelSms" xml:space="preserve"><value>SMS</value></data>
+  <data name="EndUser_ChannelInApp" xml:space="preserve"><value>In-App</value></data>
+  <data name="EndUser_DeliveryConfirmed" xml:space="preserve"><value>Delivered</value></data>
+  <data name="EndUser_DeliveryAccepted" xml:space="preserve"><value>Accepted</value></data>
+  <data name="EndUser_DeliverySimulated" xml:space="preserve"><value>Simulated</value></data>
+  <data name="EndUser_DeliverySuppressed" xml:space="preserve"><value>Paused (Preference)</value></data>
+  <data name="EndUser_DeliveryFailed" xml:space="preserve"><value>Failed</value></data>
+  <data name="EndUser_DeliveryPending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Status_Succeeded" xml:space="preserve"><value>Succeeded</value></data>
+  <data name="Status_Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Status_PendingVerification" xml:space="preserve"><value>Pending Verification</value></data>
+  <data name="Status_CapturedUnapplied" xml:space="preserve"><value>Captured (Unapplied)</value></data>
+  <data name="Status_Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Status_Expired" xml:space="preserve"><value>Expired</value></data>
+  <data name="EndUser_TabBills" xml:space="preserve"><value>Bills</value></data>
+  <data name="EndUser_TabPaymentHistory" xml:space="preserve"><value>Payment History</value></data>
+  <data name="EndUser_PaymentHistoryTitle" xml:space="preserve"><value>Payment History &amp; Receipts</value></data>
+  <data name="EndUser_PaymentHistorySearchPlaceholder" xml:space="preserve"><value>Search receipt, meter, gateway reference, method...</value></data>
+  <data name="EndUser_ProviderLabel" xml:space="preserve"><value>Provider</value></data>
+  <data name="EndUser_AllProviders" xml:space="preserve"><value>All providers</value></data>
+  <data name="EndUser_AllPaymentStatuses" xml:space="preserve"><value>All statuses</value></data>
+  <data name="EndUser_PaymentCountOne" xml:space="preserve"><value>{0} transaction</value></data>
+  <data name="EndUser_PaymentCountOther" xml:space="preserve"><value>{0} transactions</value></data>
+  <data name="EndUser_NoPaymentsTitle" xml:space="preserve"><value>No payment transactions</value></data>
+  <data name="EndUser_NoPaymentsDesc" xml:space="preserve"><value>No payment attempts match your current filters.</value></data>
+  <data name="EndUser_PaymentsLoadError" xml:space="preserve"><value>Unable to load payment transactions.</value></data>
+  <data name="EndUser_BillPaymentsHeading" xml:space="preserve"><value>Payments &amp; Receipts for This Bill</value></data>
+  <data name="EndUser_ColTimestamp" xml:space="preserve"><value>Timestamp</value></data>
+  <data name="EndUser_ColBill" xml:space="preserve"><value>Bill</value></data>
+  <data name="EndUser_ColMethod" xml:space="preserve"><value>Method &amp; Provider</value></data>
+  <data name="EndUser_ColReference" xml:space="preserve"><value>Receipt / Reference</value></data>
+  <data name="EndUser_ViewReceipt" xml:space="preserve"><value>Receipt</value></data>
+  <data name="EndUser_DownloadReceiptPdf" xml:space="preserve"><value>Download Receipt PDF</value></data>
+  <data name="EndUser_PayBillTitle" xml:space="preserve"><value>Pay Electricity Bill</value></data>
+  <data name="EndUser_PayableAmount" xml:space="preserve"><value>Authoritative Payable Amount</value></data>
+  <data name="EndUser_GatewayLabel" xml:space="preserve"><value>Payment Gateway</value></data>
+  <data name="EndUser_GatewayRazorpay" xml:space="preserve"><value>Razorpay (Test Mode)</value></data>
+  <data name="EndUser_GatewayMock" xml:space="preserve"><value>Simulated Mock (Test)</value></data>
+  <data name="EndUser_RazorpayNote" xml:space="preserve"><value>Opens official Razorpay Test Checkout (no real money, no card storage in MDMS).</value></data>
+  <data name="EndUser_MockNote" xml:space="preserve"><value>Runs deterministic backend mock simulation for testing success, failure, or cancellation.</value></data>
+  <data name="EndUser_PaymentMethodLabel" xml:space="preserve"><value>Payment Method</value></data>
+  <data name="EndUser_MethodUpi" xml:space="preserve"><value>UPI</value></data>
+  <data name="EndUser_MethodCard" xml:space="preserve"><value>Card</value></data>
+  <data name="EndUser_MethodNetBanking" xml:space="preserve"><value>Net Banking</value></data>
+  <data name="EndUser_MethodSimulated" xml:space="preserve"><value>Simulated</value></data>
+  <data name="EndUser_MockOutcomeLabel" xml:space="preserve"><value>Simulate Outcome</value></data>
+  <data name="EndUser_OutcomeSuccess" xml:space="preserve"><value>Success (Paid)</value></data>
+  <data name="EndUser_OutcomeFailure" xml:space="preserve"><value>Failure (Declined)</value></data>
+  <data name="EndUser_OutcomeCancelled" xml:space="preserve"><value>Cancelled by User</value></data>
+  <data name="EndUser_ProceedToPay" xml:space="preserve"><value>Proceed to Pay</value></data>
+  <data name="EndUser_RefetchStatus" xml:space="preserve"><value>Refetch Status</value></data>
+  <data name="EndUser_TryAgain" xml:space="preserve"><value>Try Again</value></data>
+  <data name="EndUser_SwitchToMock" xml:space="preserve"><value>Use Simulated Mock Instead</value></data>
+  <data name="EndUser_ResumeActiveOrder" xml:space="preserve"><value>Resume Active Order</value></data>
+  <data name="EndUser_ReceiptTitle" xml:space="preserve"><value>Payment Receipt</value></data>
+  <data name="EndUser_ReceiptNumber" xml:space="preserve"><value>Receipt Number</value></data>
+  <data name="EndUser_GatewayRef" xml:space="preserve"><value>Gateway Reference</value></data>
+  <data name="EndUser_PaidAt" xml:space="preserve"><value>Completed At</value></data>
 </root>

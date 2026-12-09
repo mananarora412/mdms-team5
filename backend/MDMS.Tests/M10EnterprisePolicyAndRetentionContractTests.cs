@@ -85,6 +85,8 @@ public class M10RetentionContractUnitTests
     [Fact]
     public void RetentionSchedulerOptions_TryValidate_EnforcesBounds()
     {
+        Assert.False(new RetentionSchedulerOptions().DestructiveCleanupApproved);
+
         var valid = new RetentionSchedulerOptions { Enabled = true, CheckIntervalHours = 24, BatchSize = 500 };
         Assert.True(RetentionSchedulerOptions.TryValidate(valid, out var okError));
         Assert.Equal(string.Empty, okError);

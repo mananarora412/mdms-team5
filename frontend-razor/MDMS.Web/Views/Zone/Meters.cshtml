@@ -169,6 +169,11 @@ else
             <span class="small fw-semibold" id="zone-meters-selected-label" data-selected-tpl-one="@L["Zone_SelectedMetersOne", "__COUNT__"]" data-selected-tpl-other="@L["Zone_SelectedMetersOther", "__COUNT__"]"><span id="zone-meters-selected-count">0</span></span>
             <div class="d-flex flex-wrap gap-2">
                 <button class="button button-secondary" type="button" id="zone-meters-clear-selection-btn">@L["Zone_ClearSelection"]</button>
+                <select class="form-select" id="zone-meter-command-type" aria-label="Command type" style="width:auto">
+                    <option value="PingMeter">Ping meters</option>
+                    <option value="RequestLatestReading">Request latest reading</option>
+                </select>
+                <button class="button button-primary" type="button" id="zone-meter-command-open-btn">Send command</button>
                 <button class="button button-destructive" type="button" data-dialog-target="zone-meter-bulk-confirm-dialog"
                     id="zone-meters-bulk-open-btn">@L["Zone_DeactivateSelected"]</button>
             </div>
@@ -183,6 +188,45 @@ else
                 <partial name="Components/_AsyncTableRegion" model="@metersRegionModel" />
             </div>
         </div>
+    </section>
+
+    <section class="panel mt-4" aria-labelledby="zone-command-history-title" data-zone-live-region="commands">
+        <div class="panel-heading">
+            <div><h2 id="zone-command-history-title">Meter command history</h2><p class="stat-hint">Recent asynchronous commands for your assigned zone.</p></div>
+        </div>
+        @if (Model.CommandHistoryError is not null)
+        {
+            <div class="alert alert-danger" role="alert">@Model.CommandHistoryError</div>
+        }
+        else if (Model.CommandHistory?.Items.Count > 0)
+        {
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Request</th><th>Command</th><th>Meters</th><th>Status</th><th>Submitted</th><th>Completed</th><th></th></tr></thead><tbody>
+            @foreach (var request in Model.CommandHistory.Items)
+            {
+                <tr><td>#@request.RequestId</td><td>@(request.CommandType == "PingMeter" ? "Ping" : "Latest reading")</td><td>@request.TotalCount</td><td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(request.Status))' /></td><td>@request.CreatedAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)</td><td>@(request.CompletedAtUtc?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "—")</td><td><a class="button button-ghost button-sm" href="@Url.Action("Meters", "Zone", new { search = Model.Search, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, commandRequestId = request.RequestId })">View results</a></td></tr>
+            }
+            </tbody></table></div>
+        }
+        else
+        {
+            <p class="text-muted">No meter commands have been submitted.</p>
+        }
+        @if (Model.SelectedCommand is not null)
+        {
+            var command = Model.SelectedCommand;
+            <div class="mt-4 rounded border p-3">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2"><div><h3>Request #@command.RequestId · @command.Status</h3><p class="stat-hint">Queued @command.QueuedCount · Processing @command.ProcessingCount · Succeeded @command.SucceededCount · Failed @command.FailedCount</p></div><a class="button button-secondary" href="@Url.Action("Meters", "Zone", new { search = Model.Search, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize })">Close results</a></div>
+                @if (Model.SelectedCommandResults.Count > 0)
+                {
+                    <div class="table-wrap mt-3"><table class="data-table"><thead><tr><th>Meter</th><th>Status</th><th>Result</th><th>Error</th><th>Queued</th><th>Completed</th></tr></thead><tbody>
+                    @foreach (var result in Model.SelectedCommandResults)
+                    {
+                        <tr><td>@result.MeterNumber</td><td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(result.Status))' /></td><td>@(result.ResultSummary ?? "—")</td><td>@(result.ErrorMessage ?? "—")</td><td>@(result.QueuedAtUtc?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "—")</td><td>@(result.CompletedAtUtc?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "—")</td></tr>
+                    }
+                    </tbody></table></div>
+                }
+            </div>
+        }
     </section>
 
     <dialog class="mdms-dialog" id="zone-meter-form-modal" aria-labelledby="zone-meter-form-modal-title">
@@ -307,6 +351,21 @@ else
         </form>
     </dialog>
 
+    <dialog class="mdms-dialog" id="zone-meter-command-confirm-dialog" aria-labelledby="zone-meter-command-confirm-title">
+        <form class="mdms-dialog-form" id="zone-meter-command-form" method="post" asp-controller="Zone" asp-action="SubmitMeterCommand">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="status" value="@Model.Status" />
+            <input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" />
+            <input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <input type="hidden" name="commandType" id="zone-meter-command-type-hidden" />
+            <input type="hidden" name="idempotencyKey" value="@Model.CommandIdempotencyKey" />
+            <div id="zone-meter-command-ids-container"></div>
+            <div class="mdms-dialog-header"><h2 id="zone-meter-command-confirm-title">Confirm meter command</h2><button class="icon-button" type="button" data-close-command-dialog aria-label="@L["Common_CloseDialog"]">×</button></div>
+            <div class="mdms-dialog-body"><p id="zone-meter-command-confirm-body"></p><p class="stat-hint">Commands are processed asynchronously. You can follow individual results in command history.</p></div>
+            <div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-command-dialog>@L["Common_Cancel"]</button><button class="button button-primary" type="submit" id="zone-meter-command-submit-btn">Send command</button></div>
+        </form>
+    </dialog>
+
     <dialog class="mdms-dialog" id="zone-meter-import-modal" aria-labelledby="zone-meter-import-modal-title"
         style="max-width: 820px;">
         <div class="mdms-dialog-form">
@@ -426,6 +485,7 @@ else
 
 @section Scripts {
     <script src="~/js/location-picker-map.js" asp-append-version="true"></script>
+    <script src="~/js/zone-live-refresh.js" asp-append-version="true"></script>
     <script>
         (() => {
             const formModal = document.getElementById("zone-meter-form-modal");
@@ -584,6 +644,13 @@ else
             const bulkIdsContainer = document.getElementById("zone-meter-bulk-ids-container");
             const bulkBody = document.getElementById("zone-meter-bulk-confirm-body");
             const bulkConfirmBtn = document.getElementById("zone-meter-bulk-confirm-btn");
+            const commandDialog = document.getElementById("zone-meter-command-confirm-dialog");
+            const commandForm = document.getElementById("zone-meter-command-form");
+            const commandTypeSelect = document.getElementById("zone-meter-command-type");
+            const commandTypeHidden = document.getElementById("zone-meter-command-type-hidden");
+            const commandIdsContainer = document.getElementById("zone-meter-command-ids-container");
+            const commandSubmitBtn = document.getElementById("zone-meter-command-submit-btn");
+            const commandBody = document.getElementById("zone-meter-command-confirm-body");
             const selectedIds = new Set();
 
             const selectedLabelEl = document.getElementById("zone-meters-selected-label");
@@ -662,6 +729,38 @@ else
             });
             bulkDialog?.querySelectorAll("[data-close-meter-bulk-modal]").forEach((btn) => {
                 btn.addEventListener("click", () => bulkDialog.close());
+            });
+
+            document.getElementById("zone-meter-command-open-btn")?.addEventListener("click", () => {
+                if (selectedIds.size === 0 || !commandIdsContainer || !commandDialog) return;
+                commandIdsContainer.replaceChildren();
+                selectedIds.forEach((id) => {
+                    const input = document.createElement("input");
+                    input.type = "hidden";
+                    input.name = "meterIds";
+                    input.value = id;
+                    commandIdsContainer.appendChild(input);
+                });
+                const commandType = commandTypeSelect?.value || "PingMeter";
+                if (commandTypeHidden) commandTypeHidden.value = commandType;
+                if (commandBody) {
+                    const label = commandType === "PingMeter" ? "Ping" : "Request latest reading";
+                    commandBody.textContent = `Send ${label} to ${selectedIds.size} selected meter(s)?`;
+                }
+                commandDialog.showModal();
+            });
+            commandDialog?.querySelectorAll("[data-close-command-dialog]").forEach((btn) => {
+                btn.addEventListener("click", () => commandDialog.close());
+            });
+            commandForm?.addEventListener("submit", (event) => {
+                if (!commandIdsContainer || commandIdsContainer.querySelectorAll('input[name="meterIds"]').length === 0) {
+                    event.preventDefault();
+                    return;
+                }
+                if (commandSubmitBtn) {
+                    commandSubmitBtn.disabled = true;
+                    commandSubmitBtn.textContent = "Submitting…";
+                }
             });
 
             if (tableContent) {

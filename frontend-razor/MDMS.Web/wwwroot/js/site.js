@@ -437,6 +437,84 @@
         }
     }
 
+    window.mdmsSyncHeaderNotificationCount = syncHeaderNotificationCount;
+
+    function renderHeaderNotificationItems(items) {
+        const listEl = document.querySelector("[data-notification-list]");
+        if (!listEl) return;
+        const token = getAntiforgeryToken();
+        const returnUrl = window.location.pathname + window.location.search;
+
+        listEl.replaceChildren();
+        if (!Array.isArray(items) || items.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "notification-empty";
+            empty.textContent = "No notifications yet";
+            listEl.appendChild(empty);
+            return;
+        }
+
+        items.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = `notification-item ${item.isRead ? "is-read" : "is-unread"}`;
+            row.dataset.notificationId = String(item.notificationId || "");
+
+            const dot = document.createElement("span");
+            dot.className = `notification-dot tone-${item.tone || (item.isRead ? "muted" : "accent")}`;
+
+            const body = document.createElement("div");
+            body.className = "notification-item-body";
+
+            const strong = document.createElement("strong");
+            strong.textContent = item.title || "";
+            body.appendChild(strong);
+
+            if (item.message) {
+                const msg = document.createElement("p");
+                msg.className = "notification-message";
+                msg.textContent = item.message;
+                body.appendChild(msg);
+            }
+
+            const metaRow = document.createElement("div");
+            metaRow.className = "notification-item-meta";
+
+            const meta = document.createElement("small");
+            meta.textContent = item.meta || "";
+            metaRow.appendChild(meta);
+
+            if (!item.isRead && Number(item.notificationId) > 0 && token) {
+                const form = document.createElement("form");
+                form.action = `/notifications/${encodeURIComponent(item.notificationId)}/read`;
+                form.method = "post";
+                form.className = "m-0";
+                form.setAttribute("data-notification-read-form", "");
+
+                const afInput = document.createElement("input");
+                afInput.type = "hidden";
+                afInput.name = "__RequestVerificationToken";
+                afInput.value = token;
+
+                const retInput = document.createElement("input");
+                retInput.type = "hidden";
+                retInput.name = "returnUrl";
+                retInput.value = returnUrl;
+
+                const btn = document.createElement("button");
+                btn.type = "submit";
+                btn.className = "notification-mark-btn";
+                btn.textContent = "Mark read";
+
+                form.append(afInput, retInput, btn);
+                metaRow.appendChild(form);
+            }
+
+            body.appendChild(metaRow);
+            row.append(dot, body);
+            listEl.appendChild(row);
+        });
+    }
+
     document.addEventListener("submit", async (event) => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement)) return;
@@ -484,11 +562,64 @@
                     row.querySelector("[data-notification-read-form]")?.remove();
                 });
             }
+
+            document.dispatchEvent(new CustomEvent("mdms:notifications-header-updated", { detail: payload }));
         } catch {
             if (submitBtn) submitBtn.disabled = false;
             window.mdmsToast?.("Could not update notification status.");
         }
     });
+
+    if (authenticatedUserId && document.querySelector("[data-notification-menu]")) {
+        let headerPollInFlight = false;
+        const refreshHeaderLive = async () => {
+            if (headerPollInFlight || document.visibilityState !== "visible") return;
+            headerPollInFlight = true;
+            try {
+                const response = await fetch("/notifications/header", {
+                    headers: { Accept: "application/json" }
+                });
+                if (response.status === 401) {
+                    window.location.replace("/session-expired");
+                    return;
+                }
+                if (!response.ok) return;
+                const payload = await response.json();
+                syncHeaderNotificationCount(payload.unreadCount);
+                renderHeaderNotificationItems(payload.items);
+                document.dispatchEvent(new CustomEvent("mdms:notifications-header-updated", { detail: payload }));
+            } catch {
+                // Silent background polling ignores transient failures.
+            } finally {
+                headerPollInFlight = false;
+            }
+        };
+
+        const attachHeaderRealtime = () => {
+            if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
+                window.mdmsRealtime.subscribe({
+                    eventTypes: ["NotificationCreated", "NotificationUpdated", "AlertCreated", "AlertLifecycleChanged"],
+                    debounceMs: 300,
+                    onInvalidate: refreshHeaderLive,
+                });
+                return;
+            }
+
+            const headerPollId = window.setInterval(refreshHeaderLive, 10000);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") {
+                    void refreshHeaderLive();
+                }
+            });
+            window.addEventListener("beforeunload", () => window.clearInterval(headerPollId));
+        };
+
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", attachHeaderRealtime, { once: true });
+        } else {
+            attachHeaderRealtime();
+        }
+    }
 
     const autoLogoutMinutes = Number(document.body?.dataset?.mdmsAutoLogoutMinutes || "0");
     if (authenticatedUserId && Number.isFinite(autoLogoutMinutes) && autoLogoutMinutes > 0) {

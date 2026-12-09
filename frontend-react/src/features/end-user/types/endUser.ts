@@ -77,13 +77,20 @@ export interface Bill {
   zoneName: string | null;
   billingMonth: string;
   totalAmount: number;
-  currency?: string;
+  currency?: string | null;
   dueDate: string;
   status: BillStatus | string;
   paidOn: string | null;
   createdAt: string | null;
   totalConsumptionKwh: number;
   billDayCount: number;
+  meterId?: EntityId | null;
+  meterNumber?: string | null;
+  tariffMode?: string | null;
+  energyCharge?: number | null;
+  fixedCharge?: number | null;
+  taxAmount?: number | null;
+  lateFee?: number | null;
 }
 
 export interface BillDay {
@@ -113,6 +120,18 @@ export interface BillDetail {
   currency: string;
   meterNumbers: string[];
   billDays: BillDay[];
+  meterId?: EntityId | null;
+  meterNumber?: string | null;
+  billingPeriodStart?: string | null;
+  billingPeriodEnd?: string | null;
+  tariffMode?: string | null;
+  tariffSnapshotJson?: string | null;
+  energyCharge?: number | null;
+  fixedCharge?: number | null;
+  taxAmount?: number | null;
+  lateFee?: number | null;
+  generatedAtUtc?: string | null;
+  lateFeeAppliedAtUtc?: string | null;
 }
 
 export interface ConsumptionPoint {
@@ -171,6 +190,22 @@ export interface Notification {
   createdAt: string | null;
 }
 
+export interface NotificationDelivery {
+  deliveryId: LongEntityId;
+  notificationId: number | null;
+  eventId: string;
+  recipientUserId: EntityId;
+  notificationType: string;
+  channel: string;
+  status: string;
+  providerMessageId: string | null;
+  attemptCount: number;
+  providerAcceptedAtUtc: string | null;
+  confirmedDeliveredAtUtc: string | null;
+  errorMessage: string | null;
+  createdAtUtc: string;
+}
+
 export interface UnreadCountResponse {
   unreadCount: number;
 }
@@ -193,3 +228,93 @@ export interface DownloadedFile {
 
 export type ConsumptionRange = "Day" | "Week" | "Month" | "Year";
 export type NotificationFilter = "All" | "Unread";
+
+export type PaymentProvider = "Razorpay" | "Mock";
+export type PaymentMethod = "UPI" | "Card" | "NetBanking" | "Simulated";
+export type MockSimulateOutcome = "Success" | "Failure" | "Cancelled";
+
+export interface CreatePaymentOrderRequest {
+  provider: PaymentProvider;
+  paymentMethod: PaymentMethod;
+  idempotencyKey: string;
+}
+
+export interface PaymentOrderResponse {
+  paymentTransactionId: LongEntityId;
+  billId: EntityId;
+  provider: PaymentProvider | string;
+  status: string;
+  gatewayOrderId: string;
+  reservedAmount: number;
+  amountMinorUnits: number;
+  currency: string;
+  expiresAtUtc: string | null;
+  razorpayKeyId: string | null;
+}
+
+export interface ExecuteMockPaymentRequest {
+  paymentTransactionId: LongEntityId;
+  paymentMethod: PaymentMethod;
+  simulateOutcome: MockSimulateOutcome;
+}
+
+export interface VerifyRazorpayPaymentRequest {
+  paymentTransactionId: LongEntityId;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}
+
+export interface PaymentResult {
+  paymentTransactionId: LongEntityId;
+  billId: EntityId;
+  provider: PaymentProvider | string;
+  paymentMethod: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  gatewayOrderId: string | null;
+  gatewayPaymentId: string | null;
+  receiptNumber: string | null;
+  failureCode: string | null;
+  failureReason: string | null;
+  createdAtUtc: string;
+  verifiedAtUtc: string | null;
+  completedAtUtc: string | null;
+}
+
+export interface PaymentTransaction {
+  paymentTransactionId: LongEntityId;
+  billId: EntityId;
+  meterId: EntityId;
+  meterNumber: string;
+  billingMonth: string;
+  userId: EntityId;
+  customerName: string;
+  provider: PaymentProvider | string;
+  paymentMethod: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  gatewayOrderId: string | null;
+  gatewayPaymentId: string | null;
+  receiptNumber: string | null;
+  failureReason: string | null;
+  createdAtUtc: string;
+  completedAtUtc: string | null;
+}
+
+export interface PaymentReceiptMetadata {
+  paymentTransactionId: LongEntityId;
+  receiptNumber: string;
+  billId: EntityId;
+  meterNumber: string;
+  customerName: string;
+  billingMonth: string;
+  amount: number;
+  currency: string;
+  provider: string;
+  paymentMethod: string | null;
+  gatewayPaymentId: string | null;
+  completedAtUtc: string;
+}

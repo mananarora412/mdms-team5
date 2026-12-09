@@ -250,16 +250,105 @@
     });
     themeObserver.observe(document.documentElement, { attributes: true });
 
-    if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
-        window.mdmsRealtime.subscribe({
-            eventTypes: ["ReadingIngested"],
-            debounceMs: 600,
-            onInvalidate: () => {
-                if (typeof window.mdmsRefreshAsyncTables === "function") {
-                    return window.mdmsRefreshAsyncTables();
+    const root = document.getElementById("end-user-meter-data-root");
+    const liveEndpoint = root?.dataset?.liveEndpoint;
+    const hasDateError = root?.dataset?.hasDateError === "true";
+
+    if (liveEndpoint && !hasDateError) {
+        let liveInFlight = false;
+        const refreshMeterDataLive = async () => {
+            if (liveInFlight || document.visibilityState !== "visible") return;
+            liveInFlight = true;
+            try {
+                const params = new URLSearchParams();
+                if (root.dataset.meterId) params.set("meterId", root.dataset.meterId);
+                if (root.dataset.timeRange) params.set("timeRange", root.dataset.timeRange);
+                if (root.dataset.from) params.set("from", root.dataset.from);
+                if (root.dataset.to) params.set("to", root.dataset.to);
+                if (root.dataset.page) params.set("page", root.dataset.page);
+
+                const response = await fetch(`${liveEndpoint}?${params.toString()}`, {
+                    headers: { Accept: "application/json" }
+                });
+                if (response.status === 401) {
+                    window.location.replace("/session-expired");
+                    return;
                 }
-                return undefined;
-            },
-        });
+                if (!response.ok) return;
+                const payload = await response.json();
+
+                if (payload.unreadCount !== null && payload.unreadCount !== undefined) {
+                    window.mdmsSyncHeaderNotificationCount?.(payload.unreadCount);
+                }
+
+                const badgeEl = root.querySelector("[data-readings-badge]");
+                if (badgeEl && payload.totalReadingsBadge) {
+                    badgeEl.textContent = payload.totalReadingsBadge;
+                }
+
+                const tbodyEl = root.querySelector("[data-readings-tbody]");
+                if (tbodyEl && Array.isArray(payload.readings) && payload.readings.length > 0) {
+                    const showMeter = Boolean(payload.showMeterColumn);
+                    tbodyEl.replaceChildren();
+                    payload.readings.forEach((item) => {
+                        const tr = document.createElement("tr");
+
+                        const tdDate = document.createElement("td");
+                        tdDate.className = "num";
+                        tdDate.textContent = item.readingTimeLabel || "—";
+                        tr.appendChild(tdDate);
+
+                        if (showMeter) {
+                            const tdMeter = document.createElement("td");
+                            tdMeter.className = "meter-code-cell";
+                            tdMeter.textContent = item.meterNumber || "—";
+                            tr.appendChild(tdMeter);
+                        }
+
+                        const tdVal = document.createElement("td");
+                        tdVal.className = "is-right num";
+                        tdVal.textContent = item.readingValueLabel || "—";
+                        tr.appendChild(tdVal);
+
+                        const tdDiff = document.createElement("td");
+                        tdDiff.className = "is-right num";
+                        tdDiff.textContent = item.differenceLabel || "—";
+                        tr.appendChild(tdDiff);
+
+                        const tdNotes = document.createElement("td");
+                        tdNotes.className = "meter-notes-cell";
+                        tdNotes.textContent = item.notesLabel || "—";
+                        tr.appendChild(tdNotes);
+
+                        tbodyEl.appendChild(tr);
+                    });
+                }
+
+                if (payload.chart) {
+                    series = payload.chart;
+                    renderComparisonChart();
+                }
+            } catch {
+                // Keep visible chart and table unchanged on transient polling error.
+            } finally {
+                liveInFlight = false;
+            }
+        };
+
+        if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
+            window.mdmsRealtime.subscribe({
+                eventTypes: ["ReadingIngested"],
+                debounceMs: 600,
+                onInvalidate: refreshMeterDataLive,
+            });
+        } else {
+            const pollTimer = window.setInterval(refreshMeterDataLive, 10000);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") {
+                    void refreshMeterDataLive();
+                }
+            });
+            window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+        }
     }
 })();

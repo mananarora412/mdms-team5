@@ -210,12 +210,30 @@ public interface IMdmsApiClient
         MeterReadingPagedApiQuery? query = null,
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<BulkMeterCommandSubmissionApiResponse>> SubmitBulkMeterCommandAsync(
+        SubmitBulkMeterCommandApiRequest request,
+        CancellationToken cancellationToken = default);
+    Task<ApiReadResult<PagedApiResponse<BulkMeterCommandRequestApiResponse>>> GetBulkMeterCommandsPagedAsync(
+        BulkMeterCommandPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+    Task<ApiReadResult<BulkMeterCommandSummaryApiResponse>> GetBulkMeterCommandSummaryAsync(
+        long requestId,
+        CancellationToken cancellationToken = default);
+    Task<ApiReadResult<PagedApiResponse<MeterCommandApiResponse>>> GetMeterCommandsPagedAsync(
+        long requestId,
+        MeterCommandPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<PagedApiResponse<AlertListItemApiResponse>>> GetAlertsPagedAsync(
         AlertPagedApiQuery? query = null,
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<PagedApiResponse<NotificationListItemApiResponse>>> GetNotificationsPagedAsync(
         NotificationPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<NotificationDeliveryApiResponse>>> GetNotificationDeliveriesPagedAsync(
+        NotificationDeliveryPagedApiQuery? query = null,
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<PagedApiResponse<AuditLogListItemApiResponse>>> GetAuditLogsPagedAsync(
@@ -334,5 +352,31 @@ public interface IMdmsApiClient
 
     Task<ApiReadResult<BulkMeterDeactivationApiResponse>> BulkDeactivateMetersAsync(
         BulkDeactivateMetersApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PaymentOrderApiResponse>> CreatePaymentOrderAsync(
+        int billId,
+        CreatePaymentOrderApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PaymentResultApiResponse>> ExecuteMockPaymentAsync(
+        int billId,
+        ExecuteMockPaymentApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PaymentResultApiResponse>> VerifyRazorpayPaymentAsync(
+        VerifyRazorpayPaymentApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<PaymentTransactionApiResponse>>> GetPaymentsPagedAsync(
+        PaymentPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PaymentReceiptMetadataApiResponse>> GetPaymentReceiptMetadataAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ApiFileDownload>> DownloadPaymentReceiptPdfAsync(
+        long paymentTransactionId,
         CancellationToken cancellationToken = default);
 }

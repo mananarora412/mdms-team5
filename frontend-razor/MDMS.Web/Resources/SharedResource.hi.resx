@@ -887,4 +887,75 @@
   <data name="EndUser_VsPrevious" xml:space="preserve"><value>पिछले की तुलना में</value></data>
   <data name="Zone_AbnormalFreqLabel" xml:space="preserve"><value>असामान्य रीडिंग आवृत्ति</value></data>
   <data name="Zone_AbnormalFreqHelp" xml:space="preserve"><value>अलर्ट जारी करने से पहले असामान्य रीडिंग की न्यूनतम संख्या।</value></data>
+  <data name="EndUser_LiveBadge" xml:space="preserve"><value>लाइव</value></data>
+  <data name="EndUser_LateFeeIncluded" xml:space="preserve"><value>+{0} विलंब शुल्क</value></data>
+  <data name="EndUser_BillingPeriod" xml:space="preserve"><value>बिलिंग अवधि</value></data>
+  <data name="EndUser_TariffMode" xml:space="preserve"><value>टैरिफ मोड</value></data>
+  <data name="EndUser_ChargeBreakdownTitle" xml:space="preserve"><value>शुल्क विवरण</value></data>
+  <data name="EndUser_ReconciledNote" xml:space="preserve"><value>दैनिक शुल्क, निश्चित शुल्क, कर और विलंब शुल्क कुल बिल राशि से मेल खाते हैं।</value></data>
+  <data name="EndUser_EnergyCharge" xml:space="preserve"><value>ऊर्जा शुल्क</value></data>
+  <data name="EndUser_FixedCharge" xml:space="preserve"><value>निश्चित शुल्क</value></data>
+  <data name="EndUser_TaxAmount" xml:space="preserve"><value>कर</value></data>
+  <data name="EndUser_LateFee" xml:space="preserve"><value>विलंब शुल्क</value></data>
+  <data name="EndUser_DailyConsumptionSubtotalLabel" xml:space="preserve"><value>दैनिक खपत लागत योग ({0})</value></data>
+  <data name="EndUser_NotificationPreferencesLink" xml:space="preserve"><value>सूचना प्राथमिकताएं</value></data>
+  <data name="EndUser_ChannelEmail" xml:space="preserve"><value>ईमेल</value></data>
+  <data name="EndUser_ChannelSms" xml:space="preserve"><value>SMS</value></data>
+  <data name="EndUser_ChannelInApp" xml:space="preserve"><value>इन-ऐप</value></data>
+  <data name="EndUser_DeliveryConfirmed" xml:space="preserve"><value>वितरित</value></data>
+  <data name="EndUser_DeliveryAccepted" xml:space="preserve"><value>स्वीकृत</value></data>
+  <data name="EndUser_DeliverySimulated" xml:space="preserve"><value>सिम्युलेटेड</value></data>
+  <data name="EndUser_DeliverySuppressed" xml:space="preserve"><value>वरीयता से रोका गया</value></data>
+  <data name="EndUser_DeliveryFailed" xml:space="preserve"><value>विफल</value></data>
+  <data name="EndUser_DeliveryPending" xml:space="preserve"><value>लंबित</value></data>
+  <data name="Status_Succeeded" xml:space="preserve"><value>सफल</value></data>
+  <data name="Status_Created" xml:space="preserve"><value>निर्मित</value></data>
+  <data name="Status_PendingVerification" xml:space="preserve"><value>सत्यापन लंबित</value></data>
+  <data name="Status_CapturedUnapplied" xml:space="preserve"><value>कैप्चर (असमायोजित)</value></data>
+  <data name="Status_Cancelled" xml:space="preserve"><value>रद्द</value></data>
+  <data name="Status_Expired" xml:space="preserve"><value>समाप्त</value></data>
+  <data name="EndUser_TabBills" xml:space="preserve"><value>बिल</value></data>
+  <data name="EndUser_TabPaymentHistory" xml:space="preserve"><value>भुगतान इतिहास</value></data>
+  <data name="EndUser_PaymentHistoryTitle" xml:space="preserve"><value>भुगतान इतिहास और रसीदें</value></data>
+  <data name="EndUser_PaymentHistorySearchPlaceholder" xml:space="preserve"><value>रसीद, मीटर, गेटवे संदर्भ, विधि खोजें...</value></data>
+  <data name="EndUser_ProviderLabel" xml:space="preserve"><value>प्रदाता</value></data>
+  <data name="EndUser_AllProviders" xml:space="preserve"><value>सभी प्रदाता</value></data>
+  <data name="EndUser_AllPaymentStatuses" xml:space="preserve"><value>सभी स्थितियाँ</value></data>
+  <data name="EndUser_PaymentCountOne" xml:space="preserve"><value>{0} लेन-देन</value></data>
+  <data name="EndUser_PaymentCountOther" xml:space="preserve"><value>{0} लेन-देन</value></data>
+  <data name="EndUser_NoPaymentsTitle" xml:space="preserve"><value>कोई भुगतान लेन-देन नहीं</value></data>
+  <data name="EndUser_NoPaymentsDesc" xml:space="preserve"><value>आपके वर्तमान फ़िल्टर से कोई भुगतान प्रयास मेल नहीं खाता।</value></data>
+  <data name="EndUser_PaymentsLoadError" xml:space="preserve"><value>भुगतान लेन-देन लोड करने में असमर्थ।</value></data>
+  <data name="EndUser_BillPaymentsHeading" xml:space="preserve"><value>इस बिल के भुगतान और रसीदें</value></data>
+  <data name="EndUser_ColTimestamp" xml:space="preserve"><value>समय</value></data>
+  <data name="EndUser_ColBill" xml:space="preserve"><value>बिल</value></data>
+  <data name="EndUser_ColMethod" xml:space="preserve"><value>विधि और प्रदाता</value></data>
+  <data name="EndUser_ColReference" xml:space="preserve"><value>रसीद / संदर्भ</value></data>
+  <data name="EndUser_ViewReceipt" xml:space="preserve"><value>रसीद</value></data>
+  <data name="EndUser_DownloadReceiptPdf" xml:space="preserve"><value>रसीद PDF डाउनलोड करें</value></data>
+  <data name="EndUser_PayBillTitle" xml:space="preserve"><value>बिजली बिल का भुगतान करें</value></data>
+  <data name="EndUser_PayableAmount" xml:space="preserve"><value>अधिकृत देय राशि</value></data>
+  <data name="EndUser_GatewayLabel" xml:space="preserve"><value>पेमेंट गेटवे</value></data>
+  <data name="EndUser_GatewayRazorpay" xml:space="preserve"><value>रेज़रपे (टेस्ट मोड)</value></data>
+  <data name="EndUser_GatewayMock" xml:space="preserve"><value>सिम्युलेटेड मॉक (टेस्ट)</value></data>
+  <data name="EndUser_RazorpayNote" xml:space="preserve"><value>आधिकारिक रेज़रपे टेस्ट चेकआउट खोलता है (कोई वास्तविक धन नहीं, MDMS में कोई कार्ड संग्रहण नहीं)।</value></data>
+  <data name="EndUser_MockNote" xml:space="preserve"><value>सफलता, विफलता या रद्दीकरण के परीक्षण के लिए बैकएंड मॉक सिमुलेशन चलाता है।</value></data>
+  <data name="EndUser_PaymentMethodLabel" xml:space="preserve"><value>भुगतान विधि</value></data>
+  <data name="EndUser_MethodUpi" xml:space="preserve"><value>UPI</value></data>
+  <data name="EndUser_MethodCard" xml:space="preserve"><value>कार्ड</value></data>
+  <data name="EndUser_MethodNetBanking" xml:space="preserve"><value>नेट बैंकिंग</value></data>
+  <data name="EndUser_MethodSimulated" xml:space="preserve"><value>सिम्युलेटेड</value></data>
+  <data name="EndUser_MockOutcomeLabel" xml:space="preserve"><value>परिणाम सिम्युलेट करें</value></data>
+  <data name="EndUser_OutcomeSuccess" xml:space="preserve"><value>सफल (भुगतान पूर्ण)</value></data>
+  <data name="EndUser_OutcomeFailure" xml:space="preserve"><value>विफल (अस्वीकृत)</value></data>
+  <data name="EndUser_OutcomeCancelled" xml:space="preserve"><value>उपयोगकर्ता द्वारा रद्द</value></data>
+  <data name="EndUser_ProceedToPay" xml:space="preserve"><value>भुगतान करें</value></data>
+  <data name="EndUser_RefetchStatus" xml:space="preserve"><value>स्थिति पुनः जाँचें</value></data>
+  <data name="EndUser_TryAgain" xml:space="preserve"><value>पुनः प्रयास करें</value></data>
+  <data name="EndUser_SwitchToMock" xml:space="preserve"><value>इसके बजाय सिम्युलेटेड मॉक का उपयोग करें</value></data>
+  <data name="EndUser_ResumeActiveOrder" xml:space="preserve"><value>सक्रिय ऑर्डर फिर शुरू करें</value></data>
+  <data name="EndUser_ReceiptTitle" xml:space="preserve"><value>भुगतान रसीद</value></data>
+  <data name="EndUser_ReceiptNumber" xml:space="preserve"><value>रसीद संख्या</value></data>
+  <data name="EndUser_GatewayRef" xml:space="preserve"><value>गेटवे संदर्भ</value></data>
+  <data name="EndUser_PaidAt" xml:space="preserve"><value>पूर्ण समय</value></data>
 </root>

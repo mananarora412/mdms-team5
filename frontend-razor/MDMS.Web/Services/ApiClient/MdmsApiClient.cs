@@ -462,6 +462,42 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         return GetAsync<PagedApiResponse<MeterReadingListItemApiResponse>>(uri, cancellationToken);
     }
 
+    public Task<ApiReadResult<BulkMeterCommandSubmissionApiResponse>> SubmitBulkMeterCommandAsync(
+        SubmitBulkMeterCommandApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<SubmitBulkMeterCommandApiRequest, BulkMeterCommandSubmissionApiResponse>(
+            HttpMethod.Post, "api/meter-commands/bulk", request, cancellationToken);
+
+    public Task<ApiReadResult<PagedApiResponse<BulkMeterCommandRequestApiResponse>>> GetBulkMeterCommandsPagedAsync(
+        BulkMeterCommandPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("commandType", query?.CommandType)
+            .Add("status", query?.Status)
+            .Add("zoneId", query?.ZoneId)
+            .BuildUri("api/meter-commands/paged");
+        return GetAsync<PagedApiResponse<BulkMeterCommandRequestApiResponse>>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<BulkMeterCommandSummaryApiResponse>> GetBulkMeterCommandSummaryAsync(
+        long requestId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<BulkMeterCommandSummaryApiResponse>($"api/meter-commands/{requestId}", cancellationToken);
+
+    public Task<ApiReadResult<PagedApiResponse<MeterCommandApiResponse>>> GetMeterCommandsPagedAsync(
+        long requestId,
+        MeterCommandPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("status", query?.Status)
+            .BuildUri($"api/meter-commands/{requestId}/commands");
+        return GetAsync<PagedApiResponse<MeterCommandApiResponse>>(uri, cancellationToken);
+    }
+
     public Task<ApiReadResult<PagedApiResponse<AlertListItemApiResponse>>> GetAlertsPagedAsync(
         AlertPagedApiQuery? query = null,
         CancellationToken cancellationToken = default)
@@ -494,6 +530,21 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             .BuildUri("api/notifications/paged");
 
         return GetAsync<PagedApiResponse<NotificationListItemApiResponse>>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<PagedApiResponse<NotificationDeliveryApiResponse>>> GetNotificationDeliveriesPagedAsync(
+        NotificationDeliveryPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("userId", query?.UserId)
+            .Add("notificationType", query?.NotificationType)
+            .Add("channel", query?.Channel)
+            .Add("status", query?.Status)
+            .BuildUri("api/notifications/deliveries/paged");
+
+        return GetAsync<PagedApiResponse<NotificationDeliveryApiResponse>>(uri, cancellationToken);
     }
 
     public Task<ApiReadResult<PagedApiResponse<AuditLogListItemApiResponse>>> GetAuditLogsPagedAsync(
@@ -556,6 +607,69 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         int billId,
         CancellationToken cancellationToken = default)
         => DownloadFileAsync($"api/bills/{billId}/pdf", "application/pdf", $"bill-{billId}.pdf", cancellationToken);
+
+    public Task<ApiReadResult<PaymentOrderApiResponse>> CreatePaymentOrderAsync(
+        int billId,
+        CreatePaymentOrderApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<CreatePaymentOrderApiRequest, PaymentOrderApiResponse>(
+            HttpMethod.Post,
+            $"api/bills/{billId}/payments/order",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<PaymentResultApiResponse>> ExecuteMockPaymentAsync(
+        int billId,
+        ExecuteMockPaymentApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<ExecuteMockPaymentApiRequest, PaymentResultApiResponse>(
+            HttpMethod.Post,
+            $"api/bills/{billId}/payments/mock",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<PaymentResultApiResponse>> VerifyRazorpayPaymentAsync(
+        VerifyRazorpayPaymentApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<VerifyRazorpayPaymentApiRequest, PaymentResultApiResponse>(
+            HttpMethod.Post,
+            "api/payments/razorpay/verify",
+            request,
+            cancellationToken);
+
+    public Task<ApiReadResult<PagedApiResponse<PaymentTransactionApiResponse>>> GetPaymentsPagedAsync(
+        PaymentPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("userId", query?.UserId)
+            .Add("zoneId", query?.ZoneId)
+            .Add("billId", query?.BillId)
+            .Add("status", query?.Status)
+            .Add("provider", query?.Provider)
+            .Add("from", query?.From)
+            .Add("to", query?.To)
+            .BuildUri("api/payments/paged");
+
+        return GetAsync<PagedApiResponse<PaymentTransactionApiResponse>>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<PaymentReceiptMetadataApiResponse>> GetPaymentReceiptMetadataAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<PaymentReceiptMetadataApiResponse>(
+            $"api/payments/{paymentTransactionId}/receipt/metadata",
+            cancellationToken);
+
+    public Task<ApiReadResult<ApiFileDownload>> DownloadPaymentReceiptPdfAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default)
+        => DownloadFileAsync(
+            $"api/payments/{paymentTransactionId}/receipt",
+            "application/pdf",
+            $"payment-receipt-{paymentTransactionId}.pdf",
+            cancellationToken);
 
     private async Task<ApiReadResult<ApiFileDownload>> DownloadFileAsync(
         string relativeUri,

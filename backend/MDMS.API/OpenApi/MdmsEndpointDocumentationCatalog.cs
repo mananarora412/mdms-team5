@@ -814,6 +814,24 @@ internal static class MdmsEndpointDocumentationCatalog
                     Obj(("roleName", "ZoneAdmin"), ("permissionKey", "commands.bulk.submit"), ("isGranted", true)),
                     Obj(("roleName", "Consumer"), ("permissionKey", "reports.export"), ("isGranted", false))))));
 
+        d[("EnterpriseSettings", "RunRetention")] = new(
+            settingsTag,
+            "Preview or run data retention cleanup",
+            "Runs an EnterpriseAdmin-only retention preview or cleanup. Dry runs are strictly read-only. Actual runs hard-delete eligible readings and audit logs in bounded batches, preserve unbilled consumption and billing/simulator boundary readings, and never delete financial records. Repeated or overlapping runs are safe; concurrent runs receive HTTP 409.",
+            RequestExample: Obj(("dryRun", true)),
+            ResponseExample: Obj(
+                ("dryRun", true),
+                ("readingsAffected", 12),
+                ("auditLogsAffected", 4),
+                ("readingsPreservedForBilling", 8),
+                ("executedAtUtc", "2026-12-10T10:30:00Z"),
+                ("summary", "Dry run completed: 12 meter readings and 4 audit logs eligible; 8 old readings preserved."),
+                ("dataRetentionCutoffUtc", "2025-12-10T10:30:00Z"),
+                ("auditLogRetentionCutoffUtc", "2026-06-13T10:30:00Z"),
+                ("dataRetentionDays", 365),
+                ("auditLogRetentionDays", 180),
+                ("actorUserId", 1)));
+
         // =====================================================================
         // 12. CSV Imports and Bulk Operations (ImportsController — 6 + BulkDeactivateMeters — 1)
         // =====================================================================

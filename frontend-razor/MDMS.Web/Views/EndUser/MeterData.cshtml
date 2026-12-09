@@ -18,7 +18,16 @@
     <link rel="stylesheet" href="~/css/end-user.css" asp-append-version="true" />
 }
 
-<div class="meter-data-stack">
+<div class="meter-data-stack"
+     id="end-user-meter-data-root"
+     data-live-endpoint="@Url.Action("MeterDataLive", "EndUser")"
+     data-meter-id="@(Model.SelectedMeterId?.ToString() ?? "")"
+     data-time-range="@Model.SelectedTimeRange"
+     data-from="@fromVal"
+     data-to="@toVal"
+     data-page="@(Model.Pagination?.CurrentPage ?? 1)"
+     data-has-date-error="@(Model.DateRangeError is not null ? "true" : "false")"
+     data-show-meter-col="@(Model.ShowMeterColumn ? "true" : "false")">
     <partial name="Components/_PageHeader" model="Model.Header" />
 
     @if (Model.ErrorMessage is not null)
@@ -144,7 +153,7 @@
                     </svg>
                     <h2 id="recent-readings-heading">@L["EndUser_RecentReadings"]</h2>
                 </div>
-                <span class="status-pill num">
+                <span class="status-pill num" data-readings-badge>
                     @(Model.SelectedTimeRange == "Day" ? L["Common_Hourly"].Value : L["Common_Daily"].Value) · @(Model.TotalReadings == 1 ? L["Common_RecordCountOne", Model.TotalReadings].Value : L["Common_RecordCountOther", Model.TotalReadings].Value)
                 </span>
             </div>
@@ -178,7 +187,7 @@
                                 <th scope="col">@L["EndUser_Notes"]</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody data-readings-tbody>
                             @foreach (var row in Model.Readings)
                             {
                                 <tr>

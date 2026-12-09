@@ -479,7 +479,15 @@ public sealed record BillListItemApiResponse(
     DateOnly? PaidOn,
     DateTime? CreatedAt,
     decimal TotalConsumptionKwh,
-    int BillDayCount);
+    int BillDayCount,
+    int? MeterId = null,
+    string? MeterNumber = null,
+    string? TariffMode = null,
+    decimal? EnergyCharge = null,
+    decimal? FixedCharge = null,
+    decimal? TaxAmount = null,
+    decimal? LateFee = null,
+    string? Currency = null);
 
 public sealed record BillDetailApiResponse(
     int BillId,
@@ -498,7 +506,19 @@ public sealed record BillDetailApiResponse(
     decimal TotalConsumptionKwh,
     string Currency,
     IReadOnlyList<string> MeterNumbers,
-    IReadOnlyList<BillDayApiResponse> BillDays);
+    IReadOnlyList<BillDayApiResponse> BillDays,
+    int? MeterId = null,
+    string? MeterNumber = null,
+    DateOnly? BillingPeriodStart = null,
+    DateOnly? BillingPeriodEnd = null,
+    string? TariffMode = null,
+    string? TariffSnapshotJson = null,
+    decimal? EnergyCharge = null,
+    decimal? FixedCharge = null,
+    decimal? TaxAmount = null,
+    decimal? LateFee = null,
+    DateTime? GeneratedAtUtc = null,
+    DateTime? LateFeeAppliedAtUtc = null);
 
 public sealed record MeterReadingListItemApiResponse(
     long ReadingId,
@@ -538,6 +558,21 @@ public sealed record NotificationListItemApiResponse(
     string? Type,
     bool IsRead,
     DateTime? CreatedAt);
+
+public sealed record NotificationDeliveryApiResponse(
+    long DeliveryId,
+    int? NotificationId,
+    string EventId,
+    int RecipientUserId,
+    string NotificationType,
+    string Channel,
+    string Status,
+    string? ProviderMessageId,
+    int AttemptCount,
+    DateTime? ProviderAcceptedAtUtc,
+    DateTime? ConfirmedDeliveredAtUtc,
+    string? ErrorMessage,
+    DateTime CreatedAtUtc);
 
 public sealed record AuditLogListItemApiResponse(
     long LogId,
@@ -728,6 +763,12 @@ public sealed record BulkMeterDeactivationApiResponse(
     int FailedCount,
     IReadOnlyList<BulkMeterOutcomeApiResponse> Outcomes);
 
+public sealed record SubmitBulkMeterCommandApiRequest(string CommandType, IReadOnlyList<int> MeterIds, string? IdempotencyKey = null);
+public sealed record BulkMeterCommandSubmissionApiResponse(long RequestId, Guid CorrelationId, string CommandType, int TotalCount, string Status, DateTime CreatedAtUtc);
+public sealed record BulkMeterCommandRequestApiResponse(long RequestId, Guid CorrelationId, int RequestedByUserId, string RequestedByName, string RequestedByRole, int? ScopeZoneId, string CommandType, int TotalCount, string Status, DateTime CreatedAtUtc, DateTime? CompletedAtUtc);
+public sealed record BulkMeterCommandSummaryApiResponse(long RequestId, Guid CorrelationId, string CommandType, string Status, int TotalCount, int PendingCount, int QueuedCount, int ProcessingCount, int SucceededCount, int FailedCount, DateTime CreatedAtUtc, DateTime? CompletedAtUtc);
+public sealed record MeterCommandApiResponse(long CommandId, long RequestId, int MeterId, string MeterNumber, int ZoneId, string CommandType, string Status, int AttemptCount, string? ResultSummary, string? ResultPayloadJson, string? ErrorMessage, DateTime? QueuedAtUtc, DateTime? ClaimedAtUtc, DateTime? CompletedAtUtc);
+
 public sealed record ZoneSettingApiResponse(
     int SettingId,
     int ZoneId,
@@ -751,6 +792,80 @@ public sealed record UpdateAlertStatusApiRequest(
     string Status,
     string? Notes = null);
 
-public sealed record SubmitBulkMeterCommandApiRequest(string CommandType, IReadOnlyList<int> MeterIds, string? IdempotencyKey = null);
-public sealed record BulkMeterCommandSubmissionApiResponse(long RequestId, Guid CorrelationId, string CommandType, int TotalCount, string Status, DateTime CreatedAtUtc);
-public sealed record BulkMeterCommandSummaryApiResponse(long RequestId, string CommandType, string Status, int TotalCount, int PendingCount, int QueuedCount, int ProcessingCount, int SucceededCount, int FailedCount, DateTime CreatedAtUtc, DateTime? CompletedAtUtc);
+public sealed record CreatePaymentOrderApiRequest(
+    string Provider = "Razorpay",
+    string? PaymentMethod = null,
+    string? IdempotencyKey = null);
+
+public sealed record PaymentOrderApiResponse(
+    long PaymentTransactionId,
+    int BillId,
+    string Provider,
+    string? GatewayOrderId,
+    decimal Amount,
+    long AmountMinorUnits,
+    string Currency,
+    DateTime? ExpiresAtUtc,
+    string? RazorpayKeyId);
+
+public sealed record ExecuteMockPaymentApiRequest(
+    long PaymentTransactionId,
+    string PaymentMethod,
+    string SimulateOutcome);
+
+public sealed record VerifyRazorpayPaymentApiRequest(
+    long PaymentTransactionId,
+    string RazorpayOrderId,
+    string RazorpayPaymentId,
+    string RazorpaySignature);
+
+public sealed record PaymentResultApiResponse(
+    long PaymentTransactionId,
+    int BillId,
+    string Provider,
+    string? PaymentMethod,
+    decimal Amount,
+    string Currency,
+    string Status,
+    string? GatewayOrderId,
+    string? GatewayPaymentId,
+    string? ReceiptNumber,
+    string? FailureCode,
+    string? FailureReason,
+    DateTime CreatedAtUtc,
+    DateTime? VerifiedAtUtc,
+    DateTime? CompletedAtUtc);
+
+public sealed record PaymentTransactionApiResponse(
+    long PaymentTransactionId,
+    int BillId,
+    int MeterId,
+    string MeterNumber,
+    string BillingMonth,
+    int UserId,
+    string CustomerName,
+    string Provider,
+    string? PaymentMethod,
+    decimal Amount,
+    string Currency,
+    string Status,
+    string? GatewayOrderId,
+    string? GatewayPaymentId,
+    string? ReceiptNumber,
+    string? FailureReason,
+    DateTime CreatedAtUtc,
+    DateTime? CompletedAtUtc);
+
+public sealed record PaymentReceiptMetadataApiResponse(
+    long PaymentTransactionId,
+    string ReceiptNumber,
+    int BillId,
+    string MeterNumber,
+    string CustomerName,
+    string BillingMonth,
+    decimal Amount,
+    string Currency,
+    string Provider,
+    string? PaymentMethod,
+    string? GatewayPaymentId,
+    DateTime CompletedAtUtc);

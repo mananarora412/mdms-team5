@@ -717,6 +717,8 @@ public sealed class RetentionSchedulerOptions
     public const string SectionName = "RetentionScheduler";
 
     public bool Enabled { get; set; } = false;
+    /// <summary>Must be explicitly enabled after M10 retention-boundary sign-off.</summary>
+    public bool DestructiveCleanupApproved { get; set; } = false;
     public int CheckIntervalHours { get; set; } = 24;
     public int BatchSize { get; set; } = 500;
 

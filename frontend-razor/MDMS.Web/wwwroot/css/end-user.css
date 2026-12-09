@@ -1207,3 +1207,398 @@
     }
 }
 
+/* S03 End-User live badge, bill breakdown, and notification delivery chips */
+.sync-caption-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.live-sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.live-sync-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+.bill-late-fee-hint {
+    margin-top: 2px;
+    color: var(--warning);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.bill-breakdown-summary {
+    padding: 20px;
+}
+
+.bill-breakdown-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.bill-summary-value.is-late-fee {
+    color: var(--warning);
+}
+
+.alert-delivery-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted-foreground);
+    font-size: 10.5px;
+    font-weight: 500;
+}
+
+.alert-delivery-pill.tone-success {
+    border-color: color-mix(in oklab, var(--success) 35%, var(--border));
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.alert-delivery-pill.tone-info {
+    border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.alert-delivery-pill.tone-danger {
+    border-color: color-mix(in oklab, var(--destructive) 35%, var(--border));
+    background: var(--destructive-soft);
+    color: var(--destructive);
+}
+
+.bills-history-toolbar {
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.bills-history-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.bills-history-search {
+    min-width: 220px;
+}
+
+.bill-payments-panel {
+    padding: 20px;
+}
+
+.bill-payments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.bill-payment-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.bill-payment-row:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.bill-payment-row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.bill-payment-row-meta {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+}
+
+.bill-payment-row-error {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--destructive);
+}
+
+.mdms-payment-dialog {
+    width: min(560px, calc(100vw - 24px));
+}
+
+.mdms-payment-subtitle {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.mdms-payment-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.mdms-payment-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+}
+
+.mdms-payment-total {
+    margin-top: 4px;
+    font-size: 24px;
+    font-weight: 650;
+    color: var(--foreground);
+}
+
+.mdms-payment-late-fee {
+    margin: 2px 0 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--warning);
+}
+
+.mdms-payment-meta-right {
+    text-align: right;
+}
+
+.mdms-payment-due {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.mdms-payment-form-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.mdms-payment-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+    font-weight: 550;
+    color: var(--foreground);
+}
+
+.mdms-choice-grid {
+    display: grid;
+    gap: 8px;
+}
+
+.mdms-choice-grid.cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mdms-choice-grid.cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mdms-choice-btn {
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted-foreground);
+    font-size: 12.5px;
+    font-weight: 550;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+}
+
+.mdms-choice-btn.is-selected {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.mdms-payment-resume {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in oklab, var(--warning) 40%, var(--border));
+    background: color-mix(in oklab, var(--warning) 10%, var(--surface));
+    font-size: 12px;
+}
+
+.mdms-payment-result-box {
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.mdms-payment-result-box.tone-success {
+    border-color: color-mix(in oklab, var(--success) 40%, var(--border));
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.mdms-payment-result-box.tone-warning {
+    border-color: color-mix(in oklab, var(--warning) 40%, var(--border));
+    background: color-mix(in oklab, var(--warning) 10%, var(--surface));
+    color: var(--warning);
+}
+
+.mdms-payment-result-box.tone-danger {
+    border-color: color-mix(in oklab, var(--destructive) 40%, var(--border));
+    background: var(--destructive-soft);
+    color: var(--destructive);
+}
+
+.mdms-payment-result-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.mdms-payment-result-desc {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+}
+
+.mdms-payment-result-dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 12px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in oklab, currentColor 20%, transparent);
+    font-size: 12px;
+}
+
+.mdms-payment-result-dl dt {
+    opacity: .8;
+}
+
+.mdms-payment-result-dl dd {
+    margin: 2px 0 0;
+    color: var(--foreground);
+    font-weight: 550;
+}
+
+.mdms-payment-result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.mdms-payment-busy {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 13px;
+}
+
+.mdms-spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    border: 2px solid var(--border-strong);
+    border-top-color: var(--primary);
+    animation: mdms-spin .7s linear infinite;
+}
+
+@keyframes mdms-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.mdms-payment-footer {
+    justify-content: space-between;
+}
+
+.mdms-payment-security-note {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    max-width: 62%;
+}
+
+.mdms-receipt-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in oklab, var(--success) 35%, var(--border));
+    background: var(--success-soft);
+    color: var(--success);
+    font-size: 13px;
+}
+
+.mdms-receipt-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 13px;
+}
+
+.mdms-receipt-grid dt {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--muted-foreground);
+}
+
+.mdms-receipt-grid dd {
+    margin: 3px 0 0;
+    font-weight: 550;
+    color: var(--foreground);
+}
+
+.mdms-receipt-amount {
+    font-size: 16px;
+    font-weight: 650;
+}
+
+
+

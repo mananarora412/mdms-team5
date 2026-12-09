@@ -887,4 +887,75 @@
   <data name="EndUser_VsPrevious" xml:space="preserve"><value>ಹಿಂದಿನದಕ್ಕೆ ಹೋಲಿಸಿದರೆ</value></data>
   <data name="Zone_AbnormalFreqLabel" xml:space="preserve"><value>ಅಸಹಜ ರೀಡಿಂಗ್ ಆವರ್ತನ</value></data>
   <data name="Zone_AbnormalFreqHelp" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆ ನೀಡುವ ಮೊದಲು ಕನಿಷ್ಠ ಅಸಹಜ ರೀಡಿಂಗ್‌ಗಳ ಸಂಖ್ಯೆ.</value></data>
+  <data name="EndUser_LiveBadge" xml:space="preserve"><value>ಲೈವ್</value></data>
+  <data name="EndUser_LateFeeIncluded" xml:space="preserve"><value>+{0} ವಿಳಂಬ ಶುಲ್ಕ</value></data>
+  <data name="EndUser_BillingPeriod" xml:space="preserve"><value>ಬಿಲ್ಲಿಂಗ್ ಅವಧಿ</value></data>
+  <data name="EndUser_TariffMode" xml:space="preserve"><value>ಟ್ಯಾರಿಫ್ ವಿಧಾನ</value></data>
+  <data name="EndUser_ChargeBreakdownTitle" xml:space="preserve"><value>ಶುಲ್ಕ ವಿವರ</value></data>
+  <data name="EndUser_ReconciledNote" xml:space="preserve"><value>ದೈನಂದಿನ ಶುಲ್ಕಗಳು, ಸ್ಥಿರ ಶುಲ್ಕ, ತೆರಿಗೆ ಮತ್ತು ವಿಳಂಬ ಶುಲ್ಕವು ಒಟ್ಟು ಬಿಲ್ ಮೊತ್ತಕ್ಕೆ ಹೊಂದಿಕೆಯಾಗುತ್ತದೆ.</value></data>
+  <data name="EndUser_EnergyCharge" xml:space="preserve"><value>ವಿದ್ಯುತ್ ಶುಲ್ಕ</value></data>
+  <data name="EndUser_FixedCharge" xml:space="preserve"><value>ಸ್ಥಿರ ಶುಲ್ಕ</value></data>
+  <data name="EndUser_TaxAmount" xml:space="preserve"><value>ತೆರಿಗೆ</value></data>
+  <data name="EndUser_LateFee" xml:space="preserve"><value>ವಿಳಂಬ ಶುಲ್ಕ</value></data>
+  <data name="EndUser_DailyConsumptionSubtotalLabel" xml:space="preserve"><value>ದೈನಂದಿನ ಬಳಕೆ ವೆಚ್ಚ ಮೊತ್ತ ({0})</value></data>
+  <data name="EndUser_NotificationPreferencesLink" xml:space="preserve"><value>ಸೂಚನೆ ಆದ್ಯತೆಗಳು</value></data>
+  <data name="EndUser_ChannelEmail" xml:space="preserve"><value>ಇಮೇಲ್</value></data>
+  <data name="EndUser_ChannelSms" xml:space="preserve"><value>SMS</value></data>
+  <data name="EndUser_ChannelInApp" xml:space="preserve"><value>ಆ್ಯಪ್ ಒಳಗೆ</value></data>
+  <data name="EndUser_DeliveryConfirmed" xml:space="preserve"><value>ತಲುಪಿದೆ</value></data>
+  <data name="EndUser_DeliveryAccepted" xml:space="preserve"><value>ಸ್ವೀಕರಿಸಲಾಗಿದೆ</value></data>
+  <data name="EndUser_DeliverySimulated" xml:space="preserve"><value>ಸಿಮ್ಯುಲೇಟೆಡ್</value></data>
+  <data name="EndUser_DeliverySuppressed" xml:space="preserve"><value>ಆದ್ಯತೆಯಿಂದ ವಿರಾಮ</value></data>
+  <data name="EndUser_DeliveryFailed" xml:space="preserve"><value>ವಿಫಲವಾಗಿದೆ</value></data>
+  <data name="EndUser_DeliveryPending" xml:space="preserve"><value>ಬಾಕಿ ಇದೆ</value></data>
+  <data name="Status_Succeeded" xml:space="preserve"><value>ಯಶಸ್ವಿ</value></data>
+  <data name="Status_Created" xml:space="preserve"><value>ರಚಿಸಲಾಗಿದೆ</value></data>
+  <data name="Status_PendingVerification" xml:space="preserve"><value>ಪರಿಶೀಲನೆ ಬಾಕಿ</value></data>
+  <data name="Status_CapturedUnapplied" xml:space="preserve"><value>ಸೆರೆಹಿಡಿಯಲಾಗಿದೆ (ಅನ್ವಯಿಸಿಲ್ಲ)</value></data>
+  <data name="Status_Cancelled" xml:space="preserve"><value>ರದ್ದುಗೊಂಡಿದೆ</value></data>
+  <data name="Status_Expired" xml:space="preserve"><value>ಅವಧಿ ಮುಗಿದಿದೆ</value></data>
+  <data name="EndUser_TabBills" xml:space="preserve"><value>ಬಿಲ್‌ಗಳು</value></data>
+  <data name="EndUser_TabPaymentHistory" xml:space="preserve"><value>ಪಾವತಿ ಇತಿಹಾಸ</value></data>
+  <data name="EndUser_PaymentHistoryTitle" xml:space="preserve"><value>ಪಾವತಿ ಇತಿಹಾಸ ಮತ್ತು ರಸೀದಿಗಳು</value></data>
+  <data name="EndUser_PaymentHistorySearchPlaceholder" xml:space="preserve"><value>ರಸೀದಿ, ಮೀಟರ್, ಗೇಟ್‌ವೇ ಉಲ್ಲೇಖ, ವಿಧಾನ ಹುಡುಕಿ...</value></data>
+  <data name="EndUser_ProviderLabel" xml:space="preserve"><value>ಪೂರೈಕೆದಾರ</value></data>
+  <data name="EndUser_AllProviders" xml:space="preserve"><value>ಎಲ್ಲಾ ಪೂರೈಕೆದಾರರು</value></data>
+  <data name="EndUser_AllPaymentStatuses" xml:space="preserve"><value>ಎಲ್ಲಾ ಸ್ಥಿತಿಗಳು</value></data>
+  <data name="EndUser_PaymentCountOne" xml:space="preserve"><value>{0} ವಹಿವಾಟು</value></data>
+  <data name="EndUser_PaymentCountOther" xml:space="preserve"><value>{0} ವಹಿವಾಟುಗಳು</value></data>
+  <data name="EndUser_NoPaymentsTitle" xml:space="preserve"><value>ಯಾವುದೇ ಪಾವತಿ ವಹಿವಾಟುಗಳಿಲ್ಲ</value></data>
+  <data name="EndUser_NoPaymentsDesc" xml:space="preserve"><value>ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವುದೇ ಪಾವತಿ ಪ್ರಯತ್ನಗಳು ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ.</value></data>
+  <data name="EndUser_PaymentsLoadError" xml:space="preserve"><value>ಪಾವತಿ ವಹಿವಾಟುಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.</value></data>
+  <data name="EndUser_BillPaymentsHeading" xml:space="preserve"><value>ಈ ಬಿಲ್‌ಗೆ ಪಾವತಿಗಳು ಮತ್ತು ರಸೀದಿಗಳು</value></data>
+  <data name="EndUser_ColTimestamp" xml:space="preserve"><value>ಸಮಯ</value></data>
+  <data name="EndUser_ColBill" xml:space="preserve"><value>ಬಿಲ್</value></data>
+  <data name="EndUser_ColMethod" xml:space="preserve"><value>ವಿಧಾನ ಮತ್ತು ಪೂರೈಕೆದಾರ</value></data>
+  <data name="EndUser_ColReference" xml:space="preserve"><value>ರಸೀದಿ / ಉಲ್ಲೇಖ</value></data>
+  <data name="EndUser_ViewReceipt" xml:space="preserve"><value>ರಸೀದಿ</value></data>
+  <data name="EndUser_DownloadReceiptPdf" xml:space="preserve"><value>ರಸೀದಿ PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</value></data>
+  <data name="EndUser_PayBillTitle" xml:space="preserve"><value>ವಿದ್ಯುತ್ ಬಿಲ್ ಪಾವತಿಸಿ</value></data>
+  <data name="EndUser_PayableAmount" xml:space="preserve"><value>ಅಧಿಕೃತ ಪಾವತಿಸಬೇಕಾದ ಮೊತ್ತ</value></data>
+  <data name="EndUser_GatewayLabel" xml:space="preserve"><value>ಪಾವತಿ ಗೇಟ್‌ವೇ</value></data>
+  <data name="EndUser_GatewayRazorpay" xml:space="preserve"><value>ರೇಜರ್‌ಪೇ (ಪರೀಕ್ಷಾ ಮೋಡ್)</value></data>
+  <data name="EndUser_GatewayMock" xml:space="preserve"><value>ಸಿಮ್ಯುಲೇಟೆಡ್ ಮಾಕ್ (ಪರೀಕ್ಷೆ)</value></data>
+  <data name="EndUser_RazorpayNote" xml:space="preserve"><value>ಅಧಿಕೃತ ರೇಜರ್‌ಪೇ ಪರೀಕ್ಷಾ ಚೆಕ್‌ಔಟ್ ತೆರೆಯುತ್ತದೆ (ನಿಜವಾದ ಹಣವಿಲ್ಲ, MDMS ನಲ್ಲಿ ಕಾರ್ಡ್ ಸಂಗ್ರಹಣೆ ಇಲ್ಲ).</value></data>
+  <data name="EndUser_MockNote" xml:space="preserve"><value>ಯಶಸ್ಸು, ವೈಫಲ್ಯ ಅಥವಾ ರದ್ದತಿಯನ್ನು ಪರೀಕ್ಷಿಸಲು ಬ್ಯಾಕ್‌ಎಂಡ್ ಮಾಕ್ ಸಿಮ್ಯುಲೇಶನ್ ನಡೆಸುತ್ತದೆ.</value></data>
+  <data name="EndUser_PaymentMethodLabel" xml:space="preserve"><value>ಪಾವತಿ ವಿಧಾನ</value></data>
+  <data name="EndUser_MethodUpi" xml:space="preserve"><value>UPI</value></data>
+  <data name="EndUser_MethodCard" xml:space="preserve"><value>ಕಾರ್ಡ್</value></data>
+  <data name="EndUser_MethodNetBanking" xml:space="preserve"><value>ನೆಟ್ ಬ್ಯಾಂಕಿಂಗ್</value></data>
+  <data name="EndUser_MethodSimulated" xml:space="preserve"><value>ಸಿಮ್ಯುಲೇಟೆಡ್</value></data>
+  <data name="EndUser_MockOutcomeLabel" xml:space="preserve"><value>ಫಲಿತಾಂಶವನ್ನು ಅನುಕರಿಸಿ</value></data>
+  <data name="EndUser_OutcomeSuccess" xml:space="preserve"><value>ಯಶಸ್ವಿ (ಪಾವತಿಸಲಾಗಿದೆ)</value></data>
+  <data name="EndUser_OutcomeFailure" xml:space="preserve"><value>ವಿಫಲ (ನಿರಾಕರಿಸಲಾಗಿದೆ)</value></data>
+  <data name="EndUser_OutcomeCancelled" xml:space="preserve"><value>ಬಳಕೆದಾರರಿಂದ ರದ್ದುಗೊಂಡಿದೆ</value></data>
+  <data name="EndUser_ProceedToPay" xml:space="preserve"><value>ಪಾವತಿಗೆ ಮುಂದುವರಿಯಿರಿ</value></data>
+  <data name="EndUser_RefetchStatus" xml:space="preserve"><value>ಸ್ಥಿತಿಯನ್ನು ಮರುಪಡೆಯಿರಿ</value></data>
+  <data name="EndUser_TryAgain" xml:space="preserve"><value>ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ</value></data>
+  <data name="EndUser_SwitchToMock" xml:space="preserve"><value>ಬದಲಿಗೆ ಸಿಮ್ಯುಲೇಟೆಡ್ ಮಾಕ್ ಬಳಸಿ</value></data>
+  <data name="EndUser_ResumeActiveOrder" xml:space="preserve"><value>ಸಕ್ರಿಯ ಆದೇಶವನ್ನು ಮುಂದುವರಿಸಿ</value></data>
+  <data name="EndUser_ReceiptTitle" xml:space="preserve"><value>ಪಾವತಿ ರಸೀದಿ</value></data>
+  <data name="EndUser_ReceiptNumber" xml:space="preserve"><value>ರಸೀದಿ ಸಂಖ್ಯೆ</value></data>
+  <data name="EndUser_GatewayRef" xml:space="preserve"><value>ಗೇಟ್‌ವೇ ಉಲ್ಲೇಖ</value></data>
+  <data name="EndUser_PaidAt" xml:space="preserve"><value>ಪೂರ್ಣಗೊಂಡ ಸಮಯ</value></data>
 </root>
