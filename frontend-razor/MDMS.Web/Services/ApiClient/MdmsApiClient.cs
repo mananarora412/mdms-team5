@@ -26,6 +26,9 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
     public Task<ApiReadResult<SessionActivityApiResponse>> RecordSessionActivityAsync(CancellationToken cancellationToken = default)
         => SendJsonAsync<object, SessionActivityApiResponse>(HttpMethod.Post, "api/auth/activity", new { }, cancellationToken);
 
+    public Task<ApiReadResult<ClientConfigurationApiResponse>> GetClientConfigurationAsync(CancellationToken cancellationToken = default)
+        => GetAsync<ClientConfigurationApiResponse>("api/auth/context", cancellationToken);
+
     public Task<ApiReadResult<UserUiPreferencesApiResponse>> GetMyUiPreferencesAsync(CancellationToken cancellationToken = default)
         => GetAsync<UserUiPreferencesApiResponse>("api/profile/preferences", cancellationToken);
 

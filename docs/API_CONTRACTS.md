@@ -477,6 +477,7 @@ function ExampleHeaderStatus() {
 | `POST /api/profile/change-password` | `AuthenticatedUser` | `ChangePasswordRequest` (`currentPassword`, `newPassword`, `confirmPassword?`) | `ChangePasswordResponse` (`message`, `accessToken`, `tokenType`, `expiresAtUtc`, `expiresInSeconds`, `user`) | Verifies current password (`400 invalid_current_password`), enforces Identity password policy (`400 password_policy_violation`), rotates `SecurityStamp` (immediately invalidating all previously issued JWTs with `401`), and returns a fresh token. |
 | `POST /api/auth/change-password` | `AuthenticatedUser` | `ChangePasswordRequest` | `ChangePasswordResponse` | Alias of `/api/profile/change-password`. |
 | `POST /api/auth/activity` | `AuthenticatedUser` | — | `SessionActivityResponse` (`lastActivityAtUtc`, `autoLogoutMinutes`) | Records explicit user activity (`Users.LastActivityAtUtc`) for backend inactivity-timeout enforcement (`session_expired` 401 when exceeded). |
+| `GET /api/auth/context` | `AuthenticatedUser` | — | `ClientConfigurationDto` (`autoLogoutMinutes`, `timeZone`, `currency`, `dateFormat`, `defaultLanguage`) | Safe live enterprise display/session configuration; does not record activity. Defaults: 15 minutes, `Asia/Kolkata`, `INR`, `dd/MM/yyyy`, `English`. |
 | `GET /api/profile/preferences` | `AuthenticatedUser` | — | `UserUiPreferencesDto` (`userId`, `preferredTheme`, `preferredLanguage`, `effectiveLanguage`, `enterpriseDefaultLanguage`, `autoLogoutMinutes`, `updatedAt`) | Returns current user's persisted UI preferences (`light`/`dark`, `EN`/`HI`/`KN`) with Enterprise default fallback. |
 | `PUT /api/profile/preferences` | `AuthenticatedUser` | `UpdateUserUiPreferencesRequest` (`preferredTheme?`, `preferredLanguage?`) | `UserUiPreferencesDto` (`200 OK`) | Validates and persists theme (`light`/`dark`) and/or language (`EN`/`HI`/`KN`) for the authenticated user without overwriting email/SMS notification settings. |
 
@@ -690,6 +691,7 @@ Checkout/verification mutations (`POST /api/bills/{id}/payments/order`, `POST /a
   - Requires an authenticated active MDMS user (`MdmsPolicies.AuthenticatedUser`: `EnterpriseAdmin`, `ZoneAdmin`, or `Consumer`).
   - Browser transports may pass the JWT via `?access_token=<jwt>` on `/hubs/mdms` (strictly restricted to the hub path; rejected on REST endpoints).
   - Connection handshake validates signature, issuer, audience, expiry, `SecurityStamp` fingerprint, active DB status, single role, zone assignment (for `ZoneAdmin`), and `AutoLogoutTimer` via `CurrentUserService`. Connections close on JWT expiration (`CloseOnAuthenticationExpiration = true`).
+  - Authenticated clients invoke the hub method `ValidateSession` every 30 seconds. It rereads current account/security/activity state without updating `LastActivityAtUtc`; expired or unauthorized connections are aborted. Reconnects revalidate at the handshake. Client inactivity timers remain a user-experience aid; API and hub checks enforce policy server-side.
 - **Server-Assigned Groups (no client-callable join/leave methods):**
   - `role:EnterpriseAdmin`
   - `zone:{zoneId}`

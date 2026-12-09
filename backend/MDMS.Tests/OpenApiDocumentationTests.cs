@@ -80,6 +80,7 @@ public sealed class OpenApiDocumentationTests
         var json = await client.GetStringAsync("/openapi/v1.json");
         using var doc = JsonDocument.Parse(json);
         var paths = doc.RootElement.GetProperty("paths");
+        Assert.True(paths.TryGetProperty("/api/auth/context", out _), "Missing authenticated client configuration endpoint.");
 
         var apiDescriptionProvider = factory.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>();
         var discoveredEndpoints = apiDescriptionProvider.ApiDescriptionGroups.Items

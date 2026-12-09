@@ -77,6 +77,7 @@ export interface Bill {
   zoneName: string | null;
   billingMonth: string;
   totalAmount: number;
+  currency?: string;
   dueDate: string;
   status: BillStatus | string;
   paidOn: string | null;

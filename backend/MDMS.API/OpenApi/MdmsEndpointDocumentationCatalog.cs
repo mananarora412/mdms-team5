@@ -41,7 +41,7 @@ internal static class MdmsEndpointDocumentationCatalog
         var d = new Dictionary<(string Controller, string Action), EndpointDocEntry>();
 
         // =====================================================================
-        // 1. Authentication and Account Setup (AuthController — 7)
+        // 1. Authentication and Account Setup (AuthController — 8)
         // =====================================================================
         const string authTag = "Authentication and Account Setup";
 
@@ -89,6 +89,11 @@ internal static class MdmsEndpointDocumentationCatalog
             "Record authenticated user activity",
             "Updates the authenticated user's last-activity timestamp (`LastActivityAtUtc`) for backend inactivity-timeout enforcement.",
             ResponseExample: Obj(("lastActivityAtUtc", "2026-12-07T00:30:00Z"), ("autoLogoutMinutes", 15)));
+        d[("Auth", "ClientContext")] = new(
+            authTag,
+            Summary: "Get authenticated client configuration",
+            Description: "Returns the current enterprise inactivity timeout and display defaults (time zone, currency, date format, and language). This read does not record activity; settings are read live and are not embedded in the access token.",
+            ResponseExample: Obj(("autoLogoutMinutes", 15), ("timeZone", "Asia/Kolkata"), ("currency", "INR"), ("dateFormat", "dd/MM/yyyy"), ("defaultLanguage", "English")));
 
         d[("Auth", "ForgotPassword")] = new(
             authTag,

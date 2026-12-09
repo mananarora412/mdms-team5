@@ -11,6 +11,8 @@ using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.SignalR;
 
 namespace MDMS.Tests;
 
@@ -236,6 +238,143 @@ public class M10EnterprisePolicyIntegrationTests(M10WebAppFixture fixture)
             DateFormat: "dd/MM/yyyy"));
         var restoreResp = await fixture.Client.SendAsync(restoreReq);
         Assert.Equal(HttpStatusCode.OK, restoreResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task AuthenticatedClientContext_IsAvailableAcrossRoles_AndReflectsSettingsChangesImmediately()
+    {
+        var consumer = await GetSeededUserByRoleAsync(MdmsRoles.Consumer);
+        var consumerToken = await LoginAndGetTokenAsync(consumer.Email!, M03AuthWebAppFixture.SeedPassword);
+        DateTime? activityBeforeRead;
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+            activityBeforeRead = await db.Users.Where(u => u.Id == consumer.Id).Select(u => u.LastActivityAtUtc).SingleAsync();
+        }
+        using var firstRequest = CreateAuthorizedRequest(HttpMethod.Get, "/api/auth/context", consumerToken);
+        var firstResponse = await fixture.Client.SendAsync(firstRequest);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<ClientConfigurationDto>(JsonOptions);
+        Assert.NotNull(first);
+        Assert.Equal("Asia/Kolkata", first!.TimeZone);
+        Assert.Equal("INR", first.Currency);
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+            Assert.Equal(activityBeforeRead, await db.Users.Where(u => u.Id == consumer.Id).Select(u => u.LastActivityAtUtc).SingleAsync());
+        }
+
+        var admin = await GetSeededUserByRoleAsync(MdmsRoles.EnterpriseAdmin);
+        var adminToken = await LoginAndGetTokenAsync(admin.Email!, M03AuthWebAppFixture.SeedPassword);
+        using var update = CreateAuthorizedRequest(HttpMethod.Put, "/api/enterprisesettings/current", adminToken);
+        update.Content = JsonContent.Create(new UpdateEnterpriseSettingRequest(
+            AutoLogoutTimer: 1, TimeZone: "America/New_York", Currency: "USD", DateFormat: "MM/dd/yyyy"));
+        Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(update)).StatusCode);
+
+        using var afterRequest = CreateAuthorizedRequest(HttpMethod.Get, "/api/auth/context", consumerToken);
+        var afterResponse = await fixture.Client.SendAsync(afterRequest);
+        Assert.Equal(HttpStatusCode.OK, afterResponse.StatusCode);
+        var after = await afterResponse.Content.ReadFromJsonAsync<ClientConfigurationDto>(JsonOptions);
+        Assert.NotNull(after);
+        Assert.Equal(1, after!.AutoLogoutMinutes);
+        Assert.Equal("America/New_York", after.TimeZone);
+        Assert.Equal("USD", after.Currency);
+        Assert.Equal("MM/dd/yyyy", after.DateFormat);
+
+        using var activityRequest = CreateAuthorizedRequest(HttpMethod.Post, "/api/auth/activity", consumerToken);
+        var activityResponse = await fixture.Client.SendAsync(activityRequest);
+        Assert.Equal(HttpStatusCode.OK, activityResponse.StatusCode);
+        var activity = await activityResponse.Content.ReadFromJsonAsync<SessionActivityResponse>(JsonOptions);
+        Assert.NotNull(activity);
+        Assert.Equal(1, activity!.AutoLogoutMinutes);
+        Assert.True(activity.LastActivityAtUtc >= activityBeforeRead!.Value);
+
+        // Restore defaults because integration tests share the fixture database.
+        using var restore = CreateAuthorizedRequest(HttpMethod.Put, "/api/enterprisesettings/current", adminToken);
+        restore.Content = JsonContent.Create(new UpdateEnterpriseSettingRequest(
+            AutoLogoutTimer: 15, TimeZone: "Asia/Kolkata", Currency: "INR", DateFormat: "dd/MM/yyyy"));
+        Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(restore)).StatusCode);
+    }
+
+    [Fact]
+    public async Task InactivityTimeout_RejectsProtectedApiAtExactBoundary()
+    {
+        var consumer = await GetSeededUserByRoleAsync(MdmsRoles.Consumer);
+        var token = await LoginAndGetTokenAsync(consumer.Email!, M03AuthWebAppFixture.SeedPassword);
+        var admin = await GetSeededUserByRoleAsync(MdmsRoles.EnterpriseAdmin);
+        var adminToken = await LoginAndGetTokenAsync(admin.Email!, M03AuthWebAppFixture.SeedPassword);
+
+        using (var shorten = CreateAuthorizedRequest(HttpMethod.Put, "/api/enterprisesettings/current", adminToken))
+        {
+            shorten.Content = JsonContent.Create(new UpdateEnterpriseSettingRequest(AutoLogoutTimer: 1));
+            Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(shorten)).StatusCode);
+        }
+
+        using (var updateActivity = fixture.Factory.Services.CreateScope())
+        {
+            var db = updateActivity.ServiceProvider.GetRequiredService<MdmsDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Id == consumer.Id);
+            user.LastActivityAtUtc = DateTime.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+        }
+
+        using var protectedRequest = CreateAuthorizedRequest(HttpMethod.Get, "/api/auth/me", token);
+        var response = await fixture.Client.SendAsync(protectedRequest);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains("session_expired", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        using var restore = CreateAuthorizedRequest(HttpMethod.Put, "/api/enterprisesettings/current", adminToken);
+        restore.Content = JsonContent.Create(new UpdateEnterpriseSettingRequest(AutoLogoutTimer: 15));
+        Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(restore)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SignalRLiveSessionValidation_AbortsConnectionAfterInactivityExpiry()
+    {
+        var consumer = await GetSeededUserByRoleAsync(MdmsRoles.Consumer);
+        var token = await LoginAndGetTokenAsync(consumer.Email!, M03AuthWebAppFixture.SeedPassword);
+        var admin = await GetSeededUserByRoleAsync(MdmsRoles.EnterpriseAdmin);
+        var adminToken = await LoginAndGetTokenAsync(admin.Email!, M03AuthWebAppFixture.SeedPassword);
+
+        using (var setTimeout = CreateAuthorizedRequest(HttpMethod.Put, "/api/enterprisesettings/current", adminToken))
+        {
+            setTimeout.Content = JsonContent.Create(new UpdateEnterpriseSettingRequest(AutoLogoutTimer: 1));
+            Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(setTimeout)).StatusCode);
+        }
+
+        var hubUrl = new Uri(fixture.Factory.Server.BaseAddress, "/hubs/mdms");
+        await using var connection = new HubConnectionBuilder()
+            .WithUrl(hubUrl, options => options.AccessTokenProvider = () => Task.FromResult<string?>(token))
+            .Build();
+        await connection.StartAsync();
+
+        DateTime? activityBeforeValidation;
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+            activityBeforeValidation = await db.Users.Where(u => u.Id == consumer.Id).Select(u => u.LastActivityAtUtc).SingleAsync();
+        }
+        await connection.InvokeAsync("ValidateSession");
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+            Assert.Equal(activityBeforeValidation, await db.Users.Where(u => u.Id == consumer.Id).Select(u => u.LastActivityAtUtc).SingleAsync());
+        }
+
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Id == consumer.Id);
+            user.LastActivityAtUtc = DateTime.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<HubException>(() => connection.InvokeAsync("ValidateSession"));
+        Assert.Equal(HubConnectionState.Disconnected, connection.State);
+
+        using var restore = CreateAuthorizedRequest(HttpMethod.Put, "/api/enterprisesettings/current", adminToken);
+        restore.Content = JsonContent.Create(new UpdateEnterpriseSettingRequest(AutoLogoutTimer: 15));
+        Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(restore)).StatusCode);
     }
 
     [Fact]

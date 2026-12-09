@@ -4,6 +4,7 @@ using MDMS.Web.Helpers;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
+using MDMS.Web.Services.Formatting;
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,12 +16,12 @@ namespace MDMS.Web.Controllers;
 public sealed class EndUserController(
     IMdmsApiClient apiClient,
     ICurrentUserAccessor currentUserAccessor,
+    EnterpriseFormatting enterpriseFormatting,
     IStringLocalizer<SharedResource> L) : Controller
 {
     private const string DefaultDashboardTimeRange = "Week";
     private const int BillsPageSize = 6;
     private const int DefaultListPageSize = 10;
-    private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
 
     [HttpGet("/user/dashboard")]
     public async Task<IActionResult> Dashboard(
@@ -1210,44 +1211,22 @@ public sealed class EndUserController(
             var t => t,
         };
 
-    private static string FormatCurrency(decimal amount, string currency) =>
-        string.Equals(currency, "INR", StringComparison.OrdinalIgnoreCase)
-            ? $"₹{amount.ToString("N2", CultureInfo.CurrentCulture)}"
-            : $"{currency} {amount.ToString("N2", CultureInfo.CurrentCulture)}";
+    private string FormatCurrency(decimal amount, string currency) => enterpriseFormatting.FormatCurrency(amount, currency);
 
-    private static string FormatIstTodayLabel()
+    private string FormatIstTodayLabel()
     {
-        var istNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, IstTimeZone);
-        return istNow.ToString("dddd, dd MMMM yyyy", CultureInfo.CurrentCulture);
+        return enterpriseFormatting.FormatFullDate(enterpriseFormatting.Today);
     }
 
-    private static string FormatIstDateTime(DateTime? utcTime)
+
+    private string FormatIstDateTime(DateTime? utcTime)
     {
         if (utcTime is null)
         {
             return "—";
         }
 
-        var normalizedUtc = utcTime.Value.Kind == DateTimeKind.Utc
-            ? utcTime.Value
-            : DateTime.SpecifyKind(utcTime.Value, DateTimeKind.Utc);
-        var istTime = TimeZoneInfo.ConvertTimeFromUtc(normalizedUtc, IstTimeZone);
-        return istTime.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.CurrentCulture);
-    }
-
-    private static TimeZoneInfo ResolveIstTimeZone()
-    {
-        foreach (var id in new[] { "Asia/Kolkata", "India Standard Time" })
-        {
-            try
-            {
-                return TimeZoneInfo.FindSystemTimeZoneById(id);
-            }
-            catch (TimeZoneNotFoundException)
-            {
-            }
-        }
-
-        return TimeZoneInfo.CreateCustomTimeZone("IST", TimeSpan.FromHours(5.5), "India Standard Time", "India Standard Time");
+        var normalizedUtc = utcTime.Value.Kind == DateTimeKind.Utc ? utcTime.Value : DateTime.SpecifyKind(utcTime.Value, DateTimeKind.Utc);
+        return enterpriseFormatting.FormatDateTime(normalizedUtc);
     }
 }

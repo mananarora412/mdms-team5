@@ -4,6 +4,7 @@ import type { UserRole } from "../../../shared/layout/navConfig";
 import {
   isApiError,
   type AuthUserDto,
+  type ClientConfigurationDto,
   type ForgotPasswordRequest,
   type ForgotPasswordResponse,
   type LoginRequest,
@@ -25,6 +26,11 @@ export async function login(request: LoginRequest): Promise<LoginResponse> {
 
 export async function getMe(): Promise<AuthUserDto> {
   const { data } = await apiClient.get<AuthUserDto>("/api/auth/me");
+  return data;
+}
+
+export async function getClientConfiguration(): Promise<ClientConfigurationDto> {
+  const { data } = await apiClient.get<ClientConfigurationDto>("/api/auth/context");
   return data;
 }
 

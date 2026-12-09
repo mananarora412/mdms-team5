@@ -66,6 +66,18 @@ public sealed class AuthController(
     }
 
     [Authorize]
+    [HttpGet("context")]
+    [ProducesResponseType(typeof(ClientConfigurationDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<ClientConfigurationDto>> ClientContext(CancellationToken cancellationToken)
+    {
+        var result = await authService.GetClientConfigurationAsync(cancellationToken);
+        return result.Succeeded && result.Value is not null
+            ? Ok(result.Value)
+            : ToProblemResult(result.Error!);
+    }
+
+    [Authorize]
     [HttpPost("activity")]
     [ProducesResponseType(typeof(SessionActivityResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]

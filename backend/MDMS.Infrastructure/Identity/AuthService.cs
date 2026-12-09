@@ -227,6 +227,24 @@ public sealed class AuthService(
         return AuthResult<SessionActivityResponse>.Ok(new SessionActivityResponse(nowUtc, autoLogoutMinutes));
     }
 
+    public async Task<AuthResult<ClientConfigurationDto>> GetClientConfigurationAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var settings = await dbContext.EnterpriseSettings
+            .AsNoTracking()
+            .OrderBy(e => e.SettingId)
+            .Select(e => new ClientConfigurationDto(
+                e.AutoLogoutTimer ?? 15,
+                e.TimeZone ?? "Asia/Kolkata",
+                e.Currency ?? "INR",
+                e.DateFormat ?? "dd/MM/yyyy",
+                e.DefaultLanguage ?? "English"))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return AuthResult<ClientConfigurationDto>.Ok(settings ?? new ClientConfigurationDto(
+            15, "Asia/Kolkata", "INR", "dd/MM/yyyy", "English"));
+    }
+
     public async Task<AuthResult<ForgotPasswordResponse>> ForgotPasswordAsync(
         ForgotPasswordRequest request,
         CancellationToken cancellationToken = default)

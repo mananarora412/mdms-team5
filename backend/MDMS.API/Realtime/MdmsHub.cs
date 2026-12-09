@@ -19,6 +19,32 @@ public sealed class MdmsHub(
     CurrentUserService currentUserService,
     ILogger<MdmsHub> logger) : Hub<IMdmsHubClient>
 {
+    /// <summary>Revalidates the live connection against current account and inactivity policy without recording activity.</summary>
+    public async Task ValidateSession()
+    {
+        var sub = Context.User?.FindFirstValue(JwtRegisteredClaimNames.Sub);
+        if (!int.TryParse(sub, NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId) || userId <= 0)
+        {
+            Context.Abort();
+            throw new HubException("session_expired");
+        }
+
+        var resolution = await currentUserService.ResolveAndCacheFreshAsync(
+            userId,
+            Context.User?.FindFirstValue("sst"),
+            Context.ConnectionAborted);
+        if (resolution.Outcome != CurrentUserValidationOutcome.Valid || resolution.Context is null)
+        {
+            logger.LogInformation(
+                "SignalR connection {ConnectionId} closed for UserId={UserId}: live session validation returned {Outcome}.",
+                Context.ConnectionId,
+                userId,
+                resolution.Outcome);
+            Context.Abort();
+            throw new HubException("session_expired");
+        }
+    }
+
     public override async Task OnConnectedAsync()
     {
         var currentUser = currentUserService.CurrentUser;
