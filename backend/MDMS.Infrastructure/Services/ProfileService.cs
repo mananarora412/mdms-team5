@@ -14,7 +14,8 @@ public sealed class ProfileService(
     ICurrentUserService currentUserService,
     IJwtTokenService jwtTokenService,
     IAuditWriter auditWriter,
-    TimeProvider timeProvider) : IProfileService
+    TimeProvider timeProvider,
+    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IProfileService
 {
     public async Task<MutationResult<UserProfileDto>> GetProfileAsync(CancellationToken cancellationToken = default)
     {
@@ -182,6 +183,10 @@ public sealed class ProfileService(
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
 
+        var effectivePermissions = rolePermissionEvaluator is not null
+            ? await rolePermissionEvaluator.GetEffectivePermissionsAsync(actor.Role, cancellationToken)
+            : null;
+
         var token = jwtTokenService.GenerateAccessToken(user, actor.Role);
         var authUser = new AuthUserDto(
             user.Id,
@@ -190,7 +195,8 @@ public sealed class ProfileService(
             actor.Role,
             user.ZoneId,
             zoneName,
-            user.Status);
+            user.Status,
+            EffectivePermissions: effectivePermissions);
 
         return MutationResult<ChangePasswordResponse>.Ok(new ChangePasswordResponse(
             "Password changed successfully. Previous tokens have been invalidated.",
@@ -206,7 +212,7 @@ public sealed class ProfileService(
         string role,
         CancellationToken cancellationToken)
     {
-        return await dbContext.Users
+        var profile = await dbContext.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
             .Select(u => new UserProfileDto(
@@ -221,6 +227,14 @@ public sealed class ProfileService(
                 u.CreatedAt,
                 u.UpdatedAt))
             .FirstOrDefaultAsync(cancellationToken);
+
+        if (profile is null || rolePermissionEvaluator is null)
+        {
+            return profile;
+        }
+
+        var effectivePermissions = await rolePermissionEvaluator.GetEffectivePermissionsAsync(role, cancellationToken);
+        return profile with { EffectivePermissions = effectivePermissions };
     }
 
     private static MutationResult<T> MapIdentityValidationFailure<T>(

@@ -21,7 +21,8 @@ public sealed class AuthService(
     IEmailService emailService,
     IOptions<FrontendUrlOptions> frontendUrlOptionsAccessor,
     TimeProvider timeProvider,
-    ILogger<AuthService> logger) : IAuthService
+    ILogger<AuthService> logger,
+    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IAuthService
 {
     public async Task<AuthResult<LoginResponse>> LoginAsync(
         LoginRequest request,
@@ -487,6 +488,10 @@ public sealed class AuthService(
         var effectiveLanguage = userPref?.PreferredLanguage
             ?? NormalizeEnterpriseLanguageCode(enterpriseSetting?.DefaultLanguage);
 
+        var effectivePermissions = rolePermissionEvaluator is not null
+            ? await rolePermissionEvaluator.GetEffectivePermissionsAsync(role, cancellationToken)
+            : null;
+
         return new AuthUserDto(
             UserId: user.Id,
             FullName: user.FullName,
@@ -497,7 +502,8 @@ public sealed class AuthService(
             Status: user.Status,
             AutoLogoutMinutes: enterpriseSetting?.AutoLogoutTimer,
             PreferredTheme: userPref?.PreferredTheme,
-            PreferredLanguage: effectiveLanguage);
+            PreferredLanguage: effectiveLanguage,
+            EffectivePermissions: effectivePermissions);
     }
 
     internal static string NormalizeEnterpriseLanguageCode(string? language)

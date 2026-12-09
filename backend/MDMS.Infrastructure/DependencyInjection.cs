@@ -89,6 +89,9 @@ public static class DependencyInjection
         services.AddScoped<IMeterWriteService, MeterWriteService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<ISettingsWriteService, SettingsWriteService>();
+        services.AddScoped<RolePermissionService>();
+        services.AddScoped<IRolePermissionEvaluator>(sp => sp.GetRequiredService<RolePermissionService>());
+        services.AddScoped<IRolePermissionManagementService>(sp => sp.GetRequiredService<RolePermissionService>());
         services.AddScoped<INotificationOperationsService, NotificationOperationsService>();
         services.AddScoped<IAlertWriteService, AlertWriteService>();
         services.AddScoped<ICsvImportService, CsvImportService>();

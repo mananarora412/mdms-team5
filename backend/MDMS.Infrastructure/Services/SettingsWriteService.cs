@@ -3,6 +3,7 @@ using MDMS.Application.DTOs;
 using MDMS.Application.Exceptions;
 using MDMS.Application.Interfaces;
 using MDMS.Application.Retention;
+using MDMS.Application.Security;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,8 @@ namespace MDMS.Infrastructure.Services;
 public sealed class SettingsWriteService(
     MdmsDbContext dbContext,
     ICurrentUserService currentUserService,
-    IAuditWriter auditWriter) : ISettingsWriteService
+    IAuditWriter auditWriter,
+    IRolePermissionEvaluator? rolePermissionEvaluator = null) : ISettingsWriteService
 {
     public async Task<MutationResult<ZoneSettingDto>> UpdateZoneSettingAsync(
         int zoneId,
@@ -143,6 +145,15 @@ public sealed class SettingsWriteService(
         if (!actor.IsEnterpriseAdmin)
         {
             throw new ForbiddenAccessException();
+        }
+
+        if (rolePermissionEvaluator is not null)
+        {
+            await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.PoliciesManage, cancellationToken);
+            if (request.TariffMode is not null || request.FixedTariffRate.HasValue)
+            {
+                await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.BillingTariffManage, cancellationToken);
+            }
         }
 
         var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);

@@ -2,6 +2,7 @@ using MDMS.Application.DTOs;
 using MDMS.Application.Events;
 using MDMS.Application.Exceptions;
 using MDMS.Application.Interfaces;
+using MDMS.Application.Security;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +13,8 @@ public sealed class AlertWriteService(
     ICurrentUserService currentUserService,
     IAuditWriter auditWriter,
     IBusinessEventPublisher eventPublisher,
-    TimeProvider timeProvider) : IAlertWriteService
+    TimeProvider timeProvider,
+    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IAlertWriteService
 {
     public async Task<MutationResult<AlertDto>> UpdateStatusAsync(
         int alertId,
@@ -33,6 +35,14 @@ public sealed class AlertWriteService(
             return MutationResult<AlertDto>.ValidationError(
                 nameof(request.Status),
                 "Status must be one of: Acknowledged, Resolved.");
+        }
+
+        if (rolePermissionEvaluator is not null)
+        {
+            var requiredPermission = targetStatus == "Acknowledged"
+                ? RolePermissionKeys.AlertsAcknowledge
+                : RolePermissionKeys.AlertsResolve;
+            await rolePermissionEvaluator.EnsureGrantedAsync(actor, requiredPermission, cancellationToken);
         }
 
         var alert = await dbContext.Alerts

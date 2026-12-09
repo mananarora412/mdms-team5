@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Application.Security;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -16,8 +17,17 @@ public sealed class DocumentExportService(
     IReportReadService reportReadService,
     IBillReadService billReadService,
     IAuditLogReadService auditLogReadService,
-    IPaymentReadService paymentReadService) : IDocumentExportService
+    IPaymentReadService paymentReadService,
+    ICurrentUserService? currentUserService = null,
+    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IDocumentExportService
 {
+    private async Task EnsureExportPermissionAsync(CancellationToken cancellationToken)
+    {
+        if (currentUserService?.CurrentUser is { } actor && rolePermissionEvaluator is not null)
+        {
+            await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.ReportsExport, cancellationToken);
+        }
+    }
     static DocumentExportService()
     {
         QuestPDF.Settings.License = LicenseType.Community;
@@ -33,6 +43,7 @@ public sealed class DocumentExportService(
         string format,
         CancellationToken cancellationToken = default)
     {
+        await EnsureExportPermissionAsync(cancellationToken);
         var firstPage = await reportReadService.GetZoneUsageReportAsync(
             zoneId,
             from,
@@ -129,6 +140,7 @@ public sealed class DocumentExportService(
         string format,
         CancellationToken cancellationToken = default)
     {
+        await EnsureExportPermissionAsync(cancellationToken);
         var firstPage = await reportReadService.GetMeterUsageReportAsync(
             meterId,
             from,
@@ -216,6 +228,7 @@ public sealed class DocumentExportService(
         int? zoneId = null,
         CancellationToken cancellationToken = default)
     {
+        await EnsureExportPermissionAsync(cancellationToken);
         var report = await reportReadService.GetZoneComparisonReportAsync(timeRange, from, to, cancellationToken);
         if (zoneId.HasValue)
         {
@@ -598,6 +611,7 @@ public sealed class DocumentExportService(
         string format,
         CancellationToken cancellationToken = default)
     {
+        await EnsureExportPermissionAsync(cancellationToken);
         var filtered = await auditLogReadService.GetAllFilteredAsync(query, cancellationToken);
         if (filtered.Value is null)
         {

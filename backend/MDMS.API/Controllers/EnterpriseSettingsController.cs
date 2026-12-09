@@ -11,7 +11,8 @@ namespace MDMS.API.Controllers;
 [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
 public class EnterpriseSettingsController(
     IEnterpriseSettingReadService settingService,
-    ISettingsWriteService settingsWriteService) : ControllerBase
+    ISettingsWriteService settingsWriteService,
+    IRolePermissionManagementService rolePermissionService) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<EnterpriseSettingDto>), StatusCodes.Status200OK)]
@@ -62,4 +63,21 @@ public class EnterpriseSettingsController(
         [FromBody] UpdateEnterpriseSettingRequest request,
         CancellationToken cancellationToken)
         => this.ToActionResult(await settingsWriteService.UpdateEnterpriseSettingAsync(id, request, cancellationToken));
+
+    [HttpGet("permissions")]
+    [ProducesResponseType(typeof(RolePermissionMatrixDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetRolePermissions(CancellationToken cancellationToken)
+        => Ok(await rolePermissionService.GetMatrixAsync(cancellationToken));
+
+    [HttpPut("permissions")]
+    [ProducesResponseType(typeof(RolePermissionMatrixDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> UpdateRolePermissions(
+        [FromBody] UpdateRolePermissionsRequest request,
+        CancellationToken cancellationToken)
+        => this.ToActionResult(await rolePermissionService.UpdateMatrixAsync(request, cancellationToken));
 }

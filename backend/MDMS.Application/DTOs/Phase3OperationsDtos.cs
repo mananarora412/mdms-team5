@@ -172,6 +172,32 @@ public sealed record RolePermissionItemUpdate(
 public sealed record UpdateRolePermissionsRequest(
     [Required, MinLength(1)] IReadOnlyList<RolePermissionItemUpdate> Permissions);
 
+public sealed record RolePermissionDefinitionDto(
+    string PermissionKey,
+    string DisplayName,
+    string Description,
+    string Category,
+    IReadOnlyList<string> SupportedRoles);
+
+public sealed record RolePermissionMatrixItemDto(
+    int? PermissionId,
+    string RoleName,
+    string PermissionKey,
+    string DisplayName,
+    string Description,
+    string Category,
+    bool IsGranted,
+    bool DefaultGranted,
+    bool IsEditable,
+    string? ProtectionReason,
+    int? UpdatedByUserId,
+    DateTime? UpdatedAtUtc);
+
+public sealed record RolePermissionMatrixDto(
+    IReadOnlyList<string> Roles,
+    IReadOnlyList<RolePermissionDefinitionDto> Catalog,
+    IReadOnlyList<RolePermissionMatrixItemDto> Permissions);
+
 public sealed record RetentionPolicySnapshot(
     int? DataRetentionDays,
     int? AuditLogRetentionDays,

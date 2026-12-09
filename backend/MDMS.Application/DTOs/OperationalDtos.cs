@@ -12,7 +12,8 @@ public sealed record UserProfileDto(
     string? ZoneName,
     string Status,
     DateTime? CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    IReadOnlyDictionary<string, bool>? EffectivePermissions = null);
 
 public sealed record UpdateProfileRequest(
     [Required(ErrorMessage = "Full name is required.")]

@@ -795,6 +795,20 @@ internal static class MdmsEndpointDocumentationCatalog
                 ("fixedTariffRate", 5.00),
                 ("dateFormat", "dd/MM/yyyy")));
 
+        d[("EnterpriseSettings", "GetRolePermissions")] = new(
+            settingsTag,
+            "Get role-permissions matrix",
+            "Returns supported roles, permission catalog metadata, effective grants, and protection/editability flags (`EnterpriseAdmin` only).");
+
+        d[("EnterpriseSettings", "UpdateRolePermissions")] = new(
+            settingsTag,
+            "Update role-permissions matrix",
+            "Atomically validates and persists editable role-permission grants (`EnterpriseAdmin` only). Rejects unknown roles/keys, duplicates, and protected permission changes.",
+            RequestExample: Obj(
+                ("permissions", Arr(
+                    Obj(("roleName", "ZoneAdmin"), ("permissionKey", "commands.bulk.submit"), ("isGranted", true)),
+                    Obj(("roleName", "Consumer"), ("permissionKey", "reports.export"), ("isGranted", false))))));
+
         // =====================================================================
         // 12. CSV Imports and Bulk Operations (ImportsController — 6 + BulkDeactivateMeters — 1)
         // =====================================================================
