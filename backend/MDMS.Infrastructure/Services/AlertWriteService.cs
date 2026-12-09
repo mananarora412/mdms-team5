@@ -1,4 +1,5 @@
 using MDMS.Application.DTOs;
+using MDMS.Application.Events;
 using MDMS.Application.Exceptions;
 using MDMS.Application.Interfaces;
 using MDMS.Infrastructure.Persistence;
@@ -9,7 +10,9 @@ namespace MDMS.Infrastructure.Services;
 public sealed class AlertWriteService(
     MdmsDbContext dbContext,
     ICurrentUserService currentUserService,
-    IAuditWriter auditWriter) : IAlertWriteService
+    IAuditWriter auditWriter,
+    IBusinessEventPublisher eventPublisher,
+    TimeProvider timeProvider) : IAlertWriteService
 {
     public async Task<MutationResult<AlertDto>> UpdateStatusAsync(
         int alertId,
@@ -33,6 +36,8 @@ public sealed class AlertWriteService(
         }
 
         var alert = await dbContext.Alerts
+            .Include(a => a.Meter)
+                .ThenInclude(m => m!.User)
             .FirstOrDefaultAsync(a => a.AlertId == alertId, cancellationToken);
 
         if (alert is null)
@@ -72,6 +77,18 @@ public sealed class AlertWriteService(
         }
 
         alert.Status = targetStatus;
+        var changedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        if (targetStatus == "Acknowledged")
+        {
+            alert.AcknowledgedByUserId = actor.UserId;
+            alert.AcknowledgedAtUtc = changedAtUtc;
+        }
+        else
+        {
+            alert.ResolvedByUserId = actor.UserId;
+            alert.ResolvedAtUtc = changedAtUtc;
+            alert.ResolutionNote = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        }
         var notesSuffix = string.IsNullOrWhiteSpace(request.Notes)
             ? string.Empty
             : $" Notes: {request.Notes.Trim()}";
@@ -83,6 +100,22 @@ public sealed class AlertWriteService(
             "Success",
             $"Transitioned alert from '{previousStatus}' to '{targetStatus}'.{notesSuffix}"));
 
+        eventPublisher.Stage(new BusinessEventEnvelope<AlertLifecycleChangedPayload>(
+            EventId: $"alert-status:{alert.AlertId}:{Guid.NewGuid():N}",
+            EventType: "AlertLifecycleChanged",
+            SchemaVersion: 1,
+            OccurredAtUtc: changedAtUtc,
+            CorrelationId: Guid.NewGuid(),
+            Payload: new AlertLifecycleChangedPayload(
+                alert.AlertId,
+                alert.ZoneId,
+                alert.MeterId,
+                actor.UserId,
+                previousStatus,
+                targetStatus,
+                targetStatus == "Resolved" ? alert.ResolutionNote : request.Notes?.Trim(),
+                changedAtUtc)));
+
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return MutationResult<AlertDto>.Ok(new AlertDto(
@@ -93,7 +126,20 @@ public sealed class AlertWriteService(
             alert.Description,
             alert.Severity,
             alert.Status,
-            alert.CreatedAt));
+            alert.CreatedAt,
+            alert.RuleType,
+            alert.ObservedValue,
+            alert.ThresholdValue,
+            alert.EvaluationWindowStartUtc,
+            alert.EvaluationWindowEndUtc,
+            alert.AcknowledgedByUserId,
+            alert.AcknowledgedAtUtc,
+            alert.ResolvedByUserId,
+            alert.ResolvedAtUtc,
+            alert.ResolutionNote,
+            alert.Meter?.MeterNumber,
+            alert.Meter?.OwnerUserId,
+            alert.Meter?.User.FullName));
     }
 
     private static string? NormalizeTargetStatus(string? status)

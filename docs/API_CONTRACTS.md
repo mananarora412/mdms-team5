@@ -146,10 +146,10 @@ All endpoints below are currently **Implemented (Phase 1 Unauthenticated)**. "In
 ### Alerts, Notifications & Audit Logs
 | Method & Route | Purpose | Parameters | Response DTO | Intended Phase 2 Scope |
 |---|---|---|---|---|
-| `GET /api/alerts` | List all alerts | — | `IReadOnlyList<AlertDto>` | `EnterpriseAdmin` |
-| `GET /api/alerts/paged` | Paged/filtered alerts | `zoneId`, `meterId`, `status`, `severity`, `from`, `to`, `search`, `page`, `pageSize`, `sortBy`, `sortDir` | `PagedResult<AlertListItemDto>` | `EnterpriseAdmin`; `ZoneAdmin` (own zone) |
-| `GET /api/alerts/{id:int}` | Get alert by ID | `id` | `AlertDto` | `EnterpriseAdmin`; `ZoneAdmin` (own zone) |
-| `GET /api/alerts/zone/{zoneId:int}` | Alerts in a zone | `zoneId` | `IReadOnlyList<AlertDto>` | `EnterpriseAdmin`; `ZoneAdmin` (own zone) |
+| `GET /api/alerts` | List all alerts | — | `IReadOnlyList<AlertDto>` including rule, observed/threshold values, evaluation window, lifecycle, meter, and owner fields | `EnterpriseAdmin` |
+| `GET /api/alerts/paged` | Paged/filtered alerts | `zoneId`, `meterId`, `status`, `severity`, `from`, `to`, `search`, `page`, `pageSize`, `sortBy`, `sortDir` | `PagedResult<AlertListItemDto>` including rule, observed/threshold values, evaluation window, and lifecycle metadata | `EnterpriseAdmin`; `ZoneAdmin` (own zone); `Consumer` (own meters only) |
+| `GET /api/alerts/{id:int}` | Get alert by ID | `id` | `AlertDto` including rule and lifecycle metadata | `EnterpriseAdmin`; `ZoneAdmin` (own zone); `Consumer` (own meters only) |
+| `GET /api/alerts/zone/{zoneId:int}` | Alerts in a zone | `zoneId` | `IReadOnlyList<AlertDto>` including rule, observed/threshold values, evaluation window, lifecycle, meter, and owner fields | `EnterpriseAdmin`; `ZoneAdmin` (own zone) |
 | `GET /api/notifications` | List all notifications | — | `IReadOnlyList<NotificationDto>` | `EnterpriseAdmin` |
 | `GET /api/notifications/paged` | Paged notifications | `userId`, `isRead`, `type`, `from`, `to`, `search`, `page`, `pageSize`, `sortBy`, `sortDir` | `PagedResult<NotificationListItemDto>` | Authenticated user (own) |
 | `GET /api/notifications/{id:int}` | Get notification by ID | `id` | `NotificationDto` | Authenticated user (own) |
@@ -322,7 +322,7 @@ All **57 existing business `GET` endpoints** and `/api/auth/me` require `Authori
 | `MetersController` | All endpoints | `/paged`, `/{id}`, `/{id}/details`, `/zone/{ownZoneId}`, `/user/{zoneConsumerId}` (own zone) | `/paged`, `/{id}`, `/{id}/details`, `/user/{selfId}` (own meters) |
 | `MeterReadingsController` | All endpoints | `/paged`, `/{id}`, `/meter/{ownZoneMeterId}` (own zone) | `/paged`, `/{id}`, `/meter/{ownMeterId}` (own meters) |
 | `BillsController` & `BillDaysController` | All endpoints | `/paged`, `/{id}`, `/{id}/details`, `/user/{zoneConsumerId}`, `/billdays/*` (own zone) | `/paged`, `/{id}`, `/{id}/details`, `/user/{selfId}`, `/billdays/*` (own bills) |
-| `AlertsController` | All endpoints | `/paged`, `/{id}`, `/zone/{ownZoneId}` (own zone) | `403` |
+| `AlertsController` | All endpoints | `/paged`, `/{id}`, `/zone/{ownZoneId}` (own zone) | `/paged`, `/{ownAlertId}` (own meters); zone list and mutations → `403` |
 | `NotificationsController` | All endpoints | `/paged` (own), `/{id}` (own), `/user/{selfId}` | `/paged` (own), `/{id}` (own), `/user/{selfId}` |
 | `AuditLogsController` | All endpoints | `403` | `403` |
 | `ZoneSettingsController` | All endpoints | `/paged`, `/{id}`, `/zone/{ownZoneId}`, `/zone/{ownZoneId}/details` (own zone) | `403` |
@@ -500,8 +500,13 @@ function ExampleHeaderStatus() {
 | `PUT /api/notifications/preferences` | `AuthenticatedUser` | `UpdateNotificationPreferenceRequest` (`emailNotifications`, `smsNotifications`) | `UserNotificationPreferenceDto` | Persists own email/SMS preferences and audits `NotificationPreference.Update`. |
 | `PUT /api/users/{userId}/notification-preferences` | `AuthenticatedUser` (self or `EnterpriseAdmin`; others → `403`) | `UpdateNotificationPreferenceRequest` | `UserNotificationPreferenceDto` | Persists preferences for `userId`. |
 
-### M10 | Alerts (`AlertsController`) — `AdminOrZoneAdmin` (`ZoneAdmin` own zone only; `Consumer` → `403`)
-- `GET /api/alerts/paged` continues to support `zoneId`, `meterId`, `severity` (`Critical` \| `Warning` \| `Info`), `status` (`Open` \| `Acknowledged` \| `Resolved`), `from`, `to`, `search`, `sortBy`, `sortDir`.
+### A01 | Automated alerts (`AlertsController`)
+- `GET /api/alerts/paged` supports `zoneId`, `meterId`, `severity` (`Critical` \| `Warning` \| `Info`), `status` (`Open` \| `Acknowledged` \| `Resolved`), `from`, `to`, `search`, `sortBy`, `sortDir`; Consumers see only alerts for their own meters.
+- `AlertDto` and `AlertListItemDto` expose `ruleType`, `observedValue`, `thresholdValue`, evaluation window, and acknowledgement/resolution metadata.
+- Alert creation persists a same-transaction `AlertCreated` business event; lifecycle transitions persist an `AlertLifecycleChanged` event and audit record.
+- High consumption is strictly above the configured threshold for the current business day. Low consumption is strictly below threshold on a completed business day and requires at least 80% of expected samples spanning at least 21.6 hours with readings within 10 minutes of both day boundaries. Frequency is strictly above configured cadence multiplier in a rolling hour. Inactivity is strictly longer than its configured number of days; a missing installation date and missing readings are insufficient evidence for inactivity.
+
+### Alert lifecycle (`AlertsController`) — `AdminOrZoneAdmin` (`ZoneAdmin` own zone only)
 - `PATCH /api/alerts/{id}/acknowledge` (`UpdateAlertStatusRequest?` optional `notes`) → `200 OK` (`AlertDto`). Transitions `Open` → `Acknowledged`.
 - `PATCH /api/alerts/{id}/resolve` (`UpdateAlertStatusRequest?` optional `notes`) → `200 OK` (`AlertDto`). Transitions `Open` \| `Acknowledged` → `Resolved`.
 - `PATCH /api/alerts/{id}/status` (`UpdateAlertStatusRequest`: `status`: `"Acknowledged"` \| `"Resolved"`, `notes?`) → `200 OK` (`AlertDto`).

@@ -22,7 +22,13 @@ public sealed class AlertReadService(
             .AsNoTracking()
             .OrderByDescending(a => a.CreatedAt)
             .ThenByDescending(a => a.AlertId)
-            .Select(a => new AlertDto(a.AlertId, a.ZoneId, a.MeterId, a.Title, a.Description, a.Severity, a.Status, a.CreatedAt))
+            .Select(a => new AlertDto(
+                a.AlertId, a.ZoneId, a.MeterId, a.Title, a.Description, a.Severity, a.Status, a.CreatedAt,
+                a.RuleType, a.ObservedValue, a.ThresholdValue, a.EvaluationWindowStartUtc, a.EvaluationWindowEndUtc,
+                a.AcknowledgedByUserId, a.AcknowledgedAtUtc, a.ResolvedByUserId, a.ResolvedAtUtc, a.ResolutionNote,
+                a.Meter != null ? a.Meter.MeterNumber : null,
+                a.Meter != null ? a.Meter.OwnerUserId : null,
+                a.Meter != null ? a.Meter.User.FullName : null))
             .ToListAsync(cancellationToken);
     }
 
@@ -33,7 +39,7 @@ public sealed class AlertReadService(
 
         if (currentUser is { IsConsumer: true })
         {
-            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+            query = query.Where(a => a.Meter != null && a.Meter.OwnerUserId == currentUser.UserId);
         }
         else if (currentUser is { IsZoneAdmin: true })
         {
@@ -42,7 +48,13 @@ public sealed class AlertReadService(
         }
 
         return await query
-            .Select(a => new AlertDto(a.AlertId, a.ZoneId, a.MeterId, a.Title, a.Description, a.Severity, a.Status, a.CreatedAt))
+            .Select(a => new AlertDto(
+                a.AlertId, a.ZoneId, a.MeterId, a.Title, a.Description, a.Severity, a.Status, a.CreatedAt,
+                a.RuleType, a.ObservedValue, a.ThresholdValue, a.EvaluationWindowStartUtc, a.EvaluationWindowEndUtc,
+                a.AcknowledgedByUserId, a.AcknowledgedAtUtc, a.ResolvedByUserId, a.ResolvedAtUtc, a.ResolutionNote,
+                a.Meter != null ? a.Meter.MeterNumber : null,
+                a.Meter != null ? a.Meter.OwnerUserId : null,
+                a.Meter != null ? a.Meter.User.FullName : null))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -63,7 +75,13 @@ public sealed class AlertReadService(
             .Where(a => a.ZoneId == zoneId)
             .OrderByDescending(a => a.CreatedAt)
             .ThenByDescending(a => a.AlertId)
-            .Select(a => new AlertDto(a.AlertId, a.ZoneId, a.MeterId, a.Title, a.Description, a.Severity, a.Status, a.CreatedAt))
+            .Select(a => new AlertDto(
+                a.AlertId, a.ZoneId, a.MeterId, a.Title, a.Description, a.Severity, a.Status, a.CreatedAt,
+                a.RuleType, a.ObservedValue, a.ThresholdValue, a.EvaluationWindowStartUtc, a.EvaluationWindowEndUtc,
+                a.AcknowledgedByUserId, a.AcknowledgedAtUtc, a.ResolvedByUserId, a.ResolvedAtUtc, a.ResolutionNote,
+                a.Meter != null ? a.Meter.MeterNumber : null,
+                a.Meter != null ? a.Meter.OwnerUserId : null,
+                a.Meter != null ? a.Meter.User.FullName : null))
             .ToListAsync(cancellationToken);
     }
 
@@ -76,7 +94,12 @@ public sealed class AlertReadService(
 
         if (currentUser is { IsConsumer: true })
         {
-            throw new MDMS.Application.Exceptions.ForbiddenAccessException();
+            if (query.ZoneId.HasValue && currentUser.ZoneId != query.ZoneId.Value)
+            {
+                return ScopedReadResult<PagedResult<AlertListItemDto>>.NotFound("Zone not found");
+            }
+
+            effectiveZoneId = currentUser.ZoneId;
         }
         else if (currentUser is { IsZoneAdmin: true })
         {
@@ -99,7 +122,7 @@ public sealed class AlertReadService(
             var meter = await context.Meters
                 .AsNoTracking()
                 .Where(m => m.MeterId == query.MeterId.Value)
-                .Select(m => new { m.MeterId, m.ZoneId })
+                .Select(m => new { m.MeterId, m.ZoneId, m.OwnerUserId })
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (meter is null)
@@ -111,6 +134,11 @@ public sealed class AlertReadService(
             {
                 return ScopedReadResult<PagedResult<AlertListItemDto>>.NotFound("Meter not found in the specified zone");
             }
+
+            if (currentUser.IsConsumer && meter.OwnerUserId != currentUser.UserId)
+            {
+                return ScopedReadResult<PagedResult<AlertListItemDto>>.NotFound("Meter not found");
+            }
         }
 
         var baseQuery = context.Alerts.AsNoTracking();
@@ -118,6 +146,11 @@ public sealed class AlertReadService(
         if (effectiveZoneId.HasValue)
         {
             baseQuery = baseQuery.Where(a => a.ZoneId == effectiveZoneId.Value);
+        }
+
+        if (currentUser.IsConsumer)
+        {
+            baseQuery = baseQuery.Where(a => a.Meter != null && a.Meter.OwnerUserId == currentUser.UserId);
         }
 
         if (query.MeterId.HasValue)
@@ -194,11 +227,22 @@ public sealed class AlertReadService(
             a.Description,
             a.Severity,
             a.Status,
-            a.CreatedAt));
+            a.CreatedAt,
+            a.RuleType,
+            a.ObservedValue,
+            a.ThresholdValue,
+            a.EvaluationWindowStartUtc,
+            a.EvaluationWindowEndUtc,
+            a.AcknowledgedAtUtc,
+            a.ResolvedAtUtc,
+            a.ResolutionNote,
+            a.Meter != null ? a.Meter.OwnerUserId : null,
+            a.Meter != null ? a.Meter.User.FullName : null));
 
         return ScopedReadResult<PagedResult<AlertListItemDto>>.Ok(
             await projected.ToPagedResultAsync(query, cancellationToken));
     }
+
 }
 
 public sealed class NotificationReadService(

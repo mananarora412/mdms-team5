@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
 
         services.AddScoped<IAlertReadService, AlertReadService>();
+        services.AddScoped<IAlertEvaluator, AlertEvaluator>();
         services.AddScoped<IAnalyticsReadService, AnalyticsReadService>();
         services.AddScoped<IAuditLogReadService, AuditLogReadService>();
         services.AddScoped<IBillReadService, BillReadService>();
@@ -117,6 +118,14 @@ public static class DependencyInjection
             .Validate(
                 options => BillingSchedulerOptions.TryValidate(options, out _),
                 "BillingScheduler configuration is invalid. Verify CheckIntervalMinutes (1-1440), OverdueCheckIntervalMinutes (1-1440), GenerationBatchSize (1-500), OverdueBatchSize (1-1000), and OperationTimeoutSeconds (5-3600).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<AlertSchedulerOptions>()
+            .Bind(configuration.GetSection(AlertSchedulerOptions.SectionName))
+            .Validate(
+                options => AlertSchedulerOptions.TryValidate(options, out _),
+                "AlertScheduler configuration is invalid. Verify CheckIntervalMinutes (1-1440) and OperationTimeoutSeconds (5-3600).")
             .ValidateOnStart();
 
         services.AddRabbitMqMessaging(configuration);

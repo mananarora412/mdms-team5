@@ -29,8 +29,10 @@ public static class WorkerServiceCollectionExtensions
         services.AddHostedService<MonthlyBillingHostedService>();
         services.AddHostedService<OverdueBillHostedService>();
 
+        // A01: Completed-day low-consumption and inactive-meter rules
+        services.AddHostedService<AlertEvaluationHostedService>();
+
         // Future Phase 3 scheduled jobs register here using the same BackgroundService + IServiceScopeFactory pattern:
-        // - A01: InactiveMeterScanJob
         // - A02: RetentionCleanupJob
         // - S01: BusinessEventProcessorJob, NotificationReminderAndRetryJob
 

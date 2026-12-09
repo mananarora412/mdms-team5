@@ -169,7 +169,17 @@ public sealed record AlertListItemDto(
     string? Description,
     string Severity,
     string Status,
-    DateTime? CreatedAt);
+    DateTime? CreatedAt,
+    string RuleType = "Manual",
+    decimal? ObservedValue = null,
+    decimal? ThresholdValue = null,
+    DateTime? EvaluationWindowStartUtc = null,
+    DateTime? EvaluationWindowEndUtc = null,
+    DateTime? AcknowledgedAtUtc = null,
+    DateTime? ResolvedAtUtc = null,
+    string? ResolutionNote = null,
+    int? OwnerUserId = null,
+    string? OwnerName = null);
 
 public sealed record NotificationListItemDto(
     int NotificationId,

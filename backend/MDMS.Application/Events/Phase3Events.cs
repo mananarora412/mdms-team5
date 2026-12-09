@@ -81,6 +81,16 @@ public sealed record AlertCreatedPayload(
     decimal? ThresholdValue,
     DateTime OccurredAtUtc);
 
+public sealed record AlertLifecycleChangedPayload(
+    int AlertId,
+    int ZoneId,
+    int? MeterId,
+    int ActorUserId,
+    string PreviousStatus,
+    string Status,
+    string? Note,
+    DateTime OccurredAtUtc);
+
 /// <summary>
 /// Recoverable watermark batch for evaluating committed readings without persisting one BusinessEvent per reading.
 /// </summary>

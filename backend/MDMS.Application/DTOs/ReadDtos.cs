@@ -8,7 +8,20 @@ public sealed record AlertDto(
     string? Description,
     string Severity,
     string Status,
-    DateTime? CreatedAt);
+    DateTime? CreatedAt,
+    string RuleType = "Manual",
+    decimal? ObservedValue = null,
+    decimal? ThresholdValue = null,
+    DateTime? EvaluationWindowStartUtc = null,
+    DateTime? EvaluationWindowEndUtc = null,
+    int? AcknowledgedByUserId = null,
+    DateTime? AcknowledgedAtUtc = null,
+    int? ResolvedByUserId = null,
+    DateTime? ResolvedAtUtc = null,
+    string? ResolutionNote = null,
+    string? MeterNumber = null,
+    int? OwnerUserId = null,
+    string? OwnerName = null);
 
 public sealed record AuditLogDto(
     long LogId,
