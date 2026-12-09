@@ -54,4 +54,6 @@ public sealed record EndUserBillRowViewModel(
     string? PaidOnLabel,
     StatusBadgeViewModel Status,
     bool IsPayable,
-    string ViewUrl);
+    string ViewUrl,
+    string MeterNumberLabel = "—",
+    string? LateFeeLabel = null);

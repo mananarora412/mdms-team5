@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   Bell,
@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   CreditCard,
   Gauge,
+  SlidersHorizontal,
   Wrench,
   Zap,
 } from "lucide-react";
@@ -21,14 +22,21 @@ import {
   Skeleton,
 } from "../../../shared/components";
 import { PaginationBar } from "../../../shared/components/ui/pagination";
+import { useLivePolling } from "../../../shared/hooks/useLivePolling";
+import { NOTIFICATIONS_UPDATED_EVENT } from "../../../shared/services/notificationsService";
 import { isApiError } from "../../../shared/types/api";
 import {
+  getNotificationDeliveriesPaged,
   getNotificationsPaged,
   getUnreadNotificationCount,
   markAllNotificationsAsRead,
   markNotificationAsRead,
 } from "../services/endUserService";
-import type { Notification, NotificationFilter } from "../types/endUser";
+import type {
+  Notification,
+  NotificationDelivery,
+  NotificationFilter,
+} from "../types/endUser";
 import { formatDate } from "../utils";
 
 const PAGE_SIZE = 10;
@@ -43,6 +51,9 @@ export default function AlertsPage() {
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
   const [items, setItems] = useState<Notification[]>([]);
+  const [deliveriesByNotification, setDeliveriesByNotification] = useState<
+    Record<number, NotificationDelivery[]>
+  >({});
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -64,17 +75,31 @@ export default function AlertsPage() {
     [setSearchParams],
   );
 
+  const groupDeliveries = (deliveries: NotificationDelivery[]) => {
+    const grouped: Record<number, NotificationDelivery[]> = {};
+    for (const delivery of deliveries) {
+      if (!delivery.notificationId) continue;
+      if (!grouped[delivery.notificationId]) {
+        grouped[delivery.notificationId] = [];
+      }
+      grouped[delivery.notificationId].push(delivery);
+    }
+    return grouped;
+  };
+
   const loadNotifications = useCallback(() => {
     let cancelled = false;
 
     Promise.all([
       getNotificationsPaged({ filter, page, pageSize: PAGE_SIZE }),
       getUnreadNotificationCount(),
+      getNotificationDeliveriesPaged({ page: 1, pageSize: 50 }).catch(() => ({ items: [] })),
     ])
-      .then(([paged, unread]) => {
+      .then(([paged, unread, deliveries]) => {
         if (cancelled) return;
         setErrorMessage(null);
         setItems(paged.items);
+        setDeliveriesByNotification(groupDeliveries(deliveries.items));
         setTotalCount(paged.totalCount);
         setTotalPages(Math.max(1, paged.totalPages));
         setUnreadCount(unread);
@@ -84,6 +109,7 @@ export default function AlertsPage() {
         if (cancelled) return;
         const msg = isApiError(error) ? error.message : t("endUser.alerts.loadError");
         setItems([]);
+        setDeliveriesByNotification({});
         setTotalCount(0);
         setErrorMessage(msg);
         setLoadedKey(queryKey);
@@ -94,10 +120,38 @@ export default function AlertsPage() {
     };
   }, [filter, page, queryKey, t]);
 
+  const refreshNotificationsSilently = useCallback(async () => {
+    const [paged, unread, deliveries] = await Promise.all([
+      getNotificationsPaged({ filter, page, pageSize: PAGE_SIZE }),
+      getUnreadNotificationCount(),
+      getNotificationDeliveriesPaged({ page: 1, pageSize: 50 }).catch(() => ({ items: [] })),
+    ]);
+    setErrorMessage(null);
+    setItems(paged.items);
+    setDeliveriesByNotification(groupDeliveries(deliveries.items));
+    setTotalCount(paged.totalCount);
+    setTotalPages(Math.max(1, paged.totalPages));
+    setUnreadCount(unread);
+  }, [filter, page]);
+
   useEffect(() => {
     const cleanup = loadNotifications();
     return cleanup;
   }, [loadNotifications]);
+
+  useEffect(() => {
+    const handleSync = () => {
+      void refreshNotificationsSilently().catch(() => {
+        // Keep current visible list on transient refresh errors.
+      });
+    };
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, handleSync);
+    };
+  }, [refreshNotificationsSilently]);
+
+  useLivePolling(refreshNotificationsSilently, 10_000, true);
 
   const handleMarkRead = async (notificationId: number) => {
     if (markingId !== null || markingAll) return;
@@ -161,6 +215,53 @@ export default function AlertsPage() {
     return Gauge;
   };
 
+  const formatChannelLabel = (channel: string) => {
+    switch (channel.toLowerCase()) {
+      case "email":
+        return t("endUser.alerts.channelEmail");
+      case "sms":
+        return t("endUser.alerts.channelSms");
+      default:
+        return t("endUser.alerts.channelInApp");
+    }
+  };
+
+  const formatDeliveryBadge = (status: string): { label: string; className: string } => {
+    switch (status) {
+      case "ConfirmedDelivered":
+        return {
+          label: t("endUser.alerts.deliveryConfirmed"),
+          className: "border-success/30 bg-success-soft text-success",
+        };
+      case "ProviderAccepted":
+        return {
+          label: t("endUser.alerts.deliveryAccepted"),
+          className: "border-primary/30 bg-primary-soft text-primary",
+        };
+      case "Simulated":
+        return {
+          label: t("endUser.alerts.deliverySimulated"),
+          className: "border-border bg-surface text-muted-foreground",
+        };
+      case "SuppressedByPreference":
+        return {
+          label: t("endUser.alerts.deliverySuppressed"),
+          className: "border-border bg-surface text-muted-foreground",
+        };
+      case "RetryableFailed":
+      case "TerminalFailed":
+        return {
+          label: t("endUser.alerts.deliveryFailed"),
+          className: "border-destructive/30 bg-destructive-soft text-destructive",
+        };
+      default:
+        return {
+          label: t("endUser.alerts.deliveryPending"),
+          className: "border-border bg-surface text-muted-foreground",
+        };
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -169,6 +270,12 @@ export default function AlertsPage() {
         subtitle={t("endUser.alerts.subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/profile?tab=notifications">
+                <SlidersHorizontal className="size-3.5" />
+                {t("endUser.alerts.preferencesLink")}
+              </Link>
+            </Button>
             {unreadCount > 0 && (
               <Button
                 type="button"
@@ -240,6 +347,9 @@ export default function AlertsPage() {
             {items.map((item) => {
               const Icon = iconFor(item.type);
               const isMarking = markingId === item.notificationId;
+              const deliveries = (deliveriesByNotification[item.notificationId] ?? []).filter(
+                (d) => d.channel !== "InApp",
+              );
               return (
                 <article
                   key={item.notificationId}
@@ -265,6 +375,18 @@ export default function AlertsPage() {
                           {t("endUser.alerts.newBadge")}
                         </span>
                       )}
+                      {deliveries.map((delivery) => {
+                        const badge = formatDeliveryBadge(delivery.status);
+                        return (
+                          <span
+                            key={delivery.deliveryId}
+                            title={delivery.errorMessage ?? undefined}
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${badge.className}`}
+                          >
+                            {formatChannelLabel(delivery.channel)}: {badge.label}
+                          </span>
+                        );
+                      })}
                     </div>
                     <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                       {item.message || t("endUser.alerts.noAdditionalDetails")}

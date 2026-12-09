@@ -322,4 +322,85 @@
         }
     });
     themeObserver.observe(document.documentElement, { attributes: true });
+
+    const dashboardRoot = document.getElementById("end-user-dashboard-root");
+    const liveEndpoint = dashboardRoot?.dataset?.liveEndpoint;
+    if (liveEndpoint) {
+        let liveInFlight = false;
+        const syncLiveDashboard = async () => {
+            if (liveInFlight || document.visibilityState !== "visible") return;
+            liveInFlight = true;
+            try {
+                const url = `${liveEndpoint}?timeRange=${encodeURIComponent(activeRange)}`;
+                const response = await fetch(url, { headers: { Accept: "application/json" } });
+                if (response.status === 401) {
+                    window.location.replace("/session-expired");
+                    return;
+                }
+                if (!response.ok) return;
+                const payload = await response.json();
+
+                const lastSyncedEl = dashboardRoot.querySelector("[data-live-last-synced]");
+                if (lastSyncedEl && payload.lastSyncedLabel) {
+                    lastSyncedEl.textContent = payload.lastSyncedLabel;
+                }
+
+                const meterEl = dashboardRoot.querySelector("[data-live-source-meter]");
+                if (meterEl && payload.sourceMeterText) {
+                    meterEl.textContent = payload.sourceMeterText;
+                }
+
+                const sourceLabelEl = dashboardRoot.querySelector("[data-live-source-label]");
+                if (sourceLabelEl) {
+                    if (payload.lastReadingSource) {
+                        sourceLabelEl.textContent = payload.lastReadingSource;
+                        sourceLabelEl.classList.remove("d-none");
+                    } else {
+                        sourceLabelEl.textContent = "";
+                        sourceLabelEl.classList.add("d-none");
+                    }
+                }
+
+                if (Array.isArray(payload.summaryCards)) {
+                    const cardElements = dashboardRoot.querySelectorAll("[data-stat-card]");
+                    payload.summaryCards.forEach((item, index) => {
+                        const cardEl = cardElements[index];
+                        if (!cardEl) return;
+                        const valEl = cardEl.querySelector("[data-stat-value]");
+                        const hintEl = cardEl.querySelector("[data-stat-hint]");
+                        if (valEl && item.value !== undefined) valEl.textContent = item.value;
+                        if (hintEl) {
+                            if (item.hint) {
+                                hintEl.textContent = item.hint;
+                                hintEl.classList.remove("d-none");
+                            } else {
+                                hintEl.textContent = "";
+                                hintEl.classList.add("d-none");
+                            }
+                        }
+                    });
+                }
+
+                if (payload.unreadCount !== null && payload.unreadCount !== undefined) {
+                    window.mdmsSyncHeaderNotificationCount?.(payload.unreadCount);
+                }
+
+                if (payload.chart) {
+                    renderChart(payload.chart);
+                }
+            } catch {
+                // Silent background live refresh ignores transient network failures.
+            } finally {
+                liveInFlight = false;
+            }
+        };
+
+        const pollTimer = window.setInterval(syncLiveDashboard, 10000);
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") {
+                void syncLiveDashboard();
+            }
+        });
+        window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+    }
 })();

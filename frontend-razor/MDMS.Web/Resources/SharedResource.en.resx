@@ -888,4 +888,25 @@
   <data name="EndUser_VsPrevious" xml:space="preserve"><value>vs previous</value></data>
   <data name="Zone_AbnormalFreqLabel" xml:space="preserve"><value>Abnormal Reading Frequency</value></data>
   <data name="Zone_AbnormalFreqHelp" xml:space="preserve"><value>Minimum number of abnormal readings before raising an alert.</value></data>
+  <data name="EndUser_LiveBadge" xml:space="preserve"><value>Live</value></data>
+  <data name="EndUser_LateFeeIncluded" xml:space="preserve"><value>+{0} late fee</value></data>
+  <data name="EndUser_BillingPeriod" xml:space="preserve"><value>Billing period</value></data>
+  <data name="EndUser_TariffMode" xml:space="preserve"><value>Tariff mode</value></data>
+  <data name="EndUser_ChargeBreakdownTitle" xml:space="preserve"><value>Charge breakdown</value></data>
+  <data name="EndUser_ReconciledNote" xml:space="preserve"><value>Reconciles daily charges, fixed charge, tax, and late fee with the statement total.</value></data>
+  <data name="EndUser_EnergyCharge" xml:space="preserve"><value>Energy charge</value></data>
+  <data name="EndUser_FixedCharge" xml:space="preserve"><value>Fixed charge</value></data>
+  <data name="EndUser_TaxAmount" xml:space="preserve"><value>Tax</value></data>
+  <data name="EndUser_LateFee" xml:space="preserve"><value>Late fee</value></data>
+  <data name="EndUser_DailyConsumptionSubtotalLabel" xml:space="preserve"><value>Daily consumption cost sum ({0})</value></data>
+  <data name="EndUser_NotificationPreferencesLink" xml:space="preserve"><value>Notification Preferences</value></data>
+  <data name="EndUser_ChannelEmail" xml:space="preserve"><value>Email</value></data>
+  <data name="EndUser_ChannelSms" xml:space="preserve"><value>SMS</value></data>
+  <data name="EndUser_ChannelInApp" xml:space="preserve"><value>In-App</value></data>
+  <data name="EndUser_DeliveryConfirmed" xml:space="preserve"><value>Delivered</value></data>
+  <data name="EndUser_DeliveryAccepted" xml:space="preserve"><value>Accepted</value></data>
+  <data name="EndUser_DeliverySimulated" xml:space="preserve"><value>Simulated</value></data>
+  <data name="EndUser_DeliverySuppressed" xml:space="preserve"><value>Paused (Preference)</value></data>
+  <data name="EndUser_DeliveryFailed" xml:space="preserve"><value>Failed</value></data>
+  <data name="EndUser_DeliveryPending" xml:space="preserve"><value>Pending</value></data>
 </root>

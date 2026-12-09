@@ -21,6 +21,7 @@ import type {
   MeterReading,
   Notification,
   NotificationActionResponse,
+  NotificationDelivery,
   NotificationFilter,
   UnreadCountResponse,
 } from "../types/endUser";
@@ -241,5 +242,27 @@ export async function markNotificationAsRead(notificationId: EntityId): Promise<
 export async function markAllNotificationsAsRead(): Promise<MarkAllNotificationsReadResponse> {
   const { data } = await apiClient.patch<MarkAllNotificationsReadResponse>("/api/notifications/read-all");
   notifyNotificationsUpdated(data.unreadCount);
+  return data;
+}
+
+export async function getNotificationDeliveriesPaged(params: {
+  page?: number;
+  pageSize?: number;
+  channel?: string;
+  status?: string;
+} = {}): Promise<PagedResult<NotificationDelivery>> {
+  const query = toPagedQueryParams({
+    channel: params.channel,
+    status: params.status,
+    page: params.page ?? 1,
+    pageSize: params.pageSize ?? 50,
+    sortBy: "createdAtUtc",
+    sortDir: "desc",
+  } as PagedQuery & Record<string, unknown>);
+
+  const { data } = await apiClient.get<PagedResult<NotificationDelivery>>(
+    "/api/notifications/deliveries/paged",
+    { params: query },
+  );
   return data;
 }

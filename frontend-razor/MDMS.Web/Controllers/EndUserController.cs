@@ -77,6 +77,62 @@ public sealed class EndUserController(
             navigation));
     }
 
+    [HttpGet("/user/dashboard/live")]
+    public async Task<IActionResult> DashboardLive(
+        string? timeRange = null,
+        CancellationToken cancellationToken = default)
+    {
+        var authUser = currentUserAccessor.GetCurrentUser();
+        var currentUser = currentUserAccessor.ToUserApiResponse();
+        if (authUser is null || currentUser is null)
+        {
+            return Unauthorized();
+        }
+
+        var selectedTimeRange = NormalizeDashboardTimeRange(timeRange);
+        var dashboardTask = apiClient.GetEndUserDashboardAsync(currentUser.UserId, cancellationToken);
+        var chartTask = apiClient.GetConsumptionAnalyticsAsync("user", currentUser.UserId, timeRange: selectedTimeRange, cancellationToken: cancellationToken);
+        var unreadTask = apiClient.GetUnreadNotificationCountAsync(cancellationToken);
+        await Task.WhenAll(dashboardTask, chartTask, unreadTask);
+
+        if (!dashboardTask.Result.IsSuccess || dashboardTask.Result.Value is null)
+        {
+            return StatusCode(
+                dashboardTask.Result.StatusCode ?? StatusCodes.Status502BadGateway,
+                new { message = dashboardTask.Result.ErrorMessage ?? L["EndUser_DashboardLoadError"].Value });
+        }
+
+        var vm = MapDashboardViewModel(
+            dashboardTask.Result.Value,
+            chartTask.Result.Value,
+            chartTask.Result.IsSuccess ? null : chartTask.Result.ErrorMessage,
+            selectedTimeRange,
+            null);
+
+        var sourceMeterText = (vm.SourceMeterNumber ?? L["EndUser_NoMeterAssigned"].Value)
+            + (vm.MeterCount > 1 ? $" {L["EndUser_MoreMetersCount", vm.MeterCount - 1].Value}" : "");
+
+        return Json(new
+        {
+            lastSyncedLabel = L["EndUser_LastSynced", vm.LastSyncedLabel].Value,
+            sourceMeterText,
+            lastReadingSource = !string.IsNullOrWhiteSpace(vm.LastReadingSource)
+                ? L["EndUser_SourceLabel", vm.LastReadingSource].Value
+                : null,
+            unreadCount = unreadTask.Result.IsSuccess && unreadTask.Result.Value is not null
+                ? unreadTask.Result.Value.UnreadCount
+                : (int?)null,
+            summaryCards = vm.SummaryCards.Select(c => new
+            {
+                label = c.Label,
+                value = c.Value,
+                hint = c.Hint,
+                url = c.Url,
+            }),
+            chart = vm.ConsumptionChart,
+        });
+    }
+
     [HttpGet("/user/dashboard/consumption")]
     public async Task<IActionResult> ConsumptionSeries(
         string? timeRange = null,
@@ -166,18 +222,7 @@ public sealed class EndUserController(
 
         var culture = CultureInfo.CurrentCulture;
         var columns = BuildBillColumns(normalizedStatus, normalizedSortBy, normalizedSortDir);
-        var rows = pagedBills.Items
-            .Select(bill => new EndUserBillRowViewModel(
-                BillId: bill.BillId,
-                BillingMonthLabel: bill.BillingMonth.ToString("MMMM yyyy", culture),
-                UnitsLabel: $"{bill.TotalConsumptionKwh.ToString("N2", culture)} kWh",
-                AmountLabel: $"₹{bill.TotalAmount.ToString("N2", culture)}",
-                DueDateLabel: bill.DueDate.ToString("dd MMM yyyy", culture),
-                PaidOnLabel: bill.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", culture) : null,
-                Status: new StatusBadgeViewModel(bill.Status),
-                IsPayable: !string.Equals(bill.Status, "Paid", StringComparison.OrdinalIgnoreCase),
-                ViewUrl: Url.Action("BillDetails", "EndUser", new { billId = bill.BillId }) ?? $"/user/bills/{bill.BillId}"))
-            .ToArray();
+        var rows = MapBillRows(pagedBills.Items, culture);
 
         var pagination = BuildBillsPagination(
             normalizedStatus,
@@ -202,6 +247,76 @@ public sealed class EndUserController(
             Rows = rows,
             Pagination = pagination,
             Navigation = navigation,
+        });
+    }
+
+    [HttpGet("/user/bills/live")]
+    public async Task<IActionResult> BillsLive(
+        string? status = null,
+        int page = 1,
+        string? sortBy = null,
+        string? sortDir = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is not int userId)
+        {
+            return Unauthorized();
+        }
+
+        var normalizedStatus = NormalizeBillStatus(status);
+        var normalizedSortBy = NormalizeBillSortBy(sortBy);
+        var normalizedSortDir = NormalizeSortDir(sortDir);
+        var currentPage = Math.Max(1, page);
+
+        var billsTask = apiClient.GetBillsPagedAsync(
+            new BillPagedApiQuery
+            {
+                UserId = userId,
+                Page = currentPage,
+                PageSize = BillsPageSize,
+                Status = normalizedStatus == "All" ? null : normalizedStatus,
+                SortBy = normalizedSortBy,
+                SortDir = normalizedSortDir,
+            },
+            cancellationToken);
+        var unreadTask = apiClient.GetUnreadNotificationCountAsync(cancellationToken);
+        await Task.WhenAll(billsTask, unreadTask);
+
+        if (!billsTask.Result.IsSuccess || billsTask.Result.Value is null)
+        {
+            return StatusCode(
+                billsTask.Result.StatusCode ?? StatusCodes.Status502BadGateway,
+                new { message = billsTask.Result.ErrorMessage ?? L["EndUser_BillsLoadError"].Value });
+        }
+
+        var culture = CultureInfo.CurrentCulture;
+        var paged = billsTask.Result.Value;
+        var rows = MapBillRows(paged.Items, culture);
+
+        return Json(new
+        {
+            totalCount = paged.TotalCount,
+            totalCountLabel = paged.TotalCount == 1
+                ? L["EndUser_BillCountOne", paged.TotalCount].Value
+                : L["EndUser_BillCountOther", paged.TotalCount].Value,
+            unreadCount = unreadTask.Result.IsSuccess && unreadTask.Result.Value is not null
+                ? unreadTask.Result.Value.UnreadCount
+                : (int?)null,
+            rows = rows.Select(r => new
+            {
+                billId = r.BillId,
+                billingMonthLabel = r.BillingMonthLabel,
+                meterNumberLabel = r.MeterNumberLabel,
+                unitsLabel = r.UnitsLabel,
+                amountLabel = r.AmountLabel,
+                lateFeeLabel = r.LateFeeLabel,
+                dueDateLabel = r.DueDateLabel,
+                statusValue = r.Status.Label,
+                statusVariant = r.Status.Variant,
+                statusLabel = L[$"Status_{r.Status.Label}"].Value,
+                isPayable = r.IsPayable,
+                viewUrl = r.ViewUrl,
+            }),
         });
     }
 
@@ -260,6 +375,7 @@ public sealed class EndUserController(
         var culture = CultureInfo.CurrentCulture;
         var detail = billResult.Value;
         var dailyCostSubtotal = detail.BillDays.Sum(d => d.Cost);
+        var dailyConsumptionSubtotal = detail.BillDays.Sum(d => d.Consumption);
         var billDays = detail.BillDays
             .Select(day => new EndUserBillDayRowViewModel(
                 BillDayId: day.BillDayId,
@@ -268,6 +384,19 @@ public sealed class EndUserController(
                 ConsumptionLabel: $"{day.Consumption.ToString("N2", culture)} kWh",
                 CostLabel: FormatCurrency(day.Cost, detail.Currency)))
             .ToArray();
+
+        var metersDisplay = detail.MeterNumbers.Count > 0
+            ? detail.MeterNumbers
+            : (!string.IsNullOrWhiteSpace(detail.MeterNumber) ? [detail.MeterNumber] : Array.Empty<string>());
+
+        var billingPeriodLabel = detail.BillingPeriodStart.HasValue && detail.BillingPeriodEnd.HasValue
+            ? $"{detail.BillingPeriodStart.Value.ToString("dd MMM yyyy", culture)} – {detail.BillingPeriodEnd.Value.ToString("dd MMM yyyy", culture)}"
+            : detail.BillingMonth.ToString("MMMM yyyy", culture);
+
+        var hasChargeBreakdown = detail.EnergyCharge.HasValue
+            || detail.FixedCharge.HasValue
+            || detail.TaxAmount.HasValue
+            || detail.LateFee.HasValue;
 
         return View(new EndUserBillDetailsViewModel
         {
@@ -278,16 +407,63 @@ public sealed class EndUserController(
             CustomerPhone = detail.CustomerPhone,
             ZoneName = detail.ZoneName,
             BillingMonthLabel = detail.BillingMonth.ToString("MMMM yyyy", culture),
+            BillingPeriodLabel = billingPeriodLabel,
+            TariffModeLabel = string.IsNullOrWhiteSpace(detail.TariffMode) ? "—" : detail.TariffMode,
             TotalAmountLabel = FormatCurrency(detail.TotalAmount, detail.Currency),
             DailyCostSubtotalLabel = FormatCurrency(dailyCostSubtotal, detail.Currency),
+            DailyConsumptionSubtotalLabel = $"{dailyConsumptionSubtotal.ToString("N2", culture)} kWh",
             TotalConsumptionLabel = $"{detail.TotalConsumptionKwh.ToString("N2", culture)} kWh",
+            HasChargeBreakdown = hasChargeBreakdown,
+            EnergyChargeLabel = detail.EnergyCharge is decimal ec ? FormatCurrency(ec, detail.Currency) : "—",
+            FixedChargeLabel = detail.FixedCharge is decimal fc ? FormatCurrency(fc, detail.Currency) : "—",
+            TaxAmountLabel = detail.TaxAmount is decimal tx ? FormatCurrency(tx, detail.Currency) : "—",
+            LateFeeLabel = detail.LateFee is decimal lf ? FormatCurrency(lf, detail.Currency) : "—",
+            HasLateFee = detail.LateFee is > 0m,
             DueDateLabel = detail.DueDate.ToString("dd MMM yyyy", culture),
             PaidOnLabel = detail.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", culture) : null,
             Status = new StatusBadgeViewModel(detail.Status),
-            MeterNumbers = detail.MeterNumbers,
+            MeterNumbers = metersDisplay,
             BillDays = billDays,
             BackToBillsUrl = backUrl,
             Navigation = navigation,
+        });
+    }
+
+    [HttpGet("/user/bills/{billId:int}/live")]
+    public async Task<IActionResult> BillDetailsLive(
+        int billId,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is not int userId)
+        {
+            return Unauthorized();
+        }
+
+        if (billId <= 0)
+        {
+            return NotFound();
+        }
+
+        var billResult = await apiClient.GetBillDetailsAsync(billId, userId, cancellationToken: cancellationToken);
+        if (!billResult.IsSuccess || billResult.Value is null)
+        {
+            return StatusCode(billResult.StatusCode ?? StatusCodes.Status404NotFound);
+        }
+
+        var culture = CultureInfo.CurrentCulture;
+        var detail = billResult.Value;
+        return Json(new
+        {
+            statusValue = detail.Status,
+            statusVariant = new StatusBadgeViewModel(detail.Status).Variant,
+            statusLabel = L[$"Status_{detail.Status}"].Value,
+            paidOnLabel = detail.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", culture) : null,
+            totalAmountLabel = FormatCurrency(detail.TotalAmount, detail.Currency),
+            energyChargeLabel = detail.EnergyCharge is decimal ec ? FormatCurrency(ec, detail.Currency) : "—",
+            fixedChargeLabel = detail.FixedCharge is decimal fc ? FormatCurrency(fc, detail.Currency) : "—",
+            taxAmountLabel = detail.TaxAmount is decimal tx ? FormatCurrency(tx, detail.Currency) : "—",
+            lateFeeLabel = detail.LateFee is decimal lf ? FormatCurrency(lf, detail.Currency) : "—",
+            hasLateFee = detail.LateFee is > 0m,
         });
     }
 
@@ -500,6 +676,98 @@ public sealed class EndUserController(
         });
     }
 
+    [HttpGet("/user/meter-data/live")]
+    public async Task<IActionResult> MeterDataLive(
+        int? meterId = null,
+        string? timeRange = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
+        int page = 1,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is not int userId)
+        {
+            return Unauthorized();
+        }
+
+        if (from.HasValue != to.HasValue || (from.HasValue && to.HasValue && from.Value > to.Value))
+        {
+            return BadRequest(new { message = L["EndUser_InvalidDateRange"].Value });
+        }
+
+        var selectedRange = NormalizeMeterDataTimeRange(timeRange);
+        var currentPage = Math.Max(1, page);
+        var selectedMeterId = meterId is > 0 ? meterId : null;
+
+        var metersResult = await apiClient.GetMetersPagedAsync(
+            new MeterPagedApiQuery { UserId = userId, Page = 1, PageSize = 100 },
+            cancellationToken);
+        var ownedMeters = metersResult.Value?.Items ?? [];
+        if (selectedMeterId.HasValue && ownedMeters.All(m => m.MeterId != selectedMeterId.Value))
+        {
+            return NotFound();
+        }
+
+        var chartTask = apiClient.GetConsumptionAnalyticsAsync(
+            scope: "user",
+            scopeId: userId,
+            meterId: selectedMeterId,
+            timeRange: selectedRange,
+            from: from,
+            to: to,
+            cancellationToken: cancellationToken);
+        var readingsTask = apiClient.GetMeterReadingsPagedAsync(
+            new MeterReadingPagedApiQuery
+            {
+                UserId = userId,
+                MeterId = selectedMeterId,
+                From = from,
+                To = to,
+                Page = currentPage,
+                PageSize = DefaultListPageSize,
+                SortBy = "readingTime",
+                SortDir = "desc",
+            },
+            cancellationToken);
+        var unreadTask = apiClient.GetUnreadNotificationCountAsync(cancellationToken);
+
+        await Task.WhenAll(chartTask, readingsTask, unreadTask);
+
+        var culture = CultureInfo.CurrentCulture;
+        var readings = (readingsTask.Result.Value?.Items ?? [])
+            .Select(r => new
+            {
+                readingTimeLabel = FormatIstDateTime(r.ReadingTime),
+                meterNumber = r.MeterNumber,
+                readingValueLabel = $"{r.ReadingValue.ToString("N2", culture)} kWh",
+                differenceLabel = r.Consumption is decimal diff
+                    ? $"{diff.ToString("N2", culture)} kWh"
+                    : "—",
+                notesLabel = !string.IsNullOrWhiteSpace(r.Notes)
+                    ? r.Notes
+                    : (!string.IsNullOrWhiteSpace(r.Source) ? r.Source : "—"),
+            })
+            .ToArray();
+
+        var totalReadings = readingsTask.Result.Value?.TotalCount ?? 0;
+        var cadenceLabel = selectedRange == "Day" ? L["Common_Hourly"].Value : L["Common_Daily"].Value;
+        var countLabel = totalReadings == 1
+            ? L["Common_RecordCountOne", totalReadings].Value
+            : L["Common_RecordCountOther", totalReadings].Value;
+
+        return Json(new
+        {
+            totalReadings,
+            totalReadingsBadge = $"{cadenceLabel} · {countLabel}",
+            showMeterColumn = !selectedMeterId.HasValue && ownedMeters.Count > 1,
+            unreadCount = unreadTask.Result.IsSuccess && unreadTask.Result.Value is not null
+                ? unreadTask.Result.Value.UnreadCount
+                : (int?)null,
+            chart = MapChartSeries(chartTask.Result.Value),
+            readings,
+        });
+    }
+
     [HttpGet("/user/alerts")]
     public async Task<IActionResult> Alerts(
         string? filter = null,
@@ -541,23 +809,11 @@ public sealed class EndUserController(
             });
         }
 
-        var listTask = apiClient.GetNotificationsPagedAsync(
-            new NotificationPagedApiQuery
-            {
-                UserId = currentUser.UserId,
-                IsRead = selectedFilter == "Unread" ? false : null,
-                Page = currentPage,
-                PageSize = DefaultListPageSize,
-                SortBy = "createdAt",
-                SortDir = "desc",
-            },
+        var (listResult, unreadCount, items) = await LoadNotificationsWithDeliveriesAsync(
+            currentUser.UserId,
+            selectedFilter,
+            currentPage,
             cancellationToken);
-
-        var unreadCountTask = apiClient.GetUnreadNotificationCountAsync(cancellationToken);
-
-        await Task.WhenAll(listTask, unreadCountTask);
-        var listResult = await listTask;
-        var unreadResult = await unreadCountTask;
 
         if (!listResult.IsSuccess || listResult.Value is null)
         {
@@ -575,24 +831,8 @@ public sealed class EndUserController(
         }
 
         var paged = listResult.Value;
-        var unreadCount = unreadResult.IsSuccess && unreadResult.Value is not null
-            ? unreadResult.Value.UnreadCount
-            : paged.Items.Count(n => !n.IsRead);
-
         navigation = RoleNavigationCatalog.WithUnreadCount(navigation, unreadCount);
         ViewData["RoleNavigation"] = navigation;
-
-        var items = paged.Items
-            .Select(n => new EndUserNotificationItemViewModel(
-                NotificationId: n.NotificationId,
-                Title: n.Title,
-                Message: string.IsNullOrWhiteSpace(n.Message) ? L["EndUser_NoAdditionalDetails"].Value : n.Message,
-                TypeLabel: FormatNotificationTypeLabel(n.Type),
-                IconKey: ResolveNotificationIconKey(n.Type),
-                IsRead: n.IsRead,
-                CreatedAtLabel: FormatIstDateTime(n.CreatedAt),
-                CreatedAtIso: n.CreatedAt?.ToString("O", CultureInfo.InvariantCulture)))
-            .ToArray();
 
         return View(new EndUserAlertsViewModel
         {
@@ -607,6 +847,63 @@ public sealed class EndUserController(
             Items = items,
             Pagination = BuildAlertsPagination(selectedFilter, paged),
             Navigation = navigation,
+        });
+    }
+
+    [HttpGet("/user/alerts/live")]
+    public async Task<IActionResult> AlertsLive(
+        string? filter = null,
+        int page = 1,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is not int userId)
+        {
+            return Unauthorized();
+        }
+
+        var selectedFilter = NormalizeAlertsFilter(filter);
+        var currentPage = Math.Max(1, page);
+
+        var (listResult, unreadCount, items) = await LoadNotificationsWithDeliveriesAsync(
+            userId,
+            selectedFilter,
+            currentPage,
+            cancellationToken);
+
+        if (!listResult.IsSuccess || listResult.Value is null)
+        {
+            return StatusCode(
+                listResult.StatusCode ?? StatusCodes.Status502BadGateway,
+                new { message = listResult.ErrorMessage ?? L["EndUser_NotificationsLoadError"].Value });
+        }
+
+        var paged = listResult.Value;
+        return Json(new
+        {
+            filter = selectedFilter,
+            unreadCount,
+            totalCount = paged.TotalCount,
+            totalCountLabel = paged.TotalCount == 1
+                ? L["EndUser_NotificationCountOne", paged.TotalCount].Value
+                : L["EndUser_NotificationCountOther", paged.TotalCount].Value,
+            items = items.Select(i => new
+            {
+                notificationId = i.NotificationId,
+                title = i.Title,
+                message = i.Message,
+                typeLabel = i.TypeLabel,
+                iconKey = i.IconKey,
+                isRead = i.IsRead,
+                createdAtLabel = i.CreatedAtLabel,
+                createdAtIso = i.CreatedAtIso,
+                deliveries = (i.Deliveries ?? []).Select(d => new
+                {
+                    channelLabel = d.ChannelLabel,
+                    statusLabel = d.StatusLabel,
+                    tone = d.Tone,
+                    tooltip = d.Tooltip,
+                }),
+            }),
         });
     }
 
@@ -627,6 +924,22 @@ public sealed class EndUserController(
         var currentPage = Math.Max(1, page);
 
         var result = await apiClient.MarkNotificationReadAsync(notificationId, cancellationToken);
+        if (IsJsonNotificationRequest())
+        {
+            if (!result.IsSuccess || result.Value is null)
+            {
+                return StatusCode(
+                    result.StatusCode ?? StatusCodes.Status400BadRequest,
+                    new { error = result.ErrorMessage ?? L["EndUser_MarkReadError"].Value });
+            }
+
+            return Json(new
+            {
+                unreadCount = result.Value.UnreadCount,
+                notificationId = result.Value.Notification.NotificationId,
+            });
+        }
+
         if (!result.IsSuccess)
         {
             if (result.StatusCode == StatusCodes.Status401Unauthorized)
@@ -661,6 +974,30 @@ public sealed class EndUserController(
 
         var selectedFilter = NormalizeAlertsFilter(filter);
         var result = await apiClient.MarkAllNotificationsReadAsync(cancellationToken);
+        if (IsJsonNotificationRequest())
+        {
+            if (!result.IsSuccess || result.Value is null)
+            {
+                return StatusCode(
+                    result.StatusCode ?? StatusCodes.Status400BadRequest,
+                    new { error = result.ErrorMessage ?? L["EndUser_MarkAllReadError"].Value });
+            }
+
+            var message = result.Value.MarkedCount switch
+            {
+                0 => L["EndUser_AllAlreadyRead"].Value,
+                1 => L["EndUser_MarkedCountOne", result.Value.MarkedCount].Value,
+                _ => L["EndUser_MarkedCountOther", result.Value.MarkedCount].Value,
+            };
+
+            return Json(new
+            {
+                unreadCount = result.Value.UnreadCount,
+                markedCount = result.Value.MarkedCount,
+                message,
+            });
+        }
+
         if (!result.IsSuccess || result.Value is null)
         {
             if (result.StatusCode == StatusCodes.Status401Unauthorized)
@@ -686,6 +1023,137 @@ public sealed class EndUserController(
             filter = selectedFilter == "All" ? null : selectedFilter,
         });
     }
+
+    private IReadOnlyList<EndUserBillRowViewModel> MapBillRows(
+        IReadOnlyList<BillListItemApiResponse> items,
+        CultureInfo culture)
+    {
+        return items
+            .Select(bill =>
+            {
+                var currency = string.IsNullOrWhiteSpace(bill.Currency) ? "INR" : bill.Currency!;
+                var lateFeeLabel = bill.LateFee is > 0m
+                    ? L["EndUser_LateFeeIncluded", FormatCurrency(bill.LateFee.Value, currency)].Value
+                    : null;
+
+                return new EndUserBillRowViewModel(
+                    BillId: bill.BillId,
+                    BillingMonthLabel: bill.BillingMonth.ToString("MMMM yyyy", culture),
+                    UnitsLabel: $"{bill.TotalConsumptionKwh.ToString("N2", culture)} kWh",
+                    AmountLabel: FormatCurrency(bill.TotalAmount, currency),
+                    DueDateLabel: bill.DueDate.ToString("dd MMM yyyy", culture),
+                    PaidOnLabel: bill.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", culture) : null,
+                    Status: new StatusBadgeViewModel(bill.Status),
+                    IsPayable: !string.Equals(bill.Status, "Paid", StringComparison.OrdinalIgnoreCase),
+                    ViewUrl: Url.Action("BillDetails", "EndUser", new { billId = bill.BillId }) ?? $"/user/bills/{bill.BillId}",
+                    MeterNumberLabel: string.IsNullOrWhiteSpace(bill.MeterNumber) ? "—" : bill.MeterNumber!,
+                    LateFeeLabel: lateFeeLabel);
+            })
+            .ToArray();
+    }
+
+    private async Task<(ApiReadResult<PagedApiResponse<NotificationListItemApiResponse>> ListResult, int UnreadCount, IReadOnlyList<EndUserNotificationItemViewModel> Items)> LoadNotificationsWithDeliveriesAsync(
+        int userId,
+        string selectedFilter,
+        int currentPage,
+        CancellationToken cancellationToken)
+    {
+        var listTask = apiClient.GetNotificationsPagedAsync(
+            new NotificationPagedApiQuery
+            {
+                UserId = userId,
+                IsRead = selectedFilter == "Unread" ? false : null,
+                Page = currentPage,
+                PageSize = DefaultListPageSize,
+                SortBy = "createdAt",
+                SortDir = "desc",
+            },
+            cancellationToken);
+
+        var unreadCountTask = apiClient.GetUnreadNotificationCountAsync(cancellationToken);
+        var deliveriesTask = apiClient.GetNotificationDeliveriesPagedAsync(
+            new NotificationDeliveryPagedApiQuery
+            {
+                UserId = userId,
+                Page = 1,
+                PageSize = 50,
+                SortBy = "createdAtUtc",
+                SortDir = "desc",
+            },
+            cancellationToken);
+
+        await Task.WhenAll(listTask, unreadCountTask, deliveriesTask);
+        var listResult = await listTask;
+        var unreadResult = await unreadCountTask;
+        var deliveriesResult = await deliveriesTask;
+
+        if (!listResult.IsSuccess || listResult.Value is null)
+        {
+            return (listResult, 0, []);
+        }
+
+        var paged = listResult.Value;
+        var unreadCount = unreadResult.IsSuccess && unreadResult.Value is not null
+            ? unreadResult.Value.UnreadCount
+            : paged.Items.Count(n => !n.IsRead);
+
+        var deliveriesByNotification = (deliveriesResult.IsSuccess && deliveriesResult.Value is not null
+                ? deliveriesResult.Value.Items
+                : [])
+            .Where(d => d.NotificationId.HasValue && !string.Equals(d.Channel, "InApp", StringComparison.OrdinalIgnoreCase))
+            .GroupBy(d => d.NotificationId!.Value)
+            .ToDictionary(g => g.Key, g => g.ToArray());
+
+        var items = paged.Items
+            .Select(n =>
+            {
+                IReadOnlyList<EndUserNotificationDeliveryBadgeViewModel>? deliveryBadges = null;
+                if (deliveriesByNotification.TryGetValue(n.NotificationId, out var matched))
+                {
+                    deliveryBadges = matched.Select(d => MapDeliveryBadge(d)).ToArray();
+                }
+
+                return new EndUserNotificationItemViewModel(
+                    NotificationId: n.NotificationId,
+                    Title: n.Title,
+                    Message: string.IsNullOrWhiteSpace(n.Message) ? L["EndUser_NoAdditionalDetails"].Value : n.Message,
+                    TypeLabel: FormatNotificationTypeLabel(n.Type),
+                    IconKey: ResolveNotificationIconKey(n.Type),
+                    IsRead: n.IsRead,
+                    CreatedAtLabel: FormatIstDateTime(n.CreatedAt),
+                    CreatedAtIso: n.CreatedAt?.ToString("O", CultureInfo.InvariantCulture),
+                    Deliveries: deliveryBadges);
+            })
+            .ToArray();
+
+        return (listResult, unreadCount, items);
+    }
+
+    private EndUserNotificationDeliveryBadgeViewModel MapDeliveryBadge(NotificationDeliveryApiResponse delivery)
+    {
+        var channelLabel = delivery.Channel?.Trim().ToLowerInvariant() switch
+        {
+            "email" => L["EndUser_ChannelEmail"].Value,
+            "sms" => L["EndUser_ChannelSms"].Value,
+            _ => L["EndUser_ChannelInApp"].Value,
+        };
+
+        var (statusLabel, tone) = delivery.Status switch
+        {
+            "ConfirmedDelivered" => (L["EndUser_DeliveryConfirmed"].Value, "success"),
+            "ProviderAccepted" => (L["EndUser_DeliveryAccepted"].Value, "info"),
+            "Simulated" => (L["EndUser_DeliverySimulated"].Value, "neutral"),
+            "SuppressedByPreference" => (L["EndUser_DeliverySuppressed"].Value, "neutral"),
+            "RetryableFailed" or "TerminalFailed" => (L["EndUser_DeliveryFailed"].Value, "danger"),
+            _ => (L["EndUser_DeliveryPending"].Value, "neutral"),
+        };
+
+        return new EndUserNotificationDeliveryBadgeViewModel(channelLabel, statusLabel, tone, delivery.ErrorMessage);
+    }
+
+    private bool IsJsonNotificationRequest()
+        => string.Equals(Request.Headers["X-MDMS-Notification-Partial"], "1", StringComparison.Ordinal)
+           || Request.Headers.Accept.Any(a => a?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true);
 
     private EndUserDashboardViewModel MapDashboardViewModel(
         EndUserDashboardApiResponse dashboard,
@@ -924,6 +1392,7 @@ public sealed class EndUserController(
         return
         [
             MakeCol("billingMonth", L["EndUser_BillingMonth"].Value),
+            new("meterNumber", L["EndUser_MeterLabel"].Value, string.Empty, null, "left"),
             new("units", L["EndUser_Units"].Value, string.Empty, null, "right"),
             MakeCol("totalAmount", L["EndUser_Amount"].Value, "right"),
             MakeCol("dueDate", L["EndUser_DueDate"].Value),

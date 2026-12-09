@@ -1,6 +1,7 @@
 import { formatLocalizedCurrency, formatLocalizedDate } from "../../shared/i18n/format";
 
-export const formatCurrency = (amount: number) => formatLocalizedCurrency(amount, "INR");
+export const formatCurrency = (amount: number, currency = "INR") =>
+  formatLocalizedCurrency(amount, currency || "INR");
 
 export const formatDate = (value: string, options?: Intl.DateTimeFormatOptions) =>
   formatLocalizedDate(value, options);

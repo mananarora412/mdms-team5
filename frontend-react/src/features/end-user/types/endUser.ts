@@ -83,6 +83,14 @@ export interface Bill {
   createdAt: string | null;
   totalConsumptionKwh: number;
   billDayCount: number;
+  meterId?: EntityId | null;
+  meterNumber?: string | null;
+  tariffMode?: string | null;
+  energyCharge?: number | null;
+  fixedCharge?: number | null;
+  taxAmount?: number | null;
+  lateFee?: number | null;
+  currency?: string | null;
 }
 
 export interface BillDay {
@@ -112,6 +120,18 @@ export interface BillDetail {
   currency: string;
   meterNumbers: string[];
   billDays: BillDay[];
+  meterId?: EntityId | null;
+  meterNumber?: string | null;
+  billingPeriodStart?: string | null;
+  billingPeriodEnd?: string | null;
+  tariffMode?: string | null;
+  tariffSnapshotJson?: string | null;
+  energyCharge?: number | null;
+  fixedCharge?: number | null;
+  taxAmount?: number | null;
+  lateFee?: number | null;
+  generatedAtUtc?: string | null;
+  lateFeeAppliedAtUtc?: string | null;
 }
 
 export interface ConsumptionPoint {
@@ -168,6 +188,22 @@ export interface Notification {
   type: string | null;
   isRead: boolean;
   createdAt: string | null;
+}
+
+export interface NotificationDelivery {
+  deliveryId: LongEntityId;
+  notificationId: number | null;
+  eventId: string;
+  recipientUserId: EntityId;
+  notificationType: string;
+  channel: string;
+  status: string;
+  providerMessageId: string | null;
+  attemptCount: number;
+  providerAcceptedAtUtc: string | null;
+  confirmedDeliveredAtUtc: string | null;
+  errorMessage: string | null;
+  createdAtUtc: string;
 }
 
 export interface UnreadCountResponse {

@@ -30,7 +30,9 @@ else if (Model.IsDashboardEmpty)
 }
 else
 {
-    <div class="dashboard-stack">
+    <div class="dashboard-stack"
+         id="end-user-dashboard-root"
+         data-live-endpoint="@Url.Action("DashboardLive", "EndUser")">
         <section class="panel dashboard-welcome" aria-labelledby="welcome-heading">
             <div class="dashboard-welcome-copy">
                 <p class="eyebrow">@Model.TodayDateLabel</p>
@@ -45,20 +47,25 @@ else
             </div>
 
             <div class="dashboard-sync-box" aria-label="@L["EndUser_MeterSyncStatusAria"]">
-                <p class="sync-caption">@L["EndUser_LastSynced", Model.LastSyncedLabel]</p>
+                <div class="sync-caption-row">
+                    <p class="sync-caption" data-live-last-synced>@L["EndUser_LastSynced", Model.LastSyncedLabel]</p>
+                    <span class="live-sync-pill" aria-label="@L["EndUser_LiveBadge"]">
+                        <span class="live-sync-dot" aria-hidden="true"></span>
+                        @L["EndUser_LiveBadge"]
+                    </span>
+                </div>
                 <p class="sync-meter">
                     <svg class="dashboard-inline-icon sync-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M20.5 13a8.5 8.5 0 1 0-17 0v5.25A1.75 1.75 0 0 0 5.25 20h13.5a1.75 1.75 0 0 0 1.75-1.75Z" />
                         <path d="m12 13 4-4" />
                     </svg>
-                    <span>
+                    <span data-live-source-meter>
                         @(Model.SourceMeterNumber ?? L["EndUser_NoMeterAssigned"].Value)@(Model.MeterCount > 1 ? $" {L["EndUser_MoreMetersCount", Model.MeterCount - 1].Value}" : "")
                     </span>
                 </p>
-                @if (!string.IsNullOrWhiteSpace(Model.LastReadingSource))
-                {
-                    <p class="sync-source">@L["EndUser_SourceLabel", Model.LastReadingSource]</p>
-                }
+                <p class="sync-source @(string.IsNullOrWhiteSpace(Model.LastReadingSource) ? "d-none" : "")" data-live-source-label>
+                    @(!string.IsNullOrWhiteSpace(Model.LastReadingSource) ? L["EndUser_SourceLabel", Model.LastReadingSource].Value : "")
+                </p>
             </div>
         </section>
 

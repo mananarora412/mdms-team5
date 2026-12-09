@@ -10,7 +10,9 @@
     <link rel="stylesheet" href="~/css/end-user.css" asp-append-version="true" />
 }
 
-<div class="bill-details-stack">
+<div class="bill-details-stack"
+     id="end-user-bill-details-root"
+     data-live-endpoint="@Url.Action("BillDetailsLive", "EndUser", new { billId = Model.BillId })">
     @if (Model.ErrorMessage is not null)
     {
         var errorModel = new ErrorStateViewModel(
@@ -106,7 +108,7 @@
                 </div>
                 <div class="bill-summary-item">
                     <p class="eyebrow">@L["EndUser_TotalAmount"]</p>
-                    <p class="bill-summary-value is-emphasis num">@Model.TotalAmountLabel</p>
+                    <p class="bill-summary-value is-emphasis num" data-bill-total-amount>@Model.TotalAmountLabel</p>
                 </div>
                 <div class="bill-summary-item">
                     <p class="eyebrow">@L["EndUser_DueDate"]</p>
@@ -114,7 +116,7 @@
                 </div>
                 <div class="bill-summary-item">
                     <p class="eyebrow">@L["Common_Status"]</p>
-                    <div class="bill-status-wrap">
+                    <div class="bill-status-wrap" data-bill-status-wrap>
                         <partial name="Components/_StatusBadge" model="Model.Status" />
                     </div>
                 </div>
@@ -130,6 +132,14 @@
                     <dd>@(Model.ZoneName ?? "—")</dd>
                 </div>
                 <div>
+                    <dt>@L["EndUser_BillingPeriod"]</dt>
+                    <dd class="num">@Model.BillingPeriodLabel</dd>
+                </div>
+                <div>
+                    <dt>@L["EndUser_TariffMode"]</dt>
+                    <dd>@Model.TariffModeLabel</dd>
+                </div>
+                <div>
                     <dt>@L["EndUser_MetersLabel"]</dt>
                     <dd>@(Model.MeterNumbers.Count > 0 ? string.Join(", ", Model.MeterNumbers) : "—")</dd>
                 </div>
@@ -137,15 +147,46 @@
                     <dt>@L["EndUser_TotalConsumption"]</dt>
                     <dd class="num">@Model.TotalConsumptionLabel</dd>
                 </div>
-                @if (!string.IsNullOrWhiteSpace(Model.PaidOnLabel))
-                {
-                    <div>
-                        <dt>@L["EndUser_PaidOnLabel"]</dt>
-                        <dd class="num">@Model.PaidOnLabel</dd>
-                    </div>
-                }
+                <div class="@(string.IsNullOrWhiteSpace(Model.PaidOnLabel) ? "d-none" : "")" data-bill-paid-on-row>
+                    <dt>@L["EndUser_PaidOnLabel"]</dt>
+                    <dd class="num" data-bill-paid-on>@Model.PaidOnLabel</dd>
+                </div>
             </dl>
         </section>
+
+        @if (Model.HasChargeBreakdown)
+        {
+            <section class="panel bill-breakdown-summary" aria-labelledby="charge-breakdown-heading">
+                <div class="panel-heading">
+                    <div>
+                        <h2 id="charge-breakdown-heading">@L["EndUser_ChargeBreakdownTitle"]</h2>
+                        <p class="stat-hint">@L["EndUser_ReconciledNote"]</p>
+                    </div>
+                </div>
+                <div class="bill-breakdown-grid">
+                    <div class="bill-summary-item">
+                        <p class="eyebrow">@L["EndUser_EnergyCharge"]</p>
+                        <p class="bill-summary-value num" data-bill-energy-charge>@Model.EnergyChargeLabel</p>
+                    </div>
+                    <div class="bill-summary-item">
+                        <p class="eyebrow">@L["EndUser_FixedCharge"]</p>
+                        <p class="bill-summary-value num" data-bill-fixed-charge>@Model.FixedChargeLabel</p>
+                    </div>
+                    <div class="bill-summary-item">
+                        <p class="eyebrow">@L["EndUser_TaxAmount"]</p>
+                        <p class="bill-summary-value num" data-bill-tax-amount>@Model.TaxAmountLabel</p>
+                    </div>
+                    <div class="bill-summary-item">
+                        <p class="eyebrow">@L["EndUser_LateFee"]</p>
+                        <p class="bill-summary-value num @(Model.HasLateFee ? "is-late-fee" : "")" data-bill-late-fee>@Model.LateFeeLabel</p>
+                    </div>
+                    <div class="bill-summary-item">
+                        <p class="eyebrow">@L["EndUser_TotalAmount"]</p>
+                        <p class="bill-summary-value is-emphasis num" data-bill-breakdown-total>@Model.TotalAmountLabel</p>
+                    </div>
+                </div>
+            </section>
+        }
 
         <section class="panel bill-breakdown-panel" aria-labelledby="daily-breakdown-heading">
             <div class="panel-heading">
@@ -186,13 +227,13 @@
                         </tbody>
                         <tfoot>
                             <tr class="bill-days-subtotal-row">
-                                <th scope="row" colspan="2">@L["EndUser_DailyEnergySubtotal"]</th>
-                                <td class="is-right num">@Model.TotalConsumptionLabel</td>
+                                <th scope="row" colspan="2">@L["EndUser_DailyConsumptionSubtotalLabel", Model.DailyConsumptionSubtotalLabel]</th>
+                                <td class="is-right num">@Model.DailyConsumptionSubtotalLabel</td>
                                 <td class="is-right num">@Model.DailyCostSubtotalLabel</td>
                             </tr>
                             <tr class="bill-days-total-row">
                                 <th scope="row" colspan="3">@L["EndUser_TotalForMonthWithCharges", Model.BillingMonthLabel]</th>
-                                <td class="is-right num">@Model.TotalAmountLabel</td>
+                                <td class="is-right num" data-bill-footer-total>@Model.TotalAmountLabel</td>
                             </tr>
                         </tfoot>
                     </table>

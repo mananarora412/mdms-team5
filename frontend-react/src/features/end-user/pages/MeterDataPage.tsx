@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "../../../shared/components/ui/select";
 import { formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
+import { useLivePolling } from "../../../shared/hooks/useLivePolling";
 import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { isApiError, type SortDirection } from "../../../shared/types/api";
 import { ConsumptionTooltip } from "../components/ConsumptionTooltip";
@@ -203,6 +204,35 @@ export default function MeterDataPage() {
       cancelled = true;
     };
   }, [userId, selectedMeterId, fromDate, toDate, page, sortBy, sortDir, readingsKey, dateRangeError, t]);
+
+  const refreshMeterDataLive = useCallback(async () => {
+    if (!userId || dateRangeError) return;
+    const [nextChart, nextReadings] = await Promise.all([
+      getConsumptionAnalytics({
+        userId,
+        timeRange: range,
+        meterId: selectedMeterId,
+        from: fromDate || undefined,
+        to: toDate || undefined,
+      }),
+      getMeterReadingsPaged({
+        meterId: selectedMeterId,
+        from: fromDate || undefined,
+        to: toDate || undefined,
+        page,
+        pageSize: PAGE_SIZE,
+        sortBy,
+        sortDir,
+      }),
+    ]);
+    setChartError(null);
+    setAnalytics(nextChart);
+    setReadingsError(null);
+    setReadings(nextReadings.items);
+    setTotalReadings(nextReadings.totalCount);
+  }, [userId, dateRangeError, range, selectedMeterId, fromDate, toDate, page, sortBy, sortDir]);
+
+  useLivePolling(refreshMeterDataLive, 10_000, Boolean(userId && !dateRangeError));
 
   const handleSortChange = (columnKey: string, direction: "asc" | "desc" | null) => {
     if (!direction) {

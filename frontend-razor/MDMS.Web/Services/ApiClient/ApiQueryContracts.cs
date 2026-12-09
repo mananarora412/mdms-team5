@@ -94,6 +94,17 @@ public sealed record NotificationPagedApiQuery : PagedApiQuery
     public DateOnly? To { get; init; }
 }
 
+public sealed record NotificationDeliveryPagedApiQuery : PagedApiQuery
+{
+    public int? UserId { get; init; }
+
+    public string? NotificationType { get; init; }
+
+    public string? Channel { get; init; }
+
+    public string? Status { get; init; }
+}
+
 public sealed record AuditLogPagedApiQuery : PagedApiQuery
 {
     public int? UserId { get; init; }
