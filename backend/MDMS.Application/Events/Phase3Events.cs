@@ -129,5 +129,59 @@ public sealed record RealtimeInvalidationEvent(
 /// </summary>
 public sealed record SignalRInvalidationMessage(
     string EventType,
+    string ScopeType,
+    int? ScopeId,
     long? EntityId,
     DateTime OccurredAtUtc);
+
+/// <summary>
+/// Canonical SignalR hub, method, group, scope, and event-type constants for M09.
+/// </summary>
+public static class RealtimeConstants
+{
+    public const string InvalidateClientMethod = "Invalidate";
+
+    public static class Scopes
+    {
+        public const string Enterprise = "Enterprise";
+        public const string Zone = "Zone";
+        public const string Meter = "Meter";
+        public const string User = "User";
+
+        public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            Enterprise,
+            Zone,
+            Meter,
+            User
+        };
+    }
+
+    public static class EventTypes
+    {
+        public const string ReadingIngested = "ReadingIngested";
+        public const string AlertCreated = "AlertCreated";
+        public const string AlertLifecycleChanged = "AlertLifecycleChanged";
+        public const string CommandStatusChanged = "CommandStatusChanged";
+        public const string BillGenerated = "BillGenerated";
+        public const string BillOverdue = "BillOverdue";
+        public const string PaymentCompleted = "PaymentCompleted";
+        public const string PaymentFailed = "PaymentFailed";
+        public const string NotificationCreated = "NotificationCreated";
+        public const string NotificationUpdated = "NotificationUpdated";
+
+        public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ReadingIngested,
+            AlertCreated,
+            AlertLifecycleChanged,
+            CommandStatusChanged,
+            BillGenerated,
+            BillOverdue,
+            PaymentCompleted,
+            PaymentFailed,
+            NotificationCreated,
+            NotificationUpdated
+        };
+    }
+}

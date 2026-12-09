@@ -604,7 +604,7 @@ internal static class MdmsEndpointDocumentationCatalog
         d[("Alerts", "GetAlertsPaged")] = new(
             alertsTag,
             "List alerts (paged)",
-            "Server-side filtered, sorted, and paginated alerts. Enterprise Admin sees all alerts; Zone Admin is scoped to the assigned zone; Consumer is scoped to alerts for owned meters. Alert rows include rule type, observed value, threshold, evaluation window, and lifecycle metadata. `severity`: `Critical`, `Warning`, `Info`. `status`: `Open`, `Acknowledged`, `Resolved`.");
+            "Server-side filtered, sorted, and paginated alerts. Enterprise Admin sees all alerts; Zone Admin is scoped to the assigned zone; Consumer is scoped to alerts for owned meters. Alert rows include rule type, observed value, threshold, evaluation window, and lifecycle metadata. `severity`: `Critical`, `Warning`, `Info`. `ruleType`: `HighConsumption`, `LowConsumption`, `AbnormalFrequency`, `InactiveMeter`, `Manual`. `status`: `Open`, `Acknowledged`, `Resolved`.");
 
         d[("Alerts", "GetAlert")] = new(
             alertsTag,
@@ -1022,6 +1022,23 @@ internal static class MdmsEndpointDocumentationCatalog
             "Filter: `status` (`Pending`, `Queued`, `Processing`, `Succeeded`, `Failed`). " +
             "`sortBy`: `commandId` (default), `meterId`, `meterNumber`, `status`, `attemptCount`, `queuedAtUtc`, `claimedAtUtc`, `completedAtUtc`.",
             ParameterDescriptions: Params(("requestId", "Bulk command request ID.")));
+
+        // =====================================================================
+        // 19. Internal Realtime Bridge (InternalRealtimeController — M09.2)
+        // =====================================================================
+        const string internalRealtimeTag = "Internal Realtime Bridge";
+
+        d[("InternalRealtime", "Invalidate")] = new(
+            internalRealtimeTag,
+            "Forward Worker invalidation to SignalR",
+            "Internal Worker-to-API bridge endpoint that validates `RealtimeInvalidationEvent` payloads and broadcasts minimal `SignalRInvalidationMessage` events to authorized SignalR groups. Requires `X-MDMS-Internal-Key`.",
+            RequestExample: Obj(
+                ("eventType", "CommandStatusChanged"),
+                ("scopeType", "Zone"),
+                ("scopeId", 1),
+                ("entityId", 42),
+                ("occurredAtUtc", "2026-12-09T11:00:00Z"),
+                ("correlationId", "8f3c6a9e-4c1b-4a3b-9e6c-2d1b7a8c9f01")));
 
         return d;
     }

@@ -468,6 +468,7 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             .Add("zoneId", query?.ZoneId)
             .Add("meterId", query?.MeterId)
             .Add("severity", query?.Severity)
+            .Add("ruleType", query?.RuleType)
             .Add("status", query?.Status)
             .Add("from", query?.From)
             .Add("to", query?.To)

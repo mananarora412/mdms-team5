@@ -99,16 +99,7 @@ else
             <div class="panel-heading">
                 <div>
                     <h2 id="reports-chart-heading">@L["Enterprise_ZoneWiseConsumption"]</h2>
-                    <p class="stat-hint">
-                        @if (!string.IsNullOrWhiteSpace(Model.SelectedPeriodDisplay) && !string.IsNullOrWhiteSpace(Model.ComparisonPeriodDisplay))
-                        {
-                            <span>@L["Enterprise_ComparisonSubtitleWithDates", Model.SelectedTimeRange, Model.SelectedPeriodDisplay, Model.ComparisonPeriodDisplay]</span>
-                        }
-                        else
-                        {
-                            <span>@L["Enterprise_ComparisonSubtitle", Model.SelectedTimeRange]</span>
-                        }
-                    </p>
+                    <p class="stat-hint">Total consumption by zone.</p>
                 </div>
                 <nav class="time-range" aria-label="@L["Enterprise_ReportingPeriodAria"]">
                     @foreach (var link in Model.PeriodLinks)

@@ -15,7 +15,8 @@ public sealed class CommandRecoveryService(
     IAuditWriter auditWriter,
     TimeProvider timeProvider,
     IOptions<WorkerOptions> workerOptions,
-    ILogger<CommandRecoveryService> logger) : ICommandRecoveryService
+    ILogger<CommandRecoveryService> logger,
+    IRealtimeNotifier? realtimeNotifier = null) : ICommandRecoveryService
 {
     private readonly WorkerOptions _options = workerOptions.Value;
 
@@ -52,7 +53,8 @@ public sealed class CommandRecoveryService(
                 c.RequestId,
                 c.CommandType,
                 c.AttemptCount,
-                MeterNumber = c.Meter.MeterNumber
+                MeterNumber = c.Meter.MeterNumber,
+                ZoneId = c.Meter.ZoneId
             })
             .ToListAsync(cancellationToken);
 
@@ -62,7 +64,7 @@ public sealed class CommandRecoveryService(
         }
 
         var affectedCount = 0;
-        var touchedRequests = new HashSet<long>();
+        var touchedRequests = new Dictionary<long, HashSet<int>>();
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
@@ -90,7 +92,12 @@ public sealed class CommandRecoveryService(
             if (updated > 0)
             {
                 affectedCount++;
-                touchedRequests.Add(item.RequestId);
+                if (!touchedRequests.TryGetValue(item.RequestId, out var zones))
+                {
+                    zones = [];
+                    touchedRequests[item.RequestId] = zones;
+                }
+                zones.Add(item.ZoneId);
 
                 auditWriter.Add(new AuditEntry(
                     ActorUserId: null,
@@ -102,7 +109,7 @@ public sealed class CommandRecoveryService(
             }
         }
 
-        foreach (var requestId in touchedRequests)
+        foreach (var requestId in touchedRequests.Keys)
         {
             await BulkCommandBatchAggregator.RecalculateBatchStatusAsync(dbContext, requestId, now, cancellationToken);
         }
@@ -113,6 +120,41 @@ public sealed class CommandRecoveryService(
         }
 
         await transaction.CommitAsync(cancellationToken);
+
+        if (realtimeNotifier is not null && affectedCount > 0)
+        {
+            foreach (var (requestId, zones) in touchedRequests)
+            {
+                var (scopeType, scopeId) = zones.Count == 1
+                    ? (RealtimeConstants.Scopes.Zone, (int?)zones.First())
+                    : (RealtimeConstants.Scopes.Enterprise, (int?)null);
+
+                try
+                {
+                    await realtimeNotifier.PublishInvalidationAsync(
+                        new RealtimeInvalidationEvent(
+                            EventType: RealtimeConstants.EventTypes.CommandStatusChanged,
+                            ScopeType: scopeType,
+                            ScopeId: scopeId,
+                            EntityId: requestId,
+                            OccurredAtUtc: now,
+                            CorrelationId: Guid.NewGuid()),
+                        cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(
+                        ex,
+                        "Post-commit realtime invalidation failed during command recovery for BulkCommandRequest {RequestId}.",
+                        requestId);
+                }
+            }
+        }
+
         return affectedCount;
     }
 

@@ -475,8 +475,6 @@
   <data name="Zone_BulkReasonLabel" xml:space="preserve"><value>ಕಾರಣ (ಐಚ್ಛಿಕ)</value></data>
   <data name="Zone_BulkReasonPlaceholder" xml:space="preserve"><value>ಐಚ್ಛಿಕ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸುವಿಕೆ ಕಾರಣ</value></data>
   <data name="Zone_ChartAria" xml:space="preserve"><value>ವಲಯ ಬಳಕೆಯ ಚಾರ್ಟ್</value></data>
-  <data name="Zone_ChartFooter" xml:space="preserve"><value>{1} ವಲಯಕ್ಕೆ ವಲಯ-ವ್ಯಾಪ್ತಿಯ {0} ಬಳಕೆಯ ಒಟ್ಟು.</value></data>
-  <data name="Zone_ChartFooterWithDate" xml:space="preserve"><value>{2} ವರೆಗೆ {1} ವಲಯಕ್ಕೆ ವಲಯ-ವ್ಯಾಪ್ತಿಯ {0} ಬಳಕೆಯ ಒಟ್ಟು.</value></data>
   <data name="Zone_ChartUnavailable" xml:space="preserve"><value>ಬಳಕೆಯ ಚಾರ್ಟ್ ಲಭ್ಯವಿಲ್ಲ</value></data>
   <data name="Zone_CheckSmtp" xml:space="preserve"><value>SMTP ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.</value></data>
   <data name="Zone_ClearSelection" xml:space="preserve"><value>ಆಯ್ಕೆ ತೆರವುಗೊಳಿಸಿ</value></data>
@@ -486,6 +484,7 @@
   <data name="Zone_ConfirmResolve" xml:space="preserve"><value>ಪರಿಹಾರ ದೃಢೀಕರಿಸಿ</value></data>
   <data name="Zone_ConfirmStatusChange" xml:space="preserve"><value>ಸ್ಥಿತಿ ಬದಲಾವಣೆ ದೃಢೀಕರಿಸಿ</value></data>
   <data name="Zone_ConsumptionHeading" xml:space="preserve"><value>ವಲಯ ಬಳಕೆ</value></data>
+  <data name="Zone_ChartSubtitle" xml:space="preserve"><value>{0} ಬಳಕೆ ({1})</value></data>
   <data name="Zone_ContextUnavailable" xml:space="preserve"><value>ವಲಯ ಸಂದರ್ಭ ಲಭ್ಯವಿಲ್ಲ</value></data>
   <data name="Zone_CreatedIst" xml:space="preserve"><value>ರಚಿಸಿದ ಸಮಯ (IST)</value></data>
   <data name="Zone_Creating" xml:space="preserve"><value>ರಚಿಸಲಾಗುತ್ತಿದೆ...</value></data>

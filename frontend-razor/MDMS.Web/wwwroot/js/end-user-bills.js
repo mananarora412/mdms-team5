@@ -132,11 +132,19 @@
             }
         };
 
-        const pollTimer = window.setInterval(refreshBillsLive, 15000);
-        document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") void refreshBillsLive();
-        });
-        window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+        if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
+            window.mdmsRealtime.subscribe({
+                eventTypes: ["BillGenerated", "BillOverdue", "PaymentCompleted", "PaymentFailed"],
+                debounceMs: 500,
+                onInvalidate: refreshBillsLive,
+            });
+        } else {
+            const pollTimer = window.setInterval(refreshBillsLive, 15000);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") void refreshBillsLive();
+            });
+            window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+        }
     }
 
     const detailRoot = document.getElementById("end-user-bill-details-root");
@@ -210,10 +218,18 @@
             }
         };
 
-        const pollTimer = window.setInterval(refreshBillDetailsLive, 15000);
-        document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") void refreshBillDetailsLive();
-        });
-        window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+        if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
+            window.mdmsRealtime.subscribe({
+                eventTypes: ["BillGenerated", "BillOverdue", "PaymentCompleted", "PaymentFailed"],
+                debounceMs: 500,
+                onInvalidate: refreshBillDetailsLive,
+            });
+        } else {
+            const pollTimer = window.setInterval(refreshBillDetailsLive, 15000);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") void refreshBillDetailsLive();
+            });
+            window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+        }
     }
 })();

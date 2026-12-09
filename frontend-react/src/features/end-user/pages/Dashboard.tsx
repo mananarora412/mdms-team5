@@ -13,7 +13,7 @@ import {
   TimeRangeToggle,
   type TimeRange,
 } from "../../../shared/components";
-import { useLivePolling } from "../../../shared/hooks/useLivePolling";
+import { RealtimeEventTypes, useRealtimeInvalidation } from "../../../shared/realtime";
 import { formatLocalizedDate, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { isApiError } from "../../../shared/types/api";
@@ -98,7 +98,17 @@ export default function Dashboard() {
     setLoadedRange(range);
   }, [userId, range]);
 
-  useLivePolling(refreshLiveDashboard, 10_000, Boolean(userId));
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.ReadingIngested,
+      RealtimeEventTypes.BillGenerated,
+      RealtimeEventTypes.BillOverdue,
+      RealtimeEventTypes.PaymentCompleted,
+    ],
+    onInvalidate: refreshLiveDashboard,
+    enabled: Boolean(userId),
+    debounceMs: 600,
+  });
 
   if (dashboardError) {
     return (
@@ -154,12 +164,7 @@ export default function Dashboard() {
     i18n.language,
   );
   const chartDescription = analytics
-    ? [
-        currentRangeLabel,
-        `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`,
-      ]
-        .filter(Boolean)
-        .join(" · ")
+    ? `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`
     : t("endUser.dashboard.consumptionOverviewDesc");
   const currentLegendLabel = currentRangeLabel
     ? `${t("common.current")} (${currentRangeLabel})`

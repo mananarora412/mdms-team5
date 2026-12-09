@@ -475,8 +475,6 @@
   <data name="Zone_BulkReasonLabel" xml:space="preserve"><value>Reason (optional)</value></data>
   <data name="Zone_BulkReasonPlaceholder" xml:space="preserve"><value>Optional deactivation reason</value></data>
   <data name="Zone_ChartAria" xml:space="preserve"><value>Zone consumption chart</value></data>
-  <data name="Zone_ChartFooter" xml:space="preserve"><value>Zone-scoped {0} consumption aggregate for {1} zone.</value></data>
-  <data name="Zone_ChartFooterWithDate" xml:space="preserve"><value>Zone-scoped {0} consumption aggregate for {1} zone through {2}.</value></data>
   <data name="Zone_ChartUnavailable" xml:space="preserve"><value>Consumption chart unavailable</value></data>
   <data name="Zone_CheckSmtp" xml:space="preserve"><value>Check SMTP settings.</value></data>
   <data name="Zone_ClearSelection" xml:space="preserve"><value>Clear selection</value></data>
@@ -486,6 +484,7 @@
   <data name="Zone_ConfirmResolve" xml:space="preserve"><value>Confirm Resolve</value></data>
   <data name="Zone_ConfirmStatusChange" xml:space="preserve"><value>Confirm status change</value></data>
   <data name="Zone_ConsumptionHeading" xml:space="preserve"><value>Zone Consumption</value></data>
+  <data name="Zone_ChartSubtitle" xml:space="preserve"><value>{0} consumption ({1})</value></data>
   <data name="Zone_ContextUnavailable" xml:space="preserve"><value>Zone context unavailable</value></data>
   <data name="Zone_CreatedIst" xml:space="preserve"><value>Created (IST)</value></data>
   <data name="Zone_Creating" xml:space="preserve"><value>Creating...</value></data>

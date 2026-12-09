@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "../../../shared/components/ui/select";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
-import { useLivePolling } from "../../../shared/hooks/useLivePolling";
+import { RealtimeEventTypes, useRealtimeInvalidation } from "../../../shared/realtime";
 import { isApiError, type SortDirection } from "../../../shared/types/api";
 import { getBillsPaged } from "../services/endUserService";
 import type { Bill, BillStatus } from "../types/endUser";
@@ -101,7 +101,17 @@ export default function BillsPage() {
     setTotal(result.totalCount);
   }, [page, status, sortBy, sortDir]);
 
-  useLivePolling(refreshBillsSilently, 15_000, true);
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.BillGenerated,
+      RealtimeEventTypes.BillOverdue,
+      RealtimeEventTypes.PaymentCompleted,
+      RealtimeEventTypes.PaymentFailed,
+    ],
+    onInvalidate: refreshBillsSilently,
+    debounceMs: 500,
+    pollIntervalMs: 15_000,
+  });
 
   const handleSortChange = (columnKey: string, direction: "asc" | "desc" | null) => {
     if (!direction) {

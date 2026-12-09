@@ -22,7 +22,7 @@ import {
   Skeleton,
 } from "../../../shared/components";
 import { PaginationBar } from "../../../shared/components/ui/pagination";
-import { useLivePolling } from "../../../shared/hooks/useLivePolling";
+import { RealtimeEventTypes, useRealtimeInvalidation } from "../../../shared/realtime";
 import { NOTIFICATIONS_UPDATED_EVENT } from "../../../shared/services/notificationsService";
 import { isApiError } from "../../../shared/types/api";
 import {
@@ -151,7 +151,17 @@ export default function AlertsPage() {
     };
   }, [refreshNotificationsSilently]);
 
-  useLivePolling(refreshNotificationsSilently, 10_000, true);
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.NotificationCreated,
+      RealtimeEventTypes.NotificationUpdated,
+      RealtimeEventTypes.AlertCreated,
+      RealtimeEventTypes.AlertLifecycleChanged,
+    ],
+    onInvalidate: refreshNotificationsSilently,
+    debounceMs: 400,
+    pollIntervalMs: 10_000,
+  });
 
   const handleMarkRead = async (notificationId: number) => {
     if (markingId !== null || markingAll) return;

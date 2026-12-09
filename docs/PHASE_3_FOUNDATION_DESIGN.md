@@ -364,7 +364,7 @@ erDiagram
 3. **Recoverable Reading Evaluation (`A01`):** `ReadingEvaluationBatch` (`MeterId`, `ZoneId`, `OwnerUserId`, `FromExclusiveReadingId`, `ToInclusiveReadingId`, `LatestReadingTimeUtc`) paired with `Meters.LastAlertEvaluatedReadingId` avoids persisting a `BusinessEvents` row for every 10–30s simulator reading.
 4. **SignalR Client Invalidation Messages (`M09`):**
    - `RealtimeInvalidationEvent` (`EventType`, `ScopeType`, `ScopeId`, `EntityId`, `OccurredAtUtc`, `CorrelationId`) posted by `MDMS.Worker` to `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`).
-   - `SignalRInvalidationMessage` (`EventType`, `EntityId`, `OccurredAtUtc`) broadcast to server-assigned groups (`role:EnterpriseAdmin`, `zone:{zoneId}`, `user:{userId}`).
+   - `SignalRInvalidationMessage` (`EventType`, `ScopeType`, `ScopeId`, `EntityId`, `OccurredAtUtc`) broadcast via client method `"Invalidate"` to server-assigned groups (`role:EnterpriseAdmin`, `zone:{zoneId}`, `user:{userId}`).
 
 ### Configuration Conventions (`MDMS.Application/Configuration/Phase3Options.cs`)
 

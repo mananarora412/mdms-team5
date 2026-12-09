@@ -20,7 +20,8 @@ public sealed class MeterCommandService(
     IAuditWriter auditWriter,
     TimeProvider timeProvider,
     IOptions<BulkCommandOptions> bulkCommandOptions,
-    ILogger<MeterCommandService> logger) : IMeterCommandService
+    ILogger<MeterCommandService> logger,
+    IRealtimeNotifier? realtimeNotifier = null) : IMeterCommandService
 {
     private readonly BulkCommandOptions _options = bulkCommandOptions.Value;
 
@@ -319,6 +320,38 @@ public sealed class MeterCommandService(
             batch.TotalCount,
             publishedCount,
             latestStatus ?? batch.Status);
+
+        if (realtimeNotifier is not null)
+        {
+            var distinctZones = meters.Select(m => m.ZoneId).Distinct().ToList();
+            var (scopeType, scopeId) = distinctZones.Count == 1
+                ? (RealtimeConstants.Scopes.Zone, (int?)distinctZones[0])
+                : (RealtimeConstants.Scopes.Enterprise, (int?)null);
+
+            try
+            {
+                await realtimeNotifier.PublishInvalidationAsync(
+                    new RealtimeInvalidationEvent(
+                        EventType: RealtimeConstants.EventTypes.CommandStatusChanged,
+                        ScopeType: scopeType,
+                        ScopeId: scopeId,
+                        EntityId: batch.RequestId,
+                        OccurredAtUtc: timeProvider.GetUtcNow().UtcDateTime,
+                        CorrelationId: batch.CorrelationId),
+                    cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Post-commit realtime invalidation failed for BulkCommandRequest {RequestId}.",
+                    batch.RequestId);
+            }
+        }
 
         return MutationResult<BulkCommandSubmissionResponse>.Ok(new BulkCommandSubmissionResponse(
             RequestId: batch.RequestId,

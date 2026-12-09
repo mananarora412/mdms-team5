@@ -12,7 +12,7 @@ import {
   type Column,
 } from "../../../shared/components";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
-import { useLivePolling } from "../../../shared/hooks/useLivePolling";
+import { RealtimeEventTypes, useRealtimeInvalidation } from "../../../shared/realtime";
 import { isApiError } from "../../../shared/types/api";
 import { downloadBillPdf, getBillDetails } from "../services/endUserService";
 import type { BillDay, BillDetail } from "../types/endUser";
@@ -76,7 +76,18 @@ export default function BillDetailsPage() {
     setBill(detail);
   }, [isValidBillId, parsedBillId]);
 
-  useLivePolling(refreshBillDetailSilently, 15_000, isValidBillId && !errorState);
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.BillGenerated,
+      RealtimeEventTypes.BillOverdue,
+      RealtimeEventTypes.PaymentCompleted,
+      RealtimeEventTypes.PaymentFailed,
+    ],
+    onInvalidate: refreshBillDetailSilently,
+    enabled: isValidBillId && !errorState,
+    debounceMs: 500,
+    pollIntervalMs: 15_000,
+  });
 
   const handleDownloadPdf = async () => {
     if (!bill || downloadingPdf) return;

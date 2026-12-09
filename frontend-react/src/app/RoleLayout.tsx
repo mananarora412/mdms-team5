@@ -3,9 +3,12 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/context/useAuth";
 import { toast } from "../shared/components";
 import { Loader } from "../shared/components/Loader";
-import { useLivePolling } from "../shared/hooks/useLivePolling";
 import { AppLayout } from "../shared/layout/AppLayout";
 import type { RoleProfile, UserRole } from "../shared/layout/navConfig";
+import {
+  RealtimeEventTypes,
+  useRealtimeInvalidation,
+} from "../shared/realtime";
 import {
   getLatestNotifications,
   getUnreadNotificationCount,
@@ -95,18 +98,33 @@ export function RoleLayout({ role }: RoleLayoutProps) {
     };
   }, [user, notifKey]);
 
-  const refreshHeaderNotificationsSilently = useCallback(async () => {
+  const refreshNotificationsSilent = useCallback(async () => {
     if (!user) return;
-    const [count, latest] = await Promise.all([
-      getUnreadNotificationCount(),
-      getLatestNotifications(10),
-    ]);
-    setUnreadCount(count);
-    setNotifications(latest);
-    setNotificationsError(null);
+    try {
+      const [count, latest] = await Promise.all([
+        getUnreadNotificationCount(),
+        getLatestNotifications(10),
+      ]);
+      setUnreadCount(count);
+      setNotifications(latest);
+      setNotificationsError(null);
+    } catch {
+      // Keep existing header notifications on transient background refresh error.
+    }
   }, [user]);
 
-  useLivePolling(refreshHeaderNotificationsSilently, 10_000, Boolean(user));
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.NotificationCreated,
+      RealtimeEventTypes.NotificationUpdated,
+      RealtimeEventTypes.AlertCreated,
+      RealtimeEventTypes.AlertLifecycleChanged,
+    ],
+    onInvalidate: refreshNotificationsSilent,
+    enabled: Boolean(user),
+    debounceMs: 300,
+    pollIntervalMs: 15_000,
+  });
 
   const handleMarkNotificationRead = useCallback(
     async (notificationId: number) => {

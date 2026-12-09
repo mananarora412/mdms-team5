@@ -16,7 +16,8 @@ public sealed class MeterCommandMessageHandler(
     IAuditWriter auditWriter,
     TimeProvider timeProvider,
     IOptions<WorkerOptions> workerOptions,
-    ILogger<MeterCommandMessageHandler> logger) : IMeterCommandMessageHandler
+    ILogger<MeterCommandMessageHandler> logger,
+    IRealtimeNotifier? realtimeNotifier = null) : IMeterCommandMessageHandler
 {
     private readonly WorkerOptions _workerOptions = workerOptions.Value;
 
@@ -136,6 +137,7 @@ public sealed class MeterCommandMessageHandler(
                 await MarkRetryExhaustedAsync(
                     commandInfo.CommandId,
                     commandInfo.RequestId,
+                    commandInfo.ZoneId,
                     commandInfo.MeterNumber,
                     commandInfo.CommandType,
                     current.AttemptCount,
@@ -235,6 +237,7 @@ public sealed class MeterCommandMessageHandler(
             commandInfo.CommandId,
             commandInfo.RequestId,
             commandInfo.MeterId,
+            commandInfo.ZoneId,
             commandInfo.MeterNumber,
             commandInfo.CommandType,
             claimed.AttemptCount,
@@ -444,6 +447,7 @@ public sealed class MeterCommandMessageHandler(
         long commandId,
         long requestId,
         int meterId,
+        int zoneId,
         string meterNumber,
         string commandType,
         int claimedAttemptCount,
@@ -509,6 +513,13 @@ public sealed class MeterCommandMessageHandler(
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
+        await PublishCommandInvalidationBestEffortAsync(
+            requestId,
+            zoneId,
+            completedAt,
+            correlationId,
+            cancellationToken);
+
         logger.LogInformation(
             "Persisted terminal MeterCommand outcome (CommandId={CommandId}, RequestId={RequestId}, MeterId={MeterId}, Status={Status}, BatchStatus={BatchStatus}, Attempt={Attempt}, MessageId={MessageId}, CorrelationId={CorrelationId}).",
             commandId,
@@ -528,6 +539,7 @@ public sealed class MeterCommandMessageHandler(
     private async Task MarkRetryExhaustedAsync(
         long commandId,
         long requestId,
+        int zoneId,
         string meterNumber,
         string commandType,
         int attemptCount,
@@ -564,6 +576,54 @@ public sealed class MeterCommandMessageHandler(
         }
 
         await transaction.CommitAsync(cancellationToken);
+
+        if (updated > 0)
+        {
+            await PublishCommandInvalidationBestEffortAsync(
+                requestId,
+                zoneId,
+                now,
+                Guid.NewGuid(),
+                cancellationToken);
+        }
+    }
+
+    private async Task PublishCommandInvalidationBestEffortAsync(
+        long requestId,
+        int zoneId,
+        DateTime occurredAtUtc,
+        Guid correlationId,
+        CancellationToken cancellationToken)
+    {
+        if (realtimeNotifier is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await realtimeNotifier.PublishInvalidationAsync(
+                new RealtimeInvalidationEvent(
+                    EventType: RealtimeConstants.EventTypes.CommandStatusChanged,
+                    ScopeType: RealtimeConstants.Scopes.Zone,
+                    ScopeId: zoneId,
+                    EntityId: requestId,
+                    OccurredAtUtc: occurredAtUtc,
+                    CorrelationId: correlationId),
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Post-commit realtime invalidation failed for BulkCommandRequest {RequestId} (ZoneId={ZoneId}).",
+                requestId,
+                zoneId);
+        }
     }
 
     private static bool IsTerminalStatus(string status) =>

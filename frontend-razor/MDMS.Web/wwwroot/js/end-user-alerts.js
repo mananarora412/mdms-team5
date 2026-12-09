@@ -255,12 +255,20 @@
     });
 
     if (liveEndpoint) {
-        const pollTimer = window.setInterval(refreshAlertsLive, 10000);
-        document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") {
-                void refreshAlertsLive();
-            }
-        });
-        window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+        if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
+            window.mdmsRealtime.subscribe({
+                eventTypes: ["NotificationCreated", "NotificationUpdated", "AlertCreated", "AlertLifecycleChanged"],
+                debounceMs: 400,
+                onInvalidate: refreshAlertsLive,
+            });
+        } else {
+            const pollTimer = window.setInterval(refreshAlertsLive, 10000);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") {
+                    void refreshAlertsLive();
+                }
+            });
+            window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+        }
     }
 })();

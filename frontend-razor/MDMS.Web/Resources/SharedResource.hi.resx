@@ -475,8 +475,6 @@
   <data name="Zone_BulkReasonLabel" xml:space="preserve"><value>कारण (वैकल्पिक)</value></data>
   <data name="Zone_BulkReasonPlaceholder" xml:space="preserve"><value>वैकल्पिक निष्क्रियकरण कारण</value></data>
   <data name="Zone_ChartAria" xml:space="preserve"><value>ज़ोन खपत चार्ट</value></data>
-  <data name="Zone_ChartFooter" xml:space="preserve"><value>{1} ज़ोन के लिए ज़ोन-स्तरीय {0} खपत योग।</value></data>
-  <data name="Zone_ChartFooterWithDate" xml:space="preserve"><value>{2} तक {1} ज़ोन के लिए ज़ोन-स्तरीय {0} खपत योग।</value></data>
   <data name="Zone_ChartUnavailable" xml:space="preserve"><value>खपत चार्ट उपलब्ध नहीं है</value></data>
   <data name="Zone_CheckSmtp" xml:space="preserve"><value>SMTP सेटिंग्स जांचें।</value></data>
   <data name="Zone_ClearSelection" xml:space="preserve"><value>चयन साफ़ करें</value></data>
@@ -486,6 +484,7 @@
   <data name="Zone_ConfirmResolve" xml:space="preserve"><value>समाधान की पुष्टि करें</value></data>
   <data name="Zone_ConfirmStatusChange" xml:space="preserve"><value>स्थिति परिवर्तन की पुष्टि करें</value></data>
   <data name="Zone_ConsumptionHeading" xml:space="preserve"><value>ज़ोन खपत</value></data>
+  <data name="Zone_ChartSubtitle" xml:space="preserve"><value>{0} की खपत ({1})</value></data>
   <data name="Zone_ContextUnavailable" xml:space="preserve"><value>ज़ोन संदर्भ उपलब्ध नहीं है</value></data>
   <data name="Zone_CreatedIst" xml:space="preserve"><value>निर्मित (IST)</value></data>
   <data name="Zone_Creating" xml:space="preserve"><value>बनाया जा रहा है...</value></data>

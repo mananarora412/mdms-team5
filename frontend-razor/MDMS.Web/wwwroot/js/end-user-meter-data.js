@@ -106,6 +106,11 @@
     });
 
     let chartInstance = null;
+    const formatRange = (from, to) => {
+        if (!from || !to) return "";
+        const fmt = (value) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
+        return from === to ? fmt(from) : `${fmt(from)} – ${fmt(to)}`;
+    };
 
     const renderComparisonChart = () => {
         const theme = {
@@ -125,10 +130,18 @@
         const previousValues = series.points.map((p) => Number(p.previousKwh ?? 0));
         const singlePoint = series.points.length === 1;
         const unit = series.unit || "kWh";
+        const currentRange = formatRange(series.from, series.to);
+        const previousRange = formatRange(series.previousFrom, series.previousTo);
+        const currentLegendEl = document.querySelector("[data-current-period-label]");
+        const previousLegendEl = document.querySelector("[data-previous-period-label]");
+        const currentLabel = `${currentLegendEl?.dataset.baseLabel || "Current"}${currentRange ? ` (${currentRange})` : ""}`;
+        const previousLabel = `${previousLegendEl?.dataset.baseLabel || "Previous"}${previousRange ? ` (${previousRange})` : ""}`;
+        if (currentLegendEl) currentLegendEl.textContent = currentLabel;
+        if (previousLegendEl) previousLegendEl.textContent = previousLabel;
 
         const datasets = [
             {
-                label: "Previous period",
+                label: previousLabel,
                 data: previousValues,
                 borderColor: theme.chart4,
                 borderWidth: 1.5,
@@ -141,7 +154,7 @@
                 order: 2,
             },
             {
-                label: "Current period",
+                label: currentLabel,
                 data: currentValues,
                 borderColor: theme.chart1,
                 borderWidth: 2,
@@ -322,12 +335,20 @@
             }
         };
 
-        const pollTimer = window.setInterval(refreshMeterDataLive, 10000);
-        document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") {
-                void refreshMeterDataLive();
-            }
-        });
-        window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+        if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
+            window.mdmsRealtime.subscribe({
+                eventTypes: ["ReadingIngested"],
+                debounceMs: 600,
+                onInvalidate: refreshMeterDataLive,
+            });
+        } else {
+            const pollTimer = window.setInterval(refreshMeterDataLive, 10000);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") {
+                    void refreshMeterDataLive();
+                }
+            });
+            window.addEventListener("beforeunload", () => window.clearInterval(pollTimer));
+        }
     }
 })();

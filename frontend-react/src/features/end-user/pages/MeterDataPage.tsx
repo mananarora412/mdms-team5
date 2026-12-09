@@ -13,6 +13,10 @@ import {
 } from "recharts";
 import { useAuth } from "../../auth/context/useAuth";
 import {
+  RealtimeEventTypes,
+  useRealtimeInvalidation,
+} from "../../../shared/realtime";
+import {
   Button,
   ChartCard,
   DataTable,
@@ -30,7 +34,6 @@ import {
   SelectValue,
 } from "../../../shared/components/ui/select";
 import { formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
-import { useLivePolling } from "../../../shared/hooks/useLivePolling";
 import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { isApiError, type SortDirection } from "../../../shared/types/api";
 import { ConsumptionTooltip } from "../components/ConsumptionTooltip";
@@ -205,34 +208,43 @@ export default function MeterDataPage() {
     };
   }, [userId, selectedMeterId, fromDate, toDate, page, sortBy, sortDir, readingsKey, dateRangeError, t]);
 
-  const refreshMeterDataLive = useCallback(async () => {
+  const refreshMeterDataSilently = useCallback(async () => {
     if (!userId || dateRangeError) return;
-    const [nextChart, nextReadings] = await Promise.all([
-      getConsumptionAnalytics({
-        userId,
-        timeRange: range,
-        meterId: selectedMeterId,
-        from: fromDate || undefined,
-        to: toDate || undefined,
-      }),
-      getMeterReadingsPaged({
-        meterId: selectedMeterId,
-        from: fromDate || undefined,
-        to: toDate || undefined,
-        page,
-        pageSize: PAGE_SIZE,
-        sortBy,
-        sortDir,
-      }),
-    ]);
-    setChartError(null);
-    setAnalytics(nextChart);
-    setReadingsError(null);
-    setReadings(nextReadings.items);
-    setTotalReadings(nextReadings.totalCount);
+    try {
+      const [nextAnalytics, nextReadings] = await Promise.all([
+        getConsumptionAnalytics({
+          userId,
+          timeRange: range,
+          meterId: selectedMeterId,
+          from: fromDate || undefined,
+          to: toDate || undefined,
+        }),
+        getMeterReadingsPaged({
+          meterId: selectedMeterId,
+          from: fromDate || undefined,
+          to: toDate || undefined,
+          page,
+          pageSize: PAGE_SIZE,
+          sortBy,
+          sortDir,
+        }),
+      ]);
+      setChartError(null);
+      setAnalytics(nextAnalytics);
+      setReadingsError(null);
+      setReadings(nextReadings.items);
+      setTotalReadings(nextReadings.totalCount);
+    } catch {
+      // Preserve current visible data on transient background refresh failures.
+    }
   }, [userId, dateRangeError, range, selectedMeterId, fromDate, toDate, page, sortBy, sortDir]);
 
-  useLivePolling(refreshMeterDataLive, 10_000, Boolean(userId && !dateRangeError));
+  useRealtimeInvalidation({
+    eventTypes: [RealtimeEventTypes.ReadingIngested],
+    onInvalidate: refreshMeterDataSilently,
+    enabled: Boolean(userId) && !dateRangeError,
+    debounceMs: 600,
+  });
 
   const handleSortChange = (columnKey: string, direction: "asc" | "desc" | null) => {
     if (!direction) {
@@ -312,13 +324,7 @@ export default function MeterDataPage() {
     i18n.language,
   );
   const chartDescription = analytics
-    ? [
-        currentRangeLabel,
-        `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`,
-        previousRangeLabel ? `vs. ${previousRangeLabel}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
+    ? `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`
     : t("endUser.meterData.comparisonDesc");
   const currentLegendLabel = currentRangeLabel
     ? `${t("endUser.meterData.currentPeriod")} (${currentRangeLabel})`

@@ -123,10 +123,8 @@ public sealed class EnterpriseController(
         var currentRange = comparison is not null ? ChartContextHelper.FormatDateRange(comparison.From, comparison.To, culture) : null;
         var prevRange = comparison is not null ? ChartContextHelper.FormatDateRange(comparison.PreviousFrom, comparison.PreviousTo, culture) : null;
         var consumptionSubtitle = comparison is not null
-            ? (prevRange is not null
-                ? $"{currentRange} · Total consumption ({comparison.Unit}) · vs. {prevRange}"
-                : $"{currentRange} · Total consumption ({comparison.Unit})")
-            : L["Enterprise_ConsumptionSubtitle", L[$"Common_{selectedTimeRange}"].Value, L[$"Common_{selectedTimeRange}"].Value].Value;
+            ? $"Total consumption ({comparison.Unit})"
+            : "Total consumption (kWh)";
 
         ChartCardViewModel? consumptionChart = null;
         if (hasChartData)
@@ -1653,7 +1651,7 @@ public sealed class EnterpriseController(
                 comparisonChart = new ChartCardViewModel(
                     CanvasId: "enterprise-zone-comparison-chart",
                     Title: "Zone-wise Consumption",
-                    Subtitle: $"{normalizedRange} · {currentPeriodDisplay} vs {comparisonPeriodDisplay}",
+                    Subtitle: $"Total consumption ({unit})",
                     AccessibleDescription: $"Grouped bar chart comparing current ({currentPeriodDisplay}) and previous ({comparisonPeriodDisplay}) electricity consumption across {selectedReportZones.Length} zone(s) in {unit}.",
                     Chart: new ChartConfigViewModel(
                         Type: "bar",

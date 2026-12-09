@@ -595,13 +595,30 @@
             }
         };
 
-        const headerPollId = window.setInterval(refreshHeaderLive, 10000);
-        document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") {
-                void refreshHeaderLive();
+        const attachHeaderRealtime = () => {
+            if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
+                window.mdmsRealtime.subscribe({
+                    eventTypes: ["NotificationCreated", "NotificationUpdated", "AlertCreated", "AlertLifecycleChanged"],
+                    debounceMs: 300,
+                    onInvalidate: refreshHeaderLive,
+                });
+                return;
             }
-        });
-        window.addEventListener("beforeunload", () => window.clearInterval(headerPollId));
+
+            const headerPollId = window.setInterval(refreshHeaderLive, 10000);
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible") {
+                    void refreshHeaderLive();
+                }
+            });
+            window.addEventListener("beforeunload", () => window.clearInterval(headerPollId));
+        };
+
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", attachHeaderRealtime, { once: true });
+        } else {
+            attachHeaderRealtime();
+        }
     }
 
     const autoLogoutMinutes = Number(document.body?.dataset?.mdmsAutoLogoutMinutes || "0");

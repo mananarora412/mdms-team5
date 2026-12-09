@@ -34,7 +34,7 @@ internal sealed class MdmsOpenApiOperationTransformer : IOpenApiOperationTransfo
 
         // 2. Summary & Description + Authorization metadata
         operation.Summary = doc.Summary;
-        operation.Description = BuildDescription(doc.Description, metadata, isAllowAnonymous);
+        operation.Description = BuildDescription(doc.Description, controllerName, metadata, isAllowAnonymous);
 
         // 3. Security & Standard Auth Error Responses
         ApplySecurity(operation, context, metadata, isAllowAnonymous);
@@ -53,6 +53,7 @@ internal sealed class MdmsOpenApiOperationTransformer : IOpenApiOperationTransfo
 
     private static string BuildDescription(
         string baseDescription,
+        string controllerName,
         IList<object> metadata,
         bool isAllowAnonymous)
     {
@@ -64,6 +65,12 @@ internal sealed class MdmsOpenApiOperationTransformer : IOpenApiOperationTransfo
         }
 
         sb.Append("**Access & Scope:** ");
+        if (string.Equals(controllerName, "InternalRealtime", StringComparison.OrdinalIgnoreCase))
+        {
+            sb.Append("Internal service-to-service endpoint (`X-MDMS-Internal-Key` header required). Ordinary JWT Bearer tokens are not accepted.");
+            return sb.ToString();
+        }
+
         if (isAllowAnonymous)
         {
             sb.Append("Public (`[AllowAnonymous]`). No Bearer token required.");
