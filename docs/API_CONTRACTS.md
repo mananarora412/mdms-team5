@@ -619,7 +619,7 @@ function ExampleHeaderStatus() {
 - **Payments (`M07.1`–`M07.3`, `S02` complete; Webhook Deferred to `M14`–`M15`):** `POST /api/bills/{id}/payments/order`, `POST /api/bills/{id}/payments/mock`, `POST /api/payments/razorpay/verify`, `GET /api/payments/paged`, `GET /api/payments/{id}/receipt/metadata`, `GET /api/payments/{id}/receipt` (`application/pdf`); `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256; deferred to `M14`–`M15`).
 - **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata); `GET /api/notifications/deliveries/paged` (**Implemented in `S01`** — scoped `PagedResult<NotificationDeliveryDto>` with `userId?`, `notificationType?`, `channel?`, `status?`, `search?`, `sortBy?`, `sortDir?`; `EnterpriseAdmin` global, `ZoneAdmin`/`Consumer` own records only, `403` on foreign `userId`).
 - **Enterprise Policies & Retention (`M10`, `A02`):** `PUT /api/EnterpriseSettings/current` (extended with `tariffMode`, `fixedTariffRate`, `dateFormat`), `GET/PUT /api/EnterpriseSettings/permissions`, `POST /api/EnterpriseSettings/retention/run`.
-- **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` and internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`).
+- **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` (`M09.1`) and internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`, `M09.2`) implemented (see section below); frontend SignalR clients reserved for `M09.3`.
 
 See [PHASE_3_FOUNDATION_DESIGN.md](PHASE_3_FOUNDATION_DESIGN.md) §7 for full DTOs, validation rules, and representative payloads.
 
@@ -680,3 +680,39 @@ Checkout/verification mutations (`POST /api/bills/{id}/payments/order`, `POST /a
   - `Failed`: Gateway-reported payment failure (`409` on order/amount/currency mismatch; `400` on invalid signature without mutating the bill).
 - **Receipt rules (`S02`):** Generated exclusively from persisted `Succeeded` `PaymentTransactions` and their `Bill` snapshot (`409 payment_receipt_unavailable` for `Created`, `PendingVerification`, `CapturedUnapplied`, `Failed`, `Cancelled`, or `Expired`; `403` for foreign user/zone access; `404` when missing). Contains no card numbers or gateway secrets.
 - **Deferred:** `POST /api/payments/razorpay/webhook` (`M14`–`M15` deployment) and frontend checkout/history/receipt UI (`S03`/`S04`).
+
+---
+
+## SignalR Real-Time Invalidation Hub (`M09` — Implemented across `M09.1`–`M09.3`)
+
+- **Hub Route:** `/hubs/mdms` (configured via `SignalR:HubPath`, default `"/hubs/mdms"`).
+- **Authentication & Authorization:**
+  - Requires an authenticated active MDMS user (`MdmsPolicies.AuthenticatedUser`: `EnterpriseAdmin`, `ZoneAdmin`, or `Consumer`).
+  - Browser transports may pass the JWT via `?access_token=<jwt>` on `/hubs/mdms` (strictly restricted to the hub path; rejected on REST endpoints).
+  - Connection handshake validates signature, issuer, audience, expiry, `SecurityStamp` fingerprint, active DB status, single role, zone assignment (for `ZoneAdmin`), and `AutoLogoutTimer` via `CurrentUserService`. Connections close on JWT expiration (`CloseOnAuthenticationExpiration = true`).
+- **Server-Assigned Groups (no client-callable join/leave methods):**
+  - `role:EnterpriseAdmin`
+  - `zone:{zoneId}`
+  - `user:{userId}`
+- **Client Invalidation Method & Payload (`Invalidate`):**
+  ```json
+  {
+    "eventType": "BillGenerated",
+    "scopeType": "User",
+    "scopeId": 42,
+    "entityId": 108,
+    "occurredAtUtc": "2026-12-09T10:15:00Z"
+  }
+  ```
+  - Never includes full entities, financial amounts, readings, or PII; clients must refetch authoritative REST endpoints upon invalidation.
+- **Supported Event Types (`RealtimeConstants.EventTypes`):** `ReadingIngested`, `AlertCreated`, `AlertLifecycleChanged`, `CommandStatusChanged`, `BillGenerated`, `BillOverdue`, `PaymentCompleted`, `PaymentFailed`, `NotificationCreated`, `NotificationUpdated`.
+- **Audience Routing:**
+  - `ScopeType = "Enterprise"` -> `role:EnterpriseAdmin`
+  - `ScopeType = "Zone"` or `"Meter"` (`ScopeId = zoneId`) -> `role:EnterpriseAdmin`, `zone:{zoneId}`
+  - `ScopeType = "User"` (`ScopeId = userId`) -> `user:{userId}` (for `Notification*` and `ReadingIngested`), or `role:EnterpriseAdmin`, `user:{userId}` (for `Bill*`/`Payment*`). `MeterReadingIngestor` emits both `ScopeType = "Meter"` (`ScopeId = zoneId`) and paired `ScopeType = "User"` (`ScopeId = ownerUserId`) reading invalidations.
+- **Integration Notes (`M09.2` / `M09.3`):**
+  - **Worker-to-API Bridge (`POST /internal/realtime/invalidate`, `M09.2` — Implemented):**
+    - Accepts `RealtimeInvalidationEvent` (`eventType`, `scopeType`, `scopeId`, `entityId`, `occurredAtUtc`, `correlationId`).
+    - Authenticated exclusively via `X-MDMS-Internal-Key` (timing-safe comparison against `InternalRealtime:InternalApiKey`; ordinary JWT Bearer tokens are not accepted).
+    - Returns `202 Accepted` on valid forward, `400 ValidationProblemDetails` on unsupported/inconsistent event/scope/identifier values, and `401 Unauthorized` (`internal_unauthorized`) on missing, empty, invalid, or unconfigured internal keys.
+  - **Frontend Clients (`M09.3` — Implemented):** React (`RealtimeProvider` + `useRealtimeInvalidation`) and Razor (`GET /realtime/access-token` + `mdms-signalr.js`) connect to `/hubs/mdms` using the configured `AllowedOrigins`, handle `"Invalidate"`, and maintain bounded polling fallback (`SignalR:PollingFallbackIntervalSeconds`, default `10`s) while disconnected.

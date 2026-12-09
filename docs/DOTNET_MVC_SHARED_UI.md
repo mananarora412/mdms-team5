@@ -220,3 +220,19 @@ Inside `[data-async-table-content]`, `mdms-data-table.js` delegates clicks on `a
     </div>
 </section>
 ```
+
+---
+
+## 4. Shared SignalR Real-Time Client (`M09.3`)
+
+- **Token Endpoint (`RealtimeController`):** `GET /realtime/access-token` (`[Authorize(Policy = MdmsPolicies.AuthenticatedUser)]`, `Cache-Control: no-store`) reads the short-lived `access_token` from the `HttpOnly` `MDMS.Auth` cookie ticket and returns `{ hubUrl, accessToken, expiresAtUtc, pollingFallbackIntervalSeconds }` in-memory to same-origin JS without embedding JWTs in Razor HTML markup.
+- **Shared Client (`wwwroot/js/mdms-signalr.js`):** Loaded in `_Layout.cshtml` only when authenticated (`roleNavigation is not null`). Maintains one `@microsoft/signalr` `HubConnection` per page, handles automatic reconnect + bounded polling fallback (`SignalR:PollingFallbackIntervalSeconds`, default `10`s), and tears down on logout (`[data-logout-form]`) and `pagehide`.
+- **Async Table Refresh Hook (`wwwroot/js/mdms-data-table.js`):** `window.mdmsRefreshAsyncTables(selector?)` reloads active `[data-mdms-async-table]` regions using the current URL while preserving filters, sort order, pagination, and history state.
+- **Feature-Owner Usage (`M11`/`M12`, `A04`/`A05`, `S03`/`S04`):**
+  ```js
+  window.mdmsRealtime?.subscribe({
+      eventTypes: ["CommandStatusChanged", "AlertCreated"],
+      debounceMs: 500,
+      onInvalidate: () => window.mdmsRefreshAsyncTables?.(),
+  });
+  ```

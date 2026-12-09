@@ -1023,6 +1023,23 @@ internal static class MdmsEndpointDocumentationCatalog
             "`sortBy`: `commandId` (default), `meterId`, `meterNumber`, `status`, `attemptCount`, `queuedAtUtc`, `claimedAtUtc`, `completedAtUtc`.",
             ParameterDescriptions: Params(("requestId", "Bulk command request ID.")));
 
+        // =====================================================================
+        // 19. Internal Realtime Bridge (InternalRealtimeController — M09.2)
+        // =====================================================================
+        const string internalRealtimeTag = "Internal Realtime Bridge";
+
+        d[("InternalRealtime", "Invalidate")] = new(
+            internalRealtimeTag,
+            "Forward Worker invalidation to SignalR",
+            "Internal Worker-to-API bridge endpoint that validates `RealtimeInvalidationEvent` payloads and broadcasts minimal `SignalRInvalidationMessage` events to authorized SignalR groups. Requires `X-MDMS-Internal-Key`.",
+            RequestExample: Obj(
+                ("eventType", "CommandStatusChanged"),
+                ("scopeType", "Zone"),
+                ("scopeId", 1),
+                ("entityId", 42),
+                ("occurredAtUtc", "2026-12-09T11:00:00Z"),
+                ("correlationId", "8f3c6a9e-4c1b-4a3b-9e6c-2d1b7a8c9f01")));
+
         return d;
     }
 

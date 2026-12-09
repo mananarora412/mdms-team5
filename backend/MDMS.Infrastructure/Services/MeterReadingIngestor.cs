@@ -226,17 +226,31 @@ public sealed class MeterReadingIngestor(
 
         if (realtimeNotifier is not null)
         {
+            var correlationId = Guid.NewGuid();
             try
             {
-                var invalidation = new RealtimeInvalidationEvent(
-                    EventType: "ReadingIngested",
-                    ScopeType: "Meter",
-                    ScopeId: meter.ZoneId,
-                    EntityId: reading.ReadingId,
-                    OccurredAtUtc: reading.ReadingTime,
-                    CorrelationId: Guid.NewGuid());
+                await realtimeNotifier.PublishInvalidationAsync(
+                    new RealtimeInvalidationEvent(
+                        EventType: RealtimeConstants.EventTypes.ReadingIngested,
+                        ScopeType: RealtimeConstants.Scopes.Meter,
+                        ScopeId: meter.ZoneId,
+                        EntityId: reading.ReadingId,
+                        OccurredAtUtc: reading.ReadingTime,
+                        CorrelationId: correlationId),
+                    cancellationToken);
 
-                await realtimeNotifier.PublishInvalidationAsync(invalidation, cancellationToken);
+                if (meter.OwnerUserId > 0)
+                {
+                    await realtimeNotifier.PublishInvalidationAsync(
+                        new RealtimeInvalidationEvent(
+                            EventType: RealtimeConstants.EventTypes.ReadingIngested,
+                            ScopeType: RealtimeConstants.Scopes.User,
+                            ScopeId: meter.OwnerUserId,
+                            EntityId: reading.ReadingId,
+                            OccurredAtUtc: reading.ReadingTime,
+                            CorrelationId: correlationId),
+                        cancellationToken);
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

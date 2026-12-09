@@ -236,4 +236,17 @@
         }
     });
     themeObserver.observe(document.documentElement, { attributes: true });
+
+    if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
+        window.mdmsRealtime.subscribe({
+            eventTypes: ["ReadingIngested"],
+            debounceMs: 600,
+            onInvalidate: () => {
+                if (typeof window.mdmsRefreshAsyncTables === "function") {
+                    return window.mdmsRefreshAsyncTables();
+                }
+                return undefined;
+            },
+        });
+    }
 })();

@@ -7,7 +7,9 @@ using MDMS.API.Configuration;
 using MDMS.API.Controllers;
 using MDMS.API.Middleware;
 using MDMS.API.OpenApi;
+using MDMS.API.Realtime;
 using MDMS.Application.Configuration;
+using MDMS.Application.Interfaces;
 using MDMS.Domain.Constants;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure;
@@ -67,6 +69,25 @@ builder.Services
     .ValidateOnStart();
 
 builder.Services
+    .AddOptions<SignalROptions>()
+    .Bind(builder.Configuration.GetSection(SignalROptions.SectionName))
+    .Validate(
+        options => SignalROptions.TryValidate(options, out _),
+        "SignalR configuration is invalid. Ensure SignalR:HubPath starts with '/' and SignalR:PollingFallbackIntervalSeconds is between 1 and 300.")
+    .ValidateOnStart();
+
+builder.Services
+    .AddOptions<InternalRealtimeOptions>()
+    .Bind(builder.Configuration.GetSection(InternalRealtimeOptions.SectionName))
+    .Validate(
+        options => InternalRealtimeOptions.TryValidate(options, out _),
+        "InternalRealtime configuration is invalid. Ensure InternalRealtime:ApiBaseUrl is a valid HTTP/HTTPS URI and RequestTimeoutSeconds is between 1 and 60.")
+    .ValidateOnStart();
+
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IRealtimeNotifier, SignalRRealtimeNotifier>();
+
+builder.Services
     .AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -77,7 +98,7 @@ builder.Services
 
 builder.Services
     .AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-    .Configure<IOptions<JwtOptions>>((jwtBearerOptions, jwtOptionsAccessor) =>
+    .Configure<IOptions<JwtOptions>, IOptions<SignalROptions>>((jwtBearerOptions, jwtOptionsAccessor, signalROptionsAccessor) =>
     {
         var jwtOptions = jwtOptionsAccessor.Value;
         jwtBearerOptions.MapInboundClaims = false;
@@ -101,6 +122,19 @@ builder.Services
 
         jwtBearerOptions.Events = new JwtBearerEvents
         {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                var hubPath = signalROptionsAccessor.Value.HubPath;
+                if (!string.IsNullOrWhiteSpace(accessToken) &&
+                    path.StartsWithSegments(hubPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            },
             OnTokenValidated = async context =>
             {
                 var sub = context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub);
@@ -322,8 +356,9 @@ builder.Services.AddCors(options =>
         {
             policy.WithOrigins(corsOrigins)
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                .WithHeaders("Content-Type", "Authorization", "Accept", "X-Requested-With")
-                .WithExposedHeaders("Content-Disposition");
+                .WithHeaders("Content-Type", "Authorization", "Accept", "X-Requested-With", "X-SignalR-User-Agent")
+                .WithExposedHeaders("Content-Disposition")
+                .AllowCredentials();
         }
     });
 });
@@ -411,6 +446,12 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+var signalRHubPath = app.Services.GetRequiredService<IOptions<SignalROptions>>().Value.HubPath;
+app.MapHub<MdmsHub>(signalRHubPath, options =>
+{
+    options.CloseOnAuthenticationExpiration = true;
+});
 
 app.Run();
 
