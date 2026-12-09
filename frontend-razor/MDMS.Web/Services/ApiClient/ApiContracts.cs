@@ -791,3 +791,81 @@ public sealed record UpdateZoneSettingApiRequest(
 public sealed record UpdateAlertStatusApiRequest(
     string Status,
     string? Notes = null);
+
+public sealed record CreatePaymentOrderApiRequest(
+    string Provider = "Razorpay",
+    string? PaymentMethod = null,
+    string? IdempotencyKey = null);
+
+public sealed record PaymentOrderApiResponse(
+    long PaymentTransactionId,
+    int BillId,
+    string Provider,
+    string? GatewayOrderId,
+    decimal Amount,
+    long AmountMinorUnits,
+    string Currency,
+    DateTime? ExpiresAtUtc,
+    string? RazorpayKeyId);
+
+public sealed record ExecuteMockPaymentApiRequest(
+    long PaymentTransactionId,
+    string PaymentMethod,
+    string SimulateOutcome);
+
+public sealed record VerifyRazorpayPaymentApiRequest(
+    long PaymentTransactionId,
+    string RazorpayOrderId,
+    string RazorpayPaymentId,
+    string RazorpaySignature);
+
+public sealed record PaymentResultApiResponse(
+    long PaymentTransactionId,
+    int BillId,
+    string Provider,
+    string? PaymentMethod,
+    decimal Amount,
+    string Currency,
+    string Status,
+    string? GatewayOrderId,
+    string? GatewayPaymentId,
+    string? ReceiptNumber,
+    string? FailureCode,
+    string? FailureReason,
+    DateTime CreatedAtUtc,
+    DateTime? VerifiedAtUtc,
+    DateTime? CompletedAtUtc);
+
+public sealed record PaymentTransactionApiResponse(
+    long PaymentTransactionId,
+    int BillId,
+    int MeterId,
+    string MeterNumber,
+    string BillingMonth,
+    int UserId,
+    string CustomerName,
+    string Provider,
+    string? PaymentMethod,
+    decimal Amount,
+    string Currency,
+    string Status,
+    string? GatewayOrderId,
+    string? GatewayPaymentId,
+    string? ReceiptNumber,
+    string? FailureReason,
+    DateTime CreatedAtUtc,
+    DateTime? CompletedAtUtc);
+
+public sealed record PaymentReceiptMetadataApiResponse(
+    long PaymentTransactionId,
+    string ReceiptNumber,
+    int BillId,
+    string MeterNumber,
+    string CustomerName,
+    string BillingMonth,
+    decimal Amount,
+    string Currency,
+    string Provider,
+    string? PaymentMethod,
+    string? GatewayPaymentId,
+    DateTime CompletedAtUtc);

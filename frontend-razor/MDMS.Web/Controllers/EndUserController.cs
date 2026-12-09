@@ -21,6 +21,7 @@ public sealed class EndUserController(
 {
     private const string DefaultDashboardTimeRange = "Week";
     private const int BillsPageSize = 6;
+    private const int HistoryPageSize = 8;
     private const int DefaultListPageSize = 10;
 
     [HttpGet("/user/dashboard")]
@@ -158,24 +159,163 @@ public sealed class EndUserController(
 
     [HttpGet("/user/bills")]
     public async Task<IActionResult> Bills(
+        string? tab = null,
         string? status = null,
         int page = 1,
         string? sortBy = null,
         string? sortDir = null,
+        string? historyStatus = null,
+        string? historyProvider = null,
+        string? search = null,
+        int historyPage = 1,
+        string? historySortBy = null,
+        string? historySortDir = null,
         CancellationToken cancellationToken = default)
     {
         ViewData["Title"] = L["Pages_BillsPayments"].Value;
 
+        var activeTab = NormalizeBillsTab(tab);
         var normalizedStatus = NormalizeBillStatus(status);
         var normalizedSortBy = NormalizeBillSortBy(sortBy);
         var normalizedSortDir = NormalizeSortDir(sortDir);
         var currentPage = Math.Max(1, page);
+
+        var normalizedHistoryStatus = NormalizeHistoryStatus(historyStatus);
+        var normalizedHistoryProvider = NormalizeHistoryProvider(historyProvider);
+        var normalizedHistorySearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var normalizedHistorySortBy = NormalizeHistorySortBy(historySortBy);
+        var normalizedHistorySortDir = NormalizeSortDir(historySortDir);
+        var currentHistoryPage = Math.Max(1, historyPage);
 
         var authUser = currentUserAccessor.GetCurrentUser();
         var currentUser = currentUserAccessor.ToUserApiResponse();
         if (authUser is null || currentUser is null)
         {
             return Challenge();
+        }
+
+        var navigation = await BuildNavigationAsync(authUser, "bills", cancellationToken);
+        ViewData["RoleNavigation"] = navigation;
+
+        var header = new PageHeaderViewModel(
+            Title: L["Pages_BillsPayments"].Value,
+            Subtitle: L["EndUser_BillsSubtitleForCustomer", currentUser.FullName].Value,
+            Eyebrow: L["Role_EndUser"].Value,
+            ActionLabel: L["Common_BackToDashboard"].Value,
+            ActionUrl: Url.Action("Dashboard", "EndUser"));
+
+        var tabs = new TabsViewModel(
+            Label: L["Pages_BillsPayments"].Value,
+            Tabs:
+            [
+                new TabItemViewModel(
+                    Key: "bills",
+                    Label: L["EndUser_TabBills"].Value,
+                    Url: Url.Action("Bills", "EndUser") ?? "/user/bills",
+                    IsActive: activeTab == "bills"),
+                new TabItemViewModel(
+                    Key: "history",
+                    Label: L["EndUser_TabPaymentHistory"].Value,
+                    Url: Url.Action("Bills", "EndUser", new { tab = "history" }) ?? "/user/bills?tab=history",
+                    IsActive: activeTab == "history"),
+            ]);
+
+        var culture = CultureInfo.CurrentCulture;
+
+        if (activeTab == "history")
+        {
+            var paymentsResult = await apiClient.GetPaymentsPagedAsync(
+                new PaymentPagedApiQuery
+                {
+                    UserId = currentUser.UserId,
+                    Page = currentHistoryPage,
+                    PageSize = HistoryPageSize,
+                    Status = normalizedHistoryStatus == "All" ? null : normalizedHistoryStatus,
+                    Provider = normalizedHistoryProvider == "All" ? null : normalizedHistoryProvider,
+                    Search = normalizedHistorySearch,
+                    SortBy = normalizedHistorySortBy,
+                    SortDir = normalizedHistorySortDir,
+                },
+                cancellationToken);
+
+            var pagedPayments = paymentsResult.Value;
+            var historyError = paymentsResult.IsSuccess ? null : paymentsResult.ErrorMessage;
+
+            if (historyError is not null || pagedPayments is null)
+            {
+                return View(new EndUserBillsViewModel
+                {
+                    UserId = currentUser.UserId,
+                    CustomerName = currentUser.FullName,
+                    CustomerEmail = currentUser.Email,
+                    ActiveTab = activeTab,
+                    Tabs = tabs,
+                    SelectedStatus = normalizedStatus,
+                    SortBy = normalizedSortBy,
+                    SortDir = normalizedSortDir,
+                    Page = currentPage,
+                    PageSize = BillsPageSize,
+                    Header = header,
+                    StatusOptions = BuildBillStatusOptions(normalizedStatus),
+                    HistoryStatus = normalizedHistoryStatus,
+                    HistoryProvider = normalizedHistoryProvider,
+                    HistorySearch = normalizedHistorySearch,
+                    HistorySortBy = normalizedHistorySortBy,
+                    HistorySortDir = normalizedHistorySortDir,
+                    HistoryPage = currentHistoryPage,
+                    HistoryPageSize = HistoryPageSize,
+                    HistoryStatusOptions = BuildHistoryStatusOptions(normalizedHistoryStatus),
+                    HistoryProviderOptions = BuildHistoryProviderOptions(normalizedHistoryProvider),
+                    HistoryErrorMessage = historyError ?? L["EndUser_PaymentsLoadError"].Value,
+                    Navigation = navigation,
+                });
+            }
+
+            var historyColumns = BuildHistoryColumns(
+                normalizedHistoryStatus,
+                normalizedHistoryProvider,
+                normalizedHistorySearch,
+                normalizedHistorySortBy,
+                normalizedHistorySortDir);
+            var historyRows = MapPaymentHistoryRows(pagedPayments.Items, culture);
+            var historyPagination = BuildHistoryPagination(
+                normalizedHistoryStatus,
+                normalizedHistoryProvider,
+                normalizedHistorySearch,
+                normalizedHistorySortBy,
+                normalizedHistorySortDir,
+                pagedPayments);
+
+            return View(new EndUserBillsViewModel
+            {
+                UserId = currentUser.UserId,
+                CustomerName = currentUser.FullName,
+                CustomerEmail = currentUser.Email,
+                ActiveTab = activeTab,
+                Tabs = tabs,
+                SelectedStatus = normalizedStatus,
+                SortBy = normalizedSortBy,
+                SortDir = normalizedSortDir,
+                Page = currentPage,
+                PageSize = BillsPageSize,
+                Header = header,
+                StatusOptions = BuildBillStatusOptions(normalizedStatus),
+                HistoryStatus = normalizedHistoryStatus,
+                HistoryProvider = normalizedHistoryProvider,
+                HistorySearch = normalizedHistorySearch,
+                HistorySortBy = normalizedHistorySortBy,
+                HistorySortDir = normalizedHistorySortDir,
+                HistoryPage = pagedPayments.Page,
+                HistoryPageSize = pagedPayments.PageSize,
+                HistoryTotalCount = pagedPayments.TotalCount,
+                HistoryTotalPages = pagedPayments.TotalPages,
+                HistoryStatusOptions = BuildHistoryStatusOptions(normalizedHistoryStatus),
+                HistoryProviderOptions = BuildHistoryProviderOptions(normalizedHistoryProvider),
+                HistoryColumns = historyColumns,
+                HistoryRows = historyRows,
+                HistoryPagination = historyPagination,
+                Navigation = navigation,
+            });
         }
 
         var billsResult = await apiClient.GetBillsPagedAsync(
@@ -193,22 +333,15 @@ public sealed class EndUserController(
         var pagedBills = billsResult.Value;
         var billsError = billsResult.IsSuccess ? null : billsResult.ErrorMessage;
 
-        var navigation = await BuildNavigationAsync(authUser, "bills", cancellationToken);
-        ViewData["RoleNavigation"] = navigation;
-
-        var header = new PageHeaderViewModel(
-            Title: L["Pages_BillsPayments"].Value,
-            Subtitle: L["EndUser_BillsSubtitleForCustomer", currentUser.FullName].Value,
-            Eyebrow: L["Role_EndUser"].Value,
-            ActionLabel: L["Common_BackToDashboard"].Value,
-            ActionUrl: Url.Action("Dashboard", "EndUser"));
-
         if (billsError is not null || pagedBills is null)
         {
             return View(new EndUserBillsViewModel
             {
                 UserId = currentUser.UserId,
                 CustomerName = currentUser.FullName,
+                CustomerEmail = currentUser.Email,
+                ActiveTab = activeTab,
+                Tabs = tabs,
                 SelectedStatus = normalizedStatus,
                 SortBy = normalizedSortBy,
                 SortDir = normalizedSortDir,
@@ -221,7 +354,6 @@ public sealed class EndUserController(
             });
         }
 
-        var culture = CultureInfo.CurrentCulture;
         var columns = BuildBillColumns(normalizedStatus, normalizedSortBy, normalizedSortDir);
         var rows = MapBillRows(pagedBills.Items, culture);
 
@@ -235,6 +367,9 @@ public sealed class EndUserController(
         {
             UserId = currentUser.UserId,
             CustomerName = currentUser.FullName,
+            CustomerEmail = currentUser.Email,
+            ActiveTab = activeTab,
+            Tabs = tabs,
             SelectedStatus = normalizedStatus,
             SortBy = normalizedSortBy,
             SortDir = normalizedSortDir,
@@ -253,15 +388,92 @@ public sealed class EndUserController(
 
     [HttpGet("/user/bills/live")]
     public async Task<IActionResult> BillsLive(
+        string? tab = null,
         string? status = null,
         int page = 1,
         string? sortBy = null,
         string? sortDir = null,
+        string? historyStatus = null,
+        string? historyProvider = null,
+        string? search = null,
+        int historyPage = 1,
+        string? historySortBy = null,
+        string? historySortDir = null,
         CancellationToken cancellationToken = default)
     {
         if (currentUserAccessor.UserId is not int userId)
         {
             return Unauthorized();
+        }
+
+        var activeTab = NormalizeBillsTab(tab);
+        var culture = CultureInfo.CurrentCulture;
+
+        if (activeTab == "history")
+        {
+            var normalizedHistoryStatus = NormalizeHistoryStatus(historyStatus);
+            var normalizedHistoryProvider = NormalizeHistoryProvider(historyProvider);
+            var normalizedHistorySearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+            var normalizedHistorySortBy = NormalizeHistorySortBy(historySortBy);
+            var normalizedHistorySortDir = NormalizeSortDir(historySortDir);
+            var currentHistoryPage = Math.Max(1, historyPage);
+
+            var paymentsTask = apiClient.GetPaymentsPagedAsync(
+                new PaymentPagedApiQuery
+                {
+                    UserId = userId,
+                    Page = currentHistoryPage,
+                    PageSize = HistoryPageSize,
+                    Status = normalizedHistoryStatus == "All" ? null : normalizedHistoryStatus,
+                    Provider = normalizedHistoryProvider == "All" ? null : normalizedHistoryProvider,
+                    Search = normalizedHistorySearch,
+                    SortBy = normalizedHistorySortBy,
+                    SortDir = normalizedHistorySortDir,
+                },
+                cancellationToken);
+            var unreadHistoryTask = apiClient.GetUnreadNotificationCountAsync(cancellationToken);
+            await Task.WhenAll(paymentsTask, unreadHistoryTask);
+
+            if (!paymentsTask.Result.IsSuccess || paymentsTask.Result.Value is null)
+            {
+                return StatusCode(
+                    paymentsTask.Result.StatusCode ?? StatusCodes.Status502BadGateway,
+                    new { message = paymentsTask.Result.ErrorMessage ?? L["EndUser_PaymentsLoadError"].Value });
+            }
+
+            var pagedPayments = paymentsTask.Result.Value;
+            var historyRows = MapPaymentHistoryRows(pagedPayments.Items, culture);
+
+            return Json(new
+            {
+                tab = "history",
+                totalCount = pagedPayments.TotalCount,
+                totalCountLabel = pagedPayments.TotalCount == 1
+                    ? L["EndUser_PaymentCountOne", pagedPayments.TotalCount].Value
+                    : L["EndUser_PaymentCountOther", pagedPayments.TotalCount].Value,
+                unreadCount = unreadHistoryTask.Result.IsSuccess && unreadHistoryTask.Result.Value is not null
+                    ? unreadHistoryTask.Result.Value.UnreadCount
+                    : (int?)null,
+                historyRows = historyRows.Select(r => new
+                {
+                    paymentTransactionId = r.PaymentTransactionId,
+                    billId = r.BillId,
+                    timestampLabel = r.TimestampLabel,
+                    billingMonthLabel = r.BillingMonthLabel,
+                    meterNumberLabel = r.MeterNumberLabel,
+                    provider = r.Provider,
+                    paymentMethodLabel = r.PaymentMethodLabel,
+                    amountLabel = r.AmountLabel,
+                    statusValue = r.Status.Label,
+                    statusVariant = r.Status.Variant,
+                    statusLabel = ResolvePaymentStatusLabel(r.Status.Label),
+                    isSucceeded = r.IsSucceeded,
+                    referenceLabel = r.ReferenceLabel,
+                    failureReason = r.FailureReason,
+                    viewBillUrl = r.ViewBillUrl,
+                    receiptDownloadUrl = r.ReceiptDownloadUrl,
+                }),
+            });
         }
 
         var normalizedStatus = NormalizeBillStatus(status);
@@ -290,12 +502,12 @@ public sealed class EndUserController(
                 new { message = billsTask.Result.ErrorMessage ?? L["EndUser_BillsLoadError"].Value });
         }
 
-        var culture = CultureInfo.CurrentCulture;
         var paged = billsTask.Result.Value;
         var rows = MapBillRows(paged.Items, culture);
 
         return Json(new
         {
+            tab = "bills",
             totalCount = paged.TotalCount,
             totalCountLabel = paged.TotalCount == 1
                 ? L["EndUser_BillCountOne", paged.TotalCount].Value
@@ -317,6 +529,9 @@ public sealed class EndUserController(
                 statusLabel = L[$"Status_{r.Status.Label}"].Value,
                 isPayable = r.IsPayable,
                 viewUrl = r.ViewUrl,
+                currency = r.Currency,
+                totalAmountValue = r.TotalAmountValue,
+                lateFeeValue = r.LateFeeValue,
             }),
         });
     }
@@ -338,8 +553,22 @@ public sealed class EndUserController(
         var billResult = billId > 0
             ? await apiClient.GetBillDetailsAsync(billId, currentUser.UserId, cancellationToken: cancellationToken)
             : ApiReadResult<BillDetailApiResponse>.Failure(L["EndUser_BillNotFoundMessage"].Value, StatusCodes.Status404NotFound);
+        var billPaymentsTask = billId > 0
+            ? apiClient.GetPaymentsPagedAsync(
+                new PaymentPagedApiQuery
+                {
+                    UserId = currentUser.UserId,
+                    BillId = billId,
+                    Page = 1,
+                    PageSize = 10,
+                    SortBy = "createdAtUtc",
+                    SortDir = "desc",
+                },
+                cancellationToken)
+            : Task.FromResult(ApiReadResult<PagedApiResponse<PaymentTransactionApiResponse>>.Failure("Invalid bill"));
 
         var navigation = await BuildNavigationAsync(authUser, "bills", cancellationToken);
+        await billPaymentsTask;
         ViewData["RoleNavigation"] = navigation;
 
         var backUrl = Url.Action("Bills", "EndUser") ?? "/user/bills";
@@ -399,6 +628,11 @@ public sealed class EndUserController(
             || detail.TaxAmount.HasValue
             || detail.LateFee.HasValue;
 
+        var currency = string.IsNullOrWhiteSpace(detail.Currency) ? "INR" : detail.Currency;
+        var billPayments = billPaymentsTask.Result.IsSuccess && billPaymentsTask.Result.Value is not null
+            ? MapPaymentHistoryRows(billPaymentsTask.Result.Value.Items, culture)
+            : [];
+
         return View(new EndUserBillDetailsViewModel
         {
             UserId = currentUser.UserId,
@@ -410,22 +644,28 @@ public sealed class EndUserController(
             BillingMonthLabel = detail.BillingMonth.ToString("MMMM yyyy", culture),
             BillingPeriodLabel = billingPeriodLabel,
             TariffModeLabel = string.IsNullOrWhiteSpace(detail.TariffMode) ? "—" : detail.TariffMode,
-            TotalAmountLabel = FormatCurrency(detail.TotalAmount, detail.Currency),
-            DailyCostSubtotalLabel = FormatCurrency(dailyCostSubtotal, detail.Currency),
+            TotalAmountLabel = FormatCurrency(detail.TotalAmount, currency),
+            TotalAmountValue = detail.TotalAmount,
+            LateFeeValue = detail.LateFee,
+            Currency = currency,
+            IsPayable = !string.Equals(detail.Status, "Paid", StringComparison.OrdinalIgnoreCase),
+            DailyCostSubtotalLabel = FormatCurrency(dailyCostSubtotal, currency),
             DailyConsumptionSubtotalLabel = $"{dailyConsumptionSubtotal.ToString("N2", culture)} kWh",
             TotalConsumptionLabel = $"{detail.TotalConsumptionKwh.ToString("N2", culture)} kWh",
             HasChargeBreakdown = hasChargeBreakdown,
-            EnergyChargeLabel = detail.EnergyCharge is decimal ec ? FormatCurrency(ec, detail.Currency) : "—",
-            FixedChargeLabel = detail.FixedCharge is decimal fc ? FormatCurrency(fc, detail.Currency) : "—",
-            TaxAmountLabel = detail.TaxAmount is decimal tx ? FormatCurrency(tx, detail.Currency) : "—",
-            LateFeeLabel = detail.LateFee is decimal lf ? FormatCurrency(lf, detail.Currency) : "—",
+            EnergyChargeLabel = detail.EnergyCharge is decimal ec ? FormatCurrency(ec, currency) : "—",
+            FixedChargeLabel = detail.FixedCharge is decimal fc ? FormatCurrency(fc, currency) : "—",
+            TaxAmountLabel = detail.TaxAmount is decimal tx ? FormatCurrency(tx, currency) : "—",
+            LateFeeLabel = detail.LateFee is decimal lf ? FormatCurrency(lf, currency) : "—",
             HasLateFee = detail.LateFee is > 0m,
             DueDateLabel = detail.DueDate.ToString("dd MMM yyyy", culture),
             PaidOnLabel = detail.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", culture) : null,
             Status = new StatusBadgeViewModel(detail.Status),
             MeterNumbers = metersDisplay,
             BillDays = billDays,
+            BillPayments = billPayments,
             BackToBillsUrl = backUrl,
+            PaymentHistoryUrl = Url.Action("Bills", "EndUser", new { tab = "history" }) ?? "/user/bills?tab=history",
             Navigation = navigation,
         });
     }
@@ -445,7 +685,21 @@ public sealed class EndUserController(
             return NotFound();
         }
 
-        var billResult = await apiClient.GetBillDetailsAsync(billId, userId, cancellationToken: cancellationToken);
+        var billTask = apiClient.GetBillDetailsAsync(billId, userId, cancellationToken: cancellationToken);
+        var paymentsTask = apiClient.GetPaymentsPagedAsync(
+            new PaymentPagedApiQuery
+            {
+                UserId = userId,
+                BillId = billId,
+                Page = 1,
+                PageSize = 10,
+                SortBy = "createdAtUtc",
+                SortDir = "desc",
+            },
+            cancellationToken);
+        await Task.WhenAll(billTask, paymentsTask);
+
+        var billResult = billTask.Result;
         if (!billResult.IsSuccess || billResult.Value is null)
         {
             return StatusCode(billResult.StatusCode ?? StatusCodes.Status404NotFound);
@@ -453,19 +707,213 @@ public sealed class EndUserController(
 
         var culture = CultureInfo.CurrentCulture;
         var detail = billResult.Value;
+        var currency = string.IsNullOrWhiteSpace(detail.Currency) ? "INR" : detail.Currency;
+        var billPayments = paymentsTask.Result.IsSuccess && paymentsTask.Result.Value is not null
+            ? MapPaymentHistoryRows(paymentsTask.Result.Value.Items, culture)
+            : [];
+
         return Json(new
         {
             statusValue = detail.Status,
             statusVariant = new StatusBadgeViewModel(detail.Status).Variant,
             statusLabel = L[$"Status_{detail.Status}"].Value,
+            isPayable = !string.Equals(detail.Status, "Paid", StringComparison.OrdinalIgnoreCase),
             paidOnLabel = detail.PaidOn is DateOnly paidOn ? paidOn.ToString("dd MMM yyyy", culture) : null,
-            totalAmountLabel = FormatCurrency(detail.TotalAmount, detail.Currency),
-            energyChargeLabel = detail.EnergyCharge is decimal ec ? FormatCurrency(ec, detail.Currency) : "—",
-            fixedChargeLabel = detail.FixedCharge is decimal fc ? FormatCurrency(fc, detail.Currency) : "—",
-            taxAmountLabel = detail.TaxAmount is decimal tx ? FormatCurrency(tx, detail.Currency) : "—",
-            lateFeeLabel = detail.LateFee is decimal lf ? FormatCurrency(lf, detail.Currency) : "—",
+            totalAmountLabel = FormatCurrency(detail.TotalAmount, currency),
+            totalAmountValue = detail.TotalAmount,
+            lateFeeValue = detail.LateFee,
+            currency,
+            energyChargeLabel = detail.EnergyCharge is decimal ec ? FormatCurrency(ec, currency) : "—",
+            fixedChargeLabel = detail.FixedCharge is decimal fc ? FormatCurrency(fc, currency) : "—",
+            taxAmountLabel = detail.TaxAmount is decimal tx ? FormatCurrency(tx, currency) : "—",
+            lateFeeLabel = detail.LateFee is decimal lf ? FormatCurrency(lf, currency) : "—",
             hasLateFee = detail.LateFee is > 0m,
+            billPayments = billPayments.Select(p => new
+            {
+                paymentTransactionId = p.PaymentTransactionId,
+                timestampLabel = p.TimestampLabel,
+                provider = p.Provider,
+                paymentMethodLabel = p.PaymentMethodLabel,
+                amountLabel = p.AmountLabel,
+                statusValue = p.Status.Label,
+                statusVariant = p.Status.Variant,
+                statusLabel = ResolvePaymentStatusLabel(p.Status.Label),
+                isSucceeded = p.IsSucceeded,
+                referenceLabel = p.ReferenceLabel,
+                failureReason = p.FailureReason,
+                receiptDownloadUrl = p.ReceiptDownloadUrl,
+            }),
         });
+    }
+
+    [HttpPost("/user/bills/{billId:int}/pay/order")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreatePaymentOrder(
+        int billId,
+        [FromBody] CreatePaymentOrderApiRequest? request,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is null)
+        {
+            return Unauthorized();
+        }
+
+        if (billId <= 0)
+        {
+            return NotFound(new { message = L["EndUser_BillNotFoundMessage"].Value });
+        }
+
+        var result = await apiClient.CreatePaymentOrderAsync(
+            billId,
+            request ?? new CreatePaymentOrderApiRequest(),
+            cancellationToken);
+
+        return result.IsSuccess && result.Value is not null
+            ? Json(result.Value)
+            : ApiErrorJsonResult(result, L["EndUser_PaymentsLoadError"].Value);
+    }
+
+    [HttpPost("/user/bills/{billId:int}/pay/mock")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ExecuteMockPayment(
+        int billId,
+        [FromBody] ExecuteMockPaymentApiRequest? request,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is null)
+        {
+            return Unauthorized();
+        }
+
+        if (billId <= 0 || request is null)
+        {
+            return BadRequest(new { message = "Invalid payment request." });
+        }
+
+        var result = await apiClient.ExecuteMockPaymentAsync(billId, request, cancellationToken);
+        return result.IsSuccess && result.Value is not null
+            ? Json(result.Value)
+            : ApiErrorJsonResult(result, L["EndUser_PaymentsLoadError"].Value);
+    }
+
+    [HttpPost("/user/payments/razorpay/verify")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> VerifyRazorpayPayment(
+        [FromBody] VerifyRazorpayPaymentApiRequest? request,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is null)
+        {
+            return Unauthorized();
+        }
+
+        if (request is null)
+        {
+            return BadRequest(new { message = "Invalid verification request." });
+        }
+
+        var result = await apiClient.VerifyRazorpayPaymentAsync(request, cancellationToken);
+        return result.IsSuccess && result.Value is not null
+            ? Json(result.Value)
+            : ApiErrorJsonResult(result, L["EndUser_PaymentsLoadError"].Value);
+    }
+
+    [HttpGet("/user/bills/{billId:int}/payment-status")]
+    public async Task<IActionResult> GetBillPaymentStatus(
+        int billId,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is not int userId)
+        {
+            return Unauthorized();
+        }
+
+        if (billId <= 0)
+        {
+            return NotFound();
+        }
+
+        var billTask = apiClient.GetBillDetailsAsync(billId, userId, cancellationToken: cancellationToken);
+        var paymentsTask = apiClient.GetPaymentsPagedAsync(
+            new PaymentPagedApiQuery
+            {
+                UserId = userId,
+                BillId = billId,
+                Page = 1,
+                PageSize = 10,
+                SortBy = "createdAtUtc",
+                SortDir = "desc",
+            },
+            cancellationToken);
+        await Task.WhenAll(billTask, paymentsTask);
+
+        if (!billTask.Result.IsSuccess || billTask.Result.Value is null)
+        {
+            return ApiErrorJsonResult(billTask.Result, L["EndUser_BillDetailsLoadError"].Value);
+        }
+
+        var billDetail = billTask.Result.Value;
+        var transactions = paymentsTask.Result.IsSuccess && paymentsTask.Result.Value is not null
+            ? paymentsTask.Result.Value.Items
+            : [];
+
+        return Json(new
+        {
+            billId = billDetail.BillId,
+            billStatus = billDetail.Status,
+            totalAmount = billDetail.TotalAmount,
+            lateFee = billDetail.LateFee,
+            currency = billDetail.Currency,
+            transactions,
+        });
+    }
+
+    [HttpGet("/user/payments/{paymentTransactionId:long}/receipt/metadata")]
+    public async Task<IActionResult> GetPaymentReceiptMetadata(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await apiClient.GetPaymentReceiptMetadataAsync(paymentTransactionId, cancellationToken);
+        return result.IsSuccess && result.Value is not null
+            ? Json(result.Value)
+            : ApiErrorJsonResult(result, L["EndUser_PaymentsLoadError"].Value);
+    }
+
+    [HttpGet("/user/payments/{paymentTransactionId:long}/receipt")]
+    public async Task<IActionResult> DownloadPaymentReceiptPdf(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default)
+    {
+        if (currentUserAccessor.UserId is null)
+        {
+            return Challenge();
+        }
+
+        if (paymentTransactionId <= 0)
+        {
+            return NotFound();
+        }
+
+        var result = await apiClient.DownloadPaymentReceiptPdfAsync(paymentTransactionId, cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            return result.StatusCode switch
+            {
+                StatusCodes.Status401Unauthorized => Challenge(),
+                StatusCodes.Status403Forbidden => Forbid(),
+                StatusCodes.Status404NotFound => NotFound(),
+                _ => StatusCode(
+                    result.StatusCode ?? StatusCodes.Status502BadGateway,
+                    result.ErrorMessage ?? "Payment receipt PDF could not be downloaded."),
+            };
+        }
+
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
     [HttpGet("/user/bills/{billId:int}/pdf")]
@@ -1048,10 +1496,70 @@ public sealed class EndUserController(
                     IsPayable: !string.Equals(bill.Status, "Paid", StringComparison.OrdinalIgnoreCase),
                     ViewUrl: Url.Action("BillDetails", "EndUser", new { billId = bill.BillId }) ?? $"/user/bills/{bill.BillId}",
                     MeterNumberLabel: string.IsNullOrWhiteSpace(bill.MeterNumber) ? "—" : bill.MeterNumber!,
-                    LateFeeLabel: lateFeeLabel);
+                    LateFeeLabel: lateFeeLabel,
+                    TotalAmountValue: bill.TotalAmount,
+                    LateFeeValue: bill.LateFee,
+                    Currency: currency);
             })
             .ToArray();
     }
+
+    private IReadOnlyList<EndUserPaymentHistoryRowViewModel> MapPaymentHistoryRows(
+        IReadOnlyList<PaymentTransactionApiResponse> items,
+        CultureInfo culture)
+    {
+        return items
+            .Select(tx =>
+            {
+                var currency = string.IsNullOrWhiteSpace(tx.Currency) ? "INR" : tx.Currency;
+                var completedOrCreated = tx.CompletedAtUtc ?? tx.CreatedAtUtc;
+                var billingMonthLabel = DateOnly.TryParse(tx.BillingMonth, CultureInfo.InvariantCulture, out var parsedMonth)
+                    ? parsedMonth.ToString("MMMM yyyy", culture)
+                    : tx.BillingMonth;
+                var reference = tx.ReceiptNumber ?? tx.GatewayPaymentId ?? tx.GatewayOrderId ?? "—";
+
+                return new EndUserPaymentHistoryRowViewModel(
+                    PaymentTransactionId: tx.PaymentTransactionId,
+                    BillId: tx.BillId,
+                    TimestampLabel: FormatIstDateTime(completedOrCreated),
+                    BillingMonthLabel: billingMonthLabel,
+                    MeterNumberLabel: string.IsNullOrWhiteSpace(tx.MeterNumber) ? "—" : tx.MeterNumber,
+                    Provider: tx.Provider,
+                    PaymentMethodLabel: string.IsNullOrWhiteSpace(tx.PaymentMethod) ? "—" : tx.PaymentMethod!,
+                    AmountLabel: FormatCurrency(tx.Amount, currency),
+                    Status: new StatusBadgeViewModel(tx.Status),
+                    IsSucceeded: string.Equals(tx.Status, "Succeeded", StringComparison.OrdinalIgnoreCase),
+                    ReferenceLabel: reference,
+                    FailureReason: tx.FailureReason,
+                    ViewBillUrl: Url.Action("BillDetails", "EndUser", new { billId = tx.BillId }) ?? $"/user/bills/{tx.BillId}",
+                    ReceiptDownloadUrl: Url.Action("DownloadPaymentReceiptPdf", "EndUser", new { paymentTransactionId = tx.PaymentTransactionId }) ?? $"/user/payments/{tx.PaymentTransactionId}/receipt");
+            })
+            .ToArray();
+    }
+
+    private IActionResult ApiErrorJsonResult<T>(ApiReadResult<T> result, string fallbackMessage)
+    {
+        var statusCode = result.StatusCode ?? StatusCodes.Status502BadGateway;
+        return StatusCode(statusCode, new
+        {
+            message = result.ErrorMessage ?? fallbackMessage,
+            errorCode = result.ErrorCode,
+            validationErrors = result.ValidationErrors,
+        });
+    }
+
+    private string ResolvePaymentStatusLabel(string status) =>
+        status.Trim().ToLowerInvariant() switch
+        {
+            "succeeded" => L["Status_Succeeded"].Value,
+            "created" => L["Status_Created"].Value,
+            "pendingverification" => L["Status_PendingVerification"].Value,
+            "capturedunapplied" => L["Status_CapturedUnapplied"].Value,
+            "failed" => L["Status_Failed"].Value,
+            "cancelled" => L["Status_Cancelled"].Value,
+            "expired" => L["Status_Expired"].Value,
+            _ => status,
+        };
 
     private async Task<(ApiReadResult<PagedApiResponse<NotificationListItemApiResponse>> ListResult, int UnreadCount, IReadOnlyList<EndUserNotificationItemViewModel> Items)> LoadNotificationsWithDeliveriesAsync(
         int userId,
@@ -1219,7 +1727,7 @@ public sealed class EndUserController(
                 Hint: dashboard.LastPaidOn is DateOnly paidOn
                     ? L["EndUser_PaidOn", paidOn.ToString("dd MMM yyyy", culture)].Value
                     : L["EndUser_NoPaymentRecorded"].Value,
-                Url: billsUrl,
+                Url: Url.Action("Bills", "EndUser", new { tab = "history" }) ?? "/user/bills?tab=history",
                 Icon: "activity"),
         };
 
@@ -1641,6 +2149,145 @@ public sealed class EndUserController(
             "status" => "status",
             _ => "billingMonth",
         };
+
+    private static string NormalizeBillsTab(string? tab) =>
+        string.Equals(tab?.Trim(), "history", StringComparison.OrdinalIgnoreCase) ? "history" : "bills";
+
+    private static string NormalizeHistoryStatus(string? status) =>
+        status?.Trim().ToLowerInvariant() switch
+        {
+            "succeeded" => "Succeeded",
+            "created" => "Created",
+            "pendingverification" => "PendingVerification",
+            "capturedunapplied" => "CapturedUnapplied",
+            "failed" => "Failed",
+            "cancelled" => "Cancelled",
+            "expired" => "Expired",
+            _ => "All",
+        };
+
+    private static string NormalizeHistoryProvider(string? provider) =>
+        provider?.Trim().ToLowerInvariant() switch
+        {
+            "razorpay" => "Razorpay",
+            "mock" => "Mock",
+            _ => "All",
+        };
+
+    private static string NormalizeHistorySortBy(string? sortBy) =>
+        sortBy?.Trim().ToLowerInvariant() switch
+        {
+            "completedatutc" => "completedAtUtc",
+            "amount" => "amount",
+            "status" => "status",
+            "provider" => "provider",
+            "billingmonth" => "billingMonth",
+            _ => "createdAtUtc",
+        };
+
+    private IReadOnlyList<SelectOptionViewModel> BuildHistoryStatusOptions(string selected) =>
+    [
+        new("All", L["EndUser_AllPaymentStatuses"].Value, selected == "All"),
+        new("Succeeded", L["Status_Succeeded"].Value, selected == "Succeeded"),
+        new("Created", L["Status_Created"].Value, selected == "Created"),
+        new("PendingVerification", L["Status_PendingVerification"].Value, selected == "PendingVerification"),
+        new("CapturedUnapplied", L["Status_CapturedUnapplied"].Value, selected == "CapturedUnapplied"),
+        new("Failed", L["Status_Failed"].Value, selected == "Failed"),
+        new("Cancelled", L["Status_Cancelled"].Value, selected == "Cancelled"),
+        new("Expired", L["Status_Expired"].Value, selected == "Expired"),
+    ];
+
+    private IReadOnlyList<SelectOptionViewModel> BuildHistoryProviderOptions(string selected) =>
+    [
+        new("All", L["EndUser_AllProviders"].Value, selected == "All"),
+        new("Razorpay", "Razorpay", selected == "Razorpay"),
+        new("Mock", "Mock", selected == "Mock"),
+    ];
+
+    private string BuildHistoryUrl(
+        string status,
+        string provider,
+        string? search,
+        int page,
+        string sortBy,
+        string sortDir)
+        => Url.Action("Bills", "EndUser", new
+        {
+            tab = "history",
+            historyStatus = status == "All" ? null : status,
+            historyProvider = provider == "All" ? null : provider,
+            search = string.IsNullOrWhiteSpace(search) ? null : search,
+            historyPage = page,
+            historySortBy = sortBy,
+            historySortDir = sortDir,
+        }) ?? $"/user/bills?tab=history&historyPage={page}";
+
+    private IReadOnlyList<EndUserBillColumnViewModel> BuildHistoryColumns(
+        string status,
+        string provider,
+        string? search,
+        string activeSortBy,
+        string activeSortDir)
+    {
+        EndUserBillColumnViewModel MakeCol(string key, string label, string align = "left")
+        {
+            var isCurrent = string.Equals(activeSortBy, key, StringComparison.OrdinalIgnoreCase);
+            var nextDir = isCurrent && string.Equals(activeSortDir, "desc", StringComparison.OrdinalIgnoreCase)
+                ? "asc"
+                : "desc";
+            var url = BuildHistoryUrl(status, provider, search, page: 1, sortBy: key, sortDir: nextDir);
+            return new EndUserBillColumnViewModel(
+                key,
+                label,
+                url,
+                isCurrent ? activeSortDir : null,
+                align);
+        }
+
+        return
+        [
+            MakeCol("createdAtUtc", L["EndUser_ColTimestamp"].Value),
+            MakeCol("billingMonth", L["EndUser_ColBill"].Value),
+            MakeCol("provider", L["EndUser_ColMethod"].Value),
+            MakeCol("amount", L["EndUser_Amount"].Value, "right"),
+            MakeCol("status", L["Common_Status"].Value, "center"),
+            new("reference", L["EndUser_ColReference"].Value, string.Empty, null, "left"),
+        ];
+    }
+
+    private PaginationViewModel? BuildHistoryPagination(
+        string status,
+        string provider,
+        string? search,
+        string sortBy,
+        string sortDir,
+        PagedApiResponse<PaymentTransactionApiResponse> paged)
+    {
+        if (paged.TotalPages <= 0)
+        {
+            return null;
+        }
+
+        const int maxVisibleLinks = 5;
+        var startPage = Math.Max(1, paged.Page - 2);
+        var endPage = Math.Min(paged.TotalPages, startPage + maxVisibleLinks - 1);
+        startPage = Math.Max(1, endPage - maxVisibleLinks + 1);
+
+        var links = Enumerable.Range(startPage, endPage - startPage + 1)
+            .Select(p => new PaginationLinkViewModel(
+                Page: p,
+                Url: BuildHistoryUrl(status, provider, search, p, sortBy, sortDir),
+                IsCurrent: p == paged.Page))
+            .ToArray();
+
+        return new PaginationViewModel(
+            CurrentPage: paged.Page,
+            PageSize: paged.PageSize,
+            TotalRecords: paged.TotalCount,
+            Links: links,
+            PreviousUrl: paged.HasPrevious ? BuildHistoryUrl(status, provider, search, paged.Page - 1, sortBy, sortDir) : null,
+            NextUrl: paged.HasNext ? BuildHistoryUrl(status, provider, search, paged.Page + 1, sortBy, sortDir) : null);
+    }
 
     private static string NormalizeSortDir(string? sortDir) =>
         string.Equals(sortDir?.Trim(), "asc", StringComparison.OrdinalIgnoreCase)

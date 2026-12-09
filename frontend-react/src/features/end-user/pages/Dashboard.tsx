@@ -347,7 +347,7 @@ export default function Dashboard() {
           link={
             <Link
               className="inline-flex items-center gap-1 text-xs font-medium text-primary"
-              to="/user/bills"
+              to="/user/bills?tab=history"
             >
               › {t("endUser.dashboard.paymentHistoryLink")}
             </Link>

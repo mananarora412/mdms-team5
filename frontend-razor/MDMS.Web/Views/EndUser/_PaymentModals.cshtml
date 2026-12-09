@@ -1,0 +1,198 @@
+@inject IStringLocalizer<SharedResource> L
+@{
+    var customerName = ViewData["PaymentCustomerName"] as string ?? "";
+    var customerEmail = ViewData["PaymentCustomerEmail"] as string ?? "";
+}
+
+<div id="mdms-payment-config"
+     hidden
+     data-customer-name="@customerName"
+     data-customer-email="@customerEmail"
+     data-order-url-template="/user/bills/{billId}/pay/order"
+     data-mock-url-template="/user/bills/{billId}/pay/mock"
+     data-verify-url="/user/payments/razorpay/verify"
+     data-status-url-template="/user/bills/{billId}/payment-status"
+     data-receipt-meta-template="/user/payments/{txId}/receipt/metadata"
+     data-receipt-pdf-template="/user/payments/{txId}/receipt"
+     data-label-razorpay="@L["EndUser_GatewayRazorpay"]"
+     data-label-mock="@L["EndUser_GatewayMock"]"
+     data-label-razorpay-note="@L["EndUser_RazorpayNote"]"
+     data-label-mock-note="@L["EndUser_MockNote"]"
+     data-label-proceed="@L["EndUser_ProceedToPay"]"
+     data-label-creating="Creating payment order..."
+     data-label-opening="Opening Razorpay Checkout..."
+     data-label-verifying="Verifying payment with backend..."
+     data-label-processing-mock="Processing simulated payment..."
+     data-label-refetching="Checking status..."
+     data-label-success-title="Payment Verified &amp; Applied"
+     data-label-pending-title="Verification Pending"
+     data-label-pending-desc="Your payment is awaiting confirmation or reconciliation. Your bill remains unpaid until confirmed."
+     data-label-captured-title="Captured — Reconciliation Needed"
+     data-label-failed-title="Payment Failed"
+     data-label-cancelled-title="Checkout Cancelled"
+     data-label-cancelled-desc="Checkout was closed before payment verification. No charge was applied to your bill."
+     data-label-expired-title="Payment Order Expired"
+     data-label-expired-desc="Your payment reservation expired or bill amount changed. Start a fresh checkout to continue.">
+</div>
+
+<dialog class="mdms-dialog mdms-payment-dialog" id="mdms-checkout-dialog" aria-labelledby="mdms-checkout-title">
+    <div class="mdms-dialog-form">
+        <div class="mdms-dialog-header">
+            <div>
+                <h2 id="mdms-checkout-title">@L["EndUser_PayBillTitle"]</h2>
+                <p class="mdms-payment-subtitle" data-checkout-subtitle></p>
+            </div>
+            <button type="button" class="icon-button" data-checkout-close aria-label="@L["Common_CloseDialog"]">×</button>
+        </div>
+
+        <div class="mdms-dialog-body mdms-payment-body">
+            <div class="mdms-payment-summary">
+                <div>
+                    <span class="eyebrow">@L["EndUser_PayableAmount"]</span>
+                    <div class="mdms-payment-total num" data-checkout-amount>—</div>
+                    <p class="mdms-payment-late-fee num" data-checkout-late-fee hidden></p>
+                </div>
+                <div class="mdms-payment-meta-right">
+                    <span class="status-badge status-pending" data-checkout-bill-status>Pending</span>
+                    <p class="mdms-payment-due num" data-checkout-due></p>
+                </div>
+            </div>
+
+            <div class="mdms-payment-result" data-checkout-result hidden>
+                <div class="mdms-payment-result-box" data-checkout-result-box>
+                    <h3 class="mdms-payment-result-title" data-checkout-result-title></h3>
+                    <p class="mdms-payment-result-desc" data-checkout-result-desc></p>
+                    <dl class="mdms-payment-result-dl" data-checkout-result-dl hidden>
+                        <div>
+                            <dt>@L["EndUser_ReceiptNumber"]</dt>
+                            <dd class="num" data-checkout-receipt-number>—</dd>
+                        </div>
+                        <div>
+                            <dt>@L["EndUser_GatewayRef"]</dt>
+                            <dd class="mono" data-checkout-gateway-ref>—</dd>
+                        </div>
+                    </dl>
+                </div>
+                <div class="mdms-payment-result-actions">
+                    <button type="button" class="button button-secondary" data-checkout-refetch hidden>@L["EndUser_RefetchStatus"]</button>
+                    <button type="button" class="button button-secondary" data-checkout-switch-mock hidden>@L["EndUser_SwitchToMock"]</button>
+                    <button type="button" class="button button-secondary" data-checkout-retry hidden>@L["EndUser_TryAgain"]</button>
+                    <button type="button" class="button button-secondary" data-checkout-view-receipt hidden>@L["EndUser_ViewReceipt"]</button>
+                    <a href="#" class="button button-primary" data-checkout-download-receipt hidden>@L["EndUser_DownloadReceiptPdf"]</a>
+                </div>
+            </div>
+
+            <div class="mdms-payment-resume" data-checkout-resume hidden>
+                <span data-checkout-resume-text></span>
+                <button type="button" class="button button-secondary" data-checkout-resume-btn>@L["EndUser_ResumeActiveOrder"]</button>
+            </div>
+
+            <div class="mdms-payment-form-fields" data-checkout-fields>
+                <div class="mdms-payment-field">
+                    <span class="mdms-payment-label">@L["EndUser_GatewayLabel"]</span>
+                    <div class="mdms-choice-grid cols-2">
+                        <button type="button" class="mdms-choice-btn is-selected" data-choice-provider="Razorpay">@L["EndUser_GatewayRazorpay"]</button>
+                        <button type="button" class="mdms-choice-btn" data-choice-provider="Mock">@L["EndUser_GatewayMock"]</button>
+                    </div>
+                </div>
+
+                <div class="mdms-payment-field">
+                    <span class="mdms-payment-label">@L["EndUser_PaymentMethodLabel"]</span>
+                    <div class="mdms-choice-grid cols-2" data-choice-methods>
+                        <button type="button" class="mdms-choice-btn is-selected" data-choice-method="UPI">@L["EndUser_MethodUpi"]</button>
+                        <button type="button" class="mdms-choice-btn" data-choice-method="Card">@L["EndUser_MethodCard"]</button>
+                        <button type="button" class="mdms-choice-btn" data-choice-method="NetBanking">@L["EndUser_MethodNetBanking"]</button>
+                        <button type="button" class="mdms-choice-btn" data-choice-method="Simulated" hidden>@L["EndUser_MethodSimulated"]</button>
+                    </div>
+                </div>
+
+                <div class="mdms-payment-field" data-mock-outcome-wrap hidden>
+                    <span class="mdms-payment-label">@L["EndUser_MockOutcomeLabel"]</span>
+                    <div class="mdms-choice-grid cols-3">
+                        <button type="button" class="mdms-choice-btn is-selected" data-choice-outcome="Success">@L["EndUser_OutcomeSuccess"]</button>
+                        <button type="button" class="mdms-choice-btn" data-choice-outcome="Failure">@L["EndUser_OutcomeFailure"]</button>
+                        <button type="button" class="mdms-choice-btn" data-choice-outcome="Cancelled">@L["EndUser_OutcomeCancelled"]</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mdms-payment-busy" data-checkout-busy hidden role="status">
+                <span class="mdms-spinner" aria-hidden="true"></span>
+                <span data-checkout-busy-label></span>
+            </div>
+        </div>
+
+        <div class="mdms-dialog-footer mdms-payment-footer">
+            <span class="mdms-payment-security-note" data-checkout-note>@L["EndUser_RazorpayNote"]</span>
+            <button type="button" class="button button-primary" data-checkout-submit>@L["EndUser_ProceedToPay"]</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog class="mdms-dialog mdms-payment-dialog" id="mdms-receipt-dialog" aria-labelledby="mdms-receipt-title">
+    <div class="mdms-dialog-form">
+        <div class="mdms-dialog-header">
+            <div>
+                <h2 id="mdms-receipt-title">@L["EndUser_ReceiptTitle"]</h2>
+                <p class="mdms-payment-subtitle" data-receipt-subtitle></p>
+            </div>
+            <button type="button" class="icon-button" data-receipt-close aria-label="@L["Common_CloseDialog"]">×</button>
+        </div>
+
+        <div class="mdms-dialog-body mdms-payment-body">
+            <div class="mdms-payment-busy" data-receipt-loading hidden>
+                <span class="mdms-spinner" aria-hidden="true"></span>
+                <span>@L["Common_Loading"]</span>
+            </div>
+
+            <div class="notice notice-error" data-receipt-error hidden role="alert"></div>
+
+            <div data-receipt-content hidden>
+                <div class="mdms-receipt-banner">
+                    <strong data-receipt-badge-number></strong>
+                    <span>(@L["Status_Succeeded"])</span>
+                </div>
+
+                <dl class="mdms-receipt-grid">
+                    <div>
+                        <dt>@L["EndUser_ReceiptNumber"]</dt>
+                        <dd class="num" data-receipt-number></dd>
+                    </div>
+                    <div>
+                        <dt>@L["EndUser_TotalAmount"]</dt>
+                        <dd class="num mdms-receipt-amount" data-receipt-amount></dd>
+                    </div>
+                    <div>
+                        <dt>@L["Common_Customer"]</dt>
+                        <dd data-receipt-customer></dd>
+                    </div>
+                    <div>
+                        <dt>@L["EndUser_MeterLabel"]</dt>
+                        <dd class="mono" data-receipt-meter></dd>
+                    </div>
+                    <div>
+                        <dt>@L["EndUser_BillingMonth"]</dt>
+                        <dd data-receipt-month></dd>
+                    </div>
+                    <div>
+                        <dt>@L["EndUser_ColMethod"]</dt>
+                        <dd data-receipt-method></dd>
+                    </div>
+                    <div>
+                        <dt>@L["EndUser_GatewayRef"]</dt>
+                        <dd class="mono" data-receipt-gateway></dd>
+                    </div>
+                    <div>
+                        <dt>@L["EndUser_PaidAt"]</dt>
+                        <dd class="num" data-receipt-paid-at></dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+
+        <div class="mdms-dialog-footer print-hidden">
+            <button type="button" class="button button-secondary" data-receipt-print>@L["Common_Print"]</button>
+            <a href="#" class="button button-primary" data-receipt-download>@L["EndUser_DownloadReceiptPdf"]</a>
+        </div>
+    </div>
+</dialog>

@@ -228,3 +228,93 @@ export interface DownloadedFile {
 
 export type ConsumptionRange = "Day" | "Week" | "Month" | "Year";
 export type NotificationFilter = "All" | "Unread";
+
+export type PaymentProvider = "Razorpay" | "Mock";
+export type PaymentMethod = "UPI" | "Card" | "NetBanking" | "Simulated";
+export type MockSimulateOutcome = "Success" | "Failure" | "Cancelled";
+
+export interface CreatePaymentOrderRequest {
+  provider: PaymentProvider;
+  paymentMethod: PaymentMethod;
+  idempotencyKey: string;
+}
+
+export interface PaymentOrderResponse {
+  paymentTransactionId: LongEntityId;
+  billId: EntityId;
+  provider: PaymentProvider | string;
+  status: string;
+  gatewayOrderId: string;
+  reservedAmount: number;
+  amountMinorUnits: number;
+  currency: string;
+  expiresAtUtc: string | null;
+  razorpayKeyId: string | null;
+}
+
+export interface ExecuteMockPaymentRequest {
+  paymentTransactionId: LongEntityId;
+  paymentMethod: PaymentMethod;
+  simulateOutcome: MockSimulateOutcome;
+}
+
+export interface VerifyRazorpayPaymentRequest {
+  paymentTransactionId: LongEntityId;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}
+
+export interface PaymentResult {
+  paymentTransactionId: LongEntityId;
+  billId: EntityId;
+  provider: PaymentProvider | string;
+  paymentMethod: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  gatewayOrderId: string | null;
+  gatewayPaymentId: string | null;
+  receiptNumber: string | null;
+  failureCode: string | null;
+  failureReason: string | null;
+  createdAtUtc: string;
+  verifiedAtUtc: string | null;
+  completedAtUtc: string | null;
+}
+
+export interface PaymentTransaction {
+  paymentTransactionId: LongEntityId;
+  billId: EntityId;
+  meterId: EntityId;
+  meterNumber: string;
+  billingMonth: string;
+  userId: EntityId;
+  customerName: string;
+  provider: PaymentProvider | string;
+  paymentMethod: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  gatewayOrderId: string | null;
+  gatewayPaymentId: string | null;
+  receiptNumber: string | null;
+  failureReason: string | null;
+  createdAtUtc: string;
+  completedAtUtc: string | null;
+}
+
+export interface PaymentReceiptMetadata {
+  paymentTransactionId: LongEntityId;
+  receiptNumber: string;
+  billId: EntityId;
+  meterNumber: string;
+  customerName: string;
+  billingMonth: string;
+  amount: number;
+  currency: string;
+  provider: string;
+  paymentMethod: string | null;
+  gatewayPaymentId: string | null;
+  completedAtUtc: string;
+}

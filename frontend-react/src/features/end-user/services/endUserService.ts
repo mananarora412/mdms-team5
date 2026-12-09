@@ -3,6 +3,7 @@ import {
   ApiError,
   toPagedQueryParams,
   type EntityId,
+  type LongEntityId,
   type PagedQuery,
   type PagedResult,
   type ProblemDetails,
@@ -14,8 +15,10 @@ import type {
   BillDetail,
   ConsumptionAnalytics,
   ConsumptionRange,
+  CreatePaymentOrderRequest,
   DownloadedFile,
   EndUserDashboard,
+  ExecuteMockPaymentRequest,
   MarkAllNotificationsReadResponse,
   Meter,
   MeterReading,
@@ -23,7 +26,12 @@ import type {
   NotificationActionResponse,
   NotificationDelivery,
   NotificationFilter,
+  PaymentOrderResponse,
+  PaymentReceiptMetadata,
+  PaymentResult,
+  PaymentTransaction,
   UnreadCountResponse,
+  VerifyRazorpayPaymentRequest,
 } from "../types/endUser";
 
 export const NOTIFICATIONS_UPDATED_EVENT = "mdms:notifications-updated";
@@ -265,4 +273,104 @@ export async function getNotificationDeliveriesPaged(params: {
     { params: query },
   );
   return data;
+}
+
+export async function createPaymentOrder(
+  billId: EntityId,
+  request: CreatePaymentOrderRequest,
+): Promise<PaymentOrderResponse> {
+  const { data } = await apiClient.post<PaymentOrderResponse>(
+    `/api/bills/${billId}/payments/order`,
+    request,
+  );
+  return data;
+}
+
+export async function executeMockPayment(
+  billId: EntityId,
+  request: ExecuteMockPaymentRequest,
+): Promise<PaymentResult> {
+  const { data } = await apiClient.post<PaymentResult>(
+    `/api/bills/${billId}/payments/mock`,
+    request,
+  );
+  notifyNotificationsUpdated();
+  return data;
+}
+
+export async function verifyRazorpayPayment(
+  request: VerifyRazorpayPaymentRequest,
+): Promise<PaymentResult> {
+  const { data } = await apiClient.post<PaymentResult>(
+    "/api/payments/razorpay/verify",
+    request,
+  );
+  notifyNotificationsUpdated();
+  return data;
+}
+
+export async function getPaymentsPaged(params: {
+  billId?: EntityId;
+  status?: string;
+  provider?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortDir?: SortDirection;
+} = {}): Promise<PagedResult<PaymentTransaction>> {
+  const query = toPagedQueryParams({
+    billId: params.billId,
+    status: params.status && params.status !== "All" ? params.status : undefined,
+    provider: params.provider && params.provider !== "All" ? params.provider : undefined,
+    search: params.search?.trim() || undefined,
+    page: params.page ?? 1,
+    pageSize: params.pageSize ?? 8,
+    sortBy: params.sortBy ?? "createdAtUtc",
+    sortDir: params.sortDir ?? "desc",
+  } as PagedQuery & Record<string, unknown>);
+
+  const { data } = await apiClient.get<PagedResult<PaymentTransaction>>(
+    "/api/payments/paged",
+    { params: query },
+  );
+  return data;
+}
+
+export async function getPaymentReceiptMetadata(
+  paymentTransactionId: LongEntityId,
+): Promise<PaymentReceiptMetadata> {
+  const { data } = await apiClient.get<PaymentReceiptMetadata>(
+    `/api/payments/${paymentTransactionId}/receipt/metadata`,
+  );
+  return data;
+}
+
+export async function downloadPaymentReceiptPdf(
+  paymentTransactionId: LongEntityId,
+): Promise<DownloadedFile> {
+  const response = await apiClient.get<Blob>(
+    `/api/payments/${paymentTransactionId}/receipt`,
+    { responseType: "blob" },
+  );
+
+  const contentType =
+    (response.headers["content-type"] as string | undefined) ||
+    response.data.type ||
+    "application/pdf";
+
+  if (contentType.includes("json") || contentType.includes("problem")) {
+    throw await parseBlobError(response.data, response.status);
+  }
+
+  const fileName = parseContentDispositionFileName(
+    response.headers["content-disposition"],
+    `payment-receipt-${paymentTransactionId}.pdf`,
+  );
+
+  return {
+    blob: response.data,
+    fileName,
+    contentType,
+  };
 }

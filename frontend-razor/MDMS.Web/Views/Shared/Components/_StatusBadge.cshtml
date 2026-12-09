@@ -24,7 +24,13 @@
         "offline" => "Status_Offline",
         "maintenance" => "Status_Maintenance",
         "success" => "Status_Success",
+        "succeeded" => "Status_Succeeded",
+        "created" => "Status_Created",
+        "pendingverification" => "Status_PendingVerification",
+        "capturedunapplied" => "Status_CapturedUnapplied",
         "failed" or "failure" => "Status_Failed",
+        "cancelled" => "Status_Cancelled",
+        "expired" => "Status_Expired",
         _ => null
     };
     var displayLabel = statusKey is not null ? L[statusKey].Value : Model.Label;

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import { AlertCircle, ArrowLeft, Download, Loader2, Printer } from "lucide-react";
+import { AlertCircle, ArrowLeft, Download, Loader2, Printer, Receipt } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "../../auth/context/useAuth";
 import {
   Button,
   DataTable,
@@ -11,26 +12,62 @@ import {
   StatusBadge,
   type Column,
 } from "../../../shared/components";
-import { formatLocalizedNumber } from "../../../shared/i18n/format";
+import { formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
 import { RealtimeEventTypes, useRealtimeInvalidation } from "../../../shared/realtime";
 import { isApiError } from "../../../shared/types/api";
-import { downloadBillPdf, getBillDetails } from "../services/endUserService";
-import type { BillDay, BillDetail } from "../types/endUser";
+import { PaymentCheckoutModal } from "../components/PaymentCheckoutModal";
+import { PaymentReceiptModal, triggerFileDownload } from "../components/PaymentReceiptModal";
+import {
+  downloadBillPdf,
+  downloadPaymentReceiptPdf,
+  getBillDetails,
+  getPaymentsPaged,
+} from "../services/endUserService";
+import type { BillDay, BillDetail, PaymentTransaction } from "../types/endUser";
 import { formatCurrency, formatDate, formatMonth } from "../utils";
+
+function translatePaymentStatus(
+  status: string,
+  t: (key: string) => string,
+): string {
+  switch (status) {
+    case "Succeeded":
+      return t("endUser.payments.statusSucceeded");
+    case "Created":
+      return t("endUser.payments.statusCreated");
+    case "PendingVerification":
+      return t("endUser.payments.statusPendingVerification");
+    case "CapturedUnapplied":
+      return t("endUser.payments.statusCapturedUnapplied");
+    case "Failed":
+      return t("endUser.payments.statusFailed");
+    case "Cancelled":
+      return t("endUser.payments.statusCancelled");
+    case "Expired":
+      return t("endUser.payments.statusExpired");
+    default:
+      return status;
+  }
+}
 
 export default function BillDetailsPage() {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const { billId = "" } = useParams();
   const parsedBillId = Number(billId);
   const isValidBillId = Number.isInteger(parsedBillId) && parsedBillId > 0;
 
   const [bill, setBill] = useState<BillDetail | null>(null);
+  const [billPayments, setBillPayments] = useState<PaymentTransaction[]>([]);
   const [loadedBillId, setLoadedBillId] = useState<string | null>(null);
   const [errorState, setErrorState] = useState<{
     status: number | null;
     message: string;
   } | null>(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [receiptTransactionId, setReceiptTransactionId] = useState<number | null>(null);
+  const [downloadingReceiptId, setDownloadingReceiptId] = useState<number | null>(null);
 
   const loading = isValidBillId && loadedBillId !== billId;
 
@@ -45,15 +82,20 @@ export default function BillDetailsPage() {
 
     let cancelled = false;
 
-    getBillDetails(parsedBillId)
-      .then((detail) => {
+    Promise.all([
+      getBillDetails(parsedBillId),
+      getPaymentsPaged({ billId: parsedBillId, page: 1, pageSize: 10 }).catch(() => null),
+    ])
+      .then(([detail, paymentsPage]) => {
         if (cancelled) return;
         setErrorState(null);
         setBill(detail);
+        setBillPayments(paymentsPage?.items ?? []);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
         setBill(null);
+        setBillPayments([]);
         if (isApiError(error)) {
           setErrorState({ status: error.status, message: error.message });
         } else {
@@ -67,14 +109,38 @@ export default function BillDetailsPage() {
     return () => {
       cancelled = true;
     };
-  }, [billId, isValidBillId, parsedBillId]);
+  }, [billId, isValidBillId, parsedBillId, t]);
 
   const refreshBillDetailSilently = useCallback(async () => {
     if (!isValidBillId) return;
-    const detail = await getBillDetails(parsedBillId);
+    const [detail, paymentsPage] = await Promise.all([
+      getBillDetails(parsedBillId),
+      getPaymentsPaged({ billId: parsedBillId, page: 1, pageSize: 10 }).catch(() => null),
+    ]);
     setErrorState(null);
     setBill(detail);
+    if (paymentsPage) {
+      setBillPayments(paymentsPage.items);
+    }
   }, [isValidBillId, parsedBillId]);
+
+  const handleDownloadReceiptPdf = async (paymentTransactionId: number) => {
+    if (downloadingReceiptId !== null) return;
+    setDownloadingReceiptId(paymentTransactionId);
+    try {
+      const file = await downloadPaymentReceiptPdf(paymentTransactionId);
+      triggerFileDownload(file.blob, file.fileName);
+      toast.success(
+        t("endUser.payments.receiptDownloadSuccess", { fileName: file.fileName }),
+      );
+    } catch (error: unknown) {
+      toast.error(
+        isApiError(error) ? error.message : t("endUser.payments.receiptLoadError"),
+      );
+    } finally {
+      setDownloadingReceiptId(null);
+    }
+  };
 
   useRealtimeInvalidation({
     eventTypes: [
@@ -270,10 +336,7 @@ export default function BillDetailsPage() {
               {downloadingPdf ? t("endUser.billDetails.downloading") : t("common.downloadPdf")}
             </Button>
             {bill && bill.status !== "Paid" && (
-              <Button
-                disabled
-                title={t("endUser.bills.paymentFutureRelease")}
-              >
+              <Button onClick={() => setCheckoutOpen(true)}>
                 {t("endUser.billDetails.payNow")}
               </Button>
             )}
@@ -398,9 +461,117 @@ export default function BillDetailsPage() {
                 }
               />
             </section>
+
+            <section className="panel space-y-3 p-5 print:hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-foreground">
+                  {t("endUser.payments.billPaymentsHeading")}
+                </h2>
+                <Link
+                  to="/user/bills?tab=history"
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  {t("endUser.payments.tabHistory")} →
+                </Link>
+              </div>
+              {billPayments.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t("endUser.payments.noHistoryDesc")}
+                </p>
+              ) : (
+                <div className="divide-y divide-border/70">
+                  {billPayments.map((tx) => (
+                    <div
+                      key={tx.paymentTransactionId}
+                      className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusBadge status={tx.status}>
+                            {translatePaymentStatus(tx.status, t)}
+                          </StatusBadge>
+                          <span className="num font-medium text-foreground">
+                            {formatCurrency(tx.amount, tx.currency)}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            • {tx.paymentMethod ?? "—"} ({tx.provider})
+                          </span>
+                        </div>
+                        <p className="font-mono text-[11px] text-muted-foreground">
+                          {tx.receiptNumber ?? tx.gatewayPaymentId ?? tx.gatewayOrderId ?? "—"} •{" "}
+                          {formatLocalizedDateTime(
+                            tx.completedAtUtc ?? tx.createdAtUtc,
+                            undefined,
+                            i18n.language,
+                          )}
+                        </p>
+                        {tx.failureReason && (
+                          <p className="text-xs text-destructive">{tx.failureReason}</p>
+                        )}
+                      </div>
+
+                      {tx.status === "Succeeded" && (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setReceiptTransactionId(tx.paymentTransactionId)}
+                          >
+                            <Receipt /> {t("endUser.payments.viewReceipt")}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={downloadingReceiptId === tx.paymentTransactionId}
+                            onClick={() => void handleDownloadReceiptPdf(tx.paymentTransactionId)}
+                          >
+                            <Download /> {t("common.downloadPdf")}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </>
         )
       )}
+
+      {bill && (
+        <PaymentCheckoutModal
+          bill={{
+            billId: bill.billId,
+            billingMonth: bill.billingMonth,
+            totalAmount: bill.totalAmount,
+            lateFee: bill.lateFee ?? null,
+            currency: bill.currency,
+            dueDate: bill.dueDate,
+            status: bill.status,
+            meterNumber: bill.meterNumber ?? null,
+            meterNumbers: bill.meterNumbers,
+          }}
+          open={checkoutOpen}
+          onOpenChange={setCheckoutOpen}
+          customerName={bill.customerName ?? user?.fullName}
+          customerEmail={bill.customerEmail ?? user?.email}
+          onSettled={() => void refreshBillDetailSilently()}
+          onViewReceipt={(transactionId) => {
+            setCheckoutOpen(false);
+            setReceiptTransactionId(transactionId);
+          }}
+        />
+      )}
+
+      <PaymentReceiptModal
+        transactionId={receiptTransactionId}
+        open={receiptTransactionId !== null}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setReceiptTransactionId(null);
+          }
+        }}
+      />
     </div>
   );
 }
