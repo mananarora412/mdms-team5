@@ -172,6 +172,17 @@ public sealed record RolePermissionItemUpdate(
 public sealed record UpdateRolePermissionsRequest(
     [Required, MinLength(1)] IReadOnlyList<RolePermissionItemUpdate> Permissions);
 
+public sealed record RetentionPolicySnapshot(
+    int? DataRetentionDays,
+    int? AuditLogRetentionDays,
+    string TimeZoneId,
+    DateTime? LastRetentionRunAtUtc,
+    string? LastRetentionSummary)
+{
+    public bool IsDataRetentionConfigured => DataRetentionDays is >= 1 and <= 3650;
+    public bool IsAuditLogRetentionConfigured => AuditLogRetentionDays is >= 1 and <= 3650;
+}
+
 public sealed record RetentionRunRequest(bool DryRun = true);
 
 public sealed record RetentionRunResultDto(
@@ -180,7 +191,12 @@ public sealed record RetentionRunResultDto(
     int AuditLogsAffected,
     int ReadingsPreservedForBilling,
     DateTime ExecutedAtUtc,
-    string Summary);
+    string Summary,
+    DateTime? DataRetentionCutoffUtc = null,
+    DateTime? AuditLogRetentionCutoffUtc = null,
+    int? DataRetentionDays = null,
+    int? AuditLogRetentionDays = null,
+    int? ActorUserId = null);
 
 public sealed record NotificationDeliveryDto(
     long DeliveryId,

@@ -776,7 +776,21 @@ public sealed class EnterpriseSettingReadService(
         return await context.EnterpriseSettings
             .AsNoTracking()
             .OrderBy(s => s.SettingId)
-            .Select(s => new EnterpriseSettingDto(s.SettingId, s.DataRetentionPeriod, s.AutoLogoutTimer, s.AuditLogRetention, s.TimeZone, s.DefaultLanguage, s.Currency, s.EmailNotifications, s.Smsnotifications))
+            .Select(s => new EnterpriseSettingDto(
+                s.SettingId,
+                s.DataRetentionPeriod,
+                s.AutoLogoutTimer,
+                s.AuditLogRetention,
+                s.TimeZone,
+                s.DefaultLanguage,
+                s.Currency,
+                s.EmailNotifications,
+                s.Smsnotifications,
+                s.TariffMode,
+                s.FixedTariffRate,
+                s.DateFormat,
+                s.LastRetentionRunAtUtc,
+                s.LastRetentionSummary))
             .ToListAsync(cancellationToken);
     }
 
@@ -786,7 +800,21 @@ public sealed class EnterpriseSettingReadService(
         return await context.EnterpriseSettings
             .AsNoTracking()
             .Where(s => s.SettingId == id)
-            .Select(s => new EnterpriseSettingDto(s.SettingId, s.DataRetentionPeriod, s.AutoLogoutTimer, s.AuditLogRetention, s.TimeZone, s.DefaultLanguage, s.Currency, s.EmailNotifications, s.Smsnotifications))
+            .Select(s => new EnterpriseSettingDto(
+                s.SettingId,
+                s.DataRetentionPeriod,
+                s.AutoLogoutTimer,
+                s.AuditLogRetention,
+                s.TimeZone,
+                s.DefaultLanguage,
+                s.Currency,
+                s.EmailNotifications,
+                s.Smsnotifications,
+                s.TariffMode,
+                s.FixedTariffRate,
+                s.DateFormat,
+                s.LastRetentionRunAtUtc,
+                s.LastRetentionSummary))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -822,7 +850,12 @@ public sealed class EnterpriseSettingReadService(
             s.DefaultLanguage,
             s.Currency,
             s.EmailNotifications,
-            s.Smsnotifications));
+            s.Smsnotifications,
+            s.TariffMode,
+            s.FixedTariffRate,
+            s.DateFormat,
+            s.LastRetentionRunAtUtc,
+            s.LastRetentionSummary));
 
         return await projected.ToPagedResultAsync(query, cancellationToken);
     }

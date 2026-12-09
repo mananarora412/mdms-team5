@@ -45,6 +45,7 @@ public class EnterpriseSettingsController(
     }
 
     [HttpPut]
+    [HttpPut("current")]
     [ProducesResponseType(typeof(EnterpriseSettingDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> UpdateCurrentEnterpriseSetting(

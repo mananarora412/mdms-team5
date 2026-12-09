@@ -205,6 +205,14 @@ public static class DependencyInjection
                 "NotificationDelivery configuration is invalid. Verify MaxAttempts (1-20), RetryIntervalSeconds (5-86400), ReminderScanIntervalMinutes (1-1440), DueReminderDaysBefore (0-30), BatchSize (1-500), and OperationTimeoutSeconds (5-3600).")
             .ValidateOnStart();
 
+        services
+            .AddOptions<RetentionSchedulerOptions>()
+            .Bind(configuration.GetSection(RetentionSchedulerOptions.SectionName))
+            .Validate(
+                options => RetentionSchedulerOptions.TryValidate(options, out _),
+                "RetentionScheduler configuration is invalid. Verify CheckIntervalHours (1-720) and BatchSize (1-5000).")
+            .ValidateOnStart();
+
         services.AddRabbitMqMessaging(configuration);
 
         return services;

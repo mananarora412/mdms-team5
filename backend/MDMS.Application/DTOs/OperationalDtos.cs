@@ -67,7 +67,13 @@ public sealed record UpdateEnterpriseSettingRequest(
     [StringLength(10, ErrorMessage = "Currency cannot exceed 10 characters.")]
     string? Currency = null,
     bool? EmailNotifications = null,
-    bool? SmsNotifications = null);
+    bool? SmsNotifications = null,
+    [StringLength(20, ErrorMessage = "Tariff mode cannot exceed 20 characters.")]
+    string? TariffMode = null,
+    [Range(0.01, 1000.00, ErrorMessage = "Fixed tariff rate must be between 0.01 and 1000.00.")]
+    decimal? FixedTariffRate = null,
+    [StringLength(30, ErrorMessage = "Date format cannot exceed 30 characters.")]
+    string? DateFormat = null);
 
 public sealed record UnreadCountDto(int UnreadCount);
 

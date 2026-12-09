@@ -766,7 +766,7 @@ internal static class MdmsEndpointDocumentationCatalog
         d[("EnterpriseSettings", "UpdateCurrentEnterpriseSetting")] = new(
             settingsTag,
             "Update active enterprise settings",
-            "Updates organization-wide retention periods, auto-logout timer, timezone, language, currency, and notification toggles.",
+            "Updates organization-wide retention periods, auto-logout timer, timezone, language, currency, notification toggles, tariff mode, fixed tariff rate, and date format (`PUT /api/EnterpriseSettings` or `PUT /api/EnterpriseSettings/current`).",
             RequestExample: Obj(
                 ("dataRetentionPeriod", 365),
                 ("autoLogoutTimer", 30),
@@ -775,7 +775,10 @@ internal static class MdmsEndpointDocumentationCatalog
                 ("defaultLanguage", "en-IN"),
                 ("currency", "INR"),
                 ("emailNotifications", true),
-                ("smsNotifications", false)));
+                ("smsNotifications", false),
+                ("tariffMode", "Slab"),
+                ("fixedTariffRate", 5.00),
+                ("dateFormat", "dd/MM/yyyy")));
 
         d[("EnterpriseSettings", "UpdateEnterpriseSetting")] = new(
             settingsTag,
@@ -787,7 +790,10 @@ internal static class MdmsEndpointDocumentationCatalog
                 ("auditLogRetention", 730),
                 ("timeZone", "Asia/Kolkata"),
                 ("defaultLanguage", "en-IN"),
-                ("currency", "INR")));
+                ("currency", "INR"),
+                ("tariffMode", "Slab"),
+                ("fixedTariffRate", 5.00),
+                ("dateFormat", "dd/MM/yyyy")));
 
         // =====================================================================
         // 12. CSV Imports and Bulk Operations (ImportsController — 6 + BulkDeactivateMeters — 1)
