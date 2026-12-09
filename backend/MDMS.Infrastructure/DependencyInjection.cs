@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
 
         services.AddScoped<IAlertReadService, AlertReadService>();
+        services.AddScoped<IAlertEvaluator, AlertEvaluator>();
         services.AddScoped<IAnalyticsReadService, AnalyticsReadService>();
         services.AddScoped<IAuditLogReadService, AuditLogReadService>();
         services.AddScoped<IBillReadService, BillReadService>();
@@ -154,6 +155,14 @@ public static class DependencyInjection
             .Validate(
                 options => PaymentReconciliationOptions.TryValidate(options, out _),
                 "PaymentReconciliation configuration is invalid. Verify IntervalSeconds (10-86400), BatchSize (1-500), OperationTimeoutSeconds (5-3600), ProviderRetryCount (0-5), ProviderRetryDelayMs (0-5000), and ExpiredOrderLookbackHours (1-720).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<AlertSchedulerOptions>()
+            .Bind(configuration.GetSection(AlertSchedulerOptions.SectionName))
+            .Validate(
+                options => AlertSchedulerOptions.TryValidate(options, out _),
+                "AlertScheduler configuration is invalid. Verify CheckIntervalMinutes (1-1440) and OperationTimeoutSeconds (5-3600).")
             .ValidateOnStart();
 
         services.AddRabbitMqMessaging(configuration);

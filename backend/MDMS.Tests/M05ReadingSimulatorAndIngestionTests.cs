@@ -129,6 +129,188 @@ public sealed class M05ReadingSimulatorAndIngestionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A01_HighConsumption_IsStrictlyAboveThresholdAndWatermarkMakesEvaluationIdempotent()
+    {
+        await using var scope = _serviceProvider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+        var setting = await db.ZoneSettings.SingleAsync(s => s.ZoneId == _zone1Id);
+        setting.HighConsumptionThreshold = 25m;
+        await db.SaveChangesAsync();
+
+        db.MeterReadings.Add(new MeterReading
+        {
+            MeterId = _activeMeter1Id,
+            ReadingTime = new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc),
+            ReadingValue = 1275.125m,
+            Consumption = 24.995m,
+            Source = "A01Test"
+        });
+        await db.SaveChangesAsync();
+        var equalThresholdReadingId = await db.MeterReadings
+            .Where(r => r.MeterId == _activeMeter1Id)
+            .MaxAsync(r => r.ReadingId);
+        var evaluator = ActivatorUtilities.CreateInstance<AlertEvaluator>(scope.ServiceProvider);
+
+        var atBoundary = await evaluator.EvaluateBatchAsync(new ReadingEvaluationBatch(
+            _activeMeter1Id, _zone1Id, _consumer1Id, 0, equalThresholdReadingId,
+            new DateTime(2026, 12, 8, 12, 0, 0, DateTimeKind.Utc)));
+        Assert.Equal(0, atBoundary);
+        Assert.Empty(await db.Alerts.Where(a => a.MeterId == _activeMeter1Id).ToListAsync());
+
+        db.MeterReadings.Add(new MeterReading
+        {
+            MeterId = _activeMeter1Id,
+            ReadingTime = new DateTime(2026, 12, 8, 12, 0, 20, DateTimeKind.Utc),
+            ReadingValue = 1275.125001m,
+            Consumption = 0.000001m,
+            Source = "A01Test"
+        });
+        await db.SaveChangesAsync();
+        var crossedReadingId = await db.MeterReadings
+            .Where(r => r.MeterId == _activeMeter1Id)
+            .MaxAsync(r => r.ReadingId);
+
+        var created = await evaluator.EvaluateBatchAsync(new ReadingEvaluationBatch(
+            _activeMeter1Id, _zone1Id, _consumer1Id, equalThresholdReadingId, crossedReadingId,
+            new DateTime(2026, 12, 8, 12, 0, 20, DateTimeKind.Utc)));
+        var duplicate = await evaluator.EvaluateBatchAsync(new ReadingEvaluationBatch(
+            _activeMeter1Id, _zone1Id, _consumer1Id, 0, crossedReadingId,
+            new DateTime(2026, 12, 8, 12, 0, 20, DateTimeKind.Utc)));
+
+        Assert.Equal(1, created);
+        Assert.Equal(0, duplicate);
+        var alert = await db.Alerts.SingleAsync(a => a.MeterId == _activeMeter1Id);
+        Assert.Equal("HighConsumption", alert.RuleType);
+        Assert.Equal("Open", alert.Status);
+        Assert.True(alert.ObservedValue > alert.ThresholdValue);
+        Assert.Equal(1, await db.BusinessEvents.CountAsync(e => e.EventType == "AlertCreated"));
+    }
+
+    [Fact]
+    public async Task A01_AbnormalFrequency_UsesMeterCadenceAndStrictMultiplierBoundary()
+    {
+        await using var scope = _serviceProvider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+        var meter = await db.Meters.SingleAsync(m => m.MeterId == _activeMeter2Id);
+        meter.ExpectedReportingIntervalSeconds = 3600;
+        var setting = await db.ZoneSettings.SingleAsync(s => s.ZoneId == _zone1Id);
+        setting.AbnormalReadingFrequency = 3;
+
+        var start = new DateTime(2026, 12, 8, 11, 5, 0, DateTimeKind.Utc);
+        for (var i = 0; i < 4; i++)
+        {
+            db.MeterReadings.Add(new MeterReading
+            {
+                MeterId = _activeMeter2Id,
+                ReadingTime = start.AddMinutes(i * 10),
+                ReadingValue = 2000m + i,
+                Consumption = 1m,
+                Source = "A01Test"
+            });
+        }
+
+        await db.SaveChangesAsync();
+        var lastReadingId = await db.MeterReadings
+            .Where(r => r.MeterId == _activeMeter2Id)
+            .MaxAsync(r => r.ReadingId);
+        var evaluator = ActivatorUtilities.CreateInstance<AlertEvaluator>(scope.ServiceProvider);
+
+        var created = await evaluator.EvaluateBatchAsync(new ReadingEvaluationBatch(
+            _activeMeter2Id, _zone1Id, _consumer1Id, 0, lastReadingId, start.AddMinutes(30)));
+
+        Assert.Equal(1, created);
+        var alert = await db.Alerts.SingleAsync(a => a.MeterId == _activeMeter2Id);
+        Assert.Equal("AbnormalFrequency", alert.RuleType);
+        Assert.Equal(4m, alert.ObservedValue);
+        Assert.Equal(3m, alert.ThresholdValue);
+    }
+
+    [Fact]
+    public async Task A01_ScheduledRules_CreateCoveredLowDayAndInstalledNoReadingInactivityOnce()
+    {
+        await using var scope = _serviceProvider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+        var setting = await db.ZoneSettings.SingleAsync(s => s.ZoneId == _zone1Id);
+        setting.LowConsumptionThreshold = 2m;
+        setting.InactiveMeterDuration = 30;
+
+        var lowMeter = await db.Meters.SingleAsync(m => m.MeterId == _activeMeter2Id);
+        lowMeter.ExpectedReportingIntervalSeconds = 3600;
+        lowMeter.InstalledDate = new DateOnly(2026, 1, 1);
+
+        var dayStartUtc = new DateTime(2026, 12, 6, 18, 30, 0, DateTimeKind.Utc);
+        for (var hour = 0; hour < 24; hour++)
+        {
+            db.MeterReadings.Add(new MeterReading
+            {
+                MeterId = _activeMeter2Id,
+                ReadingTime = dayStartUtc.AddHours(hour),
+                ReadingValue = 2000m + hour,
+                Consumption = 0m,
+                Source = "A01Test"
+            });
+        }
+
+        db.MeterReadings.Add(new MeterReading
+        {
+            MeterId = _activeMeter2Id,
+            ReadingTime = new DateTime(2026, 12, 8, 11, 59, 0, DateTimeKind.Utc),
+            ReadingValue = 2024m,
+            Consumption = 0m,
+            Source = "A01Test"
+        });
+
+        var inactiveMeter = await db.Meters.SingleAsync(m => m.MeterId == _activeNoReadingMeterId);
+        inactiveMeter.InstalledDate = new DateOnly(2026, 10, 1);
+        await db.SaveChangesAsync();
+
+        var evaluator = ActivatorUtilities.CreateInstance<AlertEvaluator>(scope.ServiceProvider);
+        var created = await evaluator.EvaluateInactiveMetersAsync();
+        var repeated = await evaluator.EvaluateInactiveMetersAsync();
+
+        Assert.Equal(2, created);
+        Assert.Equal(0, repeated);
+        Assert.Contains(await db.Alerts.ToListAsync(), a => a.MeterId == _activeMeter2Id && a.RuleType == "LowConsumption");
+        Assert.Contains(await db.Alerts.ToListAsync(), a => a.MeterId == _activeNoReadingMeterId && a.RuleType == "InactiveMeter");
+        Assert.DoesNotContain(await db.Alerts.ToListAsync(), a => a.MeterId == _zone2ActiveMeterId && a.RuleType == "InactiveMeter");
+    }
+
+    [Fact]
+    public async Task A01_LifecyclePersistsActorsNotesAuditAndDurableEvents()
+    {
+        await using var scope = _serviceProvider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+        var alert = new Alert
+        {
+            ZoneId = _zone1Id,
+            MeterId = _activeMeter1Id,
+            Title = "A01 lifecycle test",
+            Severity = "Warning",
+            Status = "Open",
+            RuleType = "HighConsumption",
+            CreatedAt = _timeProvider.GetUtcNow().UtcDateTime
+        };
+        db.Alerts.Add(alert);
+        await db.SaveChangesAsync();
+        _currentUserService.SetUser(_zone1AdminId, MdmsRoles.ZoneAdmin, _zone1Id);
+        var writer = scope.ServiceProvider.GetRequiredService<IAlertWriteService>();
+
+        var acknowledged = await writer.UpdateStatusAsync(alert.AlertId, new UpdateAlertStatusRequest("Acknowledged"));
+        var resolved = await writer.UpdateStatusAsync(alert.AlertId, new UpdateAlertStatusRequest("Resolved", "Meter checked"));
+        var persisted = await db.Alerts.AsNoTracking().SingleAsync(a => a.AlertId == alert.AlertId);
+
+        Assert.True(acknowledged.Succeeded);
+        Assert.True(resolved.Succeeded);
+        Assert.Equal(_zone1AdminId, persisted.AcknowledgedByUserId);
+        Assert.NotNull(persisted.AcknowledgedAtUtc);
+        Assert.Equal(_zone1AdminId, persisted.ResolvedByUserId);
+        Assert.NotNull(persisted.ResolvedAtUtc);
+        Assert.Equal("Meter checked", persisted.ResolutionNote);
+        Assert.Equal(2, await db.BusinessEvents.CountAsync(e => e.EventType == "AlertLifecycleChanged"));
+        Assert.Equal(2, await db.AuditLogs.CountAsync(a => a.Action == "Alert.StatusChange" && a.Status == "Success"));
+    }
+
+    [Fact]
     public async Task IngestAsync_ValidCumulativeReading_PreservesSubMinutePrecisionAndUpdatesMeter()
     {
         await using var scope = _serviceProvider.CreateAsyncScope();
@@ -544,6 +726,10 @@ public sealed class M05ReadingSimulatorAndIngestionTests : IAsyncLifetime
         await db.SaveChangesAsync();
         _zone1Id = z1.ZoneId;
         _zone2Id = z2.ZoneId;
+
+        db.ZoneSettings.AddRange(
+            ZoneSettingDefaults.CreateDefault(z1.ZoneId),
+            ZoneSettingDefaults.CreateDefault(z2.ZoneId));
 
         db.EnterpriseSettings.Add(new EnterpriseSetting
         {

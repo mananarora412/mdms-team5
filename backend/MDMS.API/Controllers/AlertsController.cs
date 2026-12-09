@@ -8,7 +8,7 @@ namespace MDMS.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-[Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
+[Authorize]
 public class AlertsController(
     IAlertReadService alertService,
     IAlertWriteService alertWriteService) : ControllerBase
@@ -41,11 +41,13 @@ public class AlertsController(
     }
 
     [HttpGet("zone/{zoneId:int}")]
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [ProducesResponseType(typeof(IReadOnlyList<AlertDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAlertsByZone(int zoneId, CancellationToken cancellationToken)
         => Ok(await alertService.GetByZoneAsync(zoneId, cancellationToken));
 
     [HttpPatch("{id:int}/acknowledge")]
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [ProducesResponseType(typeof(AlertDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -60,6 +62,7 @@ public class AlertsController(
             cancellationToken));
 
     [HttpPatch("{id:int}/resolve")]
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [ProducesResponseType(typeof(AlertDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -74,6 +77,7 @@ public class AlertsController(
             cancellationToken));
 
     [HttpPatch("{id:int}/status")]
+    [Authorize(Policy = MdmsPolicies.AdminOrZoneAdmin)]
     [ProducesResponseType(typeof(AlertDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

@@ -336,6 +336,35 @@ public sealed class BillingSchedulerOptions
     }
 }
 
+public sealed class AlertSchedulerOptions
+{
+    public const string SectionName = "AlertScheduler";
+
+    public bool Enabled { get; set; } = true;
+    public int CheckIntervalMinutes { get; set; } = 15;
+    public int OperationTimeoutSeconds { get; set; } = 120;
+
+    public static bool TryValidate(AlertSchedulerOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.CheckIntervalMinutes is < 1 or > 1440)
+        {
+            error = "AlertScheduler:CheckIntervalMinutes must be between 1 and 1440.";
+            return false;
+        }
+
+        if (options.OperationTimeoutSeconds is < 5 or > 3600)
+        {
+            error = "AlertScheduler:OperationTimeoutSeconds must be between 5 and 3600.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+}
+
 public sealed class BusinessEventOptions
 {
     public const string SectionName = "BusinessEvents";

@@ -32,8 +32,10 @@ public static class WorkerServiceCollectionExtensions
         // M07.3: Webhook-independent payment reconciliation
         services.AddHostedService<PaymentReconciliationHostedService>();
 
+        // A01: Completed-day low-consumption and inactive-meter rules
+        services.AddHostedService<AlertEvaluationHostedService>();
+
         // Future Phase 3 scheduled jobs register here using the same BackgroundService + IServiceScopeFactory pattern:
-        // - A01: InactiveMeterScanJob
         // - A02: RetentionCleanupJob
         // - S01: BusinessEventProcessorJob, NotificationReminderAndRetryJob
 
