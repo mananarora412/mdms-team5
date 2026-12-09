@@ -231,3 +231,68 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
   - **`S02` & Frontends:** Consume `BillDto`, `BillListItemDto`, `BillDetailDto` (including `MeterId`, `MeterNumber`, `BillingPeriodStart`/`End`, `TariffMode`, `TariffSnapshotJson`, `EnergyCharge`, `FixedCharge`, `TaxAmount`, `LateFee`, `Currency`), `POST /api/billing/generate`, and `GET /api/bills/{id}/pdf` (polling until `M09` SignalR).
   - **`A02`:** Retention must preserve `Bills`, `BillDays`, `PaymentTransactions`, unbilled readings, and the latest boundary reading per meter prior to unbilled periods.
   - **`A03`:** Configure `BillingScheduler__*` environment variables (`Enabled`, `CheckIntervalMinutes`, `EnableMonthlyGeneration`, `EnableMissedScheduleCatchUp`, `EnableOverdueProcessing`, `OverdueCheckIntervalMinutes`, `GenerationBatchSize`, `OverdueBatchSize`, `OperationTimeoutSeconds`).
+
+---
+
+## 17. Payment Orders, Reservations & Mock Gateway (`M07.1` — Razorpay `M07.2` Pending)
+
+> **Status:** `M07.1` implements the shared payment service (`PaymentService` : `IPaymentService`), `MockPaymentGateway` (`IPaymentGateway`), `CurrencyMinorUnitHelper`, `PaymentOptions` validation, `PaymentsController` (`POST /api/bills/{id}/payments/order`, `POST /api/bills/{id}/payments/mock`), and `PaymentOperationException` middleware mapping. Actual Razorpay integration (`M07.2`) and payment history/receipts (`S02`) remain pending.
+
+- **Shared Payment Architecture:**
+  - `PaymentService` (`MDMS.Infrastructure/Services/PaymentService.cs`) orchestrates eligibility, ownership, M06 overdue coordination, checkout reservation, idempotency, gateway invocation, atomic settlement, audit logging, and durable `BusinessEvents`.
+  - `IPaymentGateway` (`MockPaymentGateway` for `"Mock"`) only creates gateway orders (`MOCK-ORD-{billId}-...`) and verifies gateway evidence; providers never mutate `Bills` or `PaymentTransactions` directly.
+- **Eligibility, Authoritative Amount & M06 Coordination:**
+  - Enforces `ConsumerOnly` and `Bill.UserId == actorUserId`. Rejects `Paid` bills (`409 bill_already_paid`) and invalid/unsupported currencies or non-positive amounts.
+  - Before locking for order creation, if a `Pending` bill is past `DueDate` in `EnterpriseSettings.TimeZone` without `LateFeeAppliedAtUtc`, invokes `IBillingService.ProcessOverdueBillsAsync` so the late fee is applied before reservation.
+  - Converts persisted `Bill.TotalAmount` to integer minor units via `CurrencyMinorUnitHelper.ToMinorUnits` (`INR`: `amount * 100`).
+- **Two-Phase Reservation & Idempotency Boundaries:**
+  - Phase 1 acquires `FOR UPDATE` on `Bills` and `PaymentTransactions`, expires stale/amount-changed reservations, enforces `UQ_PaymentTransactions_ActiveOrder`, `UQ_PaymentTransactions_IdempotencyKey`, and `UQ_PaymentTransactions_SucceededBill`, inserts/replays the `Created` reservation (`ExpiresAtUtc = utcNow + OrderExpiryMinutes`), and commits **before** calling `IPaymentGateway.CreateOrderAsync`. No DB transaction is held open across external gateway calls.
+  - Phase 2 updates `GatewayOrderId` and records `Payment.CreateOrder` (`IAuditWriter`), or transitions the reservation to `Failed` + `PaymentFailed` event on gateway failure.
+- **Atomic Settlement & Failure/Retry Semantics:**
+  - `SettleSuccessfulPaymentInActiveTransactionAsync` locks `PaymentTransaction` and `Bill` (`FOR UPDATE`), revalidates ownership, `ReservedAmount == Bill.TotalAmount`, and `Bill.Status != "Paid"`, sets `Status = "Succeeded"`, `GatewayPaymentId = "MOCK-PAY-..."`, `ReceiptNumber = "RCP-{yyyy}-{txId:D6}"`, `VerifiedAtUtc`, `CompletedAtUtc`, transitions `Bill.Status = "Paid"` + `PaidOn` (business timezone) + rotates `ConcurrencyStamp`, writes `AuditLog` (`Payment.Settled`), and stages `PaymentCompleted` (`EventId = "payment-completed:{billId}"`) atomically.
+  - Repeated `ExecuteMockAsync` on an already-`Succeeded` transaction returns the existing `PaymentResultDto` idempotently without duplicate events or audit entries.
+  - `Failure` and `Cancelled` outcomes transition the transaction to `Failed`/`Cancelled` (preserving history, leaving `Bill` unpaid, staging `PaymentFailed` event and audit log) and free `UQ_PaymentTransactions_ActiveOrder` for retries with a new `IdempotencyKey`.
+- **Configuration (`Payments` section in `Phase3Options.cs`):**
+  - `EnableMockProvider` (default `true`), `AllowMockInProduction` (default `false`; blocks Mock in `Production` unless explicitly enabled), `EnableRazorpay` (default `false`), `OrderExpiryMinutes` (1–1440, default `30`). Validated on startup via `PaymentOptions.TryValidate`.
+- **Contracts for `M07.2` & `S02`:**
+  - `M07.2` will register `RazorpayPaymentGateway : IPaymentGateway` and implement `VerifyRazorpayAsync` / `HandleRazorpayWebhookAsync` reusing `SettleSuccessfulPaymentInActiveTransactionAsync`.
+  - `S02` will query `PaymentTransactions` (`ReceiptNumber`, `GatewayOrderId`, `GatewayPaymentId`, `CompletedAtUtc`, `Status == "Succeeded"`) for scoped history and QuestPDF receipts.
+
+---
+
+## 18. Razorpay Test Mode Integration & Payment Verification (`M07.2` — Webhooks `M14`–`M15`, Reconciliation `M07.3`)
+
+> **Status:** `M07.2` implements `RazorpayPaymentGateway` (`IPaymentGateway`), `RazorpayOptions` Test Mode startup validation, `PaymentService.VerifyRazorpayAsync`, and `POST /api/payments/razorpay/verify`. Scheduled reconciliation (`M07.3`) and webhooks (`M14`–`M15`) remain deferred.
+
+- **Configuration & Test Mode Enforcement (`Razorpay` + `Payments` sections):**
+  - `Razorpay:KeyId` (must start with `rzp_test_` when `Payments:EnableRazorpay=true`; live `rzp_live_*` keys are rejected), `Razorpay:KeySecret`, `Razorpay:BaseUrl` (default `https://api.razorpay.com/v1/`), `Razorpay:RequestTimeoutSeconds` (5–60, default `15`), `Razorpay:WebhookSecret` (optional, not required until `M14`–`M15`).
+  - Credentials are validated on startup only when `Payments:EnableRazorpay == true`.
+- **Typed HttpClient & Order Creation (`RazorpayPaymentGateway`):**
+  - Uses `AddHttpClient<RazorpayPaymentGateway>` with HTTP Basic Auth (`KeyId:KeySecret`), `payment_capture = 1`, `<= 40`-char receipt reference, and cancellation-aware timeout handling.
+  - Ambiguous provider timeouts / 5xx during `CreateOrderAsync` (`IsAmbiguous = true`) transition the reservation to `PendingVerification` (not `Failed`) with `ReconciliationNote` rather than freeing `UQ_PaymentTransactions_ActiveOrder` prematurely; local expiry preserves `GatewayOrderId`.
+- **Server-Side Verification (`POST /api/payments/razorpay/verify`):**
+  - Enforces `ConsumerOnly` and `Bill.UserId == actorUserId`, validates `RazorpayOrderId == tx.GatewayOrderId`, verifies HMAC-SHA256 (`"{orderId}|{paymentId}"`) in constant time, and retrieves `GET /v1/payments/{paymentId}` outside any DB transaction.
+  - Only `status == "captured" && captured == true` with matching `id`, `order_id`, `amount`, and `currency` settles the bill via `SettleSuccessfulPaymentInActiveTransactionAsync` (`Succeeded`).
+  - Authorized-but-uncaptured payments and transient lookup errors transition to `PendingVerification`; verified external captures that conflict with a `Paid` bill or changed `TotalAmount` are preserved as `CapturedUnapplied` (never marked `Failed`).
+- **Handoffs:**
+  - **`S03`/`S04` (Frontends):** `POST /api/bills/{id}/payments/order` (`provider: "Razorpay"`) returns `razorpayKeyId` + `gatewayOrderId` + `amountMinorUnits` + `currency` for Razorpay Standard Checkout; on checkout callback, call `POST /api/payments/razorpay/verify` and navigate to the MDMS success page when `status == "Succeeded"`.
+  - **`S01`/`S02`:** `PaymentCompleted` / `PaymentFailed` `BusinessEvents` and `Succeeded` `PaymentTransactions` work identically across Mock and Razorpay.
+  - **`M07.3` (Reconciliation):** Query `PendingVerification`, `CapturedUnapplied`, and stale `Expired` transactions with non-null `GatewayOrderId`; reuse `RazorpayPaymentGateway.FetchOrderPaymentsAsync` (`GET /v1/orders/{id}/payments`) independently of webhooks.
+  - **`M14`–`M15` (Deployment Webhooks):** Implement `POST /api/payments/razorpay/webhook` (`HandleRazorpayWebhookAsync`) with raw-body `X-Razorpay-Signature` HMAC-SHA256 verification, handle `payment.captured` / `payment.failed`, register the public HTTPS webhook URL, and require `Razorpay:WebhookSecret` in deployed configuration.
+
+---
+
+## 19. Payment Reconciliation, Lock Ordering & Worker Integration (`M07.3` — M07 Complete)
+
+> **Status:** `M07` is complete across `M07.1`, `M07.2`, and `M07.3` (webhooks remain deferred to `M14`–`M15`).
+
+- **Reconciliation Service (`PaymentReconciliationService` : `IPaymentReconciliationService`):**
+  - Webhook-independent bounded recovery (`PaymentReconciliation:BatchSize`, default `50`) scanning `PendingVerification`, `Created` (past expiry or past 2-minute Razorpay checkout grace window), and `Expired` Razorpay orders within `ExpiredOrderLookbackHours` (default `48`h) not yet marked `[Reconciled:*]`.
+  - Queries `RazorpayPaymentGateway.FetchOrderPaymentsWithStatusAsync` (`GET /v1/orders/{id}/payments`) outside any database transaction with bounded retries (`ProviderRetryCount`, `ProviderRetryDelayMs`).
+  - Recovers missed callbacks and post-expiry captures via shared `PaymentSettlementCore.SettleSuccessfulPaymentInActiveTransactionAsync`. Preserves `CapturedUnapplied` when a bill is already `Paid` or its `TotalAmount` changed; logs `Payment.DuplicateExternalCapture` if multiple external captures occur on one order.
+  - Known limitation: Razorpay does not expose an atomic external order cancellation API in this workflow; if a user abandons checkout, an external payment could still complete before order expiry, which is preserved as `CapturedUnapplied` (never double-applied).
+- **Consistent Lock Ordering (`M06` & `M07`):**
+  - All financial transactions across `BillingService`, `PaymentService`, and `PaymentReconciliationService` acquire `FOR UPDATE` locks in strict order: **`Bills` first, then `PaymentTransactions`**.
+- **Reconciliation Worker (`PaymentReconciliationHostedService` in `MDMS.Worker`):**
+  - Controlled by `PaymentReconciliation` options (`Enabled`, `IntervalSeconds`, `BatchSize`, `OperationTimeoutSeconds`, `ProviderRetryCount`, `ProviderRetryDelayMs`, `ExpiredOrderLookbackHours`), guarded by `SemaphoreSlim(1, 1)` and `PeriodicTimer` (no RabbitMQ).
+  - **Worker User Secrets:** `MDMS.Worker` has its own `UserSecretsId` (`e8c4f1d2-9b3a-4f10-8e2c-7d5a1b6c9e03`). Configure `Razorpay:KeyId` (`rzp_test_*`) and `Razorpay:KeySecret` for `MDMS.Worker` (via `dotnet user-secrets set --project backend/MDMS.Worker/MDMS.Worker.csproj` or `Razorpay__*` env vars) when `Payments:EnableRazorpay=true` and `PaymentReconciliation:Enabled=true`.

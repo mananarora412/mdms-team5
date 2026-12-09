@@ -376,8 +376,9 @@ erDiagram
 | `Simulator` | `Simulator__*` | `Enabled=false`, `IntervalSeconds=20`, `MaxMetersPerCycle=10`, `MeterSelectionStrategy=RoundRobin`, `BatchSize=10`, `EnableSpikes=true`, `EnableGaps=true` | No | Manan (`M05`) |
 | `BillingScheduler` | `BillingScheduler__*` | `Enabled=true`, `CheckIntervalMinutes=60` | No | Manan (`M06`) |
 | `BusinessEvents` | `BusinessEvents__*` | `PollIntervalSeconds=10`, `BatchSize=20`, `MaxAttempts=5`, `LeaseSeconds=60` | No | Manan / Sai Varsha |
-| `Payments` | `Payments__*` | `EnableMockProvider=true`, `EnableRazorpay=false`, `OrderExpiryMinutes=30` | No | Manan (`M07`) |
-| `Razorpay` | `Razorpay__*` | `KeyId`, `KeySecret`, `WebhookSecret` (Test Mode only) | **Yes** | Manan (`M07`) |
+| `Payments` | `Payments__*` | `EnableMockProvider=true`, `AllowMockInProduction=false`, `EnableRazorpay=false`, `OrderExpiryMinutes=30` | No | Manan (`M07`) |
+| `Razorpay` | `Razorpay__*` | `KeyId` (`rzp_test_*`), `KeySecret`, `BaseUrl`, `RequestTimeoutSeconds=15`, `WebhookSecret` (deferred to M14–M15) | **Yes** | Manan (`M07`) |
+| `PaymentReconciliation` | `PaymentReconciliation__*` | `Enabled=false`, `IntervalSeconds=120`, `BatchSize=50`, `OperationTimeoutSeconds=60`, `ProviderRetryCount=2`, `ExpiredOrderLookbackHours=48` | No | Manan (`M07.3`) |
 | `Sms` | `Sms__*` | `Provider=Simulated`, `ApiKey`, `SenderId` | `ApiKey` **Yes** | Manan (`M08`) |
 | `NotificationDelivery` | `NotificationDelivery__*` | `MaxAttempts=3`, `RetryIntervalSeconds=60`, `DueReminderDaysBefore=3` | No | Sai Varsha (`S01`) |
 | `InternalRealtime` | `InternalRealtime__*` | `ApiBaseUrl=http://localhost:5175`, `InternalApiKey` | `InternalApiKey` **Yes** | Manan (`M09`) |

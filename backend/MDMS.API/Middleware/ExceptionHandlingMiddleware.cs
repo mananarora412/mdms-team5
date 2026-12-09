@@ -1,5 +1,6 @@
 using MDMS.Application.Exceptions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace MDMS.API.Middleware;
 
@@ -38,6 +39,65 @@ public sealed class ExceptionHandlingMiddleware(
                 Detail = ex.Message,
                 Instance = context.Request.Path,
             };
+            problemDetails.Extensions["errorCode"] = ex.ErrorCode;
+            problemDetails.Extensions["traceId"] = context.TraceIdentifier;
+
+            await problemDetailsService.WriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = context,
+                ProblemDetails = problemDetails
+            });
+        }
+        catch (PaymentOperationException ex)
+        {
+            logger.LogWarning(
+                "Payment operation rejected for {Method} {Path} (TraceId: {TraceId}, StatusCode: {StatusCode}, ErrorCode: {ErrorCode}).",
+                context.Request.Method,
+                context.Request.Path,
+                context.TraceIdentifier,
+                ex.StatusCode,
+                ex.ErrorCode);
+
+            if (context.Response.HasStarted)
+            {
+                throw;
+            }
+
+            context.Response.Clear();
+            context.Response.StatusCode = ex.StatusCode;
+
+            ProblemDetails problemDetails;
+            if (ex.FieldErrors is { Count: > 0 })
+            {
+                var modelState = new ModelStateDictionary();
+                foreach (var (field, messages) in ex.FieldErrors)
+                {
+                    foreach (var message in messages)
+                    {
+                        modelState.AddModelError(field, message);
+                    }
+                }
+
+                var validationDetails = new ValidationProblemDetails(modelState)
+                {
+                    Status = ex.StatusCode,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                    Instance = context.Request.Path
+                };
+                problemDetails = validationDetails;
+            }
+            else
+            {
+                problemDetails = new ProblemDetails
+                {
+                    Status = ex.StatusCode,
+                    Title = ex.Title,
+                    Detail = ex.Message,
+                    Instance = context.Request.Path
+                };
+            }
+
             problemDetails.Extensions["errorCode"] = ex.ErrorCode;
             problemDetails.Extensions["traceId"] = context.TraceIdentifier;
 

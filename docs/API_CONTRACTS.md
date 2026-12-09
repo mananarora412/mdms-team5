@@ -616,7 +616,7 @@ function ExampleHeaderStatus() {
 > **Status:** **Planned (Approved Contracts in `MDMS.Application`, Controllers Not Yet Implemented).** Do not treat these routes as active runtime endpoints until their respective implementation tasks (`M04`–`M10`, `A01`–`A02`, `S01`–`S02`) land.
 
 - **Billing (`M06`):** `POST /api/billing/generate` (`EnterpriseOnly`), `GET /api/bills/{id}/details` (extended with `Phase3BillDetailDto` fields).
-- **Payments (`M07`, `S02`):** `POST /api/bills/{id}/payments/order`, `POST /api/bills/{id}/payments/mock`, `POST /api/payments/razorpay/verify`, `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256), `GET /api/payments/paged`, `GET /api/payments/{id}/receipt` (`application/pdf`).
+- **Payments (`M07.3` reconciliation, `M14`–`M15` webhook, `S02` history/receipts — `M07.1`/`M07.2` endpoints implemented below):** `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256; deferred to `M14`–`M15`), `GET /api/payments/paged`, `GET /api/payments/{id}/receipt` (`application/pdf`).
 - **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata), `GET /api/notifications/deliveries/paged`.
 - **Enterprise Policies & Retention (`M10`, `A02`):** `PUT /api/EnterpriseSettings/current` (extended with `tariffMode`, `fixedTariffRate`, `dateFormat`), `GET/PUT /api/EnterpriseSettings/permissions`, `POST /api/EnterpriseSettings/retention/run`.
 - **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` and internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`).
@@ -654,3 +654,25 @@ All endpoints below require `MdmsPolicies.AdminOrZoneAdmin` (`EnterpriseAdmin` o
 - **`ZoneDashboardDto` (`GET /api/dashboards/zone`):** Exposes `latestReadingAt` (`DateTime?`, UTC `MAX(MeterReadings.ReadingTime)` in the authorized zone) and deduplicated daily/monthly series.
 - **`EndUserDashboardDto` (`GET /api/dashboards/end-user`) & `MeterDetailDto` (`GET /api/meters/{id}/details`):** Expose `lastSyncedAt` (`DateTime?`, UTC `MAX(MeterReadings.ReadingTime)` within the consumer's/meter's authorized scope).
 - **Polling Guidance (Pre-M09):** Until SignalR (`M09`) is active, frontends may refresh dashboard/reading queries on bounded polling intervals or manual refresh; PostgreSQL remains authoritative and `lastSyncedAt` / `lastSyncedAtUtc` reflects the latest committed reading timestamp (never server request time).
+
+---
+
+## Payments API (`M07` Complete across `M07.1`–`M07.3`; Webhooks Deferred to `M14`–`M15`, `S02` Pending)
+
+All payment endpoints below require `MdmsPolicies.ConsumerOnly` and enforce strict bill ownership (`Bill.UserId == actorUserId`). `EnterpriseAdmin` and `ZoneAdmin` receive `403 Forbidden`.
+
+| Method & Route | Purpose | Request | Response |
+|---|---|---|---|
+| `POST /api/bills/{id}/payments/order` | Create/reserve a Mock or Razorpay Test Mode order for an unpaid bill | `CreatePaymentOrderRequest` (`{ provider, paymentMethod, idempotencyKey }`) | `200 OK` (`PaymentOrderResponseDto`) |
+| `POST /api/bills/{id}/payments/mock` | Execute a simulated mock payment against an active reservation | `ExecuteMockPaymentRequest` (`{ paymentTransactionId, paymentMethod, simulateOutcome? }`) | `200 OK` (`PaymentResultDto`) |
+| `POST /api/payments/razorpay/verify` | Verify Razorpay Test Mode checkout signature & authoritative capture status | `VerifyRazorpayPaymentRequest` (`{ paymentTransactionId, razorpayOrderId, razorpayPaymentId, razorpaySignature }`) | `200 OK` (`PaymentResultDto`) |
+
+- **Supported `provider` values:** `Mock`, `Razorpay` (gated by `Payments:EnableMockProvider`, `Payments:AllowMockInProduction`, and `Payments:EnableRazorpay`; Razorpay strictly requires Test Mode `rzp_test_*` keys and never falls back to `Mock`).
+- **Checkout initialization (`POST /api/bills/{id}/payments/order`):** Returns `razorpayKeyId` (`rzp_test_*`) and `gatewayOrderId` (`order_*`) for `Razorpay` orders (never `KeySecret`), or `razorpayKeyId: null` and `MOCK-ORD-*` for `Mock` orders.
+- **Verification semantics (`POST /api/payments/razorpay/verify`):**
+  - Verifies HMAC-SHA256 (`"{gatewayOrderId}|{gatewayPaymentId}"` with `KeySecret`) in constant time, then retrieves authoritative payment details from Razorpay (`GET /v1/payments/{id}`), validating `id`, `order_id`, `amount`, `currency`, and `status == "captured" && captured == true`.
+  - `Succeeded`: Captured and atomically applied to `Bill` (`Paid`, `ReceiptNumber`, `AuditLog`, `PaymentCompleted`). Repeated verify calls return `Succeeded` idempotently.
+  - `PendingVerification`: Authorized-but-uncaptured payment or transient upstream Razorpay verification failure (bill remains unpaid).
+  - `CapturedUnapplied`: Verified external Razorpay capture that cannot be applied because the bill is already `Paid` or its `TotalAmount` changed (e.g., late fee); capture evidence is preserved for `M07.3` reconciliation.
+  - `Failed`: Gateway-reported payment failure (`409` on order/amount/currency mismatch; `400` on invalid signature without mutating the bill).
+- **Deferred:** `POST /api/payments/razorpay/webhook` (`M14`–`M15` deployment), scheduled reconciliation Worker (`M07.3`), `GET /api/payments/paged` and `GET /api/payments/{id}/receipt` (`S02`), and frontend checkout/success UI (`S03`/`S04`).

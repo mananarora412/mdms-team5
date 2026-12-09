@@ -52,7 +52,8 @@ public sealed record GatewayOrderResult(
     bool Succeeded,
     string? GatewayOrderId,
     string? ErrorCode = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    bool IsAmbiguous = false);
 
 public sealed record GatewayVerificationResult(
     bool Succeeded,
@@ -60,7 +61,13 @@ public sealed record GatewayVerificationResult(
     bool IsCaptured,
     string? GatewayPaymentId,
     string? ErrorCode = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    string? GatewayOrderId = null,
+    long? VerifiedAmountMinorUnits = null,
+    string? VerifiedCurrency = null,
+    string? GatewayStatus = null,
+    string? PaymentMethod = null,
+    bool IsTransientFailure = false);
 
 /// <summary>
 /// Provider abstraction implemented by MockPaymentGateway and RazorpayPaymentGateway (M07 — Manan).
@@ -111,6 +118,23 @@ public interface IPaymentService
         string rawBody,
         string signatureHeader,
         CancellationToken cancellationToken = default);
+}
+
+public sealed record PaymentReconciliationResult(
+    int ScannedCount,
+    int SettledCount,
+    int CapturedUnappliedCount,
+    int ExpiredCount,
+    int FailedCount,
+    int StillPendingCount,
+    int ErrorCount);
+
+/// <summary>
+/// Bounded, webhook-independent payment reconciliation for pending, ambiguous, and expired orders (M07.3 — Manan).
+/// </summary>
+public interface IPaymentReconciliationService
+{
+    Task<PaymentReconciliationResult> ReconcilePendingPaymentsAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>

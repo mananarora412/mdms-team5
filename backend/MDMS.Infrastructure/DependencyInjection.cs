@@ -101,6 +101,16 @@ public static class DependencyInjection
         services.AddScoped<IBillingConsumptionAggregator, BillingConsumptionAggregator>();
         services.AddScoped<IBusinessEventPublisher, BusinessEventPublisher>();
         services.AddScoped<IBillingService, BillingService>();
+        services.AddScoped<IPaymentGateway, MockPaymentGateway>();
+        services.AddHttpClient<RazorpayPaymentGateway>((sp, client) =>
+        {
+            var rzp = sp.GetRequiredService<IOptions<RazorpayOptions>>().Value;
+            var timeoutSeconds = rzp.RequestTimeoutSeconds is >= 5 and <= 60 ? rzp.RequestTimeoutSeconds : 15;
+            client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        });
+        services.AddScoped<IPaymentGateway>(sp => sp.GetRequiredService<RazorpayPaymentGateway>());
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IPaymentReconciliationService, PaymentReconciliationService>();
         services.AddSingleton<SimulatorRoundRobinCursor>();
         services.AddSingleton<ISimulatorRandomSource, DefaultSimulatorRandomSource>();
 
@@ -118,6 +128,33 @@ public static class DependencyInjection
             .Validate(
                 options => BillingSchedulerOptions.TryValidate(options, out _),
                 "BillingScheduler configuration is invalid. Verify CheckIntervalMinutes (1-1440), OverdueCheckIntervalMinutes (1-1440), GenerationBatchSize (1-500), OverdueBatchSize (1-1000), and OperationTimeoutSeconds (5-3600).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<PaymentOptions>()
+            .Bind(configuration.GetSection(PaymentOptions.SectionName))
+            .Validate(
+                options => PaymentOptions.TryValidate(options, out _),
+                "Payments configuration is invalid. Verify OrderExpiryMinutes (1-1440).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<RazorpayOptions>()
+            .Bind(configuration.GetSection(RazorpayOptions.SectionName));
+
+        services
+            .AddOptions<RazorpayOptions>()
+            .Validate<IOptions<PaymentOptions>>(
+                (rzp, pay) => RazorpayOptions.TryValidate(rzp, pay.Value.EnableRazorpay, out _),
+                "Razorpay configuration is invalid. When Payments:EnableRazorpay is true, Razorpay:KeyId must start with 'rzp_test_', Razorpay:KeySecret must be configured, BaseUrl must be valid, and RequestTimeoutSeconds must be between 5 and 60.")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<PaymentReconciliationOptions>()
+            .Bind(configuration.GetSection(PaymentReconciliationOptions.SectionName))
+            .Validate(
+                options => PaymentReconciliationOptions.TryValidate(options, out _),
+                "PaymentReconciliation configuration is invalid. Verify IntervalSeconds (10-86400), BatchSize (1-500), OperationTimeoutSeconds (5-3600), ProviderRetryCount (0-5), ProviderRetryDelayMs (0-5000), and ExpiredOrderLookbackHours (1-720).")
             .ValidateOnStart();
 
         services

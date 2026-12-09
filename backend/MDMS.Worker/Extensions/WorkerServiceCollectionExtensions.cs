@@ -29,6 +29,9 @@ public static class WorkerServiceCollectionExtensions
         services.AddHostedService<MonthlyBillingHostedService>();
         services.AddHostedService<OverdueBillHostedService>();
 
+        // M07.3: Webhook-independent payment reconciliation
+        services.AddHostedService<PaymentReconciliationHostedService>();
+
         // A01: Completed-day low-consumption and inactive-meter rules
         services.AddHostedService<AlertEvaluationHostedService>();
 
