@@ -133,3 +133,14 @@ public sealed record MeterCommandPagedApiQuery : PagedApiQuery
 {
     public string? Status { get; init; }
 }
+
+public sealed record PaymentPagedApiQuery : PagedApiQuery
+{
+    public int? UserId { get; init; }
+    public int? ZoneId { get; init; }
+    public int? BillId { get; init; }
+    public string? Status { get; init; }
+    public string? Provider { get; init; }
+    public DateOnly? From { get; init; }
+    public DateOnly? To { get; init; }
+}

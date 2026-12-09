@@ -7,20 +7,20 @@
 
     document.addEventListener("click", (event) => {
         if (!(event.target instanceof Element)) return;
-        const payBtn = event.target.closest("[data-pay-preview]");
-        if (payBtn) {
-            const month = payBtn.getAttribute("data-pay-preview");
-            const message = month
-                ? `Online payment for ${month} will be enabled in S04.`
-                : "Online payment will be enabled in S04.";
-            window.mdmsToast?.(message);
-            return;
-        }
-
         if (event.target.closest("[data-print-bill]")) {
             window.print();
         }
     });
+
+    const createBadge = (variant, label) => {
+        const badge = document.createElement("span");
+        badge.className = `status-badge status-${(variant || "neutral").toLowerCase()}`;
+        const dot = document.createElement("span");
+        dot.className = "status-dot";
+        dot.setAttribute("aria-hidden", "true");
+        badge.append(dot, document.createTextNode(label || ""));
+        return badge;
+    };
 
     const billsRoot = document.getElementById("end-user-bills-root");
     const billsLiveEndpoint = billsRoot?.dataset?.liveEndpoint;
@@ -30,11 +30,22 @@
             if (liveInFlight || document.visibilityState !== "visible") return;
             liveInFlight = true;
             try {
+                const activeTab = billsRoot.dataset.tab || "bills";
                 const params = new URLSearchParams();
-                if (billsRoot.dataset.status) params.set("status", billsRoot.dataset.status);
-                if (billsRoot.dataset.page) params.set("page", billsRoot.dataset.page);
-                if (billsRoot.dataset.sortBy) params.set("sortBy", billsRoot.dataset.sortBy);
-                if (billsRoot.dataset.sortDir) params.set("sortDir", billsRoot.dataset.sortDir);
+                params.set("tab", activeTab);
+                if (activeTab === "history") {
+                    if (billsRoot.dataset.historyStatus) params.set("historyStatus", billsRoot.dataset.historyStatus);
+                    if (billsRoot.dataset.historyProvider) params.set("historyProvider", billsRoot.dataset.historyProvider);
+                    if (billsRoot.dataset.historySearch) params.set("search", billsRoot.dataset.historySearch);
+                    if (billsRoot.dataset.historyPage) params.set("historyPage", billsRoot.dataset.historyPage);
+                    if (billsRoot.dataset.historySortBy) params.set("historySortBy", billsRoot.dataset.historySortBy);
+                    if (billsRoot.dataset.historySortDir) params.set("historySortDir", billsRoot.dataset.historySortDir);
+                } else {
+                    if (billsRoot.dataset.status) params.set("status", billsRoot.dataset.status);
+                    if (billsRoot.dataset.page) params.set("page", billsRoot.dataset.page);
+                    if (billsRoot.dataset.sortBy) params.set("sortBy", billsRoot.dataset.sortBy);
+                    if (billsRoot.dataset.sortDir) params.set("sortDir", billsRoot.dataset.sortDir);
+                }
 
                 const response = await fetch(`${billsLiveEndpoint}?${params.toString()}`, {
                     headers: { Accept: "application/json" }
@@ -48,6 +59,85 @@
 
                 if (payload.unreadCount !== null && payload.unreadCount !== undefined) {
                     window.mdmsSyncHeaderNotificationCount?.(payload.unreadCount);
+                }
+
+                if (payload.tab === "history") {
+                    const historyCountEl = billsRoot.querySelector("[data-history-count]");
+                    if (historyCountEl && payload.totalCountLabel) {
+                        historyCountEl.textContent = payload.totalCountLabel;
+                    }
+                    const historyTbody = billsRoot.querySelector("[data-history-tbody]");
+                    if (historyTbody && Array.isArray(payload.historyRows)) {
+                        historyTbody.replaceChildren();
+                        payload.historyRows.forEach((row) => {
+                            const tr = document.createElement("tr");
+
+                            const tdTime = document.createElement("td");
+                            tdTime.className = "num";
+                            tdTime.textContent = row.timestampLabel || "";
+
+                            const tdBill = document.createElement("td");
+                            const monthSpan = document.createElement("span");
+                            monthSpan.className = "bills-month-cell d-block";
+                            monthSpan.textContent = row.billingMonthLabel || "";
+                            const meterSmall = document.createElement("small");
+                            meterSmall.className = "bills-meter-cell";
+                            const meterCode = document.createElement("code");
+                            meterCode.textContent = row.meterNumberLabel || "—";
+                            meterSmall.appendChild(meterCode);
+                            tdBill.append(monthSpan, meterSmall);
+
+                            const tdMethod = document.createElement("td");
+                            const methodSpan = document.createElement("span");
+                            methodSpan.textContent = row.paymentMethodLabel || "—";
+                            const providerSmall = document.createElement("small");
+                            providerSmall.className = "bill-late-fee-hint d-block";
+                            providerSmall.textContent = row.provider || "";
+                            tdMethod.append(methodSpan, providerSmall);
+
+                            const tdAmount = document.createElement("td");
+                            tdAmount.className = "is-right num bills-amount-cell";
+                            tdAmount.textContent = row.amountLabel || "";
+
+                            const tdStatus = document.createElement("td");
+                            tdStatus.className = "is-center";
+                            tdStatus.appendChild(createBadge(row.statusVariant, row.statusLabel || row.statusValue));
+
+                            const tdRef = document.createElement("td");
+                            const refCode = document.createElement("code");
+                            refCode.textContent = row.referenceLabel || "—";
+                            tdRef.appendChild(refCode);
+
+                            const tdActions = document.createElement("td");
+                            tdActions.className = "is-right";
+                            const actionsWrap = document.createElement("div");
+                            actionsWrap.className = "bills-row-actions";
+                            const viewLink = document.createElement("a");
+                            viewLink.href = row.viewBillUrl || `/user/bills/${row.billId}`;
+                            viewLink.className = "button button-ghost bills-action-btn";
+                            viewLink.textContent = "View";
+                            actionsWrap.appendChild(viewLink);
+                            if (row.isSucceeded) {
+                                const receiptBtn = document.createElement("button");
+                                receiptBtn.type = "button";
+                                receiptBtn.className = "button button-secondary bills-action-btn";
+                                receiptBtn.setAttribute("data-view-receipt-id", String(row.paymentTransactionId));
+                                receiptBtn.textContent = "Receipt";
+                                actionsWrap.appendChild(receiptBtn);
+
+                                const pdfLink = document.createElement("a");
+                                pdfLink.href = row.receiptDownloadUrl;
+                                pdfLink.className = "button button-ghost bills-action-btn";
+                                pdfLink.textContent = "Download PDF";
+                                actionsWrap.appendChild(pdfLink);
+                            }
+                            tdActions.appendChild(actionsWrap);
+
+                            tr.append(tdTime, tdBill, tdMethod, tdAmount, tdStatus, tdRef, tdActions);
+                            historyTbody.appendChild(tr);
+                        });
+                    }
+                    return;
                 }
 
                 const countEl = billsRoot.querySelector("[data-bills-count]");
@@ -93,14 +183,7 @@
 
                         const tdStatus = document.createElement("td");
                         tdStatus.className = "is-center";
-                        const statusVariant = (row.statusVariant || row.statusValue || "pending").toLowerCase();
-                        const badge = document.createElement("span");
-                        badge.className = `status-badge status-${statusVariant}`;
-                        const dot = document.createElement("span");
-                        dot.className = "status-dot";
-                        dot.setAttribute("aria-hidden", "true");
-                        badge.append(dot, document.createTextNode(row.statusLabel || row.statusValue || ""));
-                        tdStatus.appendChild(badge);
+                        tdStatus.appendChild(createBadge(row.statusVariant, row.statusLabel || row.statusValue));
 
                         const tdActions = document.createElement("td");
                         tdActions.className = "is-right";
@@ -114,9 +197,18 @@
                         if (row.isPayable) {
                             const payBtn = document.createElement("button");
                             payBtn.type = "button";
-                            payBtn.className = "button button-secondary bills-action-btn";
-                            payBtn.setAttribute("data-pay-preview", row.billingMonthLabel || "");
-                            payBtn.textContent = "Pay";
+                            payBtn.className = "button button-primary bills-action-btn";
+                            payBtn.setAttribute("data-pay-bill-id", String(row.billId));
+                            payBtn.setAttribute("data-pay-bill-month", row.billingMonthLabel || "");
+                            payBtn.setAttribute("data-pay-bill-amount", row.amountLabel || "");
+                            payBtn.setAttribute("data-pay-bill-latefee", row.lateFeeLabel || "");
+                            payBtn.setAttribute("data-pay-bill-due", row.dueDateLabel || "");
+                            payBtn.setAttribute("data-pay-bill-meter", row.meterNumberLabel || "—");
+                            payBtn.setAttribute("data-pay-bill-status", row.statusLabel || row.statusValue || "Pending");
+                            payBtn.setAttribute("data-pay-bill-status-variant", row.statusVariant || "pending");
+                            payBtn.setAttribute("data-pay-bill-raw-amount", String(row.totalAmountValue || 0));
+                            payBtn.setAttribute("data-pay-bill-currency", row.currency || "INR");
+                            payBtn.textContent = "Pay Now";
                             actionsWrap.appendChild(payBtn);
                         }
                         tdActions.appendChild(actionsWrap);
@@ -131,6 +223,10 @@
                 liveInFlight = false;
             }
         };
+
+        document.addEventListener("mdms:payment-settled", () => {
+            void refreshBillsLive();
+        });
 
         if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
             window.mdmsRealtime.subscribe({
@@ -211,12 +307,81 @@
                         paidOnRow.classList.add("d-none");
                     }
                 }
+
+                const payNowBtn = detailRoot.querySelector("[data-bill-pay-now-btn]");
+                if (payNowBtn && payload.isPayable === false) {
+                    payNowBtn.hidden = true;
+                }
+
+                const paymentsList = detailRoot.querySelector("[data-bill-payments-list]");
+                if (paymentsList && Array.isArray(payload.billPayments)) {
+                    paymentsList.replaceChildren();
+                    if (payload.billPayments.length === 0) {
+                        const emptyP = document.createElement("p");
+                        emptyP.className = "stat-hint mb-0";
+                        emptyP.textContent = "No payment attempts match your current filters.";
+                        paymentsList.appendChild(emptyP);
+                    } else {
+                        payload.billPayments.forEach((tx) => {
+                            const rowEl = document.createElement("div");
+                            rowEl.className = "bill-payment-row";
+
+                            const infoEl = document.createElement("div");
+                            infoEl.className = "bill-payment-row-info";
+
+                            const headEl = document.createElement("div");
+                            headEl.className = "bill-payment-row-head";
+                            headEl.appendChild(createBadge(tx.statusVariant, tx.statusLabel || tx.statusValue));
+                            const strongAmt = document.createElement("strong");
+                            strongAmt.className = "num";
+                            strongAmt.textContent = tx.amountLabel || "";
+                            const methodEl = document.createElement("span");
+                            methodEl.className = "stat-hint";
+                            methodEl.textContent = `${tx.paymentMethodLabel || "—"} (${tx.provider || ""})`;
+                            headEl.append(strongAmt, methodEl);
+
+                            const metaEl = document.createElement("div");
+                            metaEl.className = "bill-payment-row-meta mono";
+                            metaEl.textContent = `${tx.referenceLabel || "—"} · ${tx.timestampLabel || ""}`;
+
+                            infoEl.append(headEl, metaEl);
+                            if (tx.failureReason) {
+                                const errEl = document.createElement("div");
+                                errEl.className = "bill-payment-row-error";
+                                errEl.textContent = tx.failureReason;
+                                infoEl.appendChild(errEl);
+                            }
+
+                            rowEl.appendChild(infoEl);
+                            if (tx.isSucceeded) {
+                                const actionsEl = document.createElement("div");
+                                actionsEl.className = "bills-row-actions";
+                                const receiptBtn = document.createElement("button");
+                                receiptBtn.type = "button";
+                                receiptBtn.className = "button button-secondary bills-action-btn";
+                                receiptBtn.setAttribute("data-view-receipt-id", String(tx.paymentTransactionId));
+                                receiptBtn.textContent = "Receipt";
+                                const pdfLink = document.createElement("a");
+                                pdfLink.href = tx.receiptDownloadUrl;
+                                pdfLink.className = "button button-ghost bills-action-btn";
+                                pdfLink.textContent = "Download PDF";
+                                actionsEl.append(receiptBtn, pdfLink);
+                                rowEl.appendChild(actionsEl);
+                            }
+                            paymentsList.appendChild(rowEl);
+                        });
+                    }
+                }
             } catch {
                 // Ignore transient errors during background polling.
             } finally {
                 liveInFlight = false;
             }
         };
+
+        document.addEventListener("mdms:payment-settled", () => {
+            void refreshBillDetailsLive();
+        });
 
         if (window.mdmsRealtime && typeof window.mdmsRealtime.subscribe === "function") {
             window.mdmsRealtime.subscribe({

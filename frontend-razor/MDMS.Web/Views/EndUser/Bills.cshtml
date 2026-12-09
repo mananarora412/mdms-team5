@@ -2,6 +2,11 @@
 @inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = L["Pages_BillsPayments"];
+    ViewData["PaymentCustomerName"] = Model.CustomerName;
+    ViewData["PaymentCustomerEmail"] = Model.CustomerEmail;
+    var hasHistoryFilters = !string.IsNullOrWhiteSpace(Model.HistorySearch)
+        || Model.HistoryStatus != "All"
+        || Model.HistoryProvider != "All";
 }
 
 @section Styles {
@@ -11,13 +16,172 @@
 <div class="bills-stack"
      id="end-user-bills-root"
      data-live-endpoint="@Url.Action("BillsLive", "EndUser")"
+     data-tab="@Model.ActiveTab"
      data-status="@Model.SelectedStatus"
      data-page="@Model.Page"
      data-sort-by="@Model.SortBy"
-     data-sort-dir="@Model.SortDir">
+     data-sort-dir="@Model.SortDir"
+     data-history-status="@Model.HistoryStatus"
+     data-history-provider="@Model.HistoryProvider"
+     data-history-search="@(Model.HistorySearch ?? "")"
+     data-history-page="@Model.HistoryPage"
+     data-history-sort-by="@Model.HistorySortBy"
+     data-history-sort-dir="@Model.HistorySortDir">
     <partial name="Components/_PageHeader" model="Model.Header" />
 
-    @if (Model.ErrorMessage is not null)
+    @if (Model.Tabs is not null)
+    {
+        <partial name="Components/_Tabs" model="Model.Tabs" />
+    }
+
+    @if (Model.ActiveTab == "history")
+    {
+        if (Model.HistoryErrorMessage is not null)
+        {
+            var errorModel = new ErrorStateViewModel(
+                L["EndUser_PaymentsLoadError"],
+                Model.HistoryErrorMessage,
+                L["Common_Retry"],
+                Url.Action("Bills", "EndUser", new
+                {
+                    tab = "history",
+                    historyStatus = Model.HistoryStatus == "All" ? null : Model.HistoryStatus,
+                    historyProvider = Model.HistoryProvider == "All" ? null : Model.HistoryProvider,
+                    search = Model.HistorySearch,
+                    historyPage = Model.HistoryPage,
+                    historySortBy = Model.HistorySortBy,
+                    historySortDir = Model.HistorySortDir,
+                }));
+            <partial name="Components/_ErrorState" model="@errorModel" />
+        }
+        else
+        {
+            <section class="panel bills-panel" aria-label="@L["EndUser_PaymentHistoryTitle"]">
+                <div class="bills-toolbar bills-history-toolbar">
+                    <div class="bills-toolbar-meta">
+                        <strong>@L["EndUser_PaymentHistoryTitle"]</strong>
+                        <span class="bills-count num" data-history-count>@(Model.HistoryTotalCount == 1 ? L["EndUser_PaymentCountOne", Model.HistoryTotalCount] : L["EndUser_PaymentCountOther", Model.HistoryTotalCount])</span>
+                    </div>
+
+                    <form method="get" asp-controller="EndUser" asp-action="Bills" class="bills-history-filter-form" id="history-filter-form">
+                        <input type="hidden" name="tab" value="history" />
+                        <input type="hidden" name="historySortBy" value="@Model.HistorySortBy" />
+                        <input type="hidden" name="historySortDir" value="@Model.HistorySortDir" />
+
+                        <input type="search"
+                               name="search"
+                               value="@Model.HistorySearch"
+                               placeholder="@L["EndUser_PaymentHistorySearchPlaceholder"]"
+                               class="form-input bills-history-search"
+                               aria-label="@L["Common_Search"]" />
+
+                        <label for="history-status-filter" class="bills-filter-label">@L["Common_Status"]</label>
+                        <select id="history-status-filter" name="historyStatus" class="form-select bills-status-select" data-auto-submit>
+                            @foreach (var option in Model.HistoryStatusOptions)
+                            {
+                                <option value="@option.Value" selected="@(option.Selected ? "selected" : null)">@option.Label</option>
+                            }
+                        </select>
+
+                        <label for="history-provider-filter" class="bills-filter-label">@L["EndUser_ProviderLabel"]</label>
+                        <select id="history-provider-filter" name="historyProvider" class="form-select bills-status-select" data-auto-submit>
+                            @foreach (var option in Model.HistoryProviderOptions)
+                            {
+                                <option value="@option.Value" selected="@(option.Selected ? "selected" : null)">@option.Label</option>
+                            }
+                        </select>
+
+                        <button type="submit" class="button button-secondary">@L["Common_Search"]</button>
+                        @if (hasHistoryFilters)
+                        {
+                            <a href="@Url.Action("Bills", "EndUser", new { tab = "history" })" class="button button-ghost">@L["Common_Reset"]</a>
+                        }
+                    </form>
+                </div>
+
+                @if (Model.HistoryRows.Count == 0)
+                {
+                    var emptyHistoryModel = new EmptyStateViewModel(
+                        L["EndUser_NoPaymentsTitle"].Value,
+                        L["EndUser_NoPaymentsDesc"].Value,
+                        hasHistoryFilters ? L["Common_ResetFilters"].Value : null,
+                        hasHistoryFilters ? Url.Action("Bills", "EndUser", new { tab = "history" }) : null);
+                    <partial name="Components/_EmptyState" model="@emptyHistoryModel" />
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table class="data-table bills-table">
+                            <caption class="visually-hidden">@L["EndUser_PaymentHistoryTitle"]</caption>
+                            <thead>
+                                <tr>
+                                    @foreach (var column in Model.HistoryColumns)
+                                    {
+                                        var alignClass = column.Align == "right" ? "is-right" : column.Align == "center" ? "is-center" : "";
+                                        <th scope="col" class="@alignClass">
+                                            @if (!string.IsNullOrEmpty(column.SortUrl))
+                                            {
+                                                <a class="sort-link" href="@column.SortUrl">
+                                                    @column.Label
+                                                    <span aria-hidden="true">@(column.SortDirection == "asc" ? "↑" : column.SortDirection == "desc" ? "↓" : "↕")</span>
+                                                </a>
+                                            }
+                                            else
+                                            {
+                                                @column.Label
+                                            }
+                                        </th>
+                                    }
+                                    <th scope="col" class="is-right">@L["Common_Action"]</th>
+                                </tr>
+                            </thead>
+                            <tbody data-history-tbody>
+                                @foreach (var row in Model.HistoryRows)
+                                {
+                                    <tr>
+                                        <td class="num">@row.TimestampLabel</td>
+                                        <td>
+                                            <span class="bills-month-cell d-block">@row.BillingMonthLabel</span>
+                                            <small class="bills-meter-cell"><code>@row.MeterNumberLabel</code></small>
+                                        </td>
+                                        <td>
+                                            <span>@row.PaymentMethodLabel</span>
+                                            <small class="bill-late-fee-hint d-block">@row.Provider</small>
+                                        </td>
+                                        <td class="is-right num bills-amount-cell">@row.AmountLabel</td>
+                                        <td class="is-center">
+                                            <partial name="Components/_StatusBadge" model="row.Status" />
+                                        </td>
+                                        <td><code>@row.ReferenceLabel</code></td>
+                                        <td class="is-right">
+                                            <div class="bills-row-actions">
+                                                <a href="@row.ViewBillUrl" class="button button-ghost bills-action-btn">@L["Common_View"]</a>
+                                                @if (row.IsSucceeded)
+                                                {
+                                                    <button type="button"
+                                                            class="button button-secondary bills-action-btn"
+                                                            data-view-receipt-id="@row.PaymentTransactionId">
+                                                        @L["EndUser_ViewReceipt"]
+                                                    </button>
+                                                    <a href="@row.ReceiptDownloadUrl" class="button button-ghost bills-action-btn">@L["Common_DownloadPdf"]</a>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (Model.HistoryPagination is not null)
+                    {
+                        <partial name="Components/_Pagination" model="Model.HistoryPagination" />
+                    }
+                }
+            </section>
+        }
+    }
+    else if (Model.ErrorMessage is not null)
     {
         var errorModel = new ErrorStateViewModel(
             L["EndUser_BillsLoadErrorTitle"],
@@ -114,10 +278,18 @@
                                             @if (row.IsPayable)
                                             {
                                                 <button type="button"
-                                                        class="button button-secondary bills-action-btn"
-                                                        data-pay-preview="@row.BillingMonthLabel"
-                                                        title="@L["EndUser_PaymentFutureRelease"]">
-                                                    @L["EndUser_PayPreview"]
+                                                        class="button button-primary bills-action-btn"
+                                                        data-pay-bill-id="@row.BillId"
+                                                        data-pay-bill-month="@row.BillingMonthLabel"
+                                                        data-pay-bill-amount="@row.AmountLabel"
+                                                        data-pay-bill-latefee="@(row.LateFeeLabel ?? "")"
+                                                        data-pay-bill-due="@row.DueDateLabel"
+                                                        data-pay-bill-meter="@row.MeterNumberLabel"
+                                                        data-pay-bill-status="@L[$"Status_{row.Status.Label}"].Value"
+                                                        data-pay-bill-status-variant="@row.Status.Variant"
+                                                        data-pay-bill-raw-amount="@row.TotalAmountValue.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                        data-pay-bill-currency="@row.Currency">
+                                                    @L["EndUser_PayNow"]
                                                 </button>
                                             }
                                         </div>
@@ -141,6 +313,9 @@
     }
 </div>
 
+<partial name="_PaymentModals" />
+
 @section Scripts {
+    <script src="~/js/end-user-payments.js" asp-append-version="true"></script>
     <script src="~/js/end-user-bills.js" asp-append-version="true"></script>
 }

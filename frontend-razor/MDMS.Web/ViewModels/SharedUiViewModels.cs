@@ -21,14 +21,14 @@ public sealed record StatusBadgeViewModel(string Label)
 {
     public string Variant => Label.Trim().ToLowerInvariant() switch
     {
-        "active" or "online" or "paid" or "resolved" or "acknowledged" or "success" => "success",
-        "pending" or "warning" or "open" or "high" or "maintenance" => "warning",
+        "active" or "online" or "paid" or "resolved" or "acknowledged" or "success" or "succeeded" => "success",
+        "pending" or "warning" or "open" or "high" or "maintenance" or "pendingverification" or "capturedunapplied" => "warning",
         "overdue" or "critical" or "tamper" or "failed" => "danger",
-        "info" or "processing" or "denied" or "medium" => "info",
+        "info" or "processing" or "denied" or "medium" or "created" => "info",
         _ => "neutral",
     };
 
-    public bool IsPulsing => Label.Trim().ToLowerInvariant() is "critical" or "tamper";
+    public bool IsPulsing => Label.Trim().ToLowerInvariant() is "critical" or "tamper" or "capturedunapplied";
 }
 
 public sealed record DataTableColumnViewModel(

@@ -22,6 +22,14 @@ public sealed class EndUserBillDetailsViewModel
 
     public string TotalAmountLabel { get; init; } = string.Empty;
 
+    public decimal TotalAmountValue { get; init; }
+
+    public decimal? LateFeeValue { get; init; }
+
+    public string Currency { get; init; } = "INR";
+
+    public bool IsPayable { get; init; }
+
     public string DailyCostSubtotalLabel { get; init; } = string.Empty;
 
     public string DailyConsumptionSubtotalLabel { get; init; } = string.Empty;
@@ -50,7 +58,11 @@ public sealed class EndUserBillDetailsViewModel
 
     public IReadOnlyList<EndUserBillDayRowViewModel> BillDays { get; init; } = [];
 
+    public IReadOnlyList<EndUserPaymentHistoryRowViewModel> BillPayments { get; init; } = [];
+
     public string BackToBillsUrl { get; init; } = "/user/bills";
+
+    public string PaymentHistoryUrl { get; init; } = "/user/bills?tab=history";
 
     public bool IsNotFound { get; init; }
 

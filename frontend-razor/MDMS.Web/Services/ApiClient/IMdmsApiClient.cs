@@ -350,4 +350,30 @@ public interface IMdmsApiClient
     Task<ApiReadResult<BulkMeterDeactivationApiResponse>> BulkDeactivateMetersAsync(
         BulkDeactivateMetersApiRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PaymentOrderApiResponse>> CreatePaymentOrderAsync(
+        int billId,
+        CreatePaymentOrderApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PaymentResultApiResponse>> ExecuteMockPaymentAsync(
+        int billId,
+        ExecuteMockPaymentApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PaymentResultApiResponse>> VerifyRazorpayPaymentAsync(
+        VerifyRazorpayPaymentApiRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PagedApiResponse<PaymentTransactionApiResponse>>> GetPaymentsPagedAsync(
+        PaymentPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<PaymentReceiptMetadataApiResponse>> GetPaymentReceiptMetadataAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<ApiFileDownload>> DownloadPaymentReceiptPdfAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default);
 }
