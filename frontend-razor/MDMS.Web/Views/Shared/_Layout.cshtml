@@ -3,6 +3,7 @@
 @using MDMS.Web
 @using MDMS.Web.Services.Auth
 @using MDMS.Web.Services.Navigation
+@using MDMS.Web.Services.Formatting
 @using MDMS.Web.ViewModels
 @using Microsoft.AspNetCore.Antiforgery
 @using Microsoft.Extensions.Localization
@@ -22,6 +23,7 @@
     var htmlLang = activeLanguageCode == "KN" ? "kn" : activeLanguageCode == "HI" ? "hi" : "en";
     var preferredTheme = currentAuthUser?.PreferredTheme;
     var autoLogoutMinutes = currentAuthUser?.AutoLogoutMinutes ?? 0;
+    var clientConfiguration = CurrentUserAccessor.ClientConfiguration;
     var antiforgeryToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
     var localizedSubtitle = roleNavigation?.Role switch
     {
@@ -78,6 +80,9 @@
 </head>
 <body data-mdms-user-id="@(currentAuthUser?.UserId.ToString(CultureInfo.InvariantCulture) ?? "")"
       data-mdms-auto-logout-minutes="@autoLogoutMinutes.ToString(CultureInfo.InvariantCulture)"
+      data-mdms-time-zone="@(clientConfiguration?.TimeZone ?? "Asia/Kolkata")"
+      data-mdms-currency="@(clientConfiguration?.Currency ?? "INR")"
+      data-mdms-date-format="@(clientConfiguration?.DateFormat ?? "dd/MM/yyyy")"
       data-mdms-preferred-language="@activeLanguageCode">
     <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
         <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></symbol>

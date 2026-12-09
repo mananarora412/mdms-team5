@@ -23,6 +23,8 @@
 | `EnterpriseSettings` | `SettingId` (`int`) | Adds `TariffMode` (`Slab\|Fixed`), `FixedTariffRate` (`decimal(10,2)` default `5.00`), `DateFormat` (`dd/MM/yyyy`), `LastRetentionRunAtUtc`, `LastRetentionSummary` |
 | `RolePermissions` | `PermissionId` (`int`) | `RoleName`, `PermissionKey`, `IsGranted`, `UQ_RolePermissions_Role_Key` |
 
+`Users.LastActivityAtUtc` and the single `EnterpriseSettings.AutoLogoutTimer` setting implement inactivity timeout state. Activity timestamps are UTC. Enterprise changes are read dynamically by API authentication and apply to existing sessions at the next protected request; JWT `exp` and Razor cookie expiry remain independent absolute limits.
+
 ### Migration & Seed Transition Notes
 - `20261208111346_AddPhase3FoundationSchema` clears obsolete Phase 2 synthetic user-level `BillDays`/`Bills` and deduplicates unresolved `Alerts` before enforcing `FK_Bills_Meters` and `UQ_Alerts_Unresolved_Meter_Rule`.
 - `MdmsDbSeeder` regenerates meter-level `Bills` (with `Slab` and `Fixed` examples, 12th-of-month due dates), reconciled `BillDays`, `Mock` `PaymentTransactions`, `Simulated` `NotificationDeliveries`, and default `RolePermissions`, while preserving `Users`, passwords, `Zones`, `ZoneSettings`, `Meters`, and `MeterReadings`. In `M06.1`, `MdmsDbSeeder` was updated to reuse `TariffCalculator` (`MidpointRounding.AwayFromZero`), `TariffSnapshotDocument` (`version: 1`), `BillingPeriodHelper`, and `DailyCostAllocator` so `SUM(BillDays.Cost) == TotalAmount - LateFee`.

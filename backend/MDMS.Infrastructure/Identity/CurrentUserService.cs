@@ -47,8 +47,21 @@ public sealed class CurrentUserService(
         int userId,
         string? tokenSecurityStampFingerprint,
         CancellationToken cancellationToken = default)
+        => await ResolveAndCacheAsync(userId, tokenSecurityStampFingerprint, forceRefresh: false, cancellationToken);
+
+    public async Task<CurrentUserResolutionResult> ResolveAndCacheFreshAsync(
+        int userId,
+        string? tokenSecurityStampFingerprint,
+        CancellationToken cancellationToken = default)
+        => await ResolveAndCacheAsync(userId, tokenSecurityStampFingerprint, forceRefresh: true, cancellationToken);
+
+    private async Task<CurrentUserResolutionResult> ResolveAndCacheAsync(
+        int userId,
+        string? tokenSecurityStampFingerprint,
+        bool forceRefresh,
+        CancellationToken cancellationToken)
     {
-        if (_currentUser is not null && _currentUser.UserId == userId)
+        if (!forceRefresh && _currentUser is not null && _currentUser.UserId == userId)
         {
             return new CurrentUserResolutionResult(CurrentUserValidationOutcome.Valid, _currentUser);
         }
@@ -94,7 +107,7 @@ public sealed class CurrentUserService(
             if (autoLogoutMinutes is > 0)
             {
                 var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
-                if (nowUtc - user.LastActivityAtUtc.Value > TimeSpan.FromMinutes(autoLogoutMinutes.Value))
+                if (nowUtc - user.LastActivityAtUtc.Value >= TimeSpan.FromMinutes(autoLogoutMinutes.Value))
                 {
                     return new CurrentUserResolutionResult(CurrentUserValidationOutcome.SessionExpired, null);
                 }

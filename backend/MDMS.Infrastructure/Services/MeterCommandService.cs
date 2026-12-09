@@ -3,6 +3,7 @@ using MDMS.Application.DTOs;
 using MDMS.Application.Events;
 using MDMS.Application.Exceptions;
 using MDMS.Application.Interfaces;
+using MDMS.Application.Security;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Extensions;
 using MDMS.Infrastructure.Persistence;
@@ -21,7 +22,8 @@ public sealed class MeterCommandService(
     TimeProvider timeProvider,
     IOptions<BulkCommandOptions> bulkCommandOptions,
     ILogger<MeterCommandService> logger,
-    IRealtimeNotifier? realtimeNotifier = null) : IMeterCommandService
+    IRealtimeNotifier? realtimeNotifier = null,
+    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IMeterCommandService
 {
     private readonly BulkCommandOptions _options = bulkCommandOptions.Value;
 
@@ -42,6 +44,11 @@ public sealed class MeterCommandService(
             throw new ForbiddenAccessException(
                 "Zone administrator does not have an assigned zone.",
                 "zone_assignment_missing");
+        }
+
+        if (rolePermissionEvaluator is not null)
+        {
+            await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.CommandsBulkSubmit, cancellationToken);
         }
 
         if (!TryParseCommandType(request.CommandType, out var parsedCommandType))

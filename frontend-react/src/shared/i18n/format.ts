@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 
 import i18n, { getIntlLocale } from "./i18n";
+import { enterpriseDateOptions, getEnterpriseConfig } from "./enterpriseConfig";
 
 export function formatLocalizedNumber(
   value: number,
@@ -12,7 +13,7 @@ export function formatLocalizedNumber(
 
 export function formatLocalizedCurrency(
   amount: number,
-  currency = "INR",
+  currency = getEnterpriseConfig().currency || "INR",
   language?: string,
 ): string {
   return new Intl.NumberFormat(getIntlLocale(language), {
@@ -27,13 +28,17 @@ export function formatLocalizedDate(
   options?: Intl.DateTimeFormatOptions,
   language?: string,
 ): string {
-  const date = value instanceof Date ? value : new Date(value);
+  const date = value instanceof Date
+    ? value
+    : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? new Date(`${value}T12:00:00Z`)
+      : new Date(value);
   if (Number.isNaN(date.getTime())) {
     return typeof value === "string" ? value : "—";
   }
   return new Intl.DateTimeFormat(
     getIntlLocale(language),
-    options ?? { day: "2-digit", month: "short", year: "numeric" },
+    enterpriseDateOptions(options ?? {}),
   ).format(date);
 }
 
@@ -48,13 +53,13 @@ export function formatLocalizedDateTime(
   }
   return new Intl.DateTimeFormat(
     getIntlLocale(language),
-    options ?? {
+    enterpriseDateOptions(options ?? {
       day: "2-digit",
       month: "short",
       year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
-    },
+    }),
   ).format(date);
 }
 

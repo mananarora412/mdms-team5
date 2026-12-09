@@ -77,6 +77,7 @@ export interface Bill {
   zoneName: string | null;
   billingMonth: string;
   totalAmount: number;
+  currency?: string | null;
   dueDate: string;
   status: BillStatus | string;
   paidOn: string | null;
@@ -90,7 +91,6 @@ export interface Bill {
   fixedCharge?: number | null;
   taxAmount?: number | null;
   lateFee?: number | null;
-  currency?: string | null;
 }
 
 export interface BillDay {

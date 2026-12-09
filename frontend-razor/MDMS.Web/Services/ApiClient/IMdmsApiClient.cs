@@ -8,6 +8,7 @@ public interface IMdmsApiClient
     Task<ApiReadResult<UserNotificationPreferenceApiResponse>> GetMyNotificationPreferencesAsync(CancellationToken cancellationToken = default);
     Task<ApiReadResult<UserNotificationPreferenceApiResponse>> UpdateMyNotificationPreferencesAsync(UpdateNotificationPreferenceApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<SessionActivityApiResponse>> RecordSessionActivityAsync(CancellationToken cancellationToken = default);
+    Task<ApiReadResult<ClientConfigurationApiResponse>> GetClientConfigurationAsync(CancellationToken cancellationToken = default);
     Task<ApiReadResult<UserUiPreferencesApiResponse>> GetMyUiPreferencesAsync(CancellationToken cancellationToken = default);
     Task<ApiReadResult<UserUiPreferencesApiResponse>> UpdateMyUiPreferencesAsync(UpdateUserUiPreferencesApiRequest request, CancellationToken cancellationToken = default);
     Task<ApiReadResult<ZoneMutationApiResponse>> CreateZoneAsync(CreateZoneApiRequest request, CancellationToken cancellationToken = default);
@@ -207,6 +208,20 @@ public interface IMdmsApiClient
 
     Task<ApiReadResult<PagedApiResponse<MeterReadingListItemApiResponse>>> GetMeterReadingsPagedAsync(
         MeterReadingPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
+    Task<ApiReadResult<BulkMeterCommandSubmissionApiResponse>> SubmitBulkMeterCommandAsync(
+        SubmitBulkMeterCommandApiRequest request,
+        CancellationToken cancellationToken = default);
+    Task<ApiReadResult<PagedApiResponse<BulkMeterCommandRequestApiResponse>>> GetBulkMeterCommandsPagedAsync(
+        BulkMeterCommandPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+    Task<ApiReadResult<BulkMeterCommandSummaryApiResponse>> GetBulkMeterCommandSummaryAsync(
+        long requestId,
+        CancellationToken cancellationToken = default);
+    Task<ApiReadResult<PagedApiResponse<MeterCommandApiResponse>>> GetMeterCommandsPagedAsync(
+        long requestId,
+        MeterCommandPagedApiQuery? query = null,
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<PagedApiResponse<AlertListItemApiResponse>>> GetAlertsPagedAsync(

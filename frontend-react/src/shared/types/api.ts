@@ -33,6 +33,14 @@ export interface SessionActivityResponse {
   autoLogoutMinutes: number | null;
 }
 
+export interface ClientConfigurationDto {
+  autoLogoutMinutes: number;
+  timeZone: string;
+  currency: string;
+  dateFormat: "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd" | string;
+  defaultLanguage: string;
+}
+
 export interface UserUiPreferencesDto {
   userId: EntityId;
   preferredTheme: "light" | "dark" | null;

@@ -41,7 +41,7 @@ internal static class MdmsEndpointDocumentationCatalog
         var d = new Dictionary<(string Controller, string Action), EndpointDocEntry>();
 
         // =====================================================================
-        // 1. Authentication and Account Setup (AuthController — 7)
+        // 1. Authentication and Account Setup (AuthController — 8)
         // =====================================================================
         const string authTag = "Authentication and Account Setup";
 
@@ -89,6 +89,11 @@ internal static class MdmsEndpointDocumentationCatalog
             "Record authenticated user activity",
             "Updates the authenticated user's last-activity timestamp (`LastActivityAtUtc`) for backend inactivity-timeout enforcement.",
             ResponseExample: Obj(("lastActivityAtUtc", "2026-12-07T00:30:00Z"), ("autoLogoutMinutes", 15)));
+        d[("Auth", "ClientContext")] = new(
+            authTag,
+            Summary: "Get authenticated client configuration",
+            Description: "Returns the current enterprise inactivity timeout and display defaults (time zone, currency, date format, and language). This read does not record activity; settings are read live and are not embedded in the access token.",
+            ResponseExample: Obj(("autoLogoutMinutes", 15), ("timeZone", "Asia/Kolkata"), ("currency", "INR"), ("dateFormat", "dd/MM/yyyy"), ("defaultLanguage", "English")));
 
         d[("Auth", "ForgotPassword")] = new(
             authTag,
@@ -766,7 +771,7 @@ internal static class MdmsEndpointDocumentationCatalog
         d[("EnterpriseSettings", "UpdateCurrentEnterpriseSetting")] = new(
             settingsTag,
             "Update active enterprise settings",
-            "Updates organization-wide retention periods, auto-logout timer, timezone, language, currency, and notification toggles.",
+            "Updates organization-wide retention periods, auto-logout timer, timezone, language, currency, notification toggles, tariff mode, fixed tariff rate, and date format (`PUT /api/EnterpriseSettings` or `PUT /api/EnterpriseSettings/current`).",
             RequestExample: Obj(
                 ("dataRetentionPeriod", 365),
                 ("autoLogoutTimer", 30),
@@ -775,7 +780,10 @@ internal static class MdmsEndpointDocumentationCatalog
                 ("defaultLanguage", "en-IN"),
                 ("currency", "INR"),
                 ("emailNotifications", true),
-                ("smsNotifications", false)));
+                ("smsNotifications", false),
+                ("tariffMode", "Slab"),
+                ("fixedTariffRate", 5.00),
+                ("dateFormat", "dd/MM/yyyy")));
 
         d[("EnterpriseSettings", "UpdateEnterpriseSetting")] = new(
             settingsTag,
@@ -787,7 +795,24 @@ internal static class MdmsEndpointDocumentationCatalog
                 ("auditLogRetention", 730),
                 ("timeZone", "Asia/Kolkata"),
                 ("defaultLanguage", "en-IN"),
-                ("currency", "INR")));
+                ("currency", "INR"),
+                ("tariffMode", "Slab"),
+                ("fixedTariffRate", 5.00),
+                ("dateFormat", "dd/MM/yyyy")));
+
+        d[("EnterpriseSettings", "GetRolePermissions")] = new(
+            settingsTag,
+            "Get role-permissions matrix",
+            "Returns supported roles, permission catalog metadata, effective grants, and protection/editability flags (`EnterpriseAdmin` only).");
+
+        d[("EnterpriseSettings", "UpdateRolePermissions")] = new(
+            settingsTag,
+            "Update role-permissions matrix",
+            "Atomically validates and persists editable role-permission grants (`EnterpriseAdmin` only). Rejects unknown roles/keys, duplicates, and protected permission changes.",
+            RequestExample: Obj(
+                ("permissions", Arr(
+                    Obj(("roleName", "ZoneAdmin"), ("permissionKey", "commands.bulk.submit"), ("isGranted", true)),
+                    Obj(("roleName", "Consumer"), ("permissionKey", "reports.export"), ("isGranted", false))))));
 
         // =====================================================================
         // 12. CSV Imports and Bulk Operations (ImportsController — 6 + BulkDeactivateMeters — 1)

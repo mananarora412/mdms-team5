@@ -160,7 +160,7 @@ export default function BillsPage() {
       key: "totalAmount",
       header: t("endUser.bills.amount"),
       cell: (bill) => {
-        const currency = bill.currency ?? "INR";
+        const currency = bill.currency ?? undefined;
         const lateFee = bill.lateFee ?? 0;
         return (
           <div className="text-right">

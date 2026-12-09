@@ -20,11 +20,20 @@ public sealed record AuthUserDto(
     string Status,
     int? AutoLogoutMinutes = null,
     string? PreferredTheme = null,
-    string? PreferredLanguage = null);
+    string? PreferredLanguage = null,
+    IReadOnlyDictionary<string, bool>? EffectivePermissions = null);
 
 public sealed record SessionActivityResponse(
     DateTime LastActivityAtUtc,
     int? AutoLogoutMinutes);
+
+/// <summary>Safe enterprise-wide display and inactivity configuration for authenticated clients.</summary>
+public sealed record ClientConfigurationDto(
+    int AutoLogoutMinutes,
+    string TimeZone,
+    string Currency,
+    string DateFormat,
+    string DefaultLanguage);
 
 public sealed record LoginResponse(
     string AccessToken,

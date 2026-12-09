@@ -20,6 +20,13 @@ public sealed record SessionActivityApiResponse(
     DateTime LastActivityAtUtc,
     int? AutoLogoutMinutes);
 
+public sealed record ClientConfigurationApiResponse(
+    int AutoLogoutMinutes,
+    string TimeZone,
+    string Currency,
+    string DateFormat,
+    string DefaultLanguage);
+
 public sealed record UserUiPreferencesApiResponse(
     int UserId,
     string? PreferredTheme,

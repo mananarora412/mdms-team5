@@ -16,6 +16,10 @@ public interface ICurrentUserAccessor
 
     int? ZoneId { get; }
 
+    ClientConfigurationApiResponse? ClientConfiguration { get; }
+
+    Task<ClientConfigurationApiResponse> GetClientConfigurationAsync(IMdmsApiClient api, CancellationToken cancellationToken);
+
     string? ZoneName { get; }
 
     string? Status { get; }

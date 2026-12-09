@@ -29,6 +29,7 @@ import {
 const DEFAULT_HUB_PATH = "/hubs/mdms";
 const DEFAULT_POLL_INTERVAL_MS = 10_000;
 const RETRY_CONNECT_DELAY_MS = 15_000;
+const SESSION_VALIDATION_INTERVAL_MS = 30_000;
 
 function resolveHubUrl(): string {
   const rawPath = (import.meta.env.VITE_SIGNALR_HUB_PATH ?? "").trim() || DEFAULT_HUB_PATH;
@@ -112,6 +113,7 @@ export function RealtimeProvider({ children }: RealtimeProviderProps) {
 
     let disposed = false;
     let isStarting = false;
+    let sessionValidationTimer: number | null = null;
     const hubUrl = resolveHubUrl();
 
     const connection = new HubConnectionBuilder()
@@ -185,6 +187,14 @@ export function RealtimeProvider({ children }: RealtimeProviderProps) {
           return;
         }
         setConnectionState("connected");
+        if (sessionValidationTimer === null) {
+          sessionValidationTimer = window.setInterval(() => {
+            if (connection.state !== HubConnectionState.Connected) return;
+            void connection.invoke("ValidateSession").catch(() => {
+              void connection.stop();
+            });
+          }, SESSION_VALIDATION_INTERVAL_MS);
+        }
         if (isRetryAfterDisconnect) {
           dispatchReconnect();
         }
@@ -203,6 +213,10 @@ export function RealtimeProvider({ children }: RealtimeProviderProps) {
     return () => {
       disposed = true;
       clearRetryTimer();
+      if (sessionValidationTimer !== null) {
+        window.clearInterval(sessionValidationTimer);
+        sessionValidationTimer = null;
+      }
       connection.off("Invalidate");
       if (connectionRef.current === connection) {
         connectionRef.current = null;

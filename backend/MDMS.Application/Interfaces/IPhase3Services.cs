@@ -387,3 +387,27 @@ public interface IRealtimeNotifier
 {
     Task PublishInvalidationAsync(RealtimeInvalidationEvent invalidation, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Evaluates configurable database-backed role permissions underneath immutable role/zone/owner boundaries (M10.2).
+/// </summary>
+public interface IRolePermissionEvaluator
+{
+    Task<bool> IsGrantedAsync(string roleName, string permissionKey, CancellationToken cancellationToken = default);
+
+    Task EnsureGrantedAsync(CurrentUserContext user, string permissionKey, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<string, bool>> GetEffectivePermissionsAsync(string roleName, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Enterprise-only role-permissions matrix read and atomic update service (M10.2).
+/// </summary>
+public interface IRolePermissionManagementService
+{
+    Task<RolePermissionMatrixDto> GetMatrixAsync(CancellationToken cancellationToken = default);
+
+    Task<MutationResult<RolePermissionMatrixDto>> UpdateMatrixAsync(
+        UpdateRolePermissionsRequest request,
+        CancellationToken cancellationToken = default);
+}

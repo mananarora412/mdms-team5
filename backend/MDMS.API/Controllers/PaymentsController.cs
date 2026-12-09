@@ -1,6 +1,7 @@
 using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Application.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +14,8 @@ public sealed class PaymentsController(
     IPaymentService paymentService,
     IPaymentReadService paymentReadService,
     IDocumentExportService documentExportService,
-    ICurrentUserService currentUserService) : ControllerBase
+    ICurrentUserService currentUserService,
+    IRolePermissionEvaluator rolePermissionEvaluator) : ControllerBase
 {
     [Authorize(Policy = MdmsPolicies.ConsumerOnly)]
     [HttpPost("bills/{id:int}/payments/order")]
@@ -29,8 +31,9 @@ public sealed class PaymentsController(
         [FromBody] CreatePaymentOrderRequest request,
         CancellationToken cancellationToken)
     {
-        var actorUserId = currentUserService.GetRequiredUser().UserId;
-        var result = await paymentService.CreateOrderAsync(id, actorUserId, request, cancellationToken);
+        var actor = currentUserService.GetRequiredUser();
+        await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.PaymentsPay, cancellationToken);
+        var result = await paymentService.CreateOrderAsync(id, actor.UserId, request, cancellationToken);
         return Ok(result);
     }
 
@@ -47,8 +50,9 @@ public sealed class PaymentsController(
         [FromBody] ExecuteMockPaymentRequest request,
         CancellationToken cancellationToken)
     {
-        var actorUserId = currentUserService.GetRequiredUser().UserId;
-        var result = await paymentService.ExecuteMockAsync(id, actorUserId, request, cancellationToken);
+        var actor = currentUserService.GetRequiredUser();
+        await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.PaymentsPay, cancellationToken);
+        var result = await paymentService.ExecuteMockAsync(id, actor.UserId, request, cancellationToken);
         return Ok(result);
     }
 
@@ -64,8 +68,9 @@ public sealed class PaymentsController(
         [FromBody] VerifyRazorpayPaymentRequest request,
         CancellationToken cancellationToken)
     {
-        var actorUserId = currentUserService.GetRequiredUser().UserId;
-        var result = await paymentService.VerifyRazorpayAsync(actorUserId, request, cancellationToken);
+        var actor = currentUserService.GetRequiredUser();
+        await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.PaymentsPay, cancellationToken);
+        var result = await paymentService.VerifyRazorpayAsync(actor.UserId, request, cancellationToken);
         return Ok(result);
     }
 

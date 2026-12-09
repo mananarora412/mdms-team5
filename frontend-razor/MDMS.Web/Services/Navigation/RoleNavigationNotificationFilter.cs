@@ -1,5 +1,6 @@
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
+using MDMS.Web.Services.Formatting;
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -12,8 +13,18 @@ namespace MDMS.Web.Services.Navigation;
 /// </summary>
 public sealed class RoleNavigationNotificationFilter(
     IMdmsApiClient apiClient,
-    ICurrentUserAccessor currentUserAccessor) : IAsyncResultFilter
+    ICurrentUserAccessor currentUserAccessor,
+    EnterpriseFormatting enterpriseFormatting) : IAsyncResultFilter, IAsyncActionFilter
 {
+    public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        if (currentUserAccessor.IsAuthenticated)
+        {
+            await currentUserAccessor.GetClientConfigurationAsync(apiClient, context.HttpContext.RequestAborted);
+        }
+        await next();
+    }
+
     public async Task OnResultExecutionAsync(ResultExecutingContext context, ResultExecutionDelegate next)
     {
         if (context.Result is ViewResult viewResult
@@ -21,6 +32,7 @@ public sealed class RoleNavigationNotificationFilter(
             && context.Controller is Controller controller)
         {
             var cancellationToken = context.HttpContext.RequestAborted;
+            await currentUserAccessor.GetClientConfigurationAsync(apiClient, cancellationToken);
             var navigation = controller.ViewData["RoleNavigation"] as RoleNavigationViewModel
                 ?? RoleNavigationCatalog.Create(currentUserAccessor.GetCurrentUser());
 
@@ -40,7 +52,8 @@ public sealed class RoleNavigationNotificationFilter(
                 var hydrated = RoleNavigationCatalog.WithNotifications(
                     navigation,
                     unreadCount,
-                    latestNotifications);
+                    latestNotifications,
+                    enterpriseFormatting.TimeZone);
 
                 controller.ViewData["RoleNavigation"] = hydrated;
                 viewResult.ViewData["RoleNavigation"] = hydrated;

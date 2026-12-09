@@ -3,6 +3,7 @@ using MDMS.Web;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
+using MDMS.Web.Services.Formatting;
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -17,9 +18,9 @@ namespace MDMS.Web.Controllers;
 public sealed class ProfileController(
     IMdmsApiClient apiClient,
     ICurrentUserAccessor currentUserAccessor,
+    EnterpriseFormatting enterpriseFormatting,
     IStringLocalizer<SharedResource> L) : Controller
 {
-    private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
 
     [HttpGet("/profile")]
     [HttpGet("/Profile/Index")]
@@ -365,24 +366,10 @@ public sealed class ProfileController(
             _ => "profile",
         };
 
-    private static string? FormatIstDateTime(DateTime? utcTime)
+    private string? FormatIstDateTime(DateTime? utcTime)
     {
         if (utcTime is null) return null;
-        var normalizedUtc = utcTime.Value.Kind == DateTimeKind.Utc
-            ? utcTime.Value
-            : DateTime.SpecifyKind(utcTime.Value, DateTimeKind.Utc);
-        return TimeZoneInfo.ConvertTimeFromUtc(normalizedUtc, IstTimeZone)
-            .ToString("dd MMM yyyy, hh:mm tt", CultureInfo.CurrentCulture);
-    }
-
-    private static TimeZoneInfo ResolveIstTimeZone()
-    {
-        foreach (var id in new[] { "Asia/Kolkata", "India Standard Time" })
-        {
-            try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
-            catch (TimeZoneNotFoundException) { }
-        }
-
-        return TimeZoneInfo.CreateCustomTimeZone("IST", TimeSpan.FromHours(5.5), "India Standard Time", "India Standard Time");
+        var normalizedUtc = utcTime.Value.Kind == DateTimeKind.Utc ? utcTime.Value : DateTime.SpecifyKind(utcTime.Value, DateTimeKind.Utc);
+        return enterpriseFormatting.FormatDateTime(normalizedUtc);
     }
 }

@@ -1,5 +1,6 @@
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Application.Security;
 using MDMS.Infrastructure.Extensions;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,8 @@ namespace MDMS.Infrastructure.Services;
 /// </summary>
 public sealed class PaymentReadService(
     MdmsDbContext context,
-    ICurrentUserService currentUserService) : IPaymentReadService
+    ICurrentUserService currentUserService,
+    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IPaymentReadService
 {
     public async Task<ScopedReadResult<PagedResult<PaymentTransactionDto>>> GetPagedAsync(
         PaymentPagedQuery query,
@@ -25,6 +27,11 @@ public sealed class PaymentReadService(
 
         if (currentUser is { IsConsumer: true })
         {
+            if (rolePermissionEvaluator is not null)
+            {
+                await rolePermissionEvaluator.EnsureGrantedAsync(currentUser, RolePermissionKeys.PaymentsHistoryView, cancellationToken);
+            }
+
             effectiveUserId = AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, query.UserId);
             AuthorizationScopeHelper.RejectForeignZoneParameter(currentUser, query.ZoneId);
         }
@@ -201,6 +208,10 @@ public sealed class PaymentReadService(
         }
 
         var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
+        if (currentUser.IsConsumer && rolePermissionEvaluator is not null)
+        {
+            await rolePermissionEvaluator.EnsureGrantedAsync(currentUser, RolePermissionKeys.PaymentsReceiptDownload, cancellationToken);
+        }
 
         var row = await context.PaymentTransactions
             .AsNoTracking()

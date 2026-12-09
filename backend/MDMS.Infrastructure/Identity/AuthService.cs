@@ -21,7 +21,8 @@ public sealed class AuthService(
     IEmailService emailService,
     IOptions<FrontendUrlOptions> frontendUrlOptionsAccessor,
     TimeProvider timeProvider,
-    ILogger<AuthService> logger) : IAuthService
+    ILogger<AuthService> logger,
+    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IAuthService
 {
     public async Task<AuthResult<LoginResponse>> LoginAsync(
         LoginRequest request,
@@ -224,6 +225,24 @@ public sealed class AuthService(
             .FirstOrDefaultAsync(cancellationToken);
 
         return AuthResult<SessionActivityResponse>.Ok(new SessionActivityResponse(nowUtc, autoLogoutMinutes));
+    }
+
+    public async Task<AuthResult<ClientConfigurationDto>> GetClientConfigurationAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var settings = await dbContext.EnterpriseSettings
+            .AsNoTracking()
+            .OrderBy(e => e.SettingId)
+            .Select(e => new ClientConfigurationDto(
+                e.AutoLogoutTimer ?? 15,
+                e.TimeZone ?? "Asia/Kolkata",
+                e.Currency ?? "INR",
+                e.DateFormat ?? "dd/MM/yyyy",
+                e.DefaultLanguage ?? "English"))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return AuthResult<ClientConfigurationDto>.Ok(settings ?? new ClientConfigurationDto(
+            15, "Asia/Kolkata", "INR", "dd/MM/yyyy", "English"));
     }
 
     public async Task<AuthResult<ForgotPasswordResponse>> ForgotPasswordAsync(
@@ -487,6 +506,10 @@ public sealed class AuthService(
         var effectiveLanguage = userPref?.PreferredLanguage
             ?? NormalizeEnterpriseLanguageCode(enterpriseSetting?.DefaultLanguage);
 
+        var effectivePermissions = rolePermissionEvaluator is not null
+            ? await rolePermissionEvaluator.GetEffectivePermissionsAsync(role, cancellationToken)
+            : null;
+
         return new AuthUserDto(
             UserId: user.Id,
             FullName: user.FullName,
@@ -497,7 +520,8 @@ public sealed class AuthService(
             Status: user.Status,
             AutoLogoutMinutes: enterpriseSetting?.AutoLogoutTimer,
             PreferredTheme: userPref?.PreferredTheme,
-            PreferredLanguage: effectiveLanguage);
+            PreferredLanguage: effectiveLanguage,
+            EffectivePermissions: effectivePermissions);
     }
 
     internal static string NormalizeEnterpriseLanguageCode(string? language)

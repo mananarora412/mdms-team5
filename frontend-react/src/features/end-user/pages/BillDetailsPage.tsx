@@ -150,12 +150,12 @@ export default function BillDetailsPage() {
     {
       key: "cost",
       header: t("endUser.billDetails.cost"),
-      cell: (row) => <span className="num">{formatCurrency(row.cost, bill?.currency)}</span>,
+      cell: (row) => <span className="num">{formatCurrency(row.cost, bill?.currency ?? undefined)}</span>,
       align: "right",
     },
   ];
 
-  const currency = bill?.currency ?? "INR";
+  const currency = bill?.currency ?? undefined;
   const dailyCostSum = bill ? bill.billDays.reduce((sum, day) => sum + day.cost, 0) : 0;
   const dailyConsumptionSum = bill ? bill.billDays.reduce((sum, day) => sum + day.consumption, 0) : 0;
   const hasChargeBreakdown = Boolean(

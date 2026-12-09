@@ -1,6 +1,7 @@
 using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Application.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,7 +12,8 @@ namespace MDMS.API.Controllers;
 [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
 public sealed class BillingController(
     IBillingService billingService,
-    ICurrentUserService currentUserService) : ControllerBase
+    ICurrentUserService currentUserService,
+    IRolePermissionEvaluator rolePermissionEvaluator) : ControllerBase
 {
     [HttpPost("generate")]
     [ProducesResponseType(typeof(GenerateBillsResponse), StatusCodes.Status200OK)]
@@ -22,7 +24,9 @@ public sealed class BillingController(
         [FromBody] GenerateBillsRequest request,
         CancellationToken cancellationToken)
     {
-        var actorUserId = currentUserService.GetRequiredUser().UserId;
+        var actor = currentUserService.GetRequiredUser();
+        await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.BillingGenerate, cancellationToken);
+        var actorUserId = actor.UserId;
 
         try
         {

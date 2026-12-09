@@ -5,6 +5,19 @@ This document provides the canonical API contracts, prop types, behavioral expec
 The ASP.NET Core MVC/Razor frontend has a separate implementation using Razor partials and ViewModels. Its contracts, composition examples and ownership rules are documented in [`DOTNET_MVC_SHARED_UI.md`](DOTNET_MVC_SHARED_UI.md); do not treat the React exports below as Razor APIs.
 
 All components are located in `src/shared/components/` and can be imported directly from the barrel export:
+
+## Enterprise display configuration (M10.3)
+
+Authenticated React clients load `GET /api/auth/context` through `AuthProvider`. `src/shared/i18n/enterpriseConfig.ts` stores live time zone, currency, date format and defaults. Shared formatters in `src/shared/i18n/format.ts` use these settings:
+
+```ts
+formatLocalizedDateTime(apiUtcTimestamp); // configured enterprise time zone
+formatLocalizedDate(apiDateOnly);          // configured date format and time zone
+formatLocalizedCurrency(amount);          // enterprise currency, display only
+formatLocalizedCurrency(bill.totalAmount, bill.currency); // preserve bill currency snapshot
+```
+
+The supported date formats are `dd/MM/yyyy`, `MM/dd/yyyy` and `yyyy-MM-dd`; missing/invalid time zones use `Asia/Kolkata`, missing currency uses `INR`, and missing date format uses `dd/MM/yyyy`. API timestamps remain ISO UTC; never persist localized strings or convert currency in a frontend.
 ```tsx
 import {
   Button,
@@ -614,6 +627,7 @@ export function MeterManagementTable() {
 - **Location:** `frontend-react/src/shared/realtime/` (`RealtimeProvider.tsx`, `useRealtimeInvalidation.ts`, `realtimeContext.ts`, `index.ts`) and `frontend-react/src/shared/types/realtime.ts`.
 - **Lifecycle & Auth:** `RealtimeProvider` is mounted inside `AuthProvider` in `App.tsx`. It creates one `@microsoft/signalr` `HubConnection` per authenticated session (`API_BASE_URL` + `VITE_SIGNALR_HUB_PATH` default `/hubs/mdms`) using `accessTokenFactory: () => getStoredAccessToken() ?? ""`, handles React StrictMode cleanup safely, and stops immediately on logout/session expiry.
 - **Polling Fallback & Reconnect Recovery:** When `connectionState !== "connected"`, `useRealtimeInvalidation` runs bounded polling (`VITE_SIGNALR_POLL_INTERVAL_MS`, default `10000`ms, min `5000`ms) and stops polling once SignalR connects. On reconnect, subscribers automatically refetch to recover missed events.
+- **Live Session Validation (M10.3):** While connected, the provider invokes the authenticated `ValidateSession` hub method every 30 seconds. This checks current database status and inactivity timeout without counting as user activity. A failed validation closes the connection; reconnect handshakes are validated again.
 - **Feature-Owner Usage (`M11`/`M12`, `A04`/`A05`, `S03`/`S04`):**
   ```tsx
   useRealtimeInvalidation({

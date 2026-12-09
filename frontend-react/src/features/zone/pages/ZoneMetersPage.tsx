@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Download, Gauge, Loader2, Plus, PowerOff, Upload } from "lucide-react";
@@ -37,6 +37,18 @@ import {
 import { CsvImportModal } from "../components/CsvImportModal";
 import { BulkDeactivationResultModal } from "../components/BulkDeactivationResultModal";
 import { extractFormApiError, getApiErrorMessage } from "../utils/apiErrorHelpers";
+import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
+import { RealtimeEventTypes } from "../../../shared/types/realtime";
+import {
+  getZoneMeterCommandHistory,
+  getZoneMeterCommandResults,
+  getZoneMeterCommandSummary,
+  submitZoneMeterCommand,
+  type MeterCommandBatch,
+  type MeterCommandKind,
+  type MeterCommandResult,
+  type MeterCommandSummary,
+} from "../services/zoneMeterCommandService";
 
 const PAGE_SIZE = 10;
 
@@ -111,6 +123,64 @@ export default function ZoneMetersPage() {
   const [bulkSubmitting, setBulkSubmitting] = useState(false);
   const [bulkResult, setBulkResult] =
     useState<BulkMeterDeactivationResponse | null>(null);
+  const [commandKind, setCommandKind] = useState<MeterCommandKind>("PingMeter");
+  const [commandConfirmOpen, setCommandConfirmOpen] = useState(false);
+  const [commandSubmitting, setCommandSubmitting] = useState(false);
+  const [commandBatches, setCommandBatches] = useState<MeterCommandBatch[]>([]);
+  const [commandHistoryError, setCommandHistoryError] = useState<string | null>(null);
+  const [commandHistoryLoading, setCommandHistoryLoading] = useState(true);
+  const [focusedCommandId, setFocusedCommandId] = useState<number | null>(null);
+  const [commandSummary, setCommandSummary] = useState<MeterCommandSummary | null>(null);
+  const [commandResults, setCommandResults] = useState<MeterCommandResult[]>([]);
+  const [commandDetailsId, setCommandDetailsId] = useState<number | null>(null);
+  const commandSubmitLock = useRef(false);
+  const commandIdempotencyKey = useRef("");
+
+  const refreshCommandHistory = useCallback(() => {
+    setCommandHistoryLoading(true);
+    setReloadTick((tick) => tick + 1);
+  }, []);
+  useRealtimeInvalidation({
+    eventTypes: [RealtimeEventTypes.CommandStatusChanged],
+    onInvalidate: refreshCommandHistory,
+    enabled: Boolean(zoneId),
+  });
+
+  useEffect(() => {
+    if (!zoneId) return;
+    let active = true;
+    getZoneMeterCommandHistory(zoneId)
+      .then((page) => {
+        if (!active) return;
+        setCommandBatches(page.items);
+        setCommandHistoryError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setCommandHistoryError(getApiErrorMessage(err, "Command history could not be loaded."));
+      })
+      .finally(() => { if (active) setCommandHistoryLoading(false); });
+    return () => { active = false; };
+  }, [zoneId, reloadTick]);
+
+  useEffect(() => {
+    if (focusedCommandId === null) {
+      return;
+    }
+    let active = true;
+    Promise.all([
+      getZoneMeterCommandSummary(focusedCommandId),
+      getZoneMeterCommandResults(focusedCommandId),
+    ]).then(([summary, resultPage]) => {
+      if (!active) return;
+      setCommandSummary(summary);
+      setCommandResults(resultPage.items);
+      setCommandDetailsId(focusedCommandId);
+    }).catch((err: unknown) => {
+      if (active) setCommandHistoryError(getApiErrorMessage(err, "Command results could not be loaded."));
+    });
+    return () => { active = false; };
+  }, [focusedCommandId, reloadTick]);
 
   // Clear navigation state/query param after consuming it so refresh doesn't re-open
   useEffect(() => {
@@ -524,6 +594,38 @@ export default function ZoneMetersPage() {
     t,
   ]);
 
+  const handleSubmitMeterCommand = useCallback(async () => {
+    if (selectedKeys.length === 0 || commandSubmitting || commandSubmitLock.current) return;
+    const meterIds = [...new Set(selectedKeys.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+    if (meterIds.length === 0) return;
+    commandSubmitLock.current = true;
+    if (!commandIdempotencyKey.current) commandIdempotencyKey.current = crypto.randomUUID();
+    setCommandSubmitting(true);
+    try {
+      const accepted = await submitZoneMeterCommand(commandKind, meterIds, commandIdempotencyKey.current);
+      commandIdempotencyKey.current = "";
+      setCommandConfirmOpen(false);
+      setSelectedKeys([]);
+      setFocusedCommandId(accepted.requestId);
+      refreshCommandHistory();
+      toast.success(`Command request #${accepted.requestId} queued for ${accepted.totalCount} meter(s).`);
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "The command could not be submitted."));
+    } finally {
+      commandSubmitLock.current = false;
+      setCommandSubmitting(false);
+    }
+  }, [
+    commandKind,
+    commandSubmitting,
+    refreshCommandHistory,
+    selectedKeys,
+    setCommandSubmitting,
+    setCommandConfirmOpen,
+    setSelectedKeys,
+    setFocusedCommandId,
+  ]);
+
   const combinedError = zoneError ?? error;
   const loading = isZoneLoading || (Boolean(zoneId) && (!consumersLoaded || settledQueryKey !== queryKey));
   const hasActiveFilters =
@@ -638,6 +740,25 @@ export default function ZoneMetersPage() {
             >
               {t("zone.meters.clearSelection")}
             </Button>
+            <select
+              aria-label="Command type"
+              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              value={commandKind}
+              disabled={commandSubmitting}
+              onChange={(event) => setCommandKind(event.target.value as MeterCommandKind)}
+            >
+              <option value="PingMeter">Ping meters</option>
+              <option value="RequestLatestReading">Request latest reading</option>
+            </select>
+            <Button
+              variant="default"
+              size="sm"
+              disabled={commandSubmitting}
+              onClick={() => { commandIdempotencyKey.current = crypto.randomUUID(); setCommandConfirmOpen(true); }}
+            >
+              {commandSubmitting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+              Send command
+            </Button>
             <Button
               variant="destructive"
               size="sm"
@@ -676,6 +797,49 @@ export default function ZoneMetersPage() {
         onRowClick={handleViewDetails}
         empty={emptyStateNode}
       />
+
+      <section className="panel space-y-4 p-4" aria-labelledby="zone-command-history-title">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="zone-command-history-title" className="text-base font-semibold">Meter command history</h2>
+            <p className="text-sm text-muted-foreground">Recent commands for your assigned zone.</p>
+          </div>
+          <Button variant="outline" size="sm" disabled={commandHistoryLoading} onClick={refreshCommandHistory}>
+            {commandHistoryLoading ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+            Refresh
+          </Button>
+        </div>
+        {commandHistoryError ? <p role="alert" className="text-sm text-destructive">{commandHistoryError}</p> : null}
+        {focusedCommandId !== null && commandDetailsId !== focusedCommandId ? <p role="status" className="text-sm text-muted-foreground">Loading command results…</p> : null}
+        {commandBatches.length === 0 && !commandHistoryLoading ? (
+          <p className="text-sm text-muted-foreground">No meter commands have been submitted.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead><tr className="border-b text-muted-foreground"><th className="py-2 pr-3">Request</th><th className="py-2 pr-3">Command</th><th className="py-2 pr-3">Meters</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Submitted</th><th className="py-2">Results</th></tr></thead>
+              <tbody>{commandBatches.map((batch) => (
+                <tr key={batch.requestId} className="border-b last:border-0">
+                  <td className="py-2 pr-3">#{batch.requestId}</td>
+                  <td className="py-2 pr-3">{batch.commandType === "PingMeter" ? "Ping" : "Latest reading"}</td>
+                  <td className="py-2 pr-3">{batch.totalCount}</td>
+                  <td className="py-2 pr-3">{batch.status}</td>
+                  <td className="py-2 pr-3">{new Date(batch.createdAtUtc).toLocaleString()}</td>
+                  <td className="py-2"><Button variant="link" size="sm" onClick={() => setFocusedCommandId(batch.requestId)}>View results</Button></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+        {commandSummary && commandDetailsId === focusedCommandId ? (
+          <div className="space-y-3 rounded-md border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 className="font-medium">Request #{commandSummary.requestId} · {commandSummary.status}</h3><p className="text-xs text-muted-foreground">Queued {commandSummary.queuedCount} · Processing {commandSummary.processingCount} · Succeeded {commandSummary.succeededCount} · Failed {commandSummary.failedCount}</p></div>
+              <Button variant="ghost" size="sm" onClick={() => setFocusedCommandId(null)}>Close results</Button>
+            </div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="py-2 pr-3">Meter</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Result</th><th className="py-2 pr-3">Error</th><th className="py-2">Completed</th></tr></thead><tbody>{commandResults.map((result) => <tr key={result.commandId} className="border-b last:border-0"><td className="py-2 pr-3">{result.meterNumber}</td><td className="py-2 pr-3">{result.status}</td><td className="py-2 pr-3">{result.resultSummary ?? "—"}</td><td className="py-2 pr-3">{result.errorMessage ?? "—"}</td><td className="py-2">{result.completedAtUtc ? new Date(result.completedAtUtc).toLocaleString() : "—"}</td></tr>)}</tbody></table></div>
+          </div>
+        ) : null}
+      </section>
 
       <MeterFormModal
         open={formOpen}
@@ -722,6 +886,16 @@ export default function ZoneMetersPage() {
           toggleTarget?.status === "Deactivated" ? "default" : "destructive"
         }
         onConfirm={handleConfirmToggleStatus}
+      />
+
+      <ConfirmDialog
+        open={commandConfirmOpen}
+        onOpenChange={(open) => { if (!open && !commandSubmitting) setCommandConfirmOpen(false); }}
+        loading={commandSubmitting}
+        title={`Confirm ${commandKind === "PingMeter" ? "ping" : "latest-reading request"}`}
+        description={`Send this command to ${selectedKeys.length} selected meter(s)? It will be processed asynchronously.`}
+        confirmText={commandSubmitting ? "Submitting…" : "Send command"}
+        onConfirm={handleSubmitMeterCommand}
       />
 
       <ConfirmDialog
