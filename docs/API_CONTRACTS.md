@@ -616,8 +616,8 @@ function ExampleHeaderStatus() {
 > **Status:** **Planned (Approved Contracts in `MDMS.Application`, Controllers Not Yet Implemented).** Do not treat these routes as active runtime endpoints until their respective implementation tasks (`M04`–`M10`, `A01`–`A02`, `S01`–`S02`) land.
 
 - **Billing (`M06`):** `POST /api/billing/generate` (`EnterpriseOnly`), `GET /api/bills/{id}/details` (extended with `Phase3BillDetailDto` fields).
-- **Payments (`M07.3` reconciliation, `M14`–`M15` webhook, `S02` history/receipts — `M07.1`/`M07.2` endpoints implemented below):** `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256; deferred to `M14`–`M15`), `GET /api/payments/paged`, `GET /api/payments/{id}/receipt` (`application/pdf`).
-- **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata), `GET /api/notifications/deliveries/paged`.
+- **Payments (`M07.1`–`M07.3`, `S02` complete; Webhook Deferred to `M14`–`M15`):** `POST /api/bills/{id}/payments/order`, `POST /api/bills/{id}/payments/mock`, `POST /api/payments/razorpay/verify`, `GET /api/payments/paged`, `GET /api/payments/{id}/receipt/metadata`, `GET /api/payments/{id}/receipt` (`application/pdf`); `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256; deferred to `M14`–`M15`).
+- **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata); `GET /api/notifications/deliveries/paged` (**Implemented in `S01`** — scoped `PagedResult<NotificationDeliveryDto>` with `userId?`, `notificationType?`, `channel?`, `status?`, `search?`, `sortBy?`, `sortDir?`; `EnterpriseAdmin` global, `ZoneAdmin`/`Consumer` own records only, `403` on foreign `userId`).
 - **Enterprise Policies & Retention (`M10`, `A02`):** `PUT /api/EnterpriseSettings/current` (extended with `tariffMode`, `fixedTariffRate`, `dateFormat`), `GET/PUT /api/EnterpriseSettings/permissions`, `POST /api/EnterpriseSettings/retention/run`.
 - **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` (`M09.1`) and internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`, `M09.2`) implemented (see section below); frontend SignalR clients reserved for `M09.3`.
 
@@ -657,15 +657,18 @@ All endpoints below require `MdmsPolicies.AdminOrZoneAdmin` (`EnterpriseAdmin` o
 
 ---
 
-## Payments API (`M07` Complete across `M07.1`–`M07.3`; Webhooks Deferred to `M14`–`M15`, `S02` Pending)
+## Payments API (`M07` + `S02` Implemented; Webhooks Deferred to `M14`–`M15`)
 
-All payment endpoints below require `MdmsPolicies.ConsumerOnly` and enforce strict bill ownership (`Bill.UserId == actorUserId`). `EnterpriseAdmin` and `ZoneAdmin` receive `403 Forbidden`.
+Checkout/verification mutations (`POST /api/bills/{id}/payments/order`, `POST /api/bills/{id}/payments/mock`, `POST /api/payments/razorpay/verify`) require `MdmsPolicies.ConsumerOnly` and enforce strict bill ownership (`Bill.UserId == actorUserId`; `EnterpriseAdmin` and `ZoneAdmin` receive `403 Forbidden`). History and receipt endpoints (`GET /api/payments/paged`, `GET /api/payments/{id}/receipt/metadata`, `GET /api/payments/{id}/receipt`) require `MdmsPolicies.AuthenticatedUser` and enforce role/zone/owner scope (`EnterpriseAdmin` global, `ZoneAdmin` assigned zone meters, `Consumer` own payments only).
 
 | Method & Route | Purpose | Request | Response |
 |---|---|---|---|
 | `POST /api/bills/{id}/payments/order` | Create/reserve a Mock or Razorpay Test Mode order for an unpaid bill | `CreatePaymentOrderRequest` (`{ provider, paymentMethod, idempotencyKey }`) | `200 OK` (`PaymentOrderResponseDto`) |
 | `POST /api/bills/{id}/payments/mock` | Execute a simulated mock payment against an active reservation | `ExecuteMockPaymentRequest` (`{ paymentTransactionId, paymentMethod, simulateOutcome? }`) | `200 OK` (`PaymentResultDto`) |
 | `POST /api/payments/razorpay/verify` | Verify Razorpay Test Mode checkout signature & authoritative capture status | `VerifyRazorpayPaymentRequest` (`{ paymentTransactionId, razorpayOrderId, razorpayPaymentId, razorpaySignature }`) | `200 OK` (`PaymentResultDto`) |
+| `GET /api/payments/paged` | Server-side filtered, sorted, and paginated payment transaction history | `PaymentPagedQuery` (`userId?`, `zoneId?`, `billId?`, `status?`, `provider?`, `from?`, `to?`, `search?`, `page`, `pageSize`, `sortBy?`, `sortDir?`) | `200 OK` (`PagedResult<PaymentTransactionDto>`) |
+| `GET /api/payments/{id}/receipt/metadata` | Get stored receipt metadata for a `Succeeded` payment | Path: `id` (`PaymentTransactionId`) | `200 OK` (`PaymentReceiptMetadataDto`) / `409 Conflict` if not `Succeeded` |
+| `GET /api/payments/{id}/receipt` | Download formatted QuestPDF receipt for a `Succeeded` payment | Path: `id` (`PaymentTransactionId`) | `200 OK` (`application/pdf`) / `409 Conflict` if not `Succeeded` |
 
 - **Supported `provider` values:** `Mock`, `Razorpay` (gated by `Payments:EnableMockProvider`, `Payments:AllowMockInProduction`, and `Payments:EnableRazorpay`; Razorpay strictly requires Test Mode `rzp_test_*` keys and never falls back to `Mock`).
 - **Checkout initialization (`POST /api/bills/{id}/payments/order`):** Returns `razorpayKeyId` (`rzp_test_*`) and `gatewayOrderId` (`order_*`) for `Razorpay` orders (never `KeySecret`), or `razorpayKeyId: null` and `MOCK-ORD-*` for `Mock` orders.
@@ -675,11 +678,12 @@ All payment endpoints below require `MdmsPolicies.ConsumerOnly` and enforce stri
   - `PendingVerification`: Authorized-but-uncaptured payment or transient upstream Razorpay verification failure (bill remains unpaid).
   - `CapturedUnapplied`: Verified external Razorpay capture that cannot be applied because the bill is already `Paid` or its `TotalAmount` changed (e.g., late fee); capture evidence is preserved for `M07.3` reconciliation.
   - `Failed`: Gateway-reported payment failure (`409` on order/amount/currency mismatch; `400` on invalid signature without mutating the bill).
-- **Deferred:** `POST /api/payments/razorpay/webhook` (`M14`–`M15` deployment), scheduled reconciliation Worker (`M07.3`), `GET /api/payments/paged` and `GET /api/payments/{id}/receipt` (`S02`), and frontend checkout/success UI (`S03`/`S04`).
+- **Receipt rules (`S02`):** Generated exclusively from persisted `Succeeded` `PaymentTransactions` and their `Bill` snapshot (`409 payment_receipt_unavailable` for `Created`, `PendingVerification`, `CapturedUnapplied`, `Failed`, `Cancelled`, or `Expired`; `403` for foreign user/zone access; `404` when missing). Contains no card numbers or gateway secrets.
+- **Deferred:** `POST /api/payments/razorpay/webhook` (`M14`–`M15` deployment) and frontend checkout/history/receipt UI (`S03`/`S04`).
 
 ---
 
-## SignalR Real-Time Invalidation Hub (`M09.1` — Implemented; Bridge `M09.2` & Clients `M09.3` Pending)
+## SignalR Real-Time Invalidation Hub (`M09` — Implemented across `M09.1`–`M09.3`)
 
 - **Hub Route:** `/hubs/mdms` (configured via `SignalR:HubPath`, default `"/hubs/mdms"`).
 - **Authentication & Authorization:**
@@ -705,10 +709,10 @@ All payment endpoints below require `MdmsPolicies.ConsumerOnly` and enforce stri
 - **Audience Routing:**
   - `ScopeType = "Enterprise"` -> `role:EnterpriseAdmin`
   - `ScopeType = "Zone"` or `"Meter"` (`ScopeId = zoneId`) -> `role:EnterpriseAdmin`, `zone:{zoneId}`
-  - `ScopeType = "User"` (`ScopeId = userId`) -> `user:{userId}` (for `Notification*` and `ReadingIngested`), or `role:EnterpriseAdmin`, `user:{userId}` (for `Bill*`/`Payment*`). Note: `MeterReadingIngestor` currently emits `ScopeType = "Meter"` (`ScopeId = zoneId`); consumer-specific `ScopeType = "User"` (`ScopeId = ownerUserId`) reading invalidations will be paired in `M09.2`.
+  - `ScopeType = "User"` (`ScopeId = userId`) -> `user:{userId}` (for `Notification*` and `ReadingIngested`), or `role:EnterpriseAdmin`, `user:{userId}` (for `Bill*`/`Payment*`). `MeterReadingIngestor` emits both `ScopeType = "Meter"` (`ScopeId = zoneId`) and paired `ScopeType = "User"` (`ScopeId = ownerUserId`) reading invalidations.
 - **Integration Notes (`M09.2` / `M09.3`):**
   - **Worker-to-API Bridge (`POST /internal/realtime/invalidate`, `M09.2` — Implemented):**
     - Accepts `RealtimeInvalidationEvent` (`eventType`, `scopeType`, `scopeId`, `entityId`, `occurredAtUtc`, `correlationId`).
     - Authenticated exclusively via `X-MDMS-Internal-Key` (timing-safe comparison against `InternalRealtime:InternalApiKey`; ordinary JWT Bearer tokens are not accepted).
     - Returns `202 Accepted` on valid forward, `400 ValidationProblemDetails` on unsupported/inconsistent event/scope/identifier values, and `401 Unauthorized` (`internal_unauthorized`) on missing, empty, invalid, or unconfigured internal keys.
-  - **Frontend Clients (`M09.3` — Pending):** React and Razor clients should connect to `/hubs/mdms` using the configured `AllowedOrigins`, handle `"Invalidate"`, and maintain bounded polling fallback (`SignalR:PollingFallbackIntervalSeconds`, default `10`s) while disconnected.
+  - **Frontend Clients (`M09.3` — Implemented):** React (`RealtimeProvider` + `useRealtimeInvalidation`) and Razor (`GET /realtime/access-token` + `mdms-signalr.js`) connect to `/hubs/mdms` using the configured `AllowedOrigins`, handle `"Invalidate"`, and maintain bounded polling fallback (`SignalR:PollingFallbackIntervalSeconds`, default `10`s) while disconnected.

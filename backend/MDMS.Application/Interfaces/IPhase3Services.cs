@@ -138,6 +138,24 @@ public interface IPaymentReconciliationService
 }
 
 /// <summary>
+/// Scoped query service for payment transaction history and receipt metadata (S02 — Sai Varsha).
+/// </summary>
+public interface IPaymentReadService
+{
+    Task<ScopedReadResult<PagedResult<PaymentTransactionDto>>> GetPagedAsync(
+        PaymentPagedQuery query,
+        CancellationToken cancellationToken = default);
+
+    Task<MutationResult<PaymentReceiptMetadataDto>> GetReceiptMetadataAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default);
+
+    Task<MutationResult<PaymentReceiptDocumentDto>> GetReceiptDocumentAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Publishes persisted meter commands to RabbitMQ after database commit (M03/M04 — Manan).
 /// </summary>
 public interface IBulkCommandPublisher
@@ -330,6 +348,25 @@ public interface IBusinessEventPublisher
 public interface IBusinessEventProcessor
 {
     Task<int> ProcessPendingAsync(int batchSize, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Scans unpaid Pending bills approaching their business-timezone DueDate and stages
+/// deduplicated BillDueSoon business events (S01 — Sai Varsha).
+/// </summary>
+public interface IDueReminderScanner
+{
+    Task<int> ScanAndStageDueSoonRemindersAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Scoped query service for persisted per-channel notification delivery outcomes (S01 — Sai Varsha).
+/// </summary>
+public interface INotificationDeliveryReadService
+{
+    Task<ScopedReadResult<PagedResult<NotificationDeliveryDto>>> GetPagedAsync(
+        NotificationDeliveryPagedQuery query,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>

@@ -54,9 +54,12 @@ public static class WorkerServiceCollectionExtensions
         // A01: Completed-day low-consumption and inactive-meter rules
         services.AddHostedService<AlertEvaluationHostedService>();
 
+        // S01: Business event notification dispatch, due-soon reminders, and delivery retries
+        services.AddHostedService<BusinessEventProcessorHostedService>();
+        services.AddHostedService<NotificationReminderAndRetryHostedService>();
+
         // Future Phase 3 scheduled jobs register here using the same BackgroundService + IServiceScopeFactory pattern:
         // - A02: RetentionCleanupJob
-        // - S01: BusinessEventProcessorJob, NotificationReminderAndRetryJob
 
         return services;
     }

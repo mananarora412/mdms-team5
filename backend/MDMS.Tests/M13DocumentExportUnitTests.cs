@@ -12,7 +12,8 @@ public class M13DocumentExportUnitTests
         var svc = new DocumentExportService(
             new StubReportReadService(),
             new StubBillReadService(),
-            new StubAuditLogReadService());
+            new StubAuditLogReadService(),
+            new StubPaymentReadService());
 
         var file = await svc.ExportBillPdfAsync(1, null, null);
         Assert.NotNull(file);
@@ -64,5 +65,12 @@ public class M13DocumentExportUnitTests
         public Task<IReadOnlyList<AuditLogDto>> GetByUserAsync(int userId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task<ScopedReadResult<PagedResult<AuditLogListItemDto>>> GetPagedAsync(AuditLogPagedQuery query, CancellationToken cancellationToken = default) => throw new NotImplementedException();
         public Task<ScopedReadResult<IReadOnlyList<AuditLogListItemDto>>> GetAllFilteredAsync(AuditLogPagedQuery query, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    }
+
+    private sealed class StubPaymentReadService : IPaymentReadService
+    {
+        public Task<ScopedReadResult<PagedResult<PaymentTransactionDto>>> GetPagedAsync(PaymentPagedQuery query, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<MutationResult<PaymentReceiptMetadataDto>> GetReceiptMetadataAsync(long paymentTransactionId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<MutationResult<PaymentReceiptDocumentDto>> GetReceiptDocumentAsync(long paymentTransactionId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     }
 }

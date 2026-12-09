@@ -37,6 +37,17 @@ public sealed record BillGeneratedPayload(
     string Currency,
     DateOnly DueDate);
 
+public sealed record BillDueSoonPayload(
+    int BillId,
+    int MeterId,
+    int UserId,
+    int ZoneId,
+    DateOnly BillingMonth,
+    decimal TotalAmount,
+    string Currency,
+    DateOnly DueDate,
+    int DaysUntilDue);
+
 public sealed record BillOverduePayload(
     int BillId,
     int MeterId,

@@ -571,6 +571,26 @@ internal static class MdmsEndpointDocumentationCatalog
                 ("verifiedAtUtc", "2026-12-09T04:31:00Z"),
                 ("completedAtUtc", "2026-12-09T04:31:00Z")));
 
+        d[("Payments", "GetPaymentsPaged")] = new(
+            paymentsTag,
+            "List payment transactions (paged)",
+            "Server-side filtered, sorted, and paginated payment transaction history (including `Succeeded`, `Failed`, `Cancelled`, `Expired`, `PendingVerification`, and `CapturedUnapplied` records). `EnterpriseAdmin` sees all transactions; `ZoneAdmin` is scoped to meters in their zone; `Consumer` sees only their own transactions (`403` on foreign `userId` or `zoneId`). `status`: `Created`, `PendingVerification`, `CapturedUnapplied`, `Succeeded`, `Failed`, `Cancelled`, `Expired`. `provider`: `Mock`, `Razorpay`. `sortBy`: `createdAtUtc`, `completedAtUtc`, `paymentTransactionId`, `amount`, `status`, `provider`, `billingMonth`.");
+
+        d[("Payments", "GetPaymentReceiptMetadata")] = new(
+            paymentsTag,
+            "Get payment receipt metadata",
+            "Returns receipt metadata (`PaymentReceiptMetadataDto`) for a `Succeeded` payment transaction within authorized scope (`404` if missing, `403` if foreign, `409 Conflict` if payment status is not `Succeeded`).",
+            ParameterDescriptions: Params(("id", "Payment transaction ID (`PaymentTransactionId`).")));
+
+        d[("Payments", "DownloadPaymentReceiptPdf")] = new(
+            paymentsTag,
+            "Download payment receipt PDF",
+            "Generates and downloads a formatted QuestPDF receipt (`application/pdf`) from persisted payment and bill snapshot data (`Succeeded` payments only; returns `404` if missing, `403` if foreign, `409 Conflict` for failed/pending/unapplied attempts).",
+            ParameterDescriptions: Params(("id", "Payment transaction ID (`PaymentTransactionId`).")),
+            BinaryMimeTypes: PdfMimeTypes,
+            BinaryDescription: "Formatted PDF payment receipt.",
+            ContentDispositionExample: "attachment; filename=\"payment-receipt-rcp-2026-000043.pdf\"");
+
         // =====================================================================
         // 9. Alerts (AlertsController — 7)
         // =====================================================================
@@ -670,6 +690,11 @@ internal static class MdmsEndpointDocumentationCatalog
             "Update current user's notification preferences",
             "Updates email and SMS notification preferences for the authenticated user.",
             RequestExample: Obj(("emailNotifications", true), ("smsNotifications", true)));
+
+        d[("Notifications", "GetNotificationDeliveriesPaged")] = new(
+            notificationsTag,
+            "List notification deliveries (paged)",
+            "Server-side filtered, sorted, and paginated per-channel notification delivery outcomes (`InApp`, `Email`, `Sms`). `EnterpriseAdmin` may query all or filter by `userId`; `ZoneAdmin` and `Consumer` are restricted to their own records (`403` on foreign `userId`). `sortBy`: `createdAtUtc`, `deliveryId`, `channel`, `status`, `notificationType`, `attemptCount`.");
 
         // =====================================================================
         // 11. Settings (ZoneSettingsController — 7 + EnterpriseSettingsController — 6)
