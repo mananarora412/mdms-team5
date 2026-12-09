@@ -11,6 +11,7 @@ public interface IAuthApiClient
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<LogoutApiResponse>> LogoutAsync(
+        string? accessToken = null,
         CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<ForgotPasswordApiResponse>> ForgotPasswordAsync(

@@ -2,6 +2,7 @@ using System.Globalization;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
+using MDMS.Web.Services.Formatting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Localization;
@@ -30,6 +31,7 @@ builder.Services.AddControllersWithViews(options =>
 })
     .AddViewLocalization();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<EnterpriseFormatting>();
 
 builder.Services
     .AddOptions<ApiSettings>()

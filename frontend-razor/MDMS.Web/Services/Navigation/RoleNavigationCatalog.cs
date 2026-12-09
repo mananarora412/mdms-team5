@@ -7,8 +7,6 @@ namespace MDMS.Web.Services.Navigation;
 
 public static class RoleNavigationCatalog
 {
-    private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
-
     private static readonly IReadOnlyList<NavigationGroupViewModel> EndUserGroups =
     [
         new("My account",
@@ -117,7 +115,8 @@ public static class RoleNavigationCatalog
     public static RoleNavigationViewModel? WithNotifications(
         RoleNavigationViewModel? navigation,
         int unreadCount,
-        IReadOnlyList<NotificationApiResponse>? notifications)
+        IReadOnlyList<NotificationApiResponse>? notifications,
+        TimeZoneInfo? timeZone = null)
     {
         if (navigation is null)
         {
@@ -137,7 +136,7 @@ public static class RoleNavigationCatalog
 
         var mappedNotifications = notifications is null
             ? navigation.Notifications
-            : notifications.Select(ToNotificationItem).ToArray();
+            : notifications.Select(dto => ToNotificationItem(dto, timeZone ?? TimeZoneInfo.Utc)).ToArray();
 
         return navigation with
         {
@@ -148,12 +147,12 @@ public static class RoleNavigationCatalog
         };
     }
 
-    public static NotificationItemViewModel ToNotificationItem(NotificationApiResponse dto)
+    public static NotificationItemViewModel ToNotificationItem(NotificationApiResponse dto, TimeZoneInfo timeZone)
     {
         var tone = dto.IsRead
             ? "muted"
             : ResolveTone(dto.Type);
-        var timeText = FormatIstTime(dto.CreatedAt);
+        var timeText = FormatTime(dto.CreatedAt, timeZone);
         var metaParts = new List<string>(2);
         if (!string.IsNullOrWhiteSpace(dto.Type))
         {
@@ -191,25 +190,14 @@ public static class RoleNavigationCatalog
         return "primary";
     }
 
-    private static string? FormatIstTime(DateTime? utcTimestamp)
+    private static string? FormatTime(DateTime? utcTimestamp, TimeZoneInfo timeZone)
     {
         if (utcTimestamp is null) return null;
         var utc = utcTimestamp.Value.Kind == DateTimeKind.Utc
             ? utcTimestamp.Value
             : DateTime.SpecifyKind(utcTimestamp.Value, DateTimeKind.Utc);
-        var ist = TimeZoneInfo.ConvertTimeFromUtc(utc, IstTimeZone);
-        return ist.ToString("dd MMM HH:mm", CultureInfo.InvariantCulture);
+        var local = TimeZoneInfo.ConvertTimeFromUtc(utc, timeZone);
+        return local.ToString("dd MMM HH:mm", CultureInfo.InvariantCulture);
     }
 
-    private static TimeZoneInfo ResolveIstTimeZone()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
-        }
-    }
 }

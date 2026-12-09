@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Controllers;
@@ -23,6 +24,11 @@ public sealed class OpenApiDocumentationTests
             builder.UseSetting("Jwt:SigningKey", "OpenApi_Test_SigningKey_AtLeast32Chars_2026!");
             builder.UseSetting("Jwt:AccessTokenLifetimeMinutes", "60");
             builder.UseSetting("Cors:AllowedOrigins:0", "http://localhost:5173");
+            // TestServer has no TLS listener; configure the production redirect port
+            // so the HTTPS middleware exercises its redirect path instead of logging
+            // a missing-port warning through the Windows Event Log provider.
+            builder.ConfigureServices(services =>
+                services.Configure<HttpsRedirectionOptions>(options => options.HttpsPort = 443));
 
             if (overrides is not null)
             {
@@ -67,8 +73,10 @@ public sealed class OpenApiDocumentationTests
         var swaggerResponse = await client.GetAsync("/swagger/index.html");
         var openApiResponse = await client.GetAsync("/openapi/v1.json");
 
-        Assert.NotEqual(HttpStatusCode.OK, swaggerResponse.StatusCode);
-        Assert.NotEqual(HttpStatusCode.OK, openApiResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.TemporaryRedirect, swaggerResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.TemporaryRedirect, openApiResponse.StatusCode);
+        Assert.Equal("https", swaggerResponse.Headers.Location?.Scheme);
+        Assert.Equal("https", openApiResponse.Headers.Location?.Scheme);
     }
 
     [Fact]
@@ -80,6 +88,7 @@ public sealed class OpenApiDocumentationTests
         var json = await client.GetStringAsync("/openapi/v1.json");
         using var doc = JsonDocument.Parse(json);
         var paths = doc.RootElement.GetProperty("paths");
+        Assert.True(paths.TryGetProperty("/api/auth/context", out _), "Missing authenticated client configuration endpoint.");
 
         var apiDescriptionProvider = factory.Services.GetRequiredService<IApiDescriptionGroupCollectionProvider>();
         var discoveredEndpoints = apiDescriptionProvider.ApiDescriptionGroups.Items

@@ -6,6 +6,22 @@ namespace MDMS.Web.Services.Auth;
 
 public sealed class CurrentUserAccessor(IHttpContextAccessor httpContextAccessor) : ICurrentUserAccessor
 {
+    public ClientConfigurationApiResponse? ClientConfiguration
+    {
+        get => httpContextAccessor.HttpContext?.Items["Mdms.ClientConfiguration"] as ClientConfigurationApiResponse;
+        set { if (httpContextAccessor.HttpContext is { } context) context.Items["Mdms.ClientConfiguration"] = value; }
+    }
+
+    public async Task<ClientConfigurationApiResponse> GetClientConfigurationAsync(IMdmsApiClient api, CancellationToken cancellationToken)
+    {
+        if (ClientConfiguration is { } cached) return cached;
+        var result = await api.GetClientConfigurationAsync(cancellationToken);
+        var value = result.IsSuccess && result.Value is not null
+            ? result.Value
+            : new ClientConfigurationApiResponse(15, "Asia/Kolkata", "INR", "dd/MM/yyyy", "English");
+        ClientConfiguration = value;
+        return value;
+    }
     private ClaimsPrincipal? Principal => httpContextAccessor.HttpContext?.User;
 
     public bool IsAuthenticated =>

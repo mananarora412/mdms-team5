@@ -5,6 +5,7 @@ using MDMS.Web.Helpers;
 using MDMS.Web.Services.ApiClient;
 using MDMS.Web.Services.Auth;
 using MDMS.Web.Services.Navigation;
+using MDMS.Web.Services.Formatting;
 using MDMS.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,9 +17,9 @@ namespace MDMS.Web.Controllers;
 public sealed class ZoneController(
     IMdmsApiClient apiClient,
     ICurrentUserAccessor currentUserAccessor,
+    EnterpriseFormatting enterpriseFormatting,
     IStringLocalizer<SharedResource> L) : Controller
 {
-    private static readonly TimeZoneInfo IstTimeZone = ResolveIstTimeZone();
     private const string AsyncTablePartialHeader = "X-MDMS-Table-Partial";
     private const string ChartPartialHeader = "X-MDMS-Chart-Partial";
     private static readonly string[] DashboardRanges = ["Day", "Week", "Month", "Year"];
@@ -3539,29 +3540,14 @@ public sealed class ZoneController(
         return identityResult;
     }
 
-    private static string FormatIstTimestamp(DateTime? utcTimestamp)
+    private string FormatIstTimestamp(DateTime? utcTimestamp)
     {
         if (utcTimestamp is null)
         {
             return "—";
         }
 
-        var utc = utcTimestamp.Value.Kind == DateTimeKind.Utc
-            ? utcTimestamp.Value
-            : DateTime.SpecifyKind(utcTimestamp.Value, DateTimeKind.Utc);
-        var ist = TimeZoneInfo.ConvertTimeFromUtc(utc, IstTimeZone);
-        return ist.ToString("dd MMM yyyy HH:mm", CultureInfo.CurrentCulture);
-    }
-
-    private static TimeZoneInfo ResolveIstTimeZone()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
-        }
+        var utc = utcTimestamp.Value.Kind == DateTimeKind.Utc ? utcTimestamp.Value : DateTime.SpecifyKind(utcTimestamp.Value, DateTimeKind.Utc);
+        return enterpriseFormatting.FormatDateTime(utc);
     }
 }

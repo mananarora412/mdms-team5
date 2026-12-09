@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ROUTES } from "../../../app/routePaths";
 import { resetUnauthorizedState, setUnauthorizedHandler } from "../../../services/http";
 import { LANGUAGE_STORAGE_KEY, setClientLanguage } from "../../../shared/i18n/i18n";
+import { getEnterpriseConfig, setEnterpriseConfig, subscribeEnterpriseConfig } from "../../../shared/i18n/enterpriseConfig";
 import { useTheme } from "../../../shared/theme";
 import { isApiError, type AuthUserDto, type LoginResponse } from "../../../shared/types/api";
 import * as authService from "../services/authService";
@@ -25,10 +26,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUserDto | null>(null);
   const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [enterpriseTimeoutMinutes, setEnterpriseTimeoutMinutes] = useState(() => getEnterpriseConfig().autoLogoutMinutes);
   const { setTheme } = useTheme();
   const expiryTimerRef = useRef<number | null>(null);
   const inactivityTimerRef = useRef<number | null>(null);
   const lastActivitySyncRef = useRef<number>(0);
+
+  useEffect(() => subscribeEnterpriseConfig(() => {
+    setEnterpriseTimeoutMinutes(getEnterpriseConfig().autoLogoutMinutes);
+  }), []);
 
   const applyUserPreferences = useCallback(
     (authUser: AuthUserDto) => {
@@ -73,6 +79,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     clearExpiryTimer();
     clearInactivityTimer();
     clearStoredSession();
+    setEnterpriseConfig(null);
     setUser(null);
   }, [clearExpiryTimer, clearInactivityTimer]);
 
@@ -112,6 +119,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     try {
       const currentUser = await authService.getMe();
+      setEnterpriseConfig(await authService.getClientConfiguration());
       setUser(currentUser);
       applyUserPreferences(currentUser);
       setSessionError(null);
@@ -119,6 +127,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       scheduleExpiryTimer(stored.expiresAtUtc);
       return currentUser;
     } catch (error: unknown) {
+      setEnterpriseConfig(null);
       if (isApiError(error) && (error.status === 401 || error.status === 403)) {
         clearClientSession();
         setSessionError(null);
@@ -152,7 +161,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     authService
       .getMe()
-      .then((currentUser) => {
+      .then(async (currentUser) => {
+        if (!active) return;
+        setEnterpriseConfig(await authService.getClientConfiguration());
         if (!active) return;
         setUser(currentUser);
         applyUserPreferences(currentUser);
@@ -162,6 +173,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       })
       .catch((error: unknown) => {
         if (!active) return;
+        setEnterpriseConfig(null);
         if (isApiError(error) && (error.status === 401 || error.status === 403)) {
           clearClientSession();
           setSessionError(null);
@@ -202,7 +214,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [clearClientSession, expireSession]);
 
   useEffect(() => {
-    const timeoutMinutes = user?.autoLogoutMinutes ?? 0;
+    const timeoutMinutes = user ? enterpriseTimeoutMinutes : 0;
     if (!user || timeoutMinutes <= 0) {
       clearInactivityTimer();
       return;
@@ -251,6 +263,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     };
 
+    const onSharedActivity = (event: StorageEvent) => {
+      if (event.key !== "mdms.auth.lastActivityMs" || !event.newValue) return;
+      const shared = Number(event.newValue);
+      if (!Number.isFinite(shared)) return;
+      const elapsed = Date.now() - shared;
+      if (elapsed >= timeoutMs) expireSession();
+      else scheduleInactivity(timeoutMs - elapsed);
+    };
+
     const handleVisibilityChange = () => {
       if (document.hidden) return;
       const recorded = getLastActivityAtMs();
@@ -262,6 +283,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     for (const evt of activityEvents) {
       window.addEventListener(evt, handleUserActivity, { passive: true });
     }
+    window.addEventListener("storage", onSharedActivity);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
@@ -269,9 +291,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       for (const evt of activityEvents) {
         window.removeEventListener(evt, handleUserActivity);
       }
+      window.removeEventListener("storage", onSharedActivity);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [user, clearInactivityTimer, expireSession]);
+  }, [user, enterpriseTimeoutMinutes, clearInactivityTimer, expireSession]);
 
   const login = useCallback(
     async ({ email, password, rememberMe = false }: LoginInput): Promise<AuthUserDto> => {
@@ -289,6 +312,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       );
       setLastActivityAtMs(Date.now());
       lastActivitySyncRef.current = Date.now();
+      setEnterpriseConfig(await authService.getClientConfiguration());
       resetUnauthorizedState();
       setUser(response.user);
       applyUserPreferences(response.user);

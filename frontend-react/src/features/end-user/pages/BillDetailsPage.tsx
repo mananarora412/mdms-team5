@@ -129,7 +129,7 @@ export default function BillDetailsPage() {
     {
       key: "cost",
       header: t("endUser.billDetails.cost"),
-      cell: (row) => <span className="num">{formatCurrency(row.cost)}</span>,
+              cell: (row) => <span className="num">{formatCurrency(row.cost, bill?.currency)}</span>,
       align: "right",
     },
   ];
@@ -256,7 +256,7 @@ export default function BillDetailsPage() {
           <>
             <section className="panel grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
               <Summary label={t("endUser.bills.billingMonth")} value={formatMonth(bill.billingMonth)} />
-              <Summary label={t("endUser.billDetails.totalAmount")} value={formatCurrency(bill.totalAmount)} emphasis />
+              <Summary label={t("endUser.billDetails.totalAmount")} value={formatCurrency(bill.totalAmount, bill.currency)} emphasis />
               <Summary label={t("endUser.bills.dueDate")} value={formatDate(bill.dueDate)} />
               <div>
                 <p className="eyebrow mb-2">{t("common.status")}</p>
@@ -293,7 +293,7 @@ export default function BillDetailsPage() {
                 footer={
                   <div className="flex justify-between px-5 py-3 text-sm font-medium">
                     <span>{t("endUser.billDetails.totalForMonth", { month: formatMonth(bill.billingMonth) })}</span>
-                    <span className="num">{formatCurrency(bill.totalAmount)}</span>
+                    <span className="num">{formatCurrency(bill.totalAmount, bill.currency)}</span>
                   </div>
                 }
               />

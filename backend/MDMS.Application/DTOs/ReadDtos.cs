@@ -62,7 +62,12 @@ public sealed record EnterpriseSettingDto(
     string? DefaultLanguage,
     string? Currency,
     bool? EmailNotifications,
-    bool? Smsnotifications);
+    bool? Smsnotifications,
+    string TariffMode = "Slab",
+    decimal FixedTariffRate = 5.00m,
+    string DateFormat = "dd/MM/yyyy",
+    DateTime? LastRetentionRunAtUtc = null,
+    string? LastRetentionSummary = null);
 
 public sealed record MeterDto(
     int MeterId,

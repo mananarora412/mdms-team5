@@ -719,4 +719,24 @@ public sealed class RetentionSchedulerOptions
     public bool Enabled { get; set; } = false;
     public int CheckIntervalHours { get; set; } = 24;
     public int BatchSize { get; set; } = 500;
+
+    public static bool TryValidate(RetentionSchedulerOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.CheckIntervalHours is < 1 or > 720)
+        {
+            error = "RetentionScheduler:CheckIntervalHours must be between 1 and 720.";
+            return false;
+        }
+
+        if (options.BatchSize is < 1 or > 5000)
+        {
+            error = "RetentionScheduler:BatchSize must be between 1 and 5000.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }

@@ -27,8 +27,10 @@ public sealed class NotificationsController(
         }
 
         var unreadCount = unreadTask.Result.Value?.UnreadCount ?? 0;
+        var config = await currentUserAccessor.GetClientConfigurationAsync(apiClient, cancellationToken);
+        var timeZone = ResolveTimeZone(config.TimeZone);
         var items = (latestTask.Result.Value ?? [])
-            .Select(RoleNavigationCatalog.ToNotificationItem)
+            .Select(dto => RoleNavigationCatalog.ToNotificationItem(dto, timeZone))
             .ToArray();
 
         return Json(new { unreadCount, items });
@@ -54,11 +56,19 @@ public sealed class NotificationsController(
             return Json(new
             {
                 unreadCount = result.Value.UnreadCount,
-                notification = RoleNavigationCatalog.ToNotificationItem(result.Value.Notification),
+                notification = RoleNavigationCatalog.ToNotificationItem(result.Value.Notification,
+                    ResolveTimeZone((await currentUserAccessor.GetClientConfigurationAsync(apiClient, cancellationToken)).TimeZone)),
             });
         }
 
         return Redirect(ResolveSafeRedirect(returnUrl));
+    }
+
+    private static TimeZoneInfo ResolveTimeZone(string timeZoneId)
+    {
+        try { return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId); }
+        catch (TimeZoneNotFoundException) { return TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"); }
+        catch (InvalidTimeZoneException) { return TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"); }
     }
 
     [HttpPost("read-all")]

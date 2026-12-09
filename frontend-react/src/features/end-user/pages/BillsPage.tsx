@@ -131,7 +131,7 @@ export default function BillsPage() {
       header: t("endUser.bills.amount"),
       cell: (bill) => (
         <span className="num font-medium text-foreground">
-          {formatCurrency(bill.totalAmount)}
+          {formatCurrency(bill.totalAmount, bill.currency)}
         </span>
       ),
       align: "right",

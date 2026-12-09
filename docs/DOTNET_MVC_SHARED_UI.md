@@ -4,6 +4,14 @@ This document describes the shared UI in `frontend-razor/MDMS.Web`. It complemen
 
 ## Ownership and scope
 
+### Enterprise display and session settings (M10.3)
+
+Authenticated MVC page requests read the safe live enterprise context from `GET /api/auth/context` through `IMdmsApiClient`; `RoleNavigationNotificationFilter` makes it available on `ICurrentUserAccessor.ClientConfiguration`. `Services/Formatting/EnterpriseFormatting` is the shared formatter for configured `DateFormat`, IANA/system time zone, and currency. Keep API instants in UTC and use bill DTO `Currency` for historical financial amounts; enterprise currency is a display default only and never changes values or provider currency. Defaults are `Asia/Kolkata`, `INR`, and `dd/MM/yyyy`.
+
+The API enforces `AutoLogoutTimer` on every protected request using `Users.LastActivityAtUtc` and the current database setting. Explicit foreground activity calls `/api/auth/activity`; reads, polling and SignalR heartbeats do not update activity. Timeout changes immediately affect existing sessions at their next protected API request, while JWT `exp` and cookie expiration remain absolute session ceilings.
+
+Razor logout reads `access_token` only from the protected `MDMS.Auth` ticket on the server and passes it to `AuthApiClient.LogoutAsync` for the backend audit. The token is sent only in the backend request Authorization header; the local cookie is signed out even when that request fails. Missing or expired tickets still follow the anonymous backend logout path.
+
 - Aroma owns these shared MVC partials, role navigation, theme behavior and shell integration. Coordinate edits to the shared Razor layout, CSS, JavaScript and ViewModels before changing them.
 - Role-page owners compose these partials and provide typed ViewModels. They own their page-specific controllers, data selection, and validation rules.
 - The shell's role selector is a development preview only. It does not authenticate users or authorize requests. Preview page links currently route to a placeholder until the responsible feature is implemented.

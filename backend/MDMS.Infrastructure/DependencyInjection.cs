@@ -89,6 +89,9 @@ public static class DependencyInjection
         services.AddScoped<IMeterWriteService, MeterWriteService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<ISettingsWriteService, SettingsWriteService>();
+        services.AddScoped<RolePermissionService>();
+        services.AddScoped<IRolePermissionEvaluator>(sp => sp.GetRequiredService<RolePermissionService>());
+        services.AddScoped<IRolePermissionManagementService>(sp => sp.GetRequiredService<RolePermissionService>());
         services.AddScoped<INotificationOperationsService, NotificationOperationsService>();
         services.AddScoped<IAlertWriteService, AlertWriteService>();
         services.AddScoped<ICsvImportService, CsvImportService>();
@@ -203,6 +206,14 @@ public static class DependencyInjection
             .Validate(
                 options => NotificationDeliveryOptions.TryValidate(options, out _),
                 "NotificationDelivery configuration is invalid. Verify MaxAttempts (1-20), RetryIntervalSeconds (5-86400), ReminderScanIntervalMinutes (1-1440), DueReminderDaysBefore (0-30), BatchSize (1-500), and OperationTimeoutSeconds (5-3600).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<RetentionSchedulerOptions>()
+            .Bind(configuration.GetSection(RetentionSchedulerOptions.SectionName))
+            .Validate(
+                options => RetentionSchedulerOptions.TryValidate(options, out _),
+                "RetentionScheduler configuration is invalid. Verify CheckIntervalHours (1-720) and BatchSize (1-5000).")
             .ValidateOnStart();
 
         services.AddRabbitMqMessaging(configuration);
