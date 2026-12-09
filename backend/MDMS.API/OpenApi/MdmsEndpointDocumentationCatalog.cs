@@ -671,6 +671,11 @@ internal static class MdmsEndpointDocumentationCatalog
             "Updates email and SMS notification preferences for the authenticated user.",
             RequestExample: Obj(("emailNotifications", true), ("smsNotifications", true)));
 
+        d[("Notifications", "GetNotificationDeliveriesPaged")] = new(
+            notificationsTag,
+            "List notification deliveries (paged)",
+            "Server-side filtered, sorted, and paginated per-channel notification delivery outcomes (`InApp`, `Email`, `Sms`). `EnterpriseAdmin` may query all or filter by `userId`; `ZoneAdmin` and `Consumer` are restricted to their own records (`403` on foreign `userId`). `sortBy`: `createdAtUtc`, `deliveryId`, `channel`, `status`, `notificationType`, `attemptCount`.");
+
         // =====================================================================
         // 11. Settings (ZoneSettingsController — 7 + EnterpriseSettingsController — 6)
         // =====================================================================

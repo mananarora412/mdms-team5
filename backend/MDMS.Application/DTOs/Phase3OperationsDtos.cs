@@ -199,6 +199,45 @@ public sealed record NotificationDeliveryDto(
 
 public sealed record NotificationDeliveryPagedQuery : PagedQuery
 {
+    [Range(1, int.MaxValue, ErrorMessage = "UserId must be a positive integer.")]
+    public int? UserId { get; set; }
+
+    [StringLength(50, ErrorMessage = "NotificationType cannot exceed 50 characters.")]
+    public string? NotificationType { get; set; }
+
     public string? Channel { get; set; }
+
     public string? Status { get; set; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+
+        if (QueryValidationHelper.ValidateAllowlist(Channel, nameof(Channel), "InApp", "Email", "Sms") is { } channelErr)
+            yield return channelErr;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                Status,
+                nameof(Status),
+                "Pending",
+                "Processing",
+                "ProviderAccepted",
+                "ConfirmedDelivered",
+                "RetryableFailed",
+                "TerminalFailed",
+                "Simulated",
+                "SuppressedByPreference") is { } statusErr)
+            yield return statusErr;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                SortBy,
+                nameof(SortBy),
+                "deliveryId",
+                "createdAtUtc",
+                "channel",
+                "status",
+                "notificationType",
+                "attemptCount") is { } sortErr)
+            yield return sortErr;
+    }
 }

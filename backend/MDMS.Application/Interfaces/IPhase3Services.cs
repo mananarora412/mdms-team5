@@ -333,6 +333,25 @@ public interface IBusinessEventProcessor
 }
 
 /// <summary>
+/// Scans unpaid Pending bills approaching their business-timezone DueDate and stages
+/// deduplicated BillDueSoon business events (S01 — Sai Varsha).
+/// </summary>
+public interface IDueReminderScanner
+{
+    Task<int> ScanAndStageDueSoonRemindersAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Scoped query service for persisted per-channel notification delivery outcomes (S01 — Sai Varsha).
+/// </summary>
+public interface INotificationDeliveryReadService
+{
+    Task<ScopedReadResult<PagedResult<NotificationDeliveryDto>>> GetPagedAsync(
+        NotificationDeliveryPagedQuery query,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Executes retention dry-runs and bounded cleanup while preserving billing/financial records (A02 — Aroma).
 /// </summary>
 public interface IRetentionService
