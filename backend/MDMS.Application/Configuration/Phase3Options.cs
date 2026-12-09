@@ -423,6 +423,63 @@ public sealed class RazorpayOptions
     }
 }
 
+public sealed class PaymentReconciliationOptions
+{
+    public const string SectionName = "PaymentReconciliation";
+
+    public bool Enabled { get; set; } = false;
+    public int IntervalSeconds { get; set; } = 120;
+    public int BatchSize { get; set; } = 50;
+    public int OperationTimeoutSeconds { get; set; } = 60;
+    public int ProviderRetryCount { get; set; } = 2;
+    public int ProviderRetryDelayMs { get; set; } = 250;
+    public int ExpiredOrderLookbackHours { get; set; } = 48;
+
+    public static bool TryValidate(PaymentReconciliationOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.IntervalSeconds is < 10 or > 86400)
+        {
+            error = "PaymentReconciliation:IntervalSeconds must be between 10 and 86400.";
+            return false;
+        }
+
+        if (options.BatchSize is < 1 or > 500)
+        {
+            error = "PaymentReconciliation:BatchSize must be between 1 and 500.";
+            return false;
+        }
+
+        if (options.OperationTimeoutSeconds is < 5 or > 3600)
+        {
+            error = "PaymentReconciliation:OperationTimeoutSeconds must be between 5 and 3600.";
+            return false;
+        }
+
+        if (options.ProviderRetryCount is < 0 or > 5)
+        {
+            error = "PaymentReconciliation:ProviderRetryCount must be between 0 and 5.";
+            return false;
+        }
+
+        if (options.ProviderRetryDelayMs is < 0 or > 5000)
+        {
+            error = "PaymentReconciliation:ProviderRetryDelayMs must be between 0 and 5000.";
+            return false;
+        }
+
+        if (options.ExpiredOrderLookbackHours is < 1 or > 720)
+        {
+            error = "PaymentReconciliation:ExpiredOrderLookbackHours must be between 1 and 720.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+}
+
 public sealed class SmsOptions
 {
     public const string SectionName = "Sms";

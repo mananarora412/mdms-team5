@@ -652,7 +652,7 @@ All endpoints below require `MdmsPolicies.AdminOrZoneAdmin` (`EnterpriseAdmin` o
 
 ---
 
-## Payments API (`M07.1` & `M07.2` Implemented; Webhooks Deferred to `M14`–`M15`, `S02` Pending)
+## Payments API (`M07` Complete across `M07.1`–`M07.3`; Webhooks Deferred to `M14`–`M15`, `S02` Pending)
 
 All payment endpoints below require `MdmsPolicies.ConsumerOnly` and enforce strict bill ownership (`Bill.UserId == actorUserId`). `EnterpriseAdmin` and `ZoneAdmin` receive `403 Forbidden`.
 

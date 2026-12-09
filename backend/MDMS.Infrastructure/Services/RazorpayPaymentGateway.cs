@@ -306,35 +306,88 @@ public sealed class RazorpayPaymentGateway(
     }
 
     /// <summary>
-    /// Retrieves payments associated with a Razorpay order for M07.3 reconciliation readiness.
+    /// Retrieves payments associated with a Razorpay order for M07.3 reconciliation.
     /// </summary>
     public async Task<IReadOnlyList<RazorpayOrderPaymentItem>> FetchOrderPaymentsAsync(
         string gatewayOrderId,
         CancellationToken cancellationToken = default)
     {
-        if (!TryValidateTestModeConfiguration(out _, out _))
+        var result = await FetchOrderPaymentsWithStatusAsync(gatewayOrderId, cancellationToken);
+        return result.Items;
+    }
+
+    public async Task<RazorpayOrderPaymentsResult> FetchOrderPaymentsWithStatusAsync(
+        string gatewayOrderId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryValidateTestModeConfiguration(out var configCode, out var configError))
         {
-            return [];
+            return new RazorpayOrderPaymentsResult(false, [], IsTransientFailure: false, configCode, configError);
         }
 
         if (string.IsNullOrWhiteSpace(gatewayOrderId))
         {
-            return [];
+            return new RazorpayOrderPaymentsResult(false, [], IsTransientFailure: false, "invalid_order_id", "GatewayOrderId is required.");
         }
 
+        var trimmedOrderId = gatewayOrderId.Trim();
         using var request = CreateAuthorizedRequest(
             HttpMethod.Get,
-            $"orders/{Uri.EscapeDataString(gatewayOrderId.Trim())}/payments");
+            $"orders/{Uri.EscapeDataString(trimmedOrderId)}/payments");
 
-        using var response = await httpClient.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        try
         {
-            return [];
-        }
+            using var response = await httpClient.SendAsync(request, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        var collection = JsonSerializer.Deserialize<RazorpayOrderPaymentsCollection>(body, JsonOptions);
-        return collection?.Items ?? [];
+            if (!response.IsSuccessStatusCode)
+            {
+                var isTransient = (int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.RequestTimeout;
+                var errorDesc = TryExtractRazorpayError(body) ?? $"Razorpay order payments lookup returned HTTP {(int)response.StatusCode}.";
+                logger.LogWarning(
+                    "Razorpay order payments lookup for {OrderId} failed with HTTP {StatusCode} (Transient: {IsTransient}).",
+                    trimmedOrderId,
+                    (int)response.StatusCode,
+                    isTransient);
+
+                return new RazorpayOrderPaymentsResult(
+                    Succeeded: false,
+                    Items: [],
+                    IsTransientFailure: isTransient,
+                    ErrorCode: isTransient ? "razorpay_lookup_unavailable" : "razorpay_lookup_rejected",
+                    ErrorMessage: errorDesc);
+            }
+
+            var collection = JsonSerializer.Deserialize<RazorpayOrderPaymentsCollection>(body, JsonOptions);
+            return new RazorpayOrderPaymentsResult(
+                Succeeded: true,
+                Items: collection?.Items ?? [],
+                IsTransientFailure: false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            logger.LogWarning("Razorpay order payments lookup timed out for {OrderId}.", trimmedOrderId);
+            return new RazorpayOrderPaymentsResult(
+                Succeeded: false,
+                Items: [],
+                IsTransientFailure: true,
+                ErrorCode: "razorpay_lookup_timeout",
+                ErrorMessage: "Timed out querying Razorpay order payments.");
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogWarning(ex, "Razorpay order payments lookup network error for {OrderId}.", trimmedOrderId);
+            return new RazorpayOrderPaymentsResult(
+                Succeeded: false,
+                Items: [],
+                IsTransientFailure: true,
+                ErrorCode: "razorpay_lookup_unreachable",
+                ErrorMessage: "Unable to reach Razorpay API for order payments.");
+        }
     }
 
     public static bool VerifyCheckoutSignature(
@@ -489,6 +542,13 @@ public sealed class RazorpayPaymentGateway(
         public List<RazorpayOrderPaymentItem> Items { get; set; } = [];
     }
 
+    public sealed record RazorpayOrderPaymentsResult(
+        bool Succeeded,
+        IReadOnlyList<RazorpayOrderPaymentItem> Items,
+        bool IsTransientFailure,
+        string? ErrorCode = null,
+        string? ErrorMessage = null);
+
     public sealed record RazorpayOrderPaymentItem(
         [property: JsonPropertyName("id")] string? Id,
         [property: JsonPropertyName("order_id")] string? OrderId,
@@ -496,5 +556,7 @@ public sealed class RazorpayPaymentGateway(
         [property: JsonPropertyName("currency")] string? Currency,
         [property: JsonPropertyName("status")] string? Status,
         [property: JsonPropertyName("captured")] bool Captured,
-        [property: JsonPropertyName("method")] string? Method);
+        [property: JsonPropertyName("method")] string? Method,
+        [property: JsonPropertyName("error_code")] string? ErrorCode = null,
+        [property: JsonPropertyName("error_description")] string? ErrorDescription = null);
 }

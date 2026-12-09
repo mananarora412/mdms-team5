@@ -156,6 +156,18 @@ public sealed class M07PaymentUnitTests
         Assert.False(RazorpayPaymentGateway.VerifyCheckoutSignature(orderId, paymentId, validSig, "wrong_secret"));
     }
 
+    [Fact]
+    public void PaymentReconciliationOptions_TryValidate_EnforcesBounds()
+    {
+        Assert.True(PaymentReconciliationOptions.TryValidate(new PaymentReconciliationOptions(), out _));
+        Assert.False(PaymentReconciliationOptions.TryValidate(new PaymentReconciliationOptions { IntervalSeconds = 5 }, out _));
+        Assert.False(PaymentReconciliationOptions.TryValidate(new PaymentReconciliationOptions { BatchSize = 0 }, out _));
+        Assert.False(PaymentReconciliationOptions.TryValidate(new PaymentReconciliationOptions { BatchSize = 501 }, out _));
+        Assert.False(PaymentReconciliationOptions.TryValidate(new PaymentReconciliationOptions { OperationTimeoutSeconds = 2 }, out _));
+        Assert.False(PaymentReconciliationOptions.TryValidate(new PaymentReconciliationOptions { ProviderRetryCount = 6 }, out _));
+        Assert.False(PaymentReconciliationOptions.TryValidate(new PaymentReconciliationOptions { ExpiredOrderLookbackHours = 0 }, out _));
+    }
+
     private sealed class StubHostEnvironment(string environmentName) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = environmentName;

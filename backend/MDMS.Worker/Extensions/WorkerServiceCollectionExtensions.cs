@@ -29,6 +29,9 @@ public static class WorkerServiceCollectionExtensions
         services.AddHostedService<MonthlyBillingHostedService>();
         services.AddHostedService<OverdueBillHostedService>();
 
+        // M07.3: Webhook-independent payment reconciliation
+        services.AddHostedService<PaymentReconciliationHostedService>();
+
         // Future Phase 3 scheduled jobs register here using the same BackgroundService + IServiceScopeFactory pattern:
         // - A01: InactiveMeterScanJob
         // - A02: RetentionCleanupJob

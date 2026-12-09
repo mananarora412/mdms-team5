@@ -279,3 +279,20 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
   - **`S01`/`S02`:** `PaymentCompleted` / `PaymentFailed` `BusinessEvents` and `Succeeded` `PaymentTransactions` work identically across Mock and Razorpay.
   - **`M07.3` (Reconciliation):** Query `PendingVerification`, `CapturedUnapplied`, and stale `Expired` transactions with non-null `GatewayOrderId`; reuse `RazorpayPaymentGateway.FetchOrderPaymentsAsync` (`GET /v1/orders/{id}/payments`) independently of webhooks.
   - **`M14`–`M15` (Deployment Webhooks):** Implement `POST /api/payments/razorpay/webhook` (`HandleRazorpayWebhookAsync`) with raw-body `X-Razorpay-Signature` HMAC-SHA256 verification, handle `payment.captured` / `payment.failed`, register the public HTTPS webhook URL, and require `Razorpay:WebhookSecret` in deployed configuration.
+
+---
+
+## 19. Payment Reconciliation, Lock Ordering & Worker Integration (`M07.3` — M07 Complete)
+
+> **Status:** `M07` is complete across `M07.1`, `M07.2`, and `M07.3` (webhooks remain deferred to `M14`–`M15`).
+
+- **Reconciliation Service (`PaymentReconciliationService` : `IPaymentReconciliationService`):**
+  - Webhook-independent bounded recovery (`PaymentReconciliation:BatchSize`, default `50`) scanning `PendingVerification`, `Created` (past expiry or past 2-minute Razorpay checkout grace window), and `Expired` Razorpay orders within `ExpiredOrderLookbackHours` (default `48`h) not yet marked `[Reconciled:*]`.
+  - Queries `RazorpayPaymentGateway.FetchOrderPaymentsWithStatusAsync` (`GET /v1/orders/{id}/payments`) outside any database transaction with bounded retries (`ProviderRetryCount`, `ProviderRetryDelayMs`).
+  - Recovers missed callbacks and post-expiry captures via shared `PaymentSettlementCore.SettleSuccessfulPaymentInActiveTransactionAsync`. Preserves `CapturedUnapplied` when a bill is already `Paid` or its `TotalAmount` changed; logs `Payment.DuplicateExternalCapture` if multiple external captures occur on one order.
+  - Known limitation: Razorpay does not expose an atomic external order cancellation API in this workflow; if a user abandons checkout, an external payment could still complete before order expiry, which is preserved as `CapturedUnapplied` (never double-applied).
+- **Consistent Lock Ordering (`M06` & `M07`):**
+  - All financial transactions across `BillingService`, `PaymentService`, and `PaymentReconciliationService` acquire `FOR UPDATE` locks in strict order: **`Bills` first, then `PaymentTransactions`**.
+- **Reconciliation Worker (`PaymentReconciliationHostedService` in `MDMS.Worker`):**
+  - Controlled by `PaymentReconciliation` options (`Enabled`, `IntervalSeconds`, `BatchSize`, `OperationTimeoutSeconds`, `ProviderRetryCount`, `ProviderRetryDelayMs`, `ExpiredOrderLookbackHours`), guarded by `SemaphoreSlim(1, 1)` and `PeriodicTimer` (no RabbitMQ).
+  - **Worker User Secrets:** `MDMS.Worker` has its own `UserSecretsId` (`e8c4f1d2-9b3a-4f10-8e2c-7d5a1b6c9e03`). Configure `Razorpay:KeyId` (`rzp_test_*`) and `Razorpay:KeySecret` for `MDMS.Worker` (via `dotnet user-secrets set --project backend/MDMS.Worker/MDMS.Worker.csproj` or `Razorpay__*` env vars) when `Payments:EnableRazorpay=true` and `PaymentReconciliation:Enabled=true`.

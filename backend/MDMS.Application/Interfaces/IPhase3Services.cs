@@ -120,6 +120,23 @@ public interface IPaymentService
         CancellationToken cancellationToken = default);
 }
 
+public sealed record PaymentReconciliationResult(
+    int ScannedCount,
+    int SettledCount,
+    int CapturedUnappliedCount,
+    int ExpiredCount,
+    int FailedCount,
+    int StillPendingCount,
+    int ErrorCount);
+
+/// <summary>
+/// Bounded, webhook-independent payment reconciliation for pending, ambiguous, and expired orders (M07.3 — Manan).
+/// </summary>
+public interface IPaymentReconciliationService
+{
+    Task<PaymentReconciliationResult> ReconcilePendingPaymentsAsync(CancellationToken cancellationToken = default);
+}
+
 /// <summary>
 /// Publishes persisted meter commands to RabbitMQ after database commit (M03/M04 — Manan).
 /// </summary>

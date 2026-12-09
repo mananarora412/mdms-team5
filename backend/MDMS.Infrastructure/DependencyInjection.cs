@@ -109,6 +109,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IPaymentGateway>(sp => sp.GetRequiredService<RazorpayPaymentGateway>());
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IPaymentReconciliationService, PaymentReconciliationService>();
         services.AddSingleton<SimulatorRoundRobinCursor>();
         services.AddSingleton<ISimulatorRandomSource, DefaultSimulatorRandomSource>();
 
@@ -145,6 +146,14 @@ public static class DependencyInjection
             .Validate<IOptions<PaymentOptions>>(
                 (rzp, pay) => RazorpayOptions.TryValidate(rzp, pay.Value.EnableRazorpay, out _),
                 "Razorpay configuration is invalid. When Payments:EnableRazorpay is true, Razorpay:KeyId must start with 'rzp_test_', Razorpay:KeySecret must be configured, BaseUrl must be valid, and RequestTimeoutSeconds must be between 5 and 60.")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<PaymentReconciliationOptions>()
+            .Bind(configuration.GetSection(PaymentReconciliationOptions.SectionName))
+            .Validate(
+                options => PaymentReconciliationOptions.TryValidate(options, out _),
+                "PaymentReconciliation configuration is invalid. Verify IntervalSeconds (10-86400), BatchSize (1-500), OperationTimeoutSeconds (5-3600), ProviderRetryCount (0-5), ProviderRetryDelayMs (0-5000), and ExpiredOrderLookbackHours (1-720).")
             .ValidateOnStart();
 
         services.AddRabbitMqMessaging(configuration);
