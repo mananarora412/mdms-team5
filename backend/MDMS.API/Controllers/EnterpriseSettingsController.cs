@@ -1,6 +1,7 @@
 using MDMS.Application.Configuration;
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Application.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,7 +13,10 @@ namespace MDMS.API.Controllers;
 public class EnterpriseSettingsController(
     IEnterpriseSettingReadService settingService,
     ISettingsWriteService settingsWriteService,
-    IRolePermissionManagementService rolePermissionService) : ControllerBase
+    IRolePermissionManagementService rolePermissionService,
+    IRetentionService retentionService,
+    ICurrentUserService currentUserService,
+    IRolePermissionEvaluator rolePermissionEvaluator) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<EnterpriseSettingDto>), StatusCodes.Status200OK)]
@@ -80,4 +84,30 @@ public class EnterpriseSettingsController(
         [FromBody] UpdateRolePermissionsRequest request,
         CancellationToken cancellationToken)
         => this.ToActionResult(await rolePermissionService.UpdateMatrixAsync(request, cancellationToken));
+
+    [HttpPost("retention/run")]
+    [ProducesResponseType(typeof(RetentionRunResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> RunRetention(
+        [FromBody] RetentionRunRequest request,
+        CancellationToken cancellationToken)
+    {
+        var actor = currentUserService.GetRequiredUser();
+        await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.RetentionExecute, cancellationToken);
+        try
+        {
+            return Ok(await retentionService.RunAsync(request.DryRun, actor.UserId, cancellationToken));
+        }
+        catch (RetentionExecutionInProgressException ex)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Retention cleanup is already running",
+                Detail = ex.Message
+            });
+        }
+    }
 }

@@ -273,9 +273,10 @@ A dependency means the named task must deliver the relevant contract or working 
 
 **Unblocks / output:** G6 retention; M12 policy UI.
 
-- Reuse Enterprise retention settings; implement scheduled and manual cleanup script/job using M03 hosting convention. Apply UTC/business cutoff consistently and scope policy to correct record types.
-- Prefer hiding/archive where deletion would break historical bills, payments, audit or referential integrity; document actual policy. Preserve financial snapshots and necessary reading boundaries. Dry-run counts, bounded batches, cancellation and no overlapping jobs.
-- Protect against accidental mass deletion, invalid settings and shared DB tests; log policy execution and counts without leaking records. Manan approves destructive policy and authors schema changes.
+- Reuse Enterprise retention settings; implement scheduled Worker and manual API cleanup using M03 hosting convention. Apply UTC/business cutoff consistently.
+- Follow the approved policy in `PHASE_3_DECISIONS.md`: hard-delete eligible meter readings and audit logs, with no audit-category exemptions; preserve unbilled consumption periods, billing boundaries, and latest meter readings; never delete financial records.
+- Dry-run counts are read-only. Actual cleanup uses bounded batches, cancellation, a shared PostgreSQL overlap lock, successful-run metadata updates (including zero-delete runs), and `IAuditWriter` aggregate-count auditing.
+- Scheduled destructive cleanup requires `RetentionScheduler:Enabled=true` and `RetentionScheduler:DestructiveCleanupApproved=true` following M10 retention-boundary sign-off. Validate settings and rerun safety; do not run destructive tests against the shared DB.
 - Test cutoff boundaries, repeat execution, protected references, disabled policy and failure recovery. Provide execution/status contract for Enterprise UI.
 
 **Acceptance:** Retention settings have observable effect without corrupting history; repeatable safe script and evidence documented.
@@ -451,7 +452,7 @@ The route families below are existing Phase 2 references or Phase 3 brief sugges
 - **Payment conflict:** Razor p4 explicitly prohibits external gateway SDK/keys/webhooks, while React permits test gateway. User chooses Razorpay Test Mode plus internal mock. Confirm trainer acceptance of expanded shared scope; no real money. Test account/webhook access external.
 - Actual SMS exceeds React simulation allowance and Razor exclusions. Provider, cost, DLT/approved templates and verified recipient access remain undecided; start onboarding early. Simulated adapter is testing fallback, not actual delivery.
 - **All React Extras included:** SignalR, editable permission matrix, hosted API/simulator and .NET/PostgreSQL. Razor excluded advanced features that overlap React are included for parity; unrelated outbox, DLX/replay, advanced Polly, distributed tracing, extra command types and Kubernetes are not assumed requirements.
-- Retention defaults to safe hiding/archive where history would be harmed; destructive deletion requires explicit approval. Localization formats stored currency, does not perform currency conversion. Command retry limits, rule windows and notification reminder timing are contract decisions to document.
+- Scheduled retention cleanup stays disabled until M10 retention-boundary sign-off; A02 then applies the approved hard-delete policy while preserving financial records, unbilled consumption and required meter-reading boundaries. Localization formats stored currency, does not perform currency conversion. Command retry limits, rule windows and notification reminder timing are contract decisions to document.
 - Local PostgreSQL first; Neon and hosting topology decided at M14. Deployment window must be reserved; no provider pricing or availability verified. Compose local remains mandatory.
 - No live repository audit, runtime tests or implementation performed while authoring this plan. Current Phase 2 completion, actual routes and effort estimates must be verified at M01. Official deadlines are tight for expanded scope; complete required workflows first and report any unmet extras honestly.
 

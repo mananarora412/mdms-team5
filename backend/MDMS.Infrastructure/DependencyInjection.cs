@@ -69,6 +69,7 @@ public static class DependencyInjection
 
         services.AddScoped<IAlertReadService, AlertReadService>();
         services.AddScoped<IAlertEvaluator, AlertEvaluator>();
+        services.AddScoped<IRetentionService, RetentionService>();
         services.AddScoped<IAnalyticsReadService, AnalyticsReadService>();
         services.AddScoped<IAuditLogReadService, AuditLogReadService>();
         services.AddScoped<IBillReadService, BillReadService>();
