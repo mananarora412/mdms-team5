@@ -496,6 +496,55 @@ internal static class MdmsEndpointDocumentationCatalog
             "List daily breakdown for a bill",
             "Returns `BillDayDto` records for `billId` within authorized scope.");
 
+        const string paymentsTag = "Payments";
+
+        d[("Payments", "CreateOrder")] = new(
+            paymentsTag,
+            "Create a checkout payment order for a bill",
+            "ConsumerOnly endpoint. Validates bill ownership and eligibility, coordinates M06 overdue processing if due, converts persisted payable amount into integer minor units, enforces one active reservation per bill, and supports idempotent replay via `idempotencyKey`.",
+            ParameterDescriptions: Params(("id", "Bill ID to pay.")),
+            RequestExample: Obj(
+                ("provider", "Mock"),
+                ("paymentMethod", "Simulated"),
+                ("idempotencyKey", "chk-bill-101-attempt-1")),
+            ResponseExample: Obj(
+                ("paymentTransactionId", 42),
+                ("billId", 101),
+                ("provider", "Mock"),
+                ("status", "Created"),
+                ("gatewayOrderId", "MOCK-ORD-101-8b31e2c4a9124d58"),
+                ("reservedAmount", 1276.80),
+                ("amountMinorUnits", 127680),
+                ("currency", "INR"),
+                ("expiresAtUtc", "2026-12-09T05:00:00Z"),
+                ("razorpayKeyId", null)));
+
+        d[("Payments", "ExecuteMock")] = new(
+            paymentsTag,
+            "Execute a simulated mock payment",
+            "ConsumerOnly endpoint. Executes an active Mock payment reservation (`Success`, `Failure`, or `Cancelled`), atomically settles the bill to `Paid` on success, records audit/business events, and returns `PaymentResultDto` idempotently.",
+            ParameterDescriptions: Params(("id", "Bill ID associated with the payment reservation.")),
+            RequestExample: Obj(
+                ("paymentTransactionId", 42),
+                ("paymentMethod", "Simulated"),
+                ("simulateOutcome", "Success")),
+            ResponseExample: Obj(
+                ("paymentTransactionId", 42),
+                ("billId", 101),
+                ("provider", "Mock"),
+                ("paymentMethod", "Simulated"),
+                ("amount", 1276.80),
+                ("currency", "INR"),
+                ("status", "Succeeded"),
+                ("gatewayOrderId", "MOCK-ORD-101-8b31e2c4a9124d58"),
+                ("gatewayPaymentId", "MOCK-PAY-000042-9A12B3C4D5E6"),
+                ("receiptNumber", "RCP-2026-000042"),
+                ("failureCode", null),
+                ("failureReason", null),
+                ("createdAtUtc", "2026-12-09T04:30:00Z"),
+                ("verifiedAtUtc", "2026-12-09T04:31:00Z"),
+                ("completedAtUtc", "2026-12-09T04:31:00Z")));
+
         // =====================================================================
         // 9. Alerts (AlertsController — 7)
         // =====================================================================

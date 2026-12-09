@@ -351,8 +351,23 @@ public sealed class PaymentOptions
     public const string SectionName = "Payments";
 
     public bool EnableMockProvider { get; set; } = true;
+    public bool AllowMockInProduction { get; set; } = false;
     public bool EnableRazorpay { get; set; } = false;
     public int OrderExpiryMinutes { get; set; } = 30;
+
+    public static bool TryValidate(PaymentOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.OrderExpiryMinutes is < 1 or > 1440)
+        {
+            error = "Payments:OrderExpiryMinutes must be between 1 and 1440.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }
 
 public sealed class RazorpayOptions

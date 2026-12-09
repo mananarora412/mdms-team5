@@ -611,7 +611,7 @@ function ExampleHeaderStatus() {
 > **Status:** **Planned (Approved Contracts in `MDMS.Application`, Controllers Not Yet Implemented).** Do not treat these routes as active runtime endpoints until their respective implementation tasks (`M04`–`M10`, `A01`–`A02`, `S01`–`S02`) land.
 
 - **Billing (`M06`):** `POST /api/billing/generate` (`EnterpriseOnly`), `GET /api/bills/{id}/details` (extended with `Phase3BillDetailDto` fields).
-- **Payments (`M07`, `S02`):** `POST /api/bills/{id}/payments/order`, `POST /api/bills/{id}/payments/mock`, `POST /api/payments/razorpay/verify`, `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256), `GET /api/payments/paged`, `GET /api/payments/{id}/receipt` (`application/pdf`).
+- **Payments (`M07.2`, `S02` — `M07.1` order/mock endpoints implemented below):** `POST /api/payments/razorpay/verify`, `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256), `GET /api/payments/paged`, `GET /api/payments/{id}/receipt` (`application/pdf`).
 - **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata), `GET /api/notifications/deliveries/paged`.
 - **Enterprise Policies & Retention (`M10`, `A02`):** `PUT /api/EnterpriseSettings/current` (extended with `tariffMode`, `fixedTariffRate`, `dateFormat`), `GET/PUT /api/EnterpriseSettings/permissions`, `POST /api/EnterpriseSettings/retention/run`.
 - **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` and internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`).
@@ -649,3 +649,25 @@ All endpoints below require `MdmsPolicies.AdminOrZoneAdmin` (`EnterpriseAdmin` o
 - **`ZoneDashboardDto` (`GET /api/dashboards/zone`):** Exposes `latestReadingAt` (`DateTime?`, UTC `MAX(MeterReadings.ReadingTime)` in the authorized zone) and deduplicated daily/monthly series.
 - **`EndUserDashboardDto` (`GET /api/dashboards/end-user`) & `MeterDetailDto` (`GET /api/meters/{id}/details`):** Expose `lastSyncedAt` (`DateTime?`, UTC `MAX(MeterReadings.ReadingTime)` within the consumer's/meter's authorized scope).
 - **Polling Guidance (Pre-M09):** Until SignalR (`M09`) is active, frontends may refresh dashboard/reading queries on bounded polling intervals or manual refresh; PostgreSQL remains authoritative and `lastSyncedAt` / `lastSyncedAtUtc` reflects the latest committed reading timestamp (never server request time).
+
+---
+
+## Payments API (`M07.1` — Order, Reservation & Mock Execution Implemented; `M07.2` Razorpay Pending)
+
+All payment endpoints below require `MdmsPolicies.ConsumerOnly` and enforce strict bill ownership (`Bill.UserId == actorUserId`). `EnterpriseAdmin` and `ZoneAdmin` receive `403 Forbidden`.
+
+| Method & Route | Purpose | Request | Response |
+|---|---|---|---|
+| `POST /api/bills/{id}/payments/order` | Create/reserve a payment order for an unpaid bill | `CreatePaymentOrderRequest` (`{ provider, paymentMethod, idempotencyKey }`) | `200 OK` (`PaymentOrderResponseDto`) |
+| `POST /api/bills/{id}/payments/mock` | Execute a simulated mock payment against an active reservation | `ExecuteMockPaymentRequest` (`{ paymentTransactionId, paymentMethod, simulateOutcome? }`) | `200 OK` (`PaymentResultDto`) |
+
+- **Supported `provider` values:** `Mock`, `Razorpay` (gated by `Payments:EnableMockProvider`, `Payments:AllowMockInProduction`, and `Payments:EnableRazorpay`; never falls back to `Mock` when `Razorpay` is disabled or fails).
+- **Supported `paymentMethod` values:** `UPI`, `Card`, `NetBanking`, `Simulated`.
+- **Supported `simulateOutcome` values (`POST /api/bills/{id}/payments/mock`):** `Success` (default when `null`/empty), `Failure`, `Cancelled`.
+- **Authoritative Amount & Minor Units:** Server reads persisted `Bill.TotalAmount` and `Bill.Currency` (`INR` supported), coordinates M06 overdue processing if `Pending` and past `DueDate`, and converts `TotalAmount` via exact decimal arithmetic (`Amount * 100`, e.g., `INR 1276.80 = 127680` paise). Client-supplied amounts are ignored.
+- **Reservation, Expiry & Idempotency:**
+  - Enforces at most one active reservation (`Created` or `PendingVerification`) per bill (`UQ_PaymentTransactions_ActiveOrder`) and at most one `Succeeded` payment per bill (`UQ_PaymentTransactions_SucceededBill`).
+  - Replaying the same `idempotencyKey` with matching `provider` and `paymentMethod` on an active, non-expired order returns the existing `PaymentOrderResponseDto`.
+  - Incompatible `idempotencyKey` reuse, active orders under another key, already-paid bills, and expired orders return `409 Conflict` with `ProblemDetails.errorCode` (`idempotency_key_conflict`, `active_checkout_exists`, `bill_already_paid`, `payment_order_expired`, `bill_amount_updated`).
+  - Failed, cancelled, or expired attempts release the active reservation slot so the consumer can retry with a new `idempotencyKey`.
+- **Deferred to `M07.2` / `S02`:** `POST /api/payments/razorpay/verify`, `POST /api/payments/razorpay/webhook`, `GET /api/payments/paged`, and `GET /api/payments/{id}/receipt` are not yet active.

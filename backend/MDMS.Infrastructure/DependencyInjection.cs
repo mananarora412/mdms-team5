@@ -100,6 +100,8 @@ public static class DependencyInjection
         services.AddScoped<IBillingConsumptionAggregator, BillingConsumptionAggregator>();
         services.AddScoped<IBusinessEventPublisher, BusinessEventPublisher>();
         services.AddScoped<IBillingService, BillingService>();
+        services.AddScoped<IPaymentGateway, MockPaymentGateway>();
+        services.AddScoped<IPaymentService, PaymentService>();
         services.AddSingleton<SimulatorRoundRobinCursor>();
         services.AddSingleton<ISimulatorRandomSource, DefaultSimulatorRandomSource>();
 
@@ -117,6 +119,14 @@ public static class DependencyInjection
             .Validate(
                 options => BillingSchedulerOptions.TryValidate(options, out _),
                 "BillingScheduler configuration is invalid. Verify CheckIntervalMinutes (1-1440), OverdueCheckIntervalMinutes (1-1440), GenerationBatchSize (1-500), OverdueBatchSize (1-1000), and OperationTimeoutSeconds (5-3600).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<PaymentOptions>()
+            .Bind(configuration.GetSection(PaymentOptions.SectionName))
+            .Validate(
+                options => PaymentOptions.TryValidate(options, out _),
+                "Payments configuration is invalid. Verify OrderExpiryMinutes (1-1440).")
             .ValidateOnStart();
 
         services.AddRabbitMqMessaging(configuration);
