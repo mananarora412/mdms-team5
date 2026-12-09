@@ -109,6 +109,7 @@ else
             }
         </section>
 
+        <div data-zone-live-region="reports">
         @if (Model.ValidationError is null)
         {
             @if (Model.ReportError is not null)
@@ -207,6 +208,7 @@ else
                 <p class="stat-hint mt-2 mb-0">@Model.LifecycleSemanticsNote</p>
             }
         </section>
+        </div>
 
         @if (Model.ValidationError is null && Model.ReportError is null)
         {
@@ -282,6 +284,7 @@ else
 }
 
 @section Scripts {
+    <script src="~/js/zone-live-refresh.js" asp-append-version="true"></script>
     <script>
         (() => {
             const form = document.getElementById("zone-reports-filter-form");

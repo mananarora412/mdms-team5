@@ -23,6 +23,8 @@ import {
 import { formatLocalizedDateTime, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { useZone } from "../context/zoneContext";
+import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
+import { RealtimeEventTypes } from "../../../shared/types/realtime";
 import { ZoneMeterLifecycleChart } from "../components/ZoneMeterLifecycleChart";
 import { ZoneUsageTrendChart } from "../components/ZoneUsageTrendChart";
 import {
@@ -41,6 +43,15 @@ import type {
 } from "../types/reports";
 
 const PAGE_SIZE = 10;
+function getPreviousRange(from: string, to: string): { from: string; to: string } | null {
+  const start = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return null;
+  const spanDays = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+  const previousTo = new Date(start.getTime() - 86_400_000);
+  const previousFrom = new Date(previousTo.getTime() - (spanDays - 1) * 86_400_000);
+  return { from: previousFrom.toISOString().slice(0, 10), to: previousTo.toISOString().slice(0, 10) };
+}
 const VALID_SORTS = new Set([
   "meterNumber",
   "ownerName",
@@ -73,6 +84,9 @@ export default function ZoneReportsPage() {
   const [meterInput, setMeterInput] = useState("all");
   const [filterError, setFilterError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const refreshReportData = useCallback(() => {
+    setReloadTick((tick) => tick + 1);
+  }, []);
   const [lifecycleData, setLifecycleData] = useState<MeterLifecycleAnalytics | null>(null);
   const [settledLifecycleKey, setSettledLifecycleKey] = useState<string | null>(null);
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
@@ -103,6 +117,13 @@ export default function ZoneReportsPage() {
   const boundsLoading = Boolean(zoneId) && settledBoundsKey !== boundsKey;
   const loading = Boolean(zoneId) && Boolean(from && to) && settledReportKey !== reportKey;
   const lifecycleLoading = Boolean(zoneId) && settledLifecycleKey !== lifecycleKey;
+
+  useRealtimeInvalidation({
+    eventTypes: [RealtimeEventTypes.ReadingIngested, RealtimeEventTypes.BillGenerated, RealtimeEventTypes.BillOverdue],
+    onInvalidate: refreshReportData,
+    enabled: Boolean(zoneId),
+    pollIntervalMs: 30000,
+  });
 
   useEffect(() => {
     searchParamsRef.current = searchParams;
@@ -280,6 +301,13 @@ export default function ZoneReportsPage() {
   ], [t, i18n.language]);
 
   const selectedMeter = bounds?.meters.find((meter) => meter.meterId === Number(meterIdParam));
+  const reportFrom = data?.from ?? from;
+  const reportTo = data?.to ?? to;
+  const previousRange = getPreviousRange(reportFrom, reportTo);
+  const currentPeriodLabel = formatChartDateRange(reportFrom, reportTo, i18n.language);
+  const previousPeriodLabel = previousRange
+    ? formatChartDateRange(previousRange.from, previousRange.to, i18n.language)
+    : null;
   const combinedError = zoneError ?? boundsError ?? reportError;
   const isBusy = isZoneLoading || boundsLoading || loading;
   const canExportZone = Boolean(zoneId && from && to && !isBusy && !combinedError);
@@ -437,12 +465,16 @@ export default function ZoneReportsPage() {
           title={t("zone.reports.energyUsageTrend")}
           description={[
             selectedMeter?.meterNumber ?? t("zone.reports.allMetersInZone", { zone: zone?.zoneName ?? t("zone.reports.currentZone") }),
-            formatChartDateRange(data?.from ?? from, data?.to ?? to, i18n.language) ?? `${data?.from ?? from} ${t("common.to").toLowerCase()} ${data?.to ?? to}`,
             `${formatGranularityLabel("daily")} (${data?.unit ?? t("meters.unitKwh")})`,
           ].filter(Boolean).join(" · ")}
           footer={data && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{t("zone.reports.securedSource", { count: data.readingCount })}</span><span className="num font-medium text-foreground">{t("common.total")}: {formatLocalizedNumber(data.totalConsumptionKwh, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)} {data.unit}</span></div>}
         >
-          {isBusy ? <Skeleton className="h-[300px] w-full rounded-xl" /> : <ZoneUsageTrendChart data={data?.buckets ?? []} granularity="daily" />}
+          {isBusy ? <Skeleton className="h-[300px] w-full rounded-xl" /> : <ZoneUsageTrendChart
+            data={data?.buckets ?? []}
+            granularity="daily"
+            currentLabel={currentPeriodLabel ? `${t("common.current")} (${currentPeriodLabel})` : undefined}
+            previousLabel={previousPeriodLabel ? `${t("common.previous")} (${previousPeriodLabel})` : undefined}
+          />}
         </ChartCard>
 
         <ZoneMeterLifecycleChart

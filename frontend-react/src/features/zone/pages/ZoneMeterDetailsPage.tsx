@@ -15,8 +15,11 @@ import {
   type Column,
 } from "../../../shared/components";
 import { formatLocalizedDate, formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
+import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { ROUTES } from "../../../app/routePaths";
 import { useZone } from "../context/zoneContext";
+import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
+import { RealtimeEventTypes } from "../../../shared/types/realtime";
 import { MeterUsageChart } from "../components/MeterUsageChart";
 import { exportMeterUsageReport } from "../services/zoneReportsService";
 import {
@@ -26,7 +29,7 @@ import {
 } from "../services/zoneMeterDetailsService";
 import {
   MeterAccessError,
-  type MeterConsumptionPoint,
+  type MeterConsumptionSeries,
   type MeterDetailsMetadata,
   type MeterRecentReadingRow,
   type MeterUsageRange,
@@ -96,6 +99,9 @@ export default function ZoneMeterDetailsPage() {
     parsedMeterId > 0;
 
   const [reloadTick, setReloadTick] = useState(0);
+  const refreshMeterData = useCallback(() => {
+    setReloadTick((tick) => tick + 1);
+  }, []);
   const [exportingFormat, setExportingFormat] = useState<"csv" | "pdf" | null>(
     null,
   );
@@ -111,7 +117,7 @@ export default function ZoneMeterDetailsPage() {
     rawRange === "Day" || rawRange === "Week" || rawRange === "Month" || rawRange === "Year"
       ? rawRange
       : "Week";
-  const [series, setSeries] = useState<MeterConsumptionPoint[]>([]);
+  const [series, setSeries] = useState<MeterConsumptionSeries | null>(null);
   const [chartError, setChartError] = useState<string | null>(null);
   const [settledChartKey, setSettledChartKey] = useState<string | null>(null);
 
@@ -177,6 +183,12 @@ export default function ZoneMeterDetailsPage() {
       ? metadata.meter.meterId
       : null;
 
+  useRealtimeInvalidation({
+    eventTypes: [RealtimeEventTypes.ReadingIngested],
+    onInvalidate: refreshMeterData,
+    enabled: authorizedMeterId !== null,
+  });
+
   const chartKey = `${authorizedMeterId ?? "none"}-${range}-${reloadTick}`;
   const isChartLoading =
     authorizedMeterId !== null && settledChartKey !== chartKey;
@@ -194,7 +206,7 @@ export default function ZoneMeterDetailsPage() {
       })
       .catch((err: unknown) => {
         if (!active) return;
-        setSeries([]);
+        setSeries(null);
         setChartError(
           err instanceof Error
             ? err.message
@@ -357,7 +369,10 @@ export default function ZoneMeterDetailsPage() {
   const isAccessBlocked = metadataError instanceof MeterAccessError;
   const meter = metadata?.meter ?? null;
   const owner = metadata?.owner ?? null;
-  const hasPartialBucket = series.some((point) => point.isPartial);
+  const chartPoints = series?.points ?? [];
+  const hasPartialBucket = chartPoints.some((point) => point.isPartial);
+  const currentSeriesLabel = formatChartDateRange(series?.from, series?.to, i18n.language);
+  const previousSeriesLabel = formatChartDateRange(series?.previousFrom, series?.previousTo, i18n.language);
   const isDeactivated = meter?.status === "Deactivated";
 
   const handleExportMeterReport = async (format: "csv" | "pdf") => {
@@ -551,10 +566,7 @@ export default function ZoneMeterDetailsPage() {
             description={
               isDeactivated
                 ? t("zone.meterDetails.deactivatedSeriesDesc", { meterNumber: meter.meterNumber })
-                : t("zone.meterDetails.activeSeriesDesc", {
-                    meterNumber: meter.meterNumber,
-                    range: t(`common.${range.toLowerCase()}`, { defaultValue: range }),
-                  })
+                : `${formatGranularityLabel(series?.granularity)} (${series?.unit ?? t("meters.unitKwh")})`
             }
             controls={
               <TimeRangeToggle<MeterUsageRange>
@@ -590,7 +602,11 @@ export default function ZoneMeterDetailsPage() {
             ) : isChartLoading ? (
               <Skeleton className="h-[300px] w-full rounded-xl" />
             ) : (
-              <MeterUsageChart data={series} />
+              <MeterUsageChart
+                data={chartPoints}
+                currentLabel={currentSeriesLabel ? `${t("common.current")} (${currentSeriesLabel})` : undefined}
+                previousLabel={previousSeriesLabel ? `${t("common.previous")} (${previousSeriesLabel})` : undefined}
+              />
             )}
           </ChartCard>
 

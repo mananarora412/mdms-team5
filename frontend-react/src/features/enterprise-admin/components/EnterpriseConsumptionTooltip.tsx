@@ -7,7 +7,8 @@ import { formatLocalizedNumber } from "../../../shared/i18n/format";
 type EnterpriseConsumptionTooltipProps = Partial<
   Pick<TooltipContentProps, "active" | "payload" | "label">
 > & {
-  periodLabel?: string;
+  currentLabel?: string;
+  previousLabel?: string;
 };
 
 /** Tooltip for the enterprise dashboard's current and previous consumption chart. */
@@ -15,7 +16,8 @@ export function EnterpriseConsumptionTooltip({
   active,
   payload,
   label,
-  periodLabel,
+  currentLabel,
+  previousLabel,
 }: EnterpriseConsumptionTooltipProps) {
   const { t, i18n } = useTranslation();
   if (!active || !payload?.length) return null;
@@ -34,14 +36,12 @@ export function EnterpriseConsumptionTooltip({
       title={String(label)}
       rows={[
         {
-          label: t("enterprise.dashboard.thisPeriod", {
-            period: periodLabel ?? t("common.month").toLowerCase(),
-          }),
+          label: currentLabel ?? t("common.current"),
           value: `${formatLocalizedNumber(current, undefined, i18n.language)} ${unit}`,
           color: "var(--chart-2)",
         },
         {
-          label: t("common.previous"),
+          label: previousLabel ?? t("common.previous"),
           value: `${formatLocalizedNumber(previous, undefined, i18n.language)} ${unit}`,
           color: "var(--chart-5)",
         },

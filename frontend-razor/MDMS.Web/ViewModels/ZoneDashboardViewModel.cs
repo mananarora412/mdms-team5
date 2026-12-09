@@ -13,7 +13,7 @@ public sealed class ZoneDashboardViewModel
     public ChartCardViewModel? ActiveChart { get; init; }
     public bool HasChartData { get; init; }
     public string? ChartError { get; init; }
-    public string? ChartFooter { get; init; }
+    public string? LastSyncedAt { get; init; }
     public string GenerateReportUrl { get; init; } = "#";
     public string AddMeterUrl { get; init; } = "#";
 }

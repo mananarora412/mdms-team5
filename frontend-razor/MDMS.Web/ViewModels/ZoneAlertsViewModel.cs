@@ -12,7 +12,10 @@ public sealed class ZoneAlertsViewModel
     public DataTableViewModel AlertsTable { get; init; } = new();
     public int TotalCount { get; init; }
     public string? Severity { get; init; }
+    public string? RuleType { get; init; }
     public string? Status { get; init; }
+    public DateOnly? From { get; init; }
+    public DateOnly? To { get; init; }
     public string? SortBy { get; init; }
     public string? SortDir { get; init; }
     public int Page { get; init; } = 1;
@@ -20,6 +23,7 @@ public sealed class ZoneAlertsViewModel
     public bool HasActiveFilters { get; init; }
     public string ResetUrl { get; init; } = "#";
     public IReadOnlyList<SelectOptionViewModel> SeverityOptions { get; init; } = [];
+    public IReadOnlyList<SelectOptionViewModel> RuleTypeOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> StatusOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> PageSizeOptions { get; init; } = [];
     public string? StatusMessage { get; init; }

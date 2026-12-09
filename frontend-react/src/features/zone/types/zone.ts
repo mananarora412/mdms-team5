@@ -58,6 +58,8 @@ export interface ZoneAlert {
   zoneId: number;
   meterId: number;
   meterNumber?: string;
+  ruleType?: string;
+  ownerName?: string;
   userId?: number;
   title: string;
   description: string;

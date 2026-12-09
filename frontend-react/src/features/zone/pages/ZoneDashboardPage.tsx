@@ -13,7 +13,10 @@ import {
 } from "../../../shared/components";
 import { ROUTES } from "../../../app/routePaths";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
-import { formatGranularityLabel } from "../../../shared/utils/chartContext";
+import { formatLocalizedDateTime } from "../../../shared/i18n/format";
+import { formatChartDateRange } from "../../../shared/utils/chartContext";
+import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
+import { RealtimeEventTypes } from "../../../shared/types/realtime";
 import { useZone } from "../context/zoneContext";
 import {
   getZoneConsumptionAnalytics,
@@ -72,6 +75,18 @@ export default function ZoneDashboardPage() {
     setSeriesError(null);
     setReloadTick((t) => t + 1);
   }, [zoneId, setError, setSeriesError, setReloadTick]);
+
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.ReadingIngested,
+      RealtimeEventTypes.AlertCreated,
+      RealtimeEventTypes.AlertLifecycleChanged,
+      RealtimeEventTypes.BillGenerated,
+      RealtimeEventTypes.BillOverdue,
+    ],
+    onInvalidate: loadDashboard,
+    enabled: Boolean(zoneId),
+  });
 
   const handleRangeChange = useCallback(
     (nextRange: ZoneDashboardRange) => {
@@ -147,21 +162,10 @@ export default function ZoneDashboardPage() {
 
   const chartData = seriesResult?.points ?? [];
   const hasChartData = Boolean(seriesResult?.hasData && chartData.length > 0);
-  const rangeDescriptor: Record<ZoneDashboardRange, string> = {
-    Day: t("zone.dashboard.rangeDescDay"),
-    Week: t("zone.dashboard.rangeDescWeek"),
-    Month: t("zone.dashboard.rangeDescMonth"),
-    Year: t("zone.dashboard.rangeDescYear"),
-  };
-  const chartDescription = seriesResult
-    ? [
-        seriesResult.periodLabel,
-        `${formatGranularityLabel(seriesResult.granularity)} (${seriesResult.unit})`,
-        data?.metrics.comparisonPeriodLabel ? `vs. ${data.metrics.comparisonPeriodLabel}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : `${rangeDescriptor[range]}.`;
+  const chartDescription = t("zone.dashboard.chartSubtitle", {
+    period: t(`common.${range.toLowerCase()}`, { defaultValue: range }),
+    unit: seriesResult?.unit ?? t("meters.unitKwh"),
+  });
 
   const deltaPercent = data?.metrics.usageDeltaPercent ?? null;
   const formattedDelta =
@@ -171,8 +175,6 @@ export default function ZoneDashboardPage() {
   const deltaLabel = data?.metrics.comparisonPeriodLabel
     ? t("zone.dashboard.vsPeriod", { period: data.metrics.comparisonPeriodLabel })
     : t("zone.dashboard.vsPriorPeriod");
-
-  const hasPartialBucket = chartData.some((point) => point.isPartial);
 
   return (
     <div className="space-y-6">
@@ -302,6 +304,7 @@ export default function ZoneDashboardPage() {
               caption={t("zone.dashboard.pendingAlertsCaption", {
                 open: formatLocalizedNumber(data.metrics.openAlerts, undefined, i18n.language),
                 acknowledged: formatLocalizedNumber(data.metrics.acknowledgedAlerts, undefined, i18n.language),
+                critical: formatLocalizedNumber(data.metrics.criticalPendingAlerts, undefined, i18n.language),
               })}
             />
           </div>
@@ -316,18 +319,6 @@ export default function ZoneDashboardPage() {
                 onChange={handleRangeChange}
                 label={t("zone.dashboard.timeRangeAria")}
               />
-            }
-            footer={
-              <p className="text-xs text-muted-foreground">
-                {t("zone.dashboard.footerSummary", {
-                  range: t(`common.${range.toLowerCase()}`, { defaultValue: range }).toLowerCase(),
-                  zone: zone?.zoneName ?? t("zone.dashboard.assignedZone"),
-                  through: data.latestDate
-                    ? t("zone.dashboard.throughDate", { date: data.latestDate })
-                    : "",
-                  partial: hasPartialBucket ? ` ${t("zone.dashboard.includesPartial")}` : "",
-                })}
-              </p>
             }
           >
             {seriesLoading ? (
@@ -349,8 +340,12 @@ export default function ZoneDashboardPage() {
             ) : hasChartData ? (
               <ZoneConsumptionChart
                 data={chartData}
-                currentLabel={seriesResult?.periodLabel ? `${t("common.current")} (${seriesResult.periodLabel})` : undefined}
-                previousLabel={data?.metrics.comparisonPeriodLabel ? `${t("common.previous")} (${data.metrics.comparisonPeriodLabel})` : undefined}
+                currentLabel={formatChartDateRange(seriesResult?.from, seriesResult?.to, i18n.language)
+                  ? `${t("common.current")} (${formatChartDateRange(seriesResult?.from, seriesResult?.to, i18n.language)})`
+                  : undefined}
+                previousLabel={formatChartDateRange(seriesResult?.previousFrom, seriesResult?.previousTo, i18n.language)
+                  ? `${t("common.previous")} (${formatChartDateRange(seriesResult?.previousFrom, seriesResult?.previousTo, i18n.language)})`
+                  : undefined}
               />
             ) : (
               <EmptyState
@@ -362,6 +357,13 @@ export default function ZoneDashboardPage() {
               />
             )}
           </ChartCard>
+          {data.latestReadingAt && (
+            <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
+              {t("zone.dashboard.lastSynced", {
+                time: formatLocalizedDateTime(data.latestReadingAt, undefined, i18n.language),
+              })}
+            </p>
+          )}
         </>
       ) : null}
     </div>

@@ -74,6 +74,8 @@ public sealed record AlertPagedApiQuery : PagedApiQuery
 
     public string? Severity { get; init; }
 
+    public string? RuleType { get; init; }
+
     public string? Status { get; init; }
 
     public DateOnly? From { get; init; }

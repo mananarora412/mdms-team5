@@ -53,6 +53,7 @@ else
         }
 
         <div class="d-grid gap-4">
+            <div data-zone-live-region="meter-details">
             <section class="panel" aria-labelledby="meter-overview-heading">
                 <div class="panel-heading pb-3 mb-3 border-bottom">
                     <div>
@@ -138,6 +139,7 @@ else
                     }
                 </div>
             </section>
+            </div>
 
             @{
                     ErrorStateViewModel? readingsRegionError = Model.ReadingsError is not null
@@ -279,4 +281,5 @@ else
             });
         })();
     </script>
+    <script src="~/js/zone-live-refresh.js" asp-append-version="true"></script>
 }

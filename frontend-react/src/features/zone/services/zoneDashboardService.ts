@@ -81,6 +81,7 @@ export async function getZoneDashboardData(
       pendingAlerts: data.pendingAlerts,
       openAlerts: data.openAlerts,
       acknowledgedAlerts: data.acknowledgedAlerts,
+      criticalPendingAlerts: data.criticalPendingAlerts,
       currentAvgPerMeterKwh: data.currentAvgPerMeterKwh,
       currentTotalKwh: data.currentTotalKwh,
       currentPeriodLabel: data.hasConsumptionData
@@ -99,6 +100,7 @@ export async function getZoneDashboardData(
       ? `${monthlySeries[0].label} – ${monthlySeries[monthlySeries.length - 1].label}`
       : null,
     latestDate: data.latestReadingDate,
+    latestReadingAt: data.latestReadingAt,
   };
 }
 
@@ -107,6 +109,8 @@ interface AnalyticsChartSeriesDto {
   granularity: string;
   from: string;
   to: string;
+  previousFrom: string;
+  previousTo: string;
   hasData: boolean;
   points: Array<{
     label: string;
@@ -146,7 +150,10 @@ export async function getZoneConsumptionAnalytics(
 
   return {
     points,
-    periodLabel: data.from && data.to ? `${data.from} – ${data.to}` : null,
+    from: data.from,
+    to: data.to,
+    previousFrom: data.previousFrom,
+    previousTo: data.previousTo,
     unit: data.unit || "kWh",
     granularity: data.granularity,
     hasData: data.hasData && points.some((p) => p.currentKwh > 0 || p.previousKwh > 0),

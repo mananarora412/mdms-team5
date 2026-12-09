@@ -156,6 +156,8 @@ export default function EnterpriseReports() {
   ];
 
   const localizedPeriod = t(`common.${period.toLowerCase()}`, { defaultValue: period });
+  const currentReportPeriod = formatChartDateRange(report?.from, report?.to, i18n.language);
+  const previousReportPeriod = formatChartDateRange(report?.previousFrom, report?.previousTo, i18n.language);
 
   return (
     <div className="space-y-6">
@@ -233,26 +235,20 @@ export default function EnterpriseReports() {
       {/* Grouped Bar Chart: Zone-wise Consumption Comparison (§3.8) */}
       <ChartCard
         title={t("enterprise.reports.zoneWiseTitle")}
-        description={[
-          formatChartDateRange(report?.from, report?.to, i18n.language),
-          `Total consumption (${t("meters.unitKwh")})`,
-          formatChartDateRange(report?.previousFrom, report?.previousTo, i18n.language)
-            ? `vs. ${formatChartDateRange(report?.previousFrom, report?.previousTo, i18n.language)}`
-            : null,
-        ].filter(Boolean).join(" · ") || t("enterprise.reports.zoneWiseDesc", { period: localizedPeriod })}
+        description={`Total consumption (${t("meters.unitKwh")})`}
         controls={<TimeRangeToggle options={["Week", "Month", "Year"]} value={period} onChange={setPeriod} />}
       >
         <div className="mb-3 flex flex-wrap items-center gap-4 text-[11.5px] text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-[3px] bg-chart-2" />
-            {formatChartDateRange(report?.from, report?.to, i18n.language)
-              ? `${t("endUser.meterData.currentPeriod")} (${formatChartDateRange(report?.from, report?.to, i18n.language)})`
+            {currentReportPeriod
+              ? `${t("endUser.meterData.currentPeriod")} (${currentReportPeriod})`
               : t("endUser.meterData.currentPeriod")}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-[3px] bg-chart-5" />
-            {formatChartDateRange(report?.previousFrom, report?.previousTo, i18n.language)
-              ? `${t("endUser.meterData.previousPeriod")} (${formatChartDateRange(report?.previousFrom, report?.previousTo, i18n.language)})`
+            {previousReportPeriod
+              ? `${t("endUser.meterData.previousPeriod")} (${previousReportPeriod})`
               : t("endUser.meterData.previousPeriod")}
           </span>
         </div>
@@ -296,12 +292,16 @@ export default function EnterpriseReports() {
                         title={String(label)}
                         rows={[
                           {
-                            label: t("common.current"),
+                            label: currentReportPeriod
+                              ? `${t("common.current")} (${currentReportPeriod})`
+                              : t("common.current"),
                             value: `${formatNumber(cur)} ${t("meters.unitKwh")}`,
                             color: "var(--chart-2)",
                           },
                           {
-                            label: t("common.previous"),
+                            label: previousReportPeriod
+                              ? `${t("common.previous")} (${previousReportPeriod})`
+                              : t("common.previous"),
                             value: `${formatNumber(prev)} ${t("meters.unitKwh")}`,
                             color: "var(--chart-5)",
                           },

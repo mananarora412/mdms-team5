@@ -147,7 +147,7 @@ All endpoints below are currently **Implemented (Phase 1 Unauthenticated)**. "In
 | Method & Route | Purpose | Parameters | Response DTO | Intended Phase 2 Scope |
 |---|---|---|---|---|
 | `GET /api/alerts` | List all alerts | — | `IReadOnlyList<AlertDto>` including rule, observed/threshold values, evaluation window, lifecycle, meter, and owner fields | `EnterpriseAdmin` |
-| `GET /api/alerts/paged` | Paged/filtered alerts | `zoneId`, `meterId`, `status`, `severity`, `from`, `to`, `search`, `page`, `pageSize`, `sortBy`, `sortDir` | `PagedResult<AlertListItemDto>` including rule, observed/threshold values, evaluation window, and lifecycle metadata | `EnterpriseAdmin`; `ZoneAdmin` (own zone); `Consumer` (own meters only) |
+| `GET /api/alerts/paged` | Paged/filtered alerts | `zoneId`, `meterId`, `status`, `severity`, `ruleType`, `from`, `to`, `search`, `page`, `pageSize`, `sortBy`, `sortDir` | `PagedResult<AlertListItemDto>` including rule, observed/threshold values, evaluation window, and lifecycle metadata | `EnterpriseAdmin`; `ZoneAdmin` (own zone); `Consumer` (own meters only) |
 | `GET /api/alerts/{id:int}` | Get alert by ID | `id` | `AlertDto` including rule and lifecycle metadata | `EnterpriseAdmin`; `ZoneAdmin` (own zone); `Consumer` (own meters only) |
 | `GET /api/alerts/zone/{zoneId:int}` | Alerts in a zone | `zoneId` | `IReadOnlyList<AlertDto>` including rule, observed/threshold values, evaluation window, lifecycle, meter, and owner fields | `EnterpriseAdmin`; `ZoneAdmin` (own zone) |
 | `GET /api/notifications` | List all notifications | — | `IReadOnlyList<NotificationDto>` | `EnterpriseAdmin` |
@@ -501,7 +501,7 @@ function ExampleHeaderStatus() {
 | `PUT /api/users/{userId}/notification-preferences` | `AuthenticatedUser` (self or `EnterpriseAdmin`; others → `403`) | `UpdateNotificationPreferenceRequest` | `UserNotificationPreferenceDto` | Persists preferences for `userId`. |
 
 ### A01 | Automated alerts (`AlertsController`)
-- `GET /api/alerts/paged` supports `zoneId`, `meterId`, `severity` (`Critical` \| `Warning` \| `Info`), `status` (`Open` \| `Acknowledged` \| `Resolved`), `from`, `to`, `search`, `sortBy`, `sortDir`; Consumers see only alerts for their own meters.
+- `GET /api/alerts/paged` supports `zoneId`, `meterId`, `severity` (`Critical` \| `Warning` \| `Info`), `ruleType` (`HighConsumption` \| `LowConsumption` \| `AbnormalFrequency` \| `InactiveMeter` \| `Manual`), `status` (`Open` \| `Acknowledged` \| `Resolved`), `from`, `to`, `search`, `sortBy`, `sortDir`; Consumers see only alerts for their own meters. `ruleType` is optional and is applied within the authenticated user's existing resource scope before result counts and pagination.
 - `AlertDto` and `AlertListItemDto` expose `ruleType`, `observedValue`, `thresholdValue`, evaluation window, and acknowledgement/resolution metadata.
 - Alert creation persists a same-transaction `AlertCreated` business event; lifecycle transitions persist an `AlertLifecycleChanged` event and audit record.
 - High consumption is strictly above the configured threshold for the current business day. Low consumption is strictly below threshold on a completed business day and requires at least 80% of expected samples spanning at least 21.6 hours with readings within 10 minutes of both day boundaries. Frequency is strictly above configured cadence multiplier in a rolling hour. Inactivity is strictly longer than its configured number of days; a missing installation date and missing readings are insufficient evidence for inactivity.

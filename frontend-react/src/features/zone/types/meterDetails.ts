@@ -12,6 +12,16 @@ export interface MeterConsumptionPoint {
   isPartial: boolean;
 }
 
+export interface MeterConsumptionSeries {
+  points: MeterConsumptionPoint[];
+  from: string | null;
+  to: string | null;
+  previousFrom: string | null;
+  previousTo: string | null;
+  unit: string;
+  granularity: string;
+}
+
 export interface MeterDetailsMetadata {
   meter: ZoneMeter;
   owner: ZoneUser | null;

@@ -205,7 +205,7 @@ Existing collection and detail routes above remain unchanged for compatibility. 
 | `GET /api/bills/paged` | `userId`, `status`, `from`, `to`, `search` (customer name) | `billingMonth`, `totalAmount`, `dueDate`, `status`, `customerName` |
 | `GET /api/bills/{id}/details` | — | — |
 | `GET /api/meterreadings/paged` | `meterId`, `userId`, `zoneId`, `source`, `from`, `to`, `search` | `readingTime`, `readingId`, `readingValue`, `consumption`, `meterNumber` |
-| `GET /api/alerts/paged` | `zoneId`, `meterId`, `status`, `severity`, `from`, `to`, `search` | `createdAt`, `alertId`, `severity`, `status`, `title`, `zoneName` |
+| `GET /api/alerts/paged` | `zoneId`, `meterId`, `status`, `severity`, `ruleType`, `from`, `to`, `search` | `createdAt`, `alertId`, `severity`, `status`, `title`, `zoneName` |
 | `GET /api/notifications/paged` | `userId`, `isRead`, `type`, `from`, `to`, `search` | `createdAt`, `notificationId`, `title`, `type`, `isRead` |
 | `GET /api/auditlogs/paged` | `userId`, `status`, `action`, `from`, `to`, `search` | `timestamp`, `logId`, `action`, `resource`, `status`, `userName` |
 | `GET /api/zonesettings/details` | — | — |
@@ -665,7 +665,7 @@ All 32 baseline `GET` endpoints above remain unchanged for backward compatibilit
 
 | Method & Route | Query Parameters | Sortable `sortBy` (default) | Response DTO |
 |---|---|---|---|
-| `GET /api/alerts/paged` | `page`, `pageSize`, `search`, `zoneId`, `meterId`, `severity` (`Critical`, `Warning`, `Info`), `status` (`Open`, `Acknowledged`, `Resolved`), `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `createdAt` (default), `alertId`, `severity`, `status`, `title`, `zoneName` | `PagedResult<AlertListItemDto>` |
+| `GET /api/alerts/paged` | `page`, `pageSize`, `search`, `zoneId`, `meterId`, `severity` (`Critical`, `Warning`, `Info`), `ruleType` (`HighConsumption`, `LowConsumption`, `AbnormalFrequency`, `InactiveMeter`, `Manual`), `status` (`Open`, `Acknowledged`, `Resolved`), `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `createdAt` (default), `alertId`, `severity`, `status`, `title`, `zoneName` | `PagedResult<AlertListItemDto>` |
 | `GET /api/notifications/paged` | `page`, `pageSize`, `search`, `userId`, `type`, `isRead` (`bool`), `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `createdAt` (default), `notificationId`, `title`, `type`, `isRead` | `PagedResult<NotificationListItemDto>` |
 | `GET /api/auditlogs/paged` | `page`, `pageSize`, `search`, `userId`, `status`, `action`, `from`, `to` (`DateOnly` IST), `sortBy`, `sortDir` (`desc`) | `timestamp` (default), `logId`, `action`, `resource`, `status`, `userName` | `PagedResult<AuditLogListItemDto>` |
 | `GET /api/zonesettings/paged` | `page`, `pageSize`, `zoneId`, `sortBy`, `sortDir` (`asc`) | `zoneId` (default), `settingId`, `highConsumptionThreshold` | `PagedResult<ZoneSettingDto>` |

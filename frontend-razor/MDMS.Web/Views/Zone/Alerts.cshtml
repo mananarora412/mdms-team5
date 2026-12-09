@@ -3,6 +3,8 @@
 @inject IStringLocalizer<SharedResource> L
 @{
     ViewData["Title"] = Model.Header.Title;
+    var fromValue = Model.From?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+    var toValue = Model.To?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
 }
 
 @if (Model.IdentityError is not null || Model.Identity is null)
@@ -49,7 +51,7 @@ else
             L["Zone_AlertsLoadErrorTitle"],
             Model.AlertsError,
             L["Common_Retry"],
-            Url.Action("Alerts", "Zone", new { severity = Model.Severity, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
+            Url.Action("Alerts", "Zone", new { severity = Model.Severity, ruleType = Model.RuleType, status = Model.Status, from = Model.From, to = Model.To, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize }))
         : null;
     var alertsBadgeText = alertsRegionError is null ? (Model.TotalCount == 1 ? L["Zone_AlertCountOne", Model.TotalCount].Value : L["Zone_AlertCountOther", Model.TotalCount].Value) : null;
     var alertsRegionModel = new AsyncTableRegionViewModel(
@@ -96,6 +98,15 @@ else
                 </select>
             </div>
             <div class="filter-field filter-field-select">
+                <label class="filter-label" for="zone-alerts-rule-type">Alert rule</label>
+                <select class="form-select" id="zone-alerts-rule-type" name="ruleType">
+                    @foreach (var option in Model.RuleTypeOptions)
+                    {
+                        <option value="@option.Value" selected="@option.Selected">@option.Label</option>
+                    }
+                </select>
+            </div>
+            <div class="filter-field filter-field-select">
                 <label class="filter-label" for="zone-alerts-status">@L["Common_Status"]</label>
                 <select class="form-select" id="zone-alerts-status" name="status">
                     @foreach (var option in Model.StatusOptions)
@@ -103,6 +114,14 @@ else
                         <option value="@option.Value" selected="@option.Selected">@option.Label</option>
                     }
                 </select>
+            </div>
+            <div class="filter-field">
+                <label class="filter-label" for="zone-alerts-from">@L["Common_From"]</label>
+                <input class="form-control" id="zone-alerts-from" name="from" type="date" value="@fromValue" />
+            </div>
+            <div class="filter-field">
+                <label class="filter-label" for="zone-alerts-to">@L["Common_To"]</label>
+                <input class="form-control" id="zone-alerts-to" name="to" type="date" value="@toValue" min="@fromValue" />
             </div>
             <div class="filter-field filter-field-rows">
                 <label class="filter-label" for="zone-alerts-pagesize">@L["Common_Rows"]</label>
@@ -136,7 +155,10 @@ else
             <input type="hidden" name="alertId" id="zone-alert-action-id" value="" />
             <input type="hidden" name="targetStatus" id="zone-alert-action-status" value="" />
             <input type="hidden" name="severity" value="@Model.Severity" />
+            <input type="hidden" name="ruleType" value="@Model.RuleType" />
             <input type="hidden" name="status" value="@Model.Status" />
+            <input type="hidden" name="from" value="@fromValue" />
+            <input type="hidden" name="to" value="@toValue" />
             <input type="hidden" name="sortBy" value="@Model.SortBy" />
             <input type="hidden" name="sortDir" value="@Model.SortDir" />
             <input type="hidden" name="page" value="@Model.Page" />
@@ -207,4 +229,5 @@ else
             });
         })();
     </script>
+    <script src="~/js/zone-live-refresh.js" asp-append-version="true"></script>
 }

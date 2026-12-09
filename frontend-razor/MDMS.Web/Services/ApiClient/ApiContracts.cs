@@ -524,7 +524,10 @@ public sealed record AlertListItemApiResponse(
     string? Description,
     string Severity,
     string Status,
-    DateTime? CreatedAt);
+      DateTime? CreatedAt,
+      string? RuleType = null,
+      int? OwnerUserId = null,
+      string? OwnerName = null);
 
 public sealed record NotificationListItemApiResponse(
     int NotificationId,

@@ -816,20 +816,15 @@ public sealed class EndUserController(
 
     private ChartCardViewModel BuildDashboardChartCard(string selectedTimeRange, ChartSeriesApiResponse? chart)
     {
-        var culture = CultureInfo.CurrentCulture;
         string subtitle;
         if (chart is not null)
         {
-            var currentRange = ChartContextHelper.FormatDateRange(chart.From, chart.To, culture);
-            var prevRange = ChartContextHelper.FormatDateRange(chart.PreviousFrom, chart.PreviousTo, culture);
             var granularityLabel = ChartContextHelper.FormatGranularityLabel(chart.Granularity);
-            subtitle = prevRange is not null
-                ? $"{currentRange} · {granularityLabel} ({chart.Unit}) · vs. {prevRange}"
-                : $"{currentRange} · {granularityLabel} ({chart.Unit})";
+            subtitle = $"{granularityLabel} ({chart.Unit})";
         }
         else
         {
-            subtitle = L["EndUser_ConsumptionTrendSubtitle", selectedTimeRange].Value;
+            subtitle = L["EndUser_ComparisonDefaultSubtitle"].Value;
         }
 
         return new ChartCardViewModel(
@@ -842,16 +837,11 @@ public sealed class EndUserController(
 
     private ChartCardViewModel BuildMeterDataChartCard(string selectedRange, ChartSeriesApiResponse? chart)
     {
-        var culture = CultureInfo.CurrentCulture;
         string subtitle;
         if (chart is not null)
         {
-            var currentRange = ChartContextHelper.FormatDateRange(chart.From, chart.To, culture);
-            var prevRange = ChartContextHelper.FormatDateRange(chart.PreviousFrom, chart.PreviousTo, culture);
             var granularityLabel = ChartContextHelper.FormatGranularityLabel(chart.Granularity);
-            subtitle = prevRange is not null
-                ? $"{currentRange} · {granularityLabel} ({chart.Unit}) · vs. {prevRange}"
-                : $"{currentRange} · {granularityLabel} ({chart.Unit})";
+            subtitle = $"{granularityLabel} ({chart.Unit})";
         }
         else
         {

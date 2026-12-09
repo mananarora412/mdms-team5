@@ -2,7 +2,7 @@ import { apiClient } from "../../../services/http";
 import { isApiError, type PagedResult } from "../../../shared/types/api";
 import {
   MeterAccessError,
-  type MeterConsumptionPoint,
+  type MeterConsumptionSeries,
   type MeterDetailsMetadata,
   type MeterRecentReadingRow,
   type MeterRecentReadingsPage,
@@ -40,6 +40,12 @@ interface UserDto {
 }
 
 interface ChartSeriesDto {
+  from: string;
+  to: string;
+  previousFrom: string;
+  previousTo: string;
+  unit: string;
+  granularity: string;
   points: Array<{
     label: string;
     periodStart: string;
@@ -134,7 +140,7 @@ export async function getZoneMeterDetails(
 export async function getMeterConsumptionSeries(
   meterId: number,
   timeRange: MeterUsageRange,
-): Promise<MeterConsumptionPoint[]> {
+): Promise<MeterConsumptionSeries> {
   const response = await apiClient.get<ChartSeriesDto>("/api/analytics/consumption", {
     params: {
       scope: "meter",
@@ -144,15 +150,23 @@ export async function getMeterConsumptionSeries(
     },
   });
 
-  return response.data.points.map((point, index) => ({
-    bucketIndex: index + 1,
-    label: point.label,
-    periodStart: point.periodStart,
-    periodEnd: point.periodEnd,
-    currentKwh: point.currentKwh,
-    previousKwh: point.previousKwh,
-    isPartial: false,
-  }));
+  return {
+    from: response.data.from,
+    to: response.data.to,
+    previousFrom: response.data.previousFrom,
+    previousTo: response.data.previousTo,
+    unit: response.data.unit,
+    granularity: response.data.granularity,
+    points: response.data.points.map((point, index) => ({
+      bucketIndex: index + 1,
+      label: point.label,
+      periodStart: point.periodStart,
+      periodEnd: point.periodEnd,
+      currentKwh: point.currentKwh,
+      previousKwh: point.previousKwh,
+      isPartial: false,
+    })),
+  };
 }
 
 /** Loads recent readings from the server-paged readings endpoint. */

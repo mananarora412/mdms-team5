@@ -164,6 +164,12 @@ public sealed class AlertReadService(
             baseQuery = baseQuery.Where(a => EF.Functions.ILike(a.Severity, severity));
         }
 
+        if (!string.IsNullOrWhiteSpace(query.RuleType))
+        {
+            var ruleType = query.RuleType.Trim();
+            baseQuery = baseQuery.Where(a => EF.Functions.ILike(a.RuleType, ruleType));
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Status))
         {
             var status = query.Status.Trim();

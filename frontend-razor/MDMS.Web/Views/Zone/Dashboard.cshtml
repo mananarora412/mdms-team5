@@ -55,7 +55,7 @@ else
     }
     else
     {
-        <div class="d-grid gap-4">
+        <div class="d-grid gap-4" data-zone-live-region="dashboard">
             <section class="stat-grid" aria-label="@L["Zone_KpiAria"]">
                 @foreach (var card in Model.KpiCards)
                 {
@@ -87,8 +87,11 @@ else
                         <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel(L["Zone_NoConsumptionForRange", Model.SelectedRange].Value, L["Zone_NoConsumptionForRangeDesc"].Value))' />
                     }
                 </div>
-                <p class="stat-hint mt-2 mb-0" id="zone-dashboard-chart-footer">@Model.ChartFooter</p>
             </section>
+            @if (!string.IsNullOrWhiteSpace(Model.LastSyncedAt))
+            {
+                <p class="stat-hint mb-0" role="status" aria-live="polite">@L["EndUser_LastSynced", Model.LastSyncedAt]</p>
+            }
         </div>
     }
 }
@@ -99,7 +102,6 @@ else
             const section = document.getElementById("zone-dashboard-section");
             const body = document.getElementById("zone-dashboard-body");
             const subtitle = document.getElementById("zone-dashboard-subtitle");
-            const footer = document.getElementById("zone-dashboard-chart-footer");
             let activeController = null;
 
             function renderNotice(title, message, isError) {
@@ -150,10 +152,6 @@ else
                     if (subtitle && payload.subtitle) {
                         subtitle.textContent = payload.subtitle;
                     }
-                    if (footer && payload.footer) {
-                        footer.textContent = payload.footer;
-                    }
-
                     if (payload.error) {
                         renderNotice(@Html.Raw(JsonSerializer.Serialize(L["Zone_ChartUnavailable"].Value)), payload.error, true);
                         return;
@@ -188,4 +186,5 @@ else
             });
         })();
     </script>
+    <script src="~/js/zone-live-refresh.js" asp-append-version="true"></script>
 }
