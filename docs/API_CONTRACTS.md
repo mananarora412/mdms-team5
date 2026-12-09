@@ -619,7 +619,7 @@ function ExampleHeaderStatus() {
 - **Payments (`M07.3` reconciliation, `M14`–`M15` webhook, `S02` history/receipts — `M07.1`/`M07.2` endpoints implemented below):** `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256; deferred to `M14`–`M15`), `GET /api/payments/paged`, `GET /api/payments/{id}/receipt` (`application/pdf`).
 - **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata), `GET /api/notifications/deliveries/paged`.
 - **Enterprise Policies & Retention (`M10`, `A02`):** `PUT /api/EnterpriseSettings/current` (extended with `tariffMode`, `fixedTariffRate`, `dateFormat`), `GET/PUT /api/EnterpriseSettings/permissions`, `POST /api/EnterpriseSettings/retention/run`.
-- **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` implemented in `M09.1` (see section below); internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`) reserved for `M09.2`.
+- **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` (`M09.1`) and internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`, `M09.2`) implemented (see section below); frontend SignalR clients reserved for `M09.3`.
 
 See [PHASE_3_FOUNDATION_DESIGN.md](PHASE_3_FOUNDATION_DESIGN.md) §7 for full DTOs, validation rules, and representative payloads.
 
@@ -706,4 +706,9 @@ All payment endpoints below require `MdmsPolicies.ConsumerOnly` and enforce stri
   - `ScopeType = "Enterprise"` -> `role:EnterpriseAdmin`
   - `ScopeType = "Zone"` or `"Meter"` (`ScopeId = zoneId`) -> `role:EnterpriseAdmin`, `zone:{zoneId}`
   - `ScopeType = "User"` (`ScopeId = userId`) -> `user:{userId}` (for `Notification*` and `ReadingIngested`), or `role:EnterpriseAdmin`, `user:{userId}` (for `Bill*`/`Payment*`). Note: `MeterReadingIngestor` currently emits `ScopeType = "Meter"` (`ScopeId = zoneId`); consumer-specific `ScopeType = "User"` (`ScopeId = ownerUserId`) reading invalidations will be paired in `M09.2`.
-- **Integration Notes (`M09.2` / `M09.3`):** `M09.2` will expose `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`) to forward Worker invalidations to `IRealtimeNotifier`. `M09.3` clients should connect using the configured `AllowedOrigins`, handle `"Invalidate"`, and maintain bounded polling fallback (`SignalR:PollingFallbackIntervalSeconds`, default `10`s) while disconnected.
+- **Integration Notes (`M09.2` / `M09.3`):**
+  - **Worker-to-API Bridge (`POST /internal/realtime/invalidate`, `M09.2` — Implemented):**
+    - Accepts `RealtimeInvalidationEvent` (`eventType`, `scopeType`, `scopeId`, `entityId`, `occurredAtUtc`, `correlationId`).
+    - Authenticated exclusively via `X-MDMS-Internal-Key` (timing-safe comparison against `InternalRealtime:InternalApiKey`; ordinary JWT Bearer tokens are not accepted).
+    - Returns `202 Accepted` on valid forward, `400 ValidationProblemDetails` on unsupported/inconsistent event/scope/identifier values, and `401 Unauthorized` (`internal_unauthorized`) on missing, empty, invalid, or unconfigured internal keys.
+  - **Frontend Clients (`M09.3` — Pending):** React and Razor clients should connect to `/hubs/mdms` using the configured `AllowedOrigins`, handle `"Invalidate"`, and maintain bounded polling fallback (`SignalR:PollingFallbackIntervalSeconds`, default `10`s) while disconnected.

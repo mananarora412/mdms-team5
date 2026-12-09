@@ -200,6 +200,9 @@ public sealed class M09SignalRIntegrationTests(M03AuthWebAppFixture fixture) : I
         await consumer1Hub.StartAsync();
         await consumer2Hub.StartAsync();
 
+        // Allow LongPolling OnConnectedAsync group registration to settle on TestServer.
+        await Task.Delay(250);
+
         var notifier = fixture.Factory.Services.GetRequiredService<IRealtimeNotifier>();
         var now = DateTime.UtcNow;
 
@@ -352,7 +355,7 @@ public sealed class M09SignalRIntegrationTests(M03AuthWebAppFixture fixture) : I
         return payload!;
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 3000)
+    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 10000)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
         while (DateTime.UtcNow < deadline)

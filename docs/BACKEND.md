@@ -347,3 +347,30 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
 - **Next Steps (`M09.2` & `M09.3`):**
   - `M09.2`: Implement `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`) in `MDMS.API` delegating to `IRealtimeNotifier.PublishInvalidationAsync`, and register an HTTP `IRealtimeNotifier` in `MDMS.Worker`.
   - `M09.3`: Connect React and Razor clients to `/hubs/mdms`, listen for `"Invalidate"`, coalesce/refetch authoritative REST endpoints, and retain bounded polling fallback while disconnected.
+
+---
+
+## 22. Worker-to-API Real-Time Bridge (`M09.2` — Implemented; Clients `M09.3` Pending)
+
+> **Status:** `M09.2` implements the authenticated `POST /internal/realtime/invalidate` endpoint on `MDMS.API`, the typed `HttpRealtimeNotifier` in `MDMS.Worker`, and post-commit invalidation wiring for `M04` bulk meter commands and `M05` committed readings. React and Razor SignalR clients (`M09.3`) remain pending.
+
+- **Architecture:**
+  - `MDMS.API` exposes `InternalRealtimeController` (`POST /internal/realtime/invalidate`) delegating validated `RealtimeInvalidationEvent` payloads to `SignalRRealtimeNotifier` (`IRealtimeNotifier`).
+  - `MDMS.Worker` registers `HttpRealtimeNotifier` as `IRealtimeNotifier` via `AddHttpClient<IRealtimeNotifier, HttpRealtimeNotifier>` in `WorkerServiceCollectionExtensions.AddMdmsWorkerServices`—preserving zero dependency from `MDMS.Worker` to `MDMS.API` and zero `ICurrentUserService`/`HttpContext` usage.
+- **Configuration & Environment Variables (`InternalRealtimeOptions`):**
+  - `InternalRealtime:Enabled` (`InternalRealtime__Enabled`, default `true`)
+  - `InternalRealtime:ApiBaseUrl` (`InternalRealtime__ApiBaseUrl`, default `http://localhost:5175`, validated HTTP/HTTPS URI)
+  - `InternalRealtime:InternalApiKey` (`InternalRealtime__InternalApiKey`, secret—configure via User Secrets or environment variables, never commit)
+  - `InternalRealtime:RequestTimeoutSeconds` (`InternalRealtime__RequestTimeoutSeconds`, default `5`, range `1`–`60`)
+- **Internal Authentication & Validation (`InternalRealtimeController`):**
+  - `[AllowAnonymous]` bypasses JWT `FallbackPolicy` while enforcing `X-MDMS-Internal-Key` via SHA-256 + `CryptographicOperations.FixedTimeEquals`. Ordinary JWT Bearer tokens are **not** accepted as a substitute. Missing, empty, mismatched, or unconfigured keys return `401 Unauthorized` (`internal_unauthorized`) without logging secret values.
+  - Validates `EventType` (`RealtimeConstants.EventTypes.All`), `ScopeType` (`RealtimeConstants.Scopes.All`), `ScopeId` (`null` for `Enterprise`; `> 0` for `Zone`/`Meter`/`User`), `EntityId` (`> 0` when present), `OccurredAtUtc`, and `CorrelationId`, returning `400 ValidationProblemDetails` on malformed payloads.
+- **Integrated Producers & Failure Isolation:**
+  - `M04`: `MeterCommandService.SubmitBulkAsync`, `MeterCommandMessageHandler` (`PersistTerminalResultAsync`, `MarkRetryExhaustedAsync`), and `CommandRecoveryService.FailExhaustedCommandsAsync` emit `CommandStatusChanged` post-commit (`Zone` or `Enterprise`). RabbitMQ ack/nack and retry semantics are unchanged.
+  - `M05`: `MeterReadingIngestor.IngestAsync` emits `ReadingIngested` post-commit for both `Meter` (`ScopeId = meter.ZoneId`) and `User` (`ScopeId = meter.OwnerUserId`) when `OwnerUserId > 0`.
+  - `M06`/`M07`: `BillingService` and `PaymentSettlementCore` already call `IRealtimeNotifier.PublishInvalidationAsync` post-commit; Worker-hosted billing/reconciliation jobs now automatically forward via `HttpRealtimeNotifier`.
+  - **Failure Behavior:** All producer call sites and `HttpRealtimeNotifier` catch `HttpRequestException`, timeout `OperationCanceledException`, and non-2xx HTTP responses as warnings without rolling back committed PostgreSQL transactions (caller-initiated `CancellationToken` cancellation is still propagated).
+- **Handoff Guidance for Teammates (`A01` — Aroma & `S01` — Sai Varsha):**
+  - Inject optional `IRealtimeNotifier? realtimeNotifier = null` into `AlertEvaluator`/`AlertWriteService` (`A01`) and `INotificationDispatcher` (`S01`).
+  - Always publish **only after** `transaction.CommitAsync(...)` succeeds, wrapped in a `try/catch` that logs warnings without failing business operations.
+  - Use `RealtimeConstants.EventTypes` (`AlertCreated`, `AlertLifecycleChanged`, `NotificationCreated`, `NotificationUpdated`) and `RealtimeConstants.Scopes` (`Zone` for zone alerts; `User` for consumer notifications).

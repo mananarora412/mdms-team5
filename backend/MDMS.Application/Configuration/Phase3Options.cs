@@ -570,9 +570,32 @@ public sealed class NotificationDeliveryOptions
 public sealed class InternalRealtimeOptions
 {
     public const string SectionName = "InternalRealtime";
+    public const string HeaderName = "X-MDMS-Internal-Key";
 
+    public bool Enabled { get; set; } = true;
     public string ApiBaseUrl { get; set; } = "http://localhost:5175";
     public string InternalApiKey { get; set; } = string.Empty;
+    public int RequestTimeoutSeconds { get; set; } = 5;
+
+    public static bool TryValidate(InternalRealtimeOptions options, out string errorMessage)
+    {
+        if (string.IsNullOrWhiteSpace(options.ApiBaseUrl) ||
+            !Uri.TryCreate(options.ApiBaseUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            errorMessage = "InternalRealtime:ApiBaseUrl must be a valid HTTP or HTTPS absolute URI.";
+            return false;
+        }
+
+        if (options.RequestTimeoutSeconds < 1 || options.RequestTimeoutSeconds > 60)
+        {
+            errorMessage = "InternalRealtime:RequestTimeoutSeconds must be between 1 and 60.";
+            return false;
+        }
+
+        errorMessage = string.Empty;
+        return true;
+    }
 }
 
 public sealed class SignalROptions

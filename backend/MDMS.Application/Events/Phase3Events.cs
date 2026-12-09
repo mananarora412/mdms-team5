@@ -136,6 +136,14 @@ public static class RealtimeConstants
         public const string Zone = "Zone";
         public const string Meter = "Meter";
         public const string User = "User";
+
+        public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            Enterprise,
+            Zone,
+            Meter,
+            User
+        };
     }
 
     public static class EventTypes
@@ -150,5 +158,19 @@ public static class RealtimeConstants
         public const string PaymentFailed = "PaymentFailed";
         public const string NotificationCreated = "NotificationCreated";
         public const string NotificationUpdated = "NotificationUpdated";
+
+        public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ReadingIngested,
+            AlertCreated,
+            AlertLifecycleChanged,
+            CommandStatusChanged,
+            BillGenerated,
+            BillOverdue,
+            PaymentCompleted,
+            PaymentFailed,
+            NotificationCreated,
+            NotificationUpdated
+        };
     }
 }

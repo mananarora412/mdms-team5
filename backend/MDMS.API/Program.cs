@@ -76,6 +76,14 @@ builder.Services
         "SignalR configuration is invalid. Ensure SignalR:HubPath starts with '/' and SignalR:PollingFallbackIntervalSeconds is between 1 and 300.")
     .ValidateOnStart();
 
+builder.Services
+    .AddOptions<InternalRealtimeOptions>()
+    .Bind(builder.Configuration.GetSection(InternalRealtimeOptions.SectionName))
+    .Validate(
+        options => InternalRealtimeOptions.TryValidate(options, out _),
+        "InternalRealtime configuration is invalid. Ensure InternalRealtime:ApiBaseUrl is a valid HTTP/HTTPS URI and RequestTimeoutSeconds is between 1 and 60.")
+    .ValidateOnStart();
+
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IRealtimeNotifier, SignalRRealtimeNotifier>();
 
