@@ -38,4 +38,11 @@ public sealed record EndUserNotificationItemViewModel(
     string IconKey,
     bool IsRead,
     string CreatedAtLabel,
-    string? CreatedAtIso);
+    string? CreatedAtIso,
+    IReadOnlyList<EndUserNotificationDeliveryBadgeViewModel>? Deliveries = null);
+
+public sealed record EndUserNotificationDeliveryBadgeViewModel(
+    string ChannelLabel,
+    string StatusLabel,
+    string Tone,
+    string? Tooltip = null);

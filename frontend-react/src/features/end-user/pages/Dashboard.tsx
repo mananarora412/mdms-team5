@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Activity, AlertCircle, CreditCard, FileText, Gauge, MapPin, Zap } from "lucide-react";
@@ -13,6 +13,7 @@ import {
   TimeRangeToggle,
   type TimeRange,
 } from "../../../shared/components";
+import { RealtimeEventTypes, useRealtimeInvalidation } from "../../../shared/realtime";
 import { formatLocalizedDate, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { isApiError } from "../../../shared/types/api";
@@ -83,6 +84,31 @@ export default function Dashboard() {
       cancelled = true;
     };
   }, [userId, range]);
+
+  const refreshLiveDashboard = useCallback(async () => {
+    if (!userId) return;
+    const [nextDashboard, nextAnalytics] = await Promise.all([
+      getEndUserDashboard(userId),
+      getConsumptionAnalytics({ userId, timeRange: range }),
+    ]);
+    setDashboardError(null);
+    setDashboard(nextDashboard);
+    setChartError(null);
+    setAnalytics(nextAnalytics);
+    setLoadedRange(range);
+  }, [userId, range]);
+
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.ReadingIngested,
+      RealtimeEventTypes.BillGenerated,
+      RealtimeEventTypes.BillOverdue,
+      RealtimeEventTypes.PaymentCompleted,
+    ],
+    onInvalidate: refreshLiveDashboard,
+    enabled: Boolean(userId),
+    debounceMs: 600,
+  });
 
   if (dashboardError) {
     return (
@@ -181,18 +207,24 @@ export default function Dashboard() {
         <div className="rounded-xl border border-border bg-surface px-4 py-3 text-sm">
           {dashboard ? (
             <>
-              <p className="text-xs text-muted-foreground">
-                {t("endUser.dashboard.lastSynced", {
-                  time: dashboard.lastSyncedAt
-                    ? formatDate(dashboard.lastSyncedAt, {
-                        day: "2-digit",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : "—",
-                })}
-              </p>
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>
+                  {t("endUser.dashboard.lastSynced", {
+                    time: dashboard.lastSyncedAt
+                      ? formatDate(dashboard.lastSyncedAt, {
+                          day: "2-digit",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : "—",
+                  })}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-primary">
+                  <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+                  {t("endUser.dashboard.liveBadge")}
+                </span>
+              </div>
               <p className="mt-1 flex items-center gap-2 font-medium text-foreground">
                 <Gauge className="size-4 text-primary" />
                 {primaryMeterNumber}
@@ -253,7 +285,7 @@ export default function Dashboard() {
           label={t("endUser.dashboard.thisMonthsBill")}
           value={
             dashboard?.currentBillAmount != null
-              ? formatCurrency(dashboard.currentBillAmount)
+              ? formatCurrency(dashboard.currentBillAmount, dashboard.currency)
               : "—"
           }
           icon={FileText}
@@ -280,7 +312,7 @@ export default function Dashboard() {
         />
         <StatCard
           label={t("endUser.dashboard.outstandingBalance")}
-          value={dashboard ? formatCurrency(dashboard.outstandingBalance) : "—"}
+          value={dashboard ? formatCurrency(dashboard.outstandingBalance, dashboard.currency) : "—"}
           icon={CreditCard}
           tone={dashboard && dashboard.outstandingBalance > 0 ? "alert" : "default"}
           caption={
@@ -303,7 +335,7 @@ export default function Dashboard() {
           label={t("endUser.dashboard.lastPayment")}
           value={
             dashboard?.lastPaymentAmount != null
-              ? formatCurrency(dashboard.lastPaymentAmount)
+              ? formatCurrency(dashboard.lastPaymentAmount, dashboard.currency)
               : "—"
           }
           icon={Activity}

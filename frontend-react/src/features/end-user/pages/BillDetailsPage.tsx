@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, Download, Loader2, Printer } from "lucide-react";
@@ -12,6 +12,7 @@ import {
   type Column,
 } from "../../../shared/components";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
+import { RealtimeEventTypes, useRealtimeInvalidation } from "../../../shared/realtime";
 import { isApiError } from "../../../shared/types/api";
 import { downloadBillPdf, getBillDetails } from "../services/endUserService";
 import type { BillDay, BillDetail } from "../types/endUser";
@@ -67,6 +68,26 @@ export default function BillDetailsPage() {
       cancelled = true;
     };
   }, [billId, isValidBillId, parsedBillId]);
+
+  const refreshBillDetailSilently = useCallback(async () => {
+    if (!isValidBillId) return;
+    const detail = await getBillDetails(parsedBillId);
+    setErrorState(null);
+    setBill(detail);
+  }, [isValidBillId, parsedBillId]);
+
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.BillGenerated,
+      RealtimeEventTypes.BillOverdue,
+      RealtimeEventTypes.PaymentCompleted,
+      RealtimeEventTypes.PaymentFailed,
+    ],
+    onInvalidate: refreshBillDetailSilently,
+    enabled: isValidBillId && !errorState,
+    debounceMs: 500,
+    pollIntervalMs: 15_000,
+  });
 
   const handleDownloadPdf = async () => {
     if (!bill || downloadingPdf) return;
@@ -129,10 +150,29 @@ export default function BillDetailsPage() {
     {
       key: "cost",
       header: t("endUser.billDetails.cost"),
-              cell: (row) => <span className="num">{formatCurrency(row.cost, bill?.currency)}</span>,
+      cell: (row) => <span className="num">{formatCurrency(row.cost, bill?.currency ?? undefined)}</span>,
       align: "right",
     },
   ];
+
+  const currency = bill?.currency ?? undefined;
+  const dailyCostSum = bill ? bill.billDays.reduce((sum, day) => sum + day.cost, 0) : 0;
+  const dailyConsumptionSum = bill ? bill.billDays.reduce((sum, day) => sum + day.consumption, 0) : 0;
+  const hasChargeBreakdown = Boolean(
+    bill &&
+      (bill.energyCharge != null ||
+        bill.fixedCharge != null ||
+        bill.taxAmount != null ||
+        bill.lateFee != null),
+  );
+  const meterDisplay = bill
+    ? bill.meterNumber || (bill.meterNumbers.length > 0 ? bill.meterNumbers.join(", ") : "—")
+    : "—";
+  const periodDisplay = bill
+    ? bill.billingPeriodStart && bill.billingPeriodEnd
+      ? `${formatDate(bill.billingPeriodStart)} – ${formatDate(bill.billingPeriodEnd)}`
+      : formatMonth(bill.billingMonth)
+    : "—";
 
   if (!loading && effectiveErrorState) {
     const isNotFound = effectiveErrorState.status === 404;
@@ -256,19 +296,27 @@ export default function BillDetailsPage() {
           <>
             <section className="panel grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4">
               <Summary label={t("endUser.bills.billingMonth")} value={formatMonth(bill.billingMonth)} />
-              <Summary label={t("endUser.billDetails.totalAmount")} value={formatCurrency(bill.totalAmount, bill.currency)} emphasis />
+              <Summary label={t("endUser.billDetails.totalAmount")} value={formatCurrency(bill.totalAmount, currency)} emphasis />
               <Summary label={t("endUser.bills.dueDate")} value={formatDate(bill.dueDate)} />
               <div>
                 <p className="eyebrow mb-2">{t("common.status")}</p>
                 <StatusBadge status={bill.status} size="md" />
               </div>
               <Summary
+                label={t("endUser.billDetails.billingPeriod")}
+                value={periodDisplay}
+              />
+              <Summary
                 label={t("endUser.billDetails.totalConsumption")}
                 value={`${formatLocalizedNumber(bill.totalConsumptionKwh, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)} ${t("meters.unitKwh")}`}
               />
               <Summary
                 label={t("endUser.billDetails.meters")}
-                value={bill.meterNumbers.length > 0 ? bill.meterNumbers.join(", ") : "—"}
+                value={meterDisplay}
+              />
+              <Summary
+                label={t("endUser.billDetails.tariffMode")}
+                value={bill.tariffMode ?? "—"}
               />
               <Summary
                 label={t("endUser.billDetails.paidOn")}
@@ -276,6 +324,48 @@ export default function BillDetailsPage() {
               />
               <Summary label={t("common.zone")} value={bill.zoneName ?? "—"} />
             </section>
+
+            {hasChargeBreakdown && (
+              <section className="panel p-5" aria-label={t("endUser.billDetails.chargeBreakdownTitle")}>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    {t("endUser.billDetails.chargeBreakdownTitle")}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t("endUser.billDetails.reconciledNote")}
+                  </p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                  <Summary
+                    label={t("endUser.billDetails.energyCharge")}
+                    value={bill.energyCharge != null ? formatCurrency(bill.energyCharge, currency) : "—"}
+                  />
+                  <Summary
+                    label={t("endUser.billDetails.fixedCharge")}
+                    value={bill.fixedCharge != null ? formatCurrency(bill.fixedCharge, currency) : "—"}
+                  />
+                  <Summary
+                    label={t("endUser.billDetails.taxAmount")}
+                    value={bill.taxAmount != null ? formatCurrency(bill.taxAmount, currency) : "—"}
+                  />
+                  <div>
+                    <p className="eyebrow mb-2">{t("endUser.billDetails.lateFee")}</p>
+                    <p
+                      className={`num text-sm font-medium ${
+                        (bill.lateFee ?? 0) > 0 ? "text-warning" : "text-foreground"
+                      }`}
+                    >
+                      {bill.lateFee != null ? formatCurrency(bill.lateFee, currency) : "—"}
+                    </p>
+                  </div>
+                  <Summary
+                    label={t("endUser.billDetails.totalAmount")}
+                    value={formatCurrency(bill.totalAmount, currency)}
+                    emphasis
+                  />
+                </div>
+              </section>
+            )}
 
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-foreground">
@@ -291,9 +381,19 @@ export default function BillDetailsPage() {
                   <div className="py-5">{t("endUser.billDetails.noDailyReadings")}</div>
                 }
                 footer={
-                  <div className="flex justify-between px-5 py-3 text-sm font-medium">
-                    <span>{t("endUser.billDetails.totalForMonth", { month: formatMonth(bill.billingMonth) })}</span>
-                    <span className="num">{formatCurrency(bill.totalAmount, bill.currency)}</span>
+                  <div className="space-y-1.5 px-5 py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span>
+                        {t("endUser.billDetails.dailySubtotalLabel")} (
+                        {formatLocalizedNumber(dailyConsumptionSum, { minimumFractionDigits: 2, maximumFractionDigits: 2 }, i18n.language)}{" "}
+                        {t("meters.unitKwh")})
+                      </span>
+                      <span className="num">{formatCurrency(dailyCostSum, currency)}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-medium">
+                      <span>{t("endUser.billDetails.totalForMonth", { month: formatMonth(bill.billingMonth) })}</span>
+                      <span className="num">{formatCurrency(bill.totalAmount, currency)}</span>
+                    </div>
                   </div>
                 }
               />

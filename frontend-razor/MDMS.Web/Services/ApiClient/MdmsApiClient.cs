@@ -532,6 +532,21 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         return GetAsync<PagedApiResponse<NotificationListItemApiResponse>>(uri, cancellationToken);
     }
 
+    public Task<ApiReadResult<PagedApiResponse<NotificationDeliveryApiResponse>>> GetNotificationDeliveriesPagedAsync(
+        NotificationDeliveryPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("userId", query?.UserId)
+            .Add("notificationType", query?.NotificationType)
+            .Add("channel", query?.Channel)
+            .Add("status", query?.Status)
+            .BuildUri("api/notifications/deliveries/paged");
+
+        return GetAsync<PagedApiResponse<NotificationDeliveryApiResponse>>(uri, cancellationToken);
+    }
+
     public Task<ApiReadResult<PagedApiResponse<AuditLogListItemApiResponse>>> GetAuditLogsPagedAsync(
         AuditLogPagedApiQuery? query = null,
         CancellationToken cancellationToken = default)

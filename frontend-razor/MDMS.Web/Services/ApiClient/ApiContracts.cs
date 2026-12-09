@@ -479,7 +479,15 @@ public sealed record BillListItemApiResponse(
     DateOnly? PaidOn,
     DateTime? CreatedAt,
     decimal TotalConsumptionKwh,
-    int BillDayCount);
+    int BillDayCount,
+    int? MeterId = null,
+    string? MeterNumber = null,
+    string? TariffMode = null,
+    decimal? EnergyCharge = null,
+    decimal? FixedCharge = null,
+    decimal? TaxAmount = null,
+    decimal? LateFee = null,
+    string? Currency = null);
 
 public sealed record BillDetailApiResponse(
     int BillId,
@@ -498,7 +506,19 @@ public sealed record BillDetailApiResponse(
     decimal TotalConsumptionKwh,
     string Currency,
     IReadOnlyList<string> MeterNumbers,
-    IReadOnlyList<BillDayApiResponse> BillDays);
+    IReadOnlyList<BillDayApiResponse> BillDays,
+    int? MeterId = null,
+    string? MeterNumber = null,
+    DateOnly? BillingPeriodStart = null,
+    DateOnly? BillingPeriodEnd = null,
+    string? TariffMode = null,
+    string? TariffSnapshotJson = null,
+    decimal? EnergyCharge = null,
+    decimal? FixedCharge = null,
+    decimal? TaxAmount = null,
+    decimal? LateFee = null,
+    DateTime? GeneratedAtUtc = null,
+    DateTime? LateFeeAppliedAtUtc = null);
 
 public sealed record MeterReadingListItemApiResponse(
     long ReadingId,
@@ -538,6 +558,21 @@ public sealed record NotificationListItemApiResponse(
     string? Type,
     bool IsRead,
     DateTime? CreatedAt);
+
+public sealed record NotificationDeliveryApiResponse(
+    long DeliveryId,
+    int? NotificationId,
+    string EventId,
+    int RecipientUserId,
+    string NotificationType,
+    string Channel,
+    string Status,
+    string? ProviderMessageId,
+    int AttemptCount,
+    DateTime? ProviderAcceptedAtUtc,
+    DateTime? ConfirmedDeliveredAtUtc,
+    string? ErrorMessage,
+    DateTime CreatedAtUtc);
 
 public sealed record AuditLogListItemApiResponse(
     long LogId,

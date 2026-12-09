@@ -16,11 +16,29 @@ public sealed class EndUserBillDetailsViewModel
 
     public string BillingMonthLabel { get; init; } = string.Empty;
 
+    public string BillingPeriodLabel { get; init; } = string.Empty;
+
+    public string TariffModeLabel { get; init; } = "—";
+
     public string TotalAmountLabel { get; init; } = string.Empty;
 
     public string DailyCostSubtotalLabel { get; init; } = string.Empty;
 
+    public string DailyConsumptionSubtotalLabel { get; init; } = string.Empty;
+
     public string TotalConsumptionLabel { get; init; } = string.Empty;
+
+    public bool HasChargeBreakdown { get; init; }
+
+    public string EnergyChargeLabel { get; init; } = "—";
+
+    public string FixedChargeLabel { get; init; } = "—";
+
+    public string TaxAmountLabel { get; init; } = "—";
+
+    public string LateFeeLabel { get; init; } = "—";
+
+    public bool HasLateFee { get; init; }
 
     public string DueDateLabel { get; init; } = string.Empty;
 

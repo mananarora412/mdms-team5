@@ -232,6 +232,10 @@ public interface IMdmsApiClient
         NotificationPagedApiQuery? query = null,
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<PagedApiResponse<NotificationDeliveryApiResponse>>> GetNotificationDeliveriesPagedAsync(
+        NotificationDeliveryPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<PagedApiResponse<AuditLogListItemApiResponse>>> GetAuditLogsPagedAsync(
         AuditLogPagedApiQuery? query = null,
         CancellationToken cancellationToken = default);

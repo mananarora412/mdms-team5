@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "../../../shared/components/ui/select";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
+import { RealtimeEventTypes, useRealtimeInvalidation } from "../../../shared/realtime";
 import { isApiError, type SortDirection } from "../../../shared/types/api";
 import { getBillsPaged } from "../services/endUserService";
 import type { Bill, BillStatus } from "../types/endUser";
@@ -93,6 +94,25 @@ export default function BillsPage() {
     return cleanup;
   }, [loadBills]);
 
+  const refreshBillsSilently = useCallback(async () => {
+    const result = await getBillsPaged({ page, pageSize: PAGE_SIZE, status, sortBy, sortDir });
+    setErrorMessage(null);
+    setRows(result.items);
+    setTotal(result.totalCount);
+  }, [page, status, sortBy, sortDir]);
+
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.BillGenerated,
+      RealtimeEventTypes.BillOverdue,
+      RealtimeEventTypes.PaymentCompleted,
+      RealtimeEventTypes.PaymentFailed,
+    ],
+    onInvalidate: refreshBillsSilently,
+    debounceMs: 500,
+    pollIntervalMs: 15_000,
+  });
+
   const handleSortChange = (columnKey: string, direction: "asc" | "desc" | null) => {
     if (!direction) {
       updateParams({ sortBy: "billingMonth", sortDir: "desc", page: 1 });
@@ -109,6 +129,16 @@ export default function BillsPage() {
         <span className="font-medium text-foreground">{formatMonth(bill.billingMonth)}</span>
       ),
       sortable: true,
+    },
+    {
+      key: "meterNumber",
+      header: t("endUser.bills.meter"),
+      cell: (bill) => (
+        <span className="font-mono text-xs text-muted-foreground">
+          {bill.meterNumber ?? "—"}
+        </span>
+      ),
+      hideBelow: "md",
     },
     {
       key: "totalConsumptionKwh",
@@ -129,11 +159,24 @@ export default function BillsPage() {
     {
       key: "totalAmount",
       header: t("endUser.bills.amount"),
-      cell: (bill) => (
-        <span className="num font-medium text-foreground">
-          {formatCurrency(bill.totalAmount, bill.currency)}
-        </span>
-      ),
+      cell: (bill) => {
+        const currency = bill.currency ?? undefined;
+        const lateFee = bill.lateFee ?? 0;
+        return (
+          <div className="text-right">
+            <span className="num font-medium text-foreground">
+              {formatCurrency(bill.totalAmount, currency)}
+            </span>
+            {lateFee > 0 && (
+              <p className="num text-[11px] font-medium text-warning">
+                {t("endUser.bills.lateFeeIncluded", {
+                  fee: formatCurrency(lateFee, currency),
+                })}
+              </p>
+            )}
+          </div>
+        );
+      },
       align: "right",
       sortable: true,
     },

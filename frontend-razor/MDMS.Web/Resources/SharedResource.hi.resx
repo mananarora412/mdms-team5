@@ -887,4 +887,25 @@
   <data name="EndUser_VsPrevious" xml:space="preserve"><value>पिछले की तुलना में</value></data>
   <data name="Zone_AbnormalFreqLabel" xml:space="preserve"><value>असामान्य रीडिंग आवृत्ति</value></data>
   <data name="Zone_AbnormalFreqHelp" xml:space="preserve"><value>अलर्ट जारी करने से पहले असामान्य रीडिंग की न्यूनतम संख्या।</value></data>
+  <data name="EndUser_LiveBadge" xml:space="preserve"><value>लाइव</value></data>
+  <data name="EndUser_LateFeeIncluded" xml:space="preserve"><value>+{0} विलंब शुल्क</value></data>
+  <data name="EndUser_BillingPeriod" xml:space="preserve"><value>बिलिंग अवधि</value></data>
+  <data name="EndUser_TariffMode" xml:space="preserve"><value>टैरिफ मोड</value></data>
+  <data name="EndUser_ChargeBreakdownTitle" xml:space="preserve"><value>शुल्क विवरण</value></data>
+  <data name="EndUser_ReconciledNote" xml:space="preserve"><value>दैनिक शुल्क, निश्चित शुल्क, कर और विलंब शुल्क कुल बिल राशि से मेल खाते हैं।</value></data>
+  <data name="EndUser_EnergyCharge" xml:space="preserve"><value>ऊर्जा शुल्क</value></data>
+  <data name="EndUser_FixedCharge" xml:space="preserve"><value>निश्चित शुल्क</value></data>
+  <data name="EndUser_TaxAmount" xml:space="preserve"><value>कर</value></data>
+  <data name="EndUser_LateFee" xml:space="preserve"><value>विलंब शुल्क</value></data>
+  <data name="EndUser_DailyConsumptionSubtotalLabel" xml:space="preserve"><value>दैनिक खपत लागत योग ({0})</value></data>
+  <data name="EndUser_NotificationPreferencesLink" xml:space="preserve"><value>सूचना प्राथमिकताएं</value></data>
+  <data name="EndUser_ChannelEmail" xml:space="preserve"><value>ईमेल</value></data>
+  <data name="EndUser_ChannelSms" xml:space="preserve"><value>SMS</value></data>
+  <data name="EndUser_ChannelInApp" xml:space="preserve"><value>इन-ऐप</value></data>
+  <data name="EndUser_DeliveryConfirmed" xml:space="preserve"><value>वितरित</value></data>
+  <data name="EndUser_DeliveryAccepted" xml:space="preserve"><value>स्वीकृत</value></data>
+  <data name="EndUser_DeliverySimulated" xml:space="preserve"><value>सिम्युलेटेड</value></data>
+  <data name="EndUser_DeliverySuppressed" xml:space="preserve"><value>वरीयता से रोका गया</value></data>
+  <data name="EndUser_DeliveryFailed" xml:space="preserve"><value>विफल</value></data>
+  <data name="EndUser_DeliveryPending" xml:space="preserve"><value>लंबित</value></data>
 </root>

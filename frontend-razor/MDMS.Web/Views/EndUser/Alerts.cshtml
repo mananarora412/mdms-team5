@@ -8,7 +8,11 @@
     <link rel="stylesheet" href="~/css/end-user.css" asp-append-version="true" />
 }
 
-<div class="alerts-stack">
+<div class="alerts-stack"
+     id="end-user-alerts-root"
+     data-live-endpoint="@Url.Action("AlertsLive", "EndUser")"
+     data-filter="@Model.SelectedFilter"
+     data-page="@(Model.Pagination?.CurrentPage ?? 1)">
     <partial name="Components/_PageHeader" model="Model.Header" />
 
     @if (TempData["AlertStatusMessage"] is string statusMessage && !string.IsNullOrWhiteSpace(statusMessage))
@@ -49,16 +53,19 @@
                 </a>
             </nav>
 
-            <div class="alerts-toolbar-meta" style="display:flex;align-items:center;gap:0.75rem;">
+            <div class="alerts-toolbar-meta" style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                <a asp-controller="Profile" asp-action="Index" asp-route-tab="notifications" class="button button-secondary">
+                    @L["EndUser_NotificationPreferencesLink"]
+                </a>
                 @if (Model.UnreadCount > 0)
                 {
-                    <form method="post" asp-controller="EndUser" asp-action="MarkAllNotificationsRead" style="display:inline;">
+                    <form method="post" asp-controller="EndUser" asp-action="MarkAllNotificationsRead" style="display:inline;" data-alerts-read-all-form>
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="filter" value="@Model.SelectedFilter" />
                         <button type="submit" class="button button-secondary">@L["EndUser_MarkAllReadCount", Model.UnreadCount]</button>
                     </form>
                 }
-                <span class="alerts-count num">@(Model.TotalCount == 1 ? L["EndUser_NotificationCountOne", Model.TotalCount] : L["EndUser_NotificationCountOther", Model.TotalCount])</span>
+                <span class="alerts-count num" data-alerts-count>@(Model.TotalCount == 1 ? L["EndUser_NotificationCountOne", Model.TotalCount] : L["EndUser_NotificationCountOther", Model.TotalCount])</span>
             </div>
         </div>
 
@@ -73,10 +80,10 @@
         }
         else
         {
-            <div class="panel alerts-list-panel" role="list" aria-label="@L["Header_Notifications"]">
+            <div class="panel alerts-list-panel" role="list" aria-label="@L["Header_Notifications"]" data-alerts-list>
                 @foreach (var item in Model.Items)
                 {
-                    <article class="alert-row @(item.IsRead ? "is-read" : "is-unread")" role="listitem">
+                    <article class="alert-row @(item.IsRead ? "is-read" : "is-unread")" role="listitem" data-alert-item-id="@item.NotificationId">
                         <span class="alert-row-icon @(item.IsRead ? "" : "is-unread")" aria-hidden="true">
                             <svg viewBox="0 0 24 24">
                                 @switch (item.IconKey)
@@ -108,9 +115,18 @@
                                 <h2 class="alert-row-title">@item.Title</h2>
                                 @if (!item.IsRead)
                                 {
-                                    <span class="alert-new-badge">@L["EndUser_NewBadge"]</span>
+                                    <span class="alert-new-badge" data-alert-new-badge>@L["EndUser_NewBadge"]</span>
                                 }
                                 <span class="alert-type-chip">@item.TypeLabel</span>
+                                @if (item.Deliveries is { Count: > 0 })
+                                {
+                                    @foreach (var delivery in item.Deliveries)
+                                    {
+                                        <span class="alert-delivery-pill tone-@delivery.Tone" title="@delivery.Tooltip">
+                                            @delivery.ChannelLabel: @delivery.StatusLabel
+                                        </span>
+                                    }
+                                }
                             </div>
                             <p class="alert-row-message">@item.Message</p>
                             <time class="alert-row-time num" datetime="@item.CreatedAtIso">@item.CreatedAtLabel</time>
@@ -118,8 +134,8 @@
 
                         @if (!item.IsRead)
                         {
-                            <div style="display:flex;align-items:center;gap:0.5rem;">
-                                <form method="post" asp-controller="EndUser" asp-action="MarkNotificationRead" asp-route-notificationId="@item.NotificationId" style="display:inline;">
+                            <div style="display:flex;align-items:center;gap:0.5rem;" data-alert-read-controls>
+                                <form method="post" asp-controller="EndUser" asp-action="MarkNotificationRead" asp-route-notificationId="@item.NotificationId" style="display:inline;" data-alerts-read-one-form>
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="filter" value="@Model.SelectedFilter" />
                                     <input type="hidden" name="page" value="@(Model.Pagination?.CurrentPage ?? 1)" />
@@ -141,3 +157,7 @@
         }
     }
 </div>
+
+@section Scripts {
+    <script src="~/js/end-user-alerts.js" asp-append-version="true"></script>
+}
