@@ -110,3 +110,15 @@ public sealed record AuditLogPagedApiQuery : PagedApiQuery
 
     public DateOnly? To { get; init; }
 }
+
+public sealed record BulkMeterCommandPagedApiQuery : PagedApiQuery
+{
+    public string? CommandType { get; init; }
+    public string? Status { get; init; }
+    public int? ZoneId { get; init; }
+}
+
+public sealed record MeterCommandPagedApiQuery : PagedApiQuery
+{
+    public string? Status { get; init; }
+}

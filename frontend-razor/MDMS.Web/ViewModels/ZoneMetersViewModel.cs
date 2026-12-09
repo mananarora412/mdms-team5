@@ -74,4 +74,10 @@ public sealed class ZoneMetersViewModel
     public string? ImportPreviewPayloadJson { get; init; }
     public string? ImportErrorMessage { get; init; }
     public BulkMeterDeactivationApiResponse? BulkResult { get; init; }
+    public PagedApiResponse<BulkMeterCommandRequestApiResponse>? CommandHistory { get; init; }
+    public BulkMeterCommandSummaryApiResponse? SelectedCommand { get; init; }
+    public IReadOnlyList<MeterCommandApiResponse> SelectedCommandResults { get; init; } = [];
+    public string? CommandHistoryError { get; init; }
+    public long? CommandRequestId { get; init; }
+    public string CommandIdempotencyKey { get; init; } = Guid.NewGuid().ToString("N");
 }

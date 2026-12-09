@@ -4,6 +4,7 @@
         "meter-details": ["ReadingIngested", "AlertCreated", "AlertLifecycleChanged"],
         reports: ["ReadingIngested", "BillGenerated", "BillOverdue"],
         alerts: ["AlertCreated", "AlertLifecycleChanged"],
+        commands: ["CommandStatusChanged"],
     };
 
     const refreshRegion = async (kind) => {
@@ -60,4 +61,5 @@
     subscribe("meter-details", { tableSelector: '[data-async-table-id="zone-meter-readings"]' });
     subscribe("reports", { pollIntervalMs: 30000, tableSelector: '[data-async-table-id="zone-reports-summary"]' });
     subscribe("alerts", { tableSelector: '[data-async-table-id="zone-alerts"]' });
+    subscribe("commands");
 })();

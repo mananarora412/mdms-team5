@@ -728,6 +728,12 @@ public sealed record BulkMeterDeactivationApiResponse(
     int FailedCount,
     IReadOnlyList<BulkMeterOutcomeApiResponse> Outcomes);
 
+public sealed record SubmitBulkMeterCommandApiRequest(string CommandType, IReadOnlyList<int> MeterIds, string? IdempotencyKey = null);
+public sealed record BulkMeterCommandSubmissionApiResponse(long RequestId, Guid CorrelationId, string CommandType, int TotalCount, string Status, DateTime CreatedAtUtc);
+public sealed record BulkMeterCommandRequestApiResponse(long RequestId, Guid CorrelationId, int RequestedByUserId, string RequestedByName, string RequestedByRole, int? ScopeZoneId, string CommandType, int TotalCount, string Status, DateTime CreatedAtUtc, DateTime? CompletedAtUtc);
+public sealed record BulkMeterCommandSummaryApiResponse(long RequestId, Guid CorrelationId, string CommandType, string Status, int TotalCount, int PendingCount, int QueuedCount, int ProcessingCount, int SucceededCount, int FailedCount, DateTime CreatedAtUtc, DateTime? CompletedAtUtc);
+public sealed record MeterCommandApiResponse(long CommandId, long RequestId, int MeterId, string MeterNumber, int ZoneId, string CommandType, string Status, int AttemptCount, string? ResultSummary, string? ResultPayloadJson, string? ErrorMessage, DateTime? QueuedAtUtc, DateTime? ClaimedAtUtc, DateTime? CompletedAtUtc);
+
 public sealed record ZoneSettingApiResponse(
     int SettingId,
     int ZoneId,
