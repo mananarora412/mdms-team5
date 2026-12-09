@@ -246,12 +246,49 @@ public interface INotificationDispatcher
     Task<int> RetryPendingDeliveriesAsync(CancellationToken cancellationToken = default);
 }
 
+public static class SmsErrorCodes
+{
+    public const string InvalidPhoneNumber = "invalid_phone_number";
+    public const string EmptyMessage = "empty_message";
+    public const string MessageTooLong = "message_too_long";
+    public const string ProviderNotConfigured = "provider_not_configured";
+    public const string UnsupportedProvider = "unsupported_provider";
+    public const string ProviderRejected = "provider_rejected";
+    public const string TransientFailure = "transient_failure";
+}
+
 public sealed record SmsSendResult(
     bool Accepted,
     bool IsSimulated,
     string? ProviderMessageId = null,
     string? ErrorCode = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    bool IsRetryable = false)
+{
+    public static SmsSendResult ProviderAccepted(string providerMessageId) =>
+        new(
+            Accepted: true,
+            IsSimulated: false,
+            ProviderMessageId: providerMessageId);
+
+    public static SmsSendResult Simulated(string providerMessageId) =>
+        new(
+            Accepted: true,
+            IsSimulated: true,
+            ProviderMessageId: providerMessageId);
+
+    public static SmsSendResult Failed(
+        string errorCode,
+        string errorMessage,
+        bool isRetryable = false) =>
+        new(
+            Accepted: false,
+            IsSimulated: false,
+            ProviderMessageId: null,
+            ErrorCode: errorCode,
+            ErrorMessage: errorMessage,
+            IsRetryable: isRetryable);
+}
 
 /// <summary>
 /// Provider-independent SMS transport interface (M08 — Manan).

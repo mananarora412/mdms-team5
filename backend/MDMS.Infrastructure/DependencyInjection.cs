@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService>(sp => sp.GetRequiredService<CurrentUserService>());
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddScoped<ISmsSender, SimulatedSmsSender>();
         services.AddScoped<IAccountProvisioningService, AccountProvisioningService>();
         services.AddScoped<IAuthService, AuthService>();
 
@@ -163,6 +164,14 @@ public static class DependencyInjection
             .Validate(
                 options => AlertSchedulerOptions.TryValidate(options, out _),
                 "AlertScheduler configuration is invalid. Verify CheckIntervalMinutes (1-1440) and OperationTimeoutSeconds (5-3600).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<SmsOptions>()
+            .Bind(configuration.GetSection(SmsOptions.SectionName))
+            .Validate(
+                options => SmsOptions.TryValidate(options, out _),
+                "Sms configuration is invalid. Verify Sms:Provider ('Simulated'), Sms:DefaultCountryCode ('+91'), and Sms:RequestTimeoutSeconds (5-60).")
             .ValidateOnStart();
 
         services.AddRabbitMqMessaging(configuration);

@@ -509,13 +509,53 @@ public sealed class PaymentReconciliationOptions
     }
 }
 
+public static class SmsProviders
+{
+    public const string Simulated = "Simulated";
+}
+
 public sealed class SmsOptions
 {
     public const string SectionName = "Sms";
+    public const int MaxMessageLength = 1000;
 
-    public string Provider { get; set; } = "Simulated";
+    public string Provider { get; set; } = SmsProviders.Simulated;
     public string ApiKey { get; set; } = string.Empty;
     public string SenderId { get; set; } = string.Empty;
+    public string DefaultCountryCode { get; set; } = "+91";
+    public int RequestTimeoutSeconds { get; set; } = 15;
+
+    public static bool TryValidate(SmsOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (string.IsNullOrWhiteSpace(options.Provider))
+        {
+            error = "Sms:Provider is required.";
+            return false;
+        }
+
+        if (!string.Equals(options.Provider.Trim(), SmsProviders.Simulated, StringComparison.OrdinalIgnoreCase))
+        {
+            error = $"Sms:Provider '{options.Provider}' is not supported in this build. Use '{SmsProviders.Simulated}'.";
+            return false;
+        }
+
+        if (!string.Equals(options.DefaultCountryCode?.Trim(), "+91", StringComparison.Ordinal))
+        {
+            error = "Sms:DefaultCountryCode must be '+91'.";
+            return false;
+        }
+
+        if (options.RequestTimeoutSeconds is < 5 or > 60)
+        {
+            error = "Sms:RequestTimeoutSeconds must be between 5 and 60.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }
 
 public sealed class NotificationDeliveryOptions
