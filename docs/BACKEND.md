@@ -117,7 +117,7 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
   - Shared service interfaces (`IPhase3Services.cs`): `IMeterReadingIngestor`, `ITariffCalculator`, `IBillingService`, `IPaymentGateway`, `IPaymentService`, `IBulkCommandPublisher`, `IAlertEvaluator`, `INotificationDispatcher`, `ISmsSender`, `INotificationEmailSender`, `IBusinessEventPublisher`, `IBusinessEventProcessor`, `IRetentionService`, `IRealtimeNotifier`.
   - Shared event & configuration contracts: `Phase3Events.cs` (`MeterCommandMessage`, `BusinessEventEnvelope<T>`, `ReadingEvaluationBatch`, `RealtimeInvalidationEvent`, `SignalRInvalidationMessage`) and `Phase3Options.cs` (`RabbitMq`, `Worker`, `Simulator`, `BillingScheduler`, `BusinessEvents`, `Payments`, `Razorpay`, `Sms`, `NotificationDelivery`, `InternalRealtime`, `SignalR`, `RetentionScheduler`).
 - **System-Level Boundaries:** Future `MDMS.Worker` (`M03`) and scheduled jobs must resolve scoped services via `IServiceScopeFactory` and pass `ActorUserId = null` to `IAuditWriter`, never calling HTTP-scoped `ICurrentUserService.GetRequiredUser()`.
-- **Planned Infrastructure (Not Yet Implemented in M02):** `ITariffCalculator`/`IBillingService` (`M06`), Razorpay/Mock `IPaymentService` (`M07`), `ISmsSender` (`M08`), `MdmsHub` SignalR & Worker-to-API bridge (`M09`), `IAlertEvaluator` (`A01`), `IRetentionService` (`A02`), `INotificationDispatcher` (`S01`), and payment history/receipt PDFs (`S02`). (`IMeterReadingIngestor` & `ReadingSimulatorHostedService` are implemented in `M05`.)
+- **Planned / Partial Infrastructure:** `IAlertEvaluator` (`A01`), `IRetentionService` (`A02`), `INotificationDispatcher` (`S01`), payment history/receipt PDFs (`S02`), `M08.2` real SMS gateway, and `M09.2`/`M09.3` SignalR Worker bridge & frontend clients. (`IMeterReadingIngestor` & `ReadingSimulatorHostedService` are implemented in `M05`; `IBillingService` in `M06`; `IPaymentService`/`IPaymentReconciliationService` in `M07`; `ISmsSender` foundation in `M08.1`; `MdmsHub` & `SignalRRealtimeNotifier` in `M09.1`.)
 
 ---
 
@@ -317,3 +317,32 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
   - Registered via `AddInfrastructure` with `ValidateOnStart()` (`SmsOptions.TryValidate`) so unsupported `Sms:Provider` values fail startup validation rather than silently falling back to `SimulatedSmsSender`.
   - `ISmsSender` is registered as scoped (`SimulatedSmsSender`) with no dependency on `HttpContext` or `ICurrentUserService`, making it usable in both `MDMS.API` and `MDMS.Worker` (`IServiceScopeFactory`).
 - **S01 Integration Boundary:** `ISmsSender` is strictly a single-send transport abstraction. Notification preference precedence (`EnterpriseSetting` > `ZoneSetting` > `UserNotificationPreference`), `NotificationDeliveries` persistence, `(EventId, RecipientUserId, Channel)` deduplication, and bounded retry scheduling belong in `S01` (`INotificationDispatcher`).
+
+---
+
+## 21. SignalR Backend Foundation (`M09.1` — Worker Bridge `M09.2` & Clients `M09.3` Pending)
+
+> **Status:** `M09.1` implements `MdmsHub`, JWT query-string authentication for browser transports, server-assigned scoped groups, `SignalRRealtimeNotifier`, and CORS support on `MDMS.API`. The Worker-to-API HTTP bridge (`POST /internal/realtime/invalidate`, `M09.2`) and React/Razor SignalR clients (`M09.3`) remain pending.
+
+- **Hub & Route (`MDMS.API/Realtime/MdmsHub.cs`):**
+  - Mapped at `SignalROptions.HubPath` (default `/hubs/mdms`) with `CloseOnAuthenticationExpiration = true`.
+  - Protected by `[Authorize(Policy = MdmsPolicies.AuthenticatedUser)]`; exposes no client-callable group-joining or data-fetching methods.
+- **Authentication & Security (`MDMS.API/Program.cs`):**
+  - Reuses `JwtBearer` + `CurrentUserService.ResolveAndCacheAsync` (verifying `Active` status, single Identity role, zone assignment for `ZoneAdmin`, `SecurityStamp` fingerprint, and `AutoLogoutTimer` idle expiry against PostgreSQL on connect/reconnect).
+  - `JwtBearerEvents.OnMessageReceived` extracts `?access_token=` **only** when `Request.Path.StartsWithSegments(SignalROptions.HubPath)` and never logs query strings or tokens.
+  - `CorsOptions` (`MdmsFrontendCors`) permits configured non-wildcard frontend origins with `AllowCredentials()` and `X-SignalR-User-Agent`.
+- **Server-Assigned Scoped Groups (`MdmsHubGroups`):**
+  - `EnterpriseAdmin` -> `role:EnterpriseAdmin`
+  - `ZoneAdmin` (with valid `ZoneId`) -> `zone:{zoneId}`
+  - `Consumer` -> `user:{userId}`
+- **Notifier & Clean Architecture (`MDMS.API/Realtime/SignalRRealtimeNotifier.cs`):**
+  - `MDMS.Application` defines `IRealtimeNotifier`, `RealtimeInvalidationEvent`, `SignalRInvalidationMessage`, `RealtimeConstants`, and `SignalROptions` without any SignalR package dependency.
+  - `MDMS.API` registers `SignalRRealtimeNotifier` as singleton `IRealtimeNotifier` backed by `IHubContext<MdmsHub, IMdmsHubClient>`.
+  - Routing rules (never uses `Clients.All`; skips invalid/missing `ScopeId`):
+    - `Enterprise` -> `["role:EnterpriseAdmin"]`
+    - `Zone` or `Meter` (`ScopeId = zoneId`) -> `["role:EnterpriseAdmin", "zone:{zoneId}"]`
+    - `User` (`ScopeId = userId`) -> `["user:{userId}"]` for `Notification*` events, or `["role:EnterpriseAdmin", "user:{userId}"]` for `Bill*`/`Payment*` events.
+  - Client method `"Invalidate"` delivers `SignalRInvalidationMessage` (`{ eventType, scopeType, scopeId, entityId, occurredAtUtc }`).
+- **Next Steps (`M09.2` & `M09.3`):**
+  - `M09.2`: Implement `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`) in `MDMS.API` delegating to `IRealtimeNotifier.PublishInvalidationAsync`, and register an HTTP `IRealtimeNotifier` in `MDMS.Worker`.
+  - `M09.3`: Connect React and Razor clients to `/hubs/mdms`, listen for `"Invalidate"`, coalesce/refetch authoritative REST endpoints, and retain bounded polling fallback while disconnected.

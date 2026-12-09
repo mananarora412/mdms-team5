@@ -581,6 +581,24 @@ public sealed class SignalROptions
 
     public string HubPath { get; set; } = "/hubs/mdms";
     public int PollingFallbackIntervalSeconds { get; set; } = 10;
+
+    public static bool TryValidate(SignalROptions options, out string errorMessage)
+    {
+        if (string.IsNullOrWhiteSpace(options.HubPath) || !options.HubPath.StartsWith('/'))
+        {
+            errorMessage = "SignalR:HubPath must be a non-empty relative path starting with '/'.";
+            return false;
+        }
+
+        if (options.PollingFallbackIntervalSeconds < 1 || options.PollingFallbackIntervalSeconds > 300)
+        {
+            errorMessage = "SignalR:PollingFallbackIntervalSeconds must be between 1 and 300.";
+            return false;
+        }
+
+        errorMessage = string.Empty;
+        return true;
+    }
 }
 
 public sealed class RetentionSchedulerOptions
