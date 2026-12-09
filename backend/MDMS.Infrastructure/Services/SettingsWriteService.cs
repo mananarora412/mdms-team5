@@ -7,6 +7,7 @@ using MDMS.Application.Security;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace MDMS.Infrastructure.Services;
 
@@ -44,6 +45,17 @@ public sealed class SettingsWriteService(
 
         var setting = await dbContext.ZoneSettings
             .FirstOrDefaultAsync(zs => zs.ZoneId == zoneId, cancellationToken);
+        var previousSetting = setting is null
+            ? new ZoneSetting()
+            : new ZoneSetting
+            {
+                HighConsumptionThreshold = setting.HighConsumptionThreshold,
+                LowConsumptionThreshold = setting.LowConsumptionThreshold,
+                AbnormalReadingFrequency = setting.AbnormalReadingFrequency,
+                InactiveMeterDuration = setting.InactiveMeterDuration,
+                EmailNotifications = setting.EmailNotifications,
+                Smsnotifications = setting.Smsnotifications
+            };
 
         var nextHigh = request.HighConsumptionThreshold ?? setting?.HighConsumptionThreshold;
         var nextLow = request.LowConsumptionThreshold ?? setting?.LowConsumptionThreshold;
@@ -85,12 +97,22 @@ public sealed class SettingsWriteService(
                 setting.Smsnotifications = request.SmsNotifications;
         }
 
+        var changedSettings = new List<string>();
+        AddAuditChange(changedSettings, nameof(setting.HighConsumptionThreshold), previousSetting.HighConsumptionThreshold, setting.HighConsumptionThreshold);
+        AddAuditChange(changedSettings, nameof(setting.LowConsumptionThreshold), previousSetting.LowConsumptionThreshold, setting.LowConsumptionThreshold);
+        AddAuditChange(changedSettings, nameof(setting.AbnormalReadingFrequency), previousSetting.AbnormalReadingFrequency, setting.AbnormalReadingFrequency);
+        AddAuditChange(changedSettings, nameof(setting.InactiveMeterDuration), previousSetting.InactiveMeterDuration, setting.InactiveMeterDuration);
+        AddAuditChange(changedSettings, nameof(setting.EmailNotifications), previousSetting.EmailNotifications, setting.EmailNotifications);
+        AddAuditChange(changedSettings, nameof(setting.Smsnotifications), previousSetting.Smsnotifications, setting.Smsnotifications);
+
         auditWriter.Add(new AuditEntry(
             actor.UserId,
             "ZoneSetting.Update",
             $"ZoneSetting:{zoneId}",
             "Success",
-            $"Updated settings for zone {zoneId}."));
+            changedSettings.Count == 0
+                ? $"No effective settings change for zone {zoneId}."
+                : $"Updated settings for zone {zoneId}: {string.Join(", ", changedSettings)}."));
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -333,5 +355,27 @@ public sealed class SettingsWriteService(
             setting.DateFormat,
             setting.LastRetentionRunAtUtc,
             setting.LastRetentionSummary));
+    }
+
+    private static void AddAuditChange<T>(ICollection<string> changes, string name, T? previous, T? current)
+    {
+        if (EqualityComparer<T?>.Default.Equals(previous, current))
+        {
+            return;
+        }
+
+        changes.Add($"{name}={FormatAuditValue(previous)}->{FormatAuditValue(current)}");
+    }
+
+    private static string FormatAuditValue<T>(T? value)
+    {
+        if (value is null)
+        {
+            return "(unset)";
+        }
+
+        return value is IFormattable formattable
+            ? formattable.ToString(null, CultureInfo.InvariantCulture)
+            : value.ToString() ?? string.Empty;
     }
 }

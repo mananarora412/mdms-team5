@@ -13,7 +13,8 @@ namespace MDMS.API.Controllers;
 [Route("api/auth")]
 public sealed class AuthController(
     IAuthService authService,
-    IProfileService profileService) : ControllerBase
+    IProfileService profileService,
+    IAuditWriter auditWriter) : ControllerBase
 {
     public const string LoginRateLimitPolicy = "auth-login";
 
@@ -102,8 +103,29 @@ public sealed class AuthController(
     [AllowAnonymous]
     [HttpPost("logout")]
     [ProducesResponseType(typeof(LogoutResponse), StatusCodes.Status200OK)]
-    public ActionResult<LogoutResponse> Logout()
+    public async Task<ActionResult<LogoutResponse>> Logout(CancellationToken cancellationToken)
     {
+        // Logout remains anonymous for clients that cannot send the backend token.
+        // When a validated bearer token is present, record its actor without storing
+        // token or credential material.
+        if (User.Identity?.IsAuthenticated == true &&
+            int.TryParse(
+                User.FindFirstValue(JwtRegisteredClaimNames.Sub),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var userId) &&
+            userId > 0)
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(
+                    userId,
+                    "Auth.Logout",
+                    $"User:{userId}",
+                    "Success",
+                    "Authenticated client requested stateless logout; access token revocation is not performed."),
+                cancellationToken);
+        }
+
         return Ok(new LogoutResponse(
             "Logged out. Discard the access token on the client; stateless JWT access tokens remain valid until expiry."));
     }

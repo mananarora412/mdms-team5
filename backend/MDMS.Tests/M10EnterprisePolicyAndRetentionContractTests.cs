@@ -128,6 +128,39 @@ public class M10EnterprisePolicyIntegrationTests(M10WebAppFixture fixture)
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     [Fact]
+    public async Task AuthenticatedLogout_RecordsActorAudit_AndAnonymousLogoutDoesNotAttributeAnActor()
+    {
+        var consumer = await GetSeededUserByRoleAsync(MdmsRoles.Consumer);
+        var token = await LoginAndGetTokenAsync(consumer.Email!, M03AuthWebAppFixture.SeedPassword);
+
+        using (var anonymousLogout = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout"))
+        {
+            Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(anonymousLogout)).StatusCode);
+        }
+
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+            Assert.False(await db.AuditLogs.AsNoTracking().AnyAsync(a =>
+                a.Action == "Auth.Logout" && a.UserId == consumer.Id));
+        }
+
+        using var authenticatedLogout = CreateAuthorizedRequest(HttpMethod.Post, "/api/auth/logout", token);
+        Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(authenticatedLogout)).StatusCode);
+
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+            var audit = await db.AuditLogs.AsNoTracking().SingleAsync(a =>
+                a.Action == "Auth.Logout" && a.UserId == consumer.Id);
+            Assert.Equal($"User:{consumer.Id}", audit.Resource);
+            Assert.Equal("Success", audit.Status);
+            Assert.Equal(DateTimeKind.Utc, audit.Timestamp!.Value.Kind);
+            Assert.Contains("stateless logout", audit.Details, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
     public async Task EnterpriseSettings_Authorization_EnforcesEnterpriseAdminOnly()
     {
         var zoneAdmin = await GetSeededUserByRoleAsync(MdmsRoles.ZoneAdmin);

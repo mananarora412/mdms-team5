@@ -85,11 +85,18 @@ public sealed class AuthApiClient(HttpClient httpClient) : IAuthApiClient
     }
 
     public async Task<ApiReadResult<LogoutApiResponse>> LogoutAsync(
+        string? accessToken = null,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            using var response = await httpClient.PostAsync("api/auth/logout", content: null, cancellationToken);
+            using var message = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout");
+            if (!string.IsNullOrWhiteSpace(accessToken))
+            {
+                message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            }
+
+            using var response = await httpClient.SendAsync(message, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 return await ApiErrorParser.ParseErrorAsync<LogoutApiResponse>(response, cancellationToken);

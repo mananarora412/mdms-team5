@@ -85,9 +85,22 @@ public sealed class AccountController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken = default)
     {
-        await authApiClient.LogoutAsync(cancellationToken);
-        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        SetCultureCookie("EN");
+        try
+        {
+            // The access token is stored only in the protected server-side cookie ticket.
+            // Forward it to the backend logout endpoint without putting it in browser data.
+            var accessToken = await HttpContext.GetTokenAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                "access_token");
+            await authApiClient.LogoutAsync(accessToken, cancellationToken);
+        }
+        finally
+        {
+            // Local logout must complete even when the backend is unavailable.
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            SetCultureCookie("EN");
+        }
+
         return RedirectToAction(nameof(Login));
     }
 

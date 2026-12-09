@@ -243,6 +243,19 @@ public class M10OperationalIntegrationTests(M10WebAppFixture fixture)
         Assert.Equal(25m, updatedZoneSetting.LowConsumptionThreshold);
         Assert.True(updatedZoneSetting.Smsnotifications);
 
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+            var zoneAudit = await db.AuditLogs.AsNoTracking()
+                .Where(a => a.UserId == zoneAdmin.Id && a.Action == "ZoneSetting.Update" && a.Resource == $"ZoneSetting:{ownZoneId}")
+                .OrderByDescending(a => a.Timestamp)
+                .FirstAsync();
+            Assert.Equal("Success", zoneAudit.Status);
+            Assert.Equal(DateTimeKind.Utc, zoneAudit.Timestamp!.Value.Kind);
+            Assert.Contains("HighConsumptionThreshold=", zoneAudit.Details);
+            Assert.Contains("->950", zoneAudit.Details);
+        }
+
         // Zone Admin cannot update Enterprise settings
         using var zoneEntReq = CreateAuthorizedRequest(HttpMethod.Put, "/api/enterprisesettings", zone1Token);
         zoneEntReq.Content = JsonContent.Create(new UpdateEnterpriseSettingRequest(AutoLogoutTimer: 45));
