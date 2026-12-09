@@ -131,9 +131,57 @@ public sealed record PaymentTransactionDto(
 
 public sealed record PaymentPagedQuery : PagedQuery
 {
+    [Range(1, int.MaxValue, ErrorMessage = "UserId must be a positive integer.")]
+    public int? UserId { get; set; }
+
+    [Range(1, int.MaxValue, ErrorMessage = "ZoneId must be a positive integer.")]
+    public int? ZoneId { get; set; }
+
+    [Range(1, int.MaxValue, ErrorMessage = "BillId must be a positive integer.")]
     public int? BillId { get; set; }
+
     public string? Status { get; set; }
+
     public string? Provider { get; set; }
+
+    public DateOnly? From { get; set; }
+
+    public DateOnly? To { get; set; }
+
+    public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        foreach (var error in base.Validate(validationContext)) yield return error;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                Status,
+                nameof(Status),
+                "Created",
+                "PendingVerification",
+                "CapturedUnapplied",
+                "Succeeded",
+                "Failed",
+                "Cancelled",
+                "Expired") is { } statusErr)
+            yield return statusErr;
+
+        if (QueryValidationHelper.ValidateAllowlist(Provider, nameof(Provider), "Mock", "Razorpay") is { } providerErr)
+            yield return providerErr;
+
+        if (QueryValidationHelper.ValidateDateRange(From, To) is { } rangeErr)
+            yield return rangeErr;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                SortBy,
+                nameof(SortBy),
+                "createdAtUtc",
+                "completedAtUtc",
+                "paymentTransactionId",
+                "amount",
+                "status",
+                "provider",
+                "billingMonth") is { } sortErr)
+            yield return sortErr;
+    }
 }
 
 public sealed record PaymentReceiptMetadataDto(
@@ -148,4 +196,34 @@ public sealed record PaymentReceiptMetadataDto(
     string Provider,
     string? PaymentMethod,
     string? GatewayPaymentId,
+    DateTime CompletedAtUtc);
+
+public sealed record PaymentReceiptDocumentDto(
+    long PaymentTransactionId,
+    string ReceiptNumber,
+    int BillId,
+    int MeterId,
+    string MeterNumber,
+    string CustomerName,
+    string? CustomerEmail,
+    string? ZoneName,
+    DateOnly BillingMonth,
+    DateOnly BillingPeriodStart,
+    DateOnly BillingPeriodEnd,
+    decimal TotalConsumption,
+    string TariffMode,
+    decimal EnergyCharge,
+    decimal FixedCharge,
+    decimal TaxAmount,
+    decimal LateFee,
+    decimal BillTotalAmount,
+    decimal Amount,
+    string Currency,
+    string Provider,
+    string? PaymentMethod,
+    string? GatewayOrderId,
+    string? GatewayPaymentId,
+    string Status,
+    DateTime CreatedAtUtc,
+    DateTime? VerifiedAtUtc,
     DateTime CompletedAtUtc);
