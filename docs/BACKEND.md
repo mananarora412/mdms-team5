@@ -296,3 +296,24 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
 - **Reconciliation Worker (`PaymentReconciliationHostedService` in `MDMS.Worker`):**
   - Controlled by `PaymentReconciliation` options (`Enabled`, `IntervalSeconds`, `BatchSize`, `OperationTimeoutSeconds`, `ProviderRetryCount`, `ProviderRetryDelayMs`, `ExpiredOrderLookbackHours`), guarded by `SemaphoreSlim(1, 1)` and `PeriodicTimer` (no RabbitMQ).
   - **Worker User Secrets:** `MDMS.Worker` has its own `UserSecretsId` (`e8c4f1d2-9b3a-4f10-8e2c-7d5a1b6c9e03`). Configure `Razorpay:KeyId` (`rzp_test_*`) and `Razorpay:KeySecret` for `MDMS.Worker` (via `dotnet user-secrets set --project backend/MDMS.Worker/MDMS.Worker.csproj` or `Razorpay__*` env vars) when `Payments:EnableRazorpay=true` and `PaymentReconciliation:Enabled=true`.
+
+---
+
+## 20. SMS Transport Foundation & Simulated Adapter (`M08.1` — Real Gateway `M08.2` Pending)
+
+> **Status:** `M08.1` implements the provider-independent `ISmsSender` transport foundation, `SmsOptions` validation, Indian mobile phone normalization, and `SimulatedSmsSender`. Actual external SMS gateway integration and India DLT onboarding remain deferred to `M08.2` (`docs/requirements/PHASE_3_DECISIONS.md` §4).
+
+- **Contracts (`MDMS.Application/Interfaces/IPhase3Services.cs`):**
+  - `ISmsSender.SendAsync(string phoneNumber, string message, string? templateId = null, CancellationToken cancellationToken = default)` returns `Task<SmsSendResult>`.
+  - `SmsSendResult(bool Accepted, bool IsSimulated, string? ProviderMessageId = null, string? ErrorCode = null, string? ErrorMessage = null, bool IsRetryable = false)` with factory helpers `ProviderAccepted(...)`, `Simulated(...)`, and `Failed(...)`, plus `SmsErrorCodes`.
+  - **Result semantics for callers (`S01`):**
+    - `Accepted == true && IsSimulated == false`: provider accepted the request (map to `NotificationDeliveryStatus.ProviderAccepted`, record `ProviderMessageId` and `ProviderAcceptedAtUtc`).
+    - `Accepted == true && IsSimulated == true`: local/test simulation only (map to `NotificationDeliveryStatus.Simulated`, record `ProviderMessageId`; never represent as real delivery).
+    - `Accepted == false`: send failed (inspect `IsRetryable` to map to `NotificationDeliveryStatus.RetryableFailed` vs `NotificationDeliveryStatus.TerminalFailed`, and persist `ErrorMessage`).
+- **Phone Normalization (`MDMS.Application/Notifications/IndianPhoneNumberNormalizer.cs`):**
+  - `TryNormalize` normalizes `+91XXXXXXXXXX`, spaced/hyphenated `+91`, `91XXXXXXXXXX`, `0XXXXXXXXXX`, and 10-digit `[6-9]\d{9}` Indian mobile numbers into `+91XXXXXXXXXX` E.164 format without constraining the `ISmsSender` interface signature. `MaskForLog` masks sensitive digits in logs.
+- **Configuration & DI (`MDMS.Application/Configuration/Phase3Options.cs`, `MDMS.Infrastructure/DependencyInjection.cs`):**
+  - `SmsOptions` (`Sms` section / `Sms__*` env vars): `Provider` (default `"Simulated"`), `ApiKey`, `SenderId`, `DefaultCountryCode` (default `"+91"`), `RequestTimeoutSeconds` (`5`–`60`, default `15`), `MaxMessageLength` (`1000`).
+  - Registered via `AddInfrastructure` with `ValidateOnStart()` (`SmsOptions.TryValidate`) so unsupported `Sms:Provider` values fail startup validation rather than silently falling back to `SimulatedSmsSender`.
+  - `ISmsSender` is registered as scoped (`SimulatedSmsSender`) with no dependency on `HttpContext` or `ICurrentUserService`, making it usable in both `MDMS.API` and `MDMS.Worker` (`IServiceScopeFactory`).
+- **S01 Integration Boundary:** `ISmsSender` is strictly a single-send transport abstraction. Notification preference precedence (`EnterpriseSetting` > `ZoneSetting` > `UserNotificationPreference`), `NotificationDeliveries` persistence, `(EventId, RecipientUserId, Channel)` deduplication, and bounded retry scheduling belong in `S01` (`INotificationDispatcher`).
