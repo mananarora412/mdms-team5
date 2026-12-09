@@ -617,7 +617,7 @@ function ExampleHeaderStatus() {
 
 - **Billing (`M06`):** `POST /api/billing/generate` (`EnterpriseOnly`), `GET /api/bills/{id}/details` (extended with `Phase3BillDetailDto` fields).
 - **Payments (`M07.3` reconciliation, `M14`–`M15` webhook, `S02` history/receipts — `M07.1`/`M07.2` endpoints implemented below):** `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]`, HMAC-SHA256; deferred to `M14`–`M15`), `GET /api/payments/paged`, `GET /api/payments/{id}/receipt` (`application/pdf`).
-- **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata), `GET /api/notifications/deliveries/paged`.
+- **Alerts & Deliveries (`A01`, `S01`):** `GET /api/alerts/paged` (extended with `ruleType`, `observedValue`, `thresholdValue`, ack/resolve metadata); `GET /api/notifications/deliveries/paged` (**Implemented in `S01`** — scoped `PagedResult<NotificationDeliveryDto>` with `userId?`, `notificationType?`, `channel?`, `status?`, `search?`, `sortBy?`, `sortDir?`; `EnterpriseAdmin` global, `ZoneAdmin`/`Consumer` own records only, `403` on foreign `userId`).
 - **Enterprise Policies & Retention (`M10`, `A02`):** `PUT /api/EnterpriseSettings/current` (extended with `tariffMode`, `fixedTariffRate`, `dateFormat`), `GET/PUT /api/EnterpriseSettings/permissions`, `POST /api/EnterpriseSettings/retention/run`.
 - **SignalR & Internal Bridge (`M09`):** Hub `/hubs/mdms` and internal Worker-to-API endpoint `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`).
 

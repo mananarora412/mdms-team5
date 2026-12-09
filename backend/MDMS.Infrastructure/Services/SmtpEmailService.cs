@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Mail;
+using System.Net.Mime;
+using System.Text;
 using MDMS.Application.Configuration;
 using MDMS.Application.Interfaces;
 using Microsoft.Extensions.Hosting;
@@ -11,7 +13,7 @@ namespace MDMS.Infrastructure.Services;
 public sealed class SmtpEmailService(
     IOptions<SmtpOptions> smtpOptionsAccessor,
     IHostEnvironment hostEnvironment,
-    ILogger<SmtpEmailService> logger) : IEmailService
+    ILogger<SmtpEmailService> logger) : IEmailService, INotificationEmailSender
 {
     public Task<EmailSendResult> SendAccountSetupEmailAsync(
         string recipientEmail,
@@ -27,7 +29,7 @@ public sealed class SmtpEmailService(
             <p>This link expires in 24 hours and can only be used once. If you did not expect this invitation, please contact your administrator.</p>
             """;
 
-        return SendAsync(recipientEmail, recipientName, subject, htmlBody, "AccountSetup", cancellationToken);
+        return SendAsync(recipientEmail, recipientName, subject, htmlBody, plainTextBody: null, "AccountSetup", cancellationToken);
     }
 
     public Task<EmailSendResult> SendPasswordResetEmailAsync(
@@ -44,14 +46,24 @@ public sealed class SmtpEmailService(
             <p>This link expires in 24 hours and can only be used once. If you did not request a password reset, you can safely ignore this email.</p>
             """;
 
-        return SendAsync(recipientEmail, recipientName, subject, htmlBody, "PasswordReset", cancellationToken);
+        return SendAsync(recipientEmail, recipientName, subject, htmlBody, plainTextBody: null, "PasswordReset", cancellationToken);
     }
+
+    public Task<EmailSendResult> SendNotificationEmailAsync(
+        string recipientEmail,
+        string recipientName,
+        string subject,
+        string htmlBody,
+        string plainTextBody,
+        CancellationToken cancellationToken = default)
+        => SendAsync(recipientEmail, recipientName, subject, htmlBody, plainTextBody, "Notification", cancellationToken);
 
     private async Task<EmailSendResult> SendAsync(
         string recipientEmail,
         string recipientName,
         string subject,
         string htmlBody,
+        string? plainTextBody,
         string emailType,
         CancellationToken cancellationToken)
     {
@@ -88,10 +100,22 @@ public sealed class SmtpEmailService(
             {
                 From = new MailAddress(options.SenderEmail, string.IsNullOrWhiteSpace(options.SenderName) ? "MDMS" : options.SenderName),
                 Subject = subject,
-                Body = htmlBody,
-                IsBodyHtml = true
+                Body = !string.IsNullOrWhiteSpace(plainTextBody) ? plainTextBody : htmlBody,
+                IsBodyHtml = string.IsNullOrWhiteSpace(plainTextBody)
             };
             message.To.Add(new MailAddress(recipientEmail, recipientName));
+
+            if (!string.IsNullOrWhiteSpace(plainTextBody))
+            {
+                message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+                    plainTextBody,
+                    Encoding.UTF8,
+                    MediaTypeNames.Text.Plain));
+                message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+                    htmlBody,
+                    Encoding.UTF8,
+                    MediaTypeNames.Text.Html));
+            }
 
             using var client = new SmtpClient(options.Host, options.Port)
             {

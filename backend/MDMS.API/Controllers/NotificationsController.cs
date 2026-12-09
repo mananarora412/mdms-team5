@@ -11,7 +11,8 @@ namespace MDMS.API.Controllers;
 [Authorize(Policy = MdmsPolicies.AuthenticatedUser)]
 public class NotificationsController(
     INotificationReadService notificationService,
-    INotificationOperationsService notificationOperationsService) : ControllerBase
+    INotificationOperationsService notificationOperationsService,
+    INotificationDeliveryReadService notificationDeliveryReadService) : ControllerBase
 {
     [Authorize(Policy = MdmsPolicies.EnterpriseAdminOnly)]
     [HttpGet]
@@ -93,5 +94,20 @@ public class NotificationsController(
             current.Value.UserId,
             request,
             cancellationToken));
+    }
+
+    [HttpGet("deliveries/paged")]
+    [ProducesResponseType(typeof(PagedResult<NotificationDeliveryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetNotificationDeliveriesPaged(
+        [FromQuery] NotificationDeliveryPagedQuery query,
+        CancellationToken cancellationToken)
+    {
+        var result = await notificationDeliveryReadService.GetPagedAsync(query, cancellationToken);
+        return result.Value is null
+            ? NotFound(new { message = result.NotFoundMessage })
+            : Ok(result.Value);
     }
 }

@@ -369,10 +369,50 @@ public sealed class BusinessEventOptions
 {
     public const string SectionName = "BusinessEvents";
 
+    public bool Enabled { get; set; } = true;
     public int PollIntervalSeconds { get; set; } = 10;
     public int BatchSize { get; set; } = 20;
     public int MaxAttempts { get; set; } = 5;
     public int LeaseSeconds { get; set; } = 60;
+    public int OperationTimeoutSeconds { get; set; } = 60;
+
+    public static bool TryValidate(BusinessEventOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.PollIntervalSeconds is < 1 or > 3600)
+        {
+            error = "BusinessEvents:PollIntervalSeconds must be between 1 and 3600.";
+            return false;
+        }
+
+        if (options.BatchSize is < 1 or > 500)
+        {
+            error = "BusinessEvents:BatchSize must be between 1 and 500.";
+            return false;
+        }
+
+        if (options.MaxAttempts is < 1 or > 20)
+        {
+            error = "BusinessEvents:MaxAttempts must be between 1 and 20.";
+            return false;
+        }
+
+        if (options.LeaseSeconds is < 10 or > 3600)
+        {
+            error = "BusinessEvents:LeaseSeconds must be between 10 and 3600.";
+            return false;
+        }
+
+        if (options.OperationTimeoutSeconds is < 5 or > 3600)
+        {
+            error = "BusinessEvents:OperationTimeoutSeconds must be between 5 and 3600.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }
 
 public sealed class PaymentOptions
@@ -562,9 +602,57 @@ public sealed class NotificationDeliveryOptions
 {
     public const string SectionName = "NotificationDelivery";
 
+    public bool Enabled { get; set; } = true;
     public int MaxAttempts { get; set; } = 3;
     public int RetryIntervalSeconds { get; set; } = 60;
+    public int ReminderScanIntervalMinutes { get; set; } = 60;
     public int DueReminderDaysBefore { get; set; } = 3;
+    public int BatchSize { get; set; } = 50;
+    public int OperationTimeoutSeconds { get; set; } = 60;
+
+    public static bool TryValidate(NotificationDeliveryOptions options, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.MaxAttempts is < 1 or > 20)
+        {
+            error = "NotificationDelivery:MaxAttempts must be between 1 and 20.";
+            return false;
+        }
+
+        if (options.RetryIntervalSeconds is < 5 or > 86400)
+        {
+            error = "NotificationDelivery:RetryIntervalSeconds must be between 5 and 86400.";
+            return false;
+        }
+
+        if (options.ReminderScanIntervalMinutes is < 1 or > 1440)
+        {
+            error = "NotificationDelivery:ReminderScanIntervalMinutes must be between 1 and 1440.";
+            return false;
+        }
+
+        if (options.DueReminderDaysBefore is < 0 or > 30)
+        {
+            error = "NotificationDelivery:DueReminderDaysBefore must be between 0 and 30.";
+            return false;
+        }
+
+        if (options.BatchSize is < 1 or > 500)
+        {
+            error = "NotificationDelivery:BatchSize must be between 1 and 500.";
+            return false;
+        }
+
+        if (options.OperationTimeoutSeconds is < 5 or > 3600)
+        {
+            error = "NotificationDelivery:OperationTimeoutSeconds must be between 5 and 3600.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }
 
 public sealed class InternalRealtimeOptions

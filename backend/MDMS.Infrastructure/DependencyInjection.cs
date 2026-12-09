@@ -60,7 +60,9 @@ public static class DependencyInjection
         services.AddScoped<CurrentUserService>();
         services.AddScoped<ICurrentUserService>(sp => sp.GetRequiredService<CurrentUserService>());
         services.AddScoped<IJwtTokenService, JwtTokenService>();
-        services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddScoped<SmtpEmailService>();
+        services.AddScoped<IEmailService>(sp => sp.GetRequiredService<SmtpEmailService>());
+        services.AddScoped<INotificationEmailSender>(sp => sp.GetRequiredService<SmtpEmailService>());
         services.AddScoped<ISmsSender, SimulatedSmsSender>();
         services.AddScoped<IAccountProvisioningService, AccountProvisioningService>();
         services.AddScoped<IAuthService, AuthService>();
@@ -76,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<IMeterReadService, MeterReadService>();
         services.AddScoped<IMeterReadingReadService, MeterReadingReadService>();
         services.AddScoped<INotificationReadService, NotificationReadService>();
+        services.AddScoped<INotificationDeliveryReadService, NotificationDeliveryReadService>();
         services.AddScoped<IReportReadService, ReportReadService>();
         services.AddScoped<IUserReadService, UserReadService>();
         services.AddScoped<IZoneReadService, ZoneReadService>();
@@ -101,6 +104,9 @@ public static class DependencyInjection
         services.AddScoped<ITariffSnapshotProvider, TariffSnapshotProvider>();
         services.AddScoped<IBillingConsumptionAggregator, BillingConsumptionAggregator>();
         services.AddScoped<IBusinessEventPublisher, BusinessEventPublisher>();
+        services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
+        services.AddScoped<IBusinessEventProcessor, BusinessEventProcessor>();
+        services.AddScoped<IDueReminderScanner, DueReminderScanner>();
         services.AddScoped<IBillingService, BillingService>();
         services.AddScoped<IPaymentGateway, MockPaymentGateway>();
         services.AddHttpClient<RazorpayPaymentGateway>((sp, client) =>
@@ -172,6 +178,30 @@ public static class DependencyInjection
             .Validate(
                 options => SmsOptions.TryValidate(options, out _),
                 "Sms configuration is invalid. Verify Sms:Provider ('Simulated'), Sms:DefaultCountryCode ('+91'), and Sms:RequestTimeoutSeconds (5-60).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<SmtpOptions>()
+            .Bind(configuration.GetSection(SmtpOptions.SectionName))
+            .Validate(
+                options => SmtpOptions.TryValidateBaseline(options, out _),
+                "Smtp configuration is invalid. Ensure Smtp:Port is between 1 and 65535.")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<BusinessEventOptions>()
+            .Bind(configuration.GetSection(BusinessEventOptions.SectionName))
+            .Validate(
+                options => BusinessEventOptions.TryValidate(options, out _),
+                "BusinessEvents configuration is invalid. Verify PollIntervalSeconds (1-3600), BatchSize (1-500), MaxAttempts (1-20), LeaseSeconds (10-3600), and OperationTimeoutSeconds (5-3600).")
+            .ValidateOnStart();
+
+        services
+            .AddOptions<NotificationDeliveryOptions>()
+            .Bind(configuration.GetSection(NotificationDeliveryOptions.SectionName))
+            .Validate(
+                options => NotificationDeliveryOptions.TryValidate(options, out _),
+                "NotificationDelivery configuration is invalid. Verify MaxAttempts (1-20), RetryIntervalSeconds (5-86400), ReminderScanIntervalMinutes (1-1440), DueReminderDaysBefore (0-30), BatchSize (1-500), and OperationTimeoutSeconds (5-3600).")
             .ValidateOnStart();
 
         services.AddRabbitMqMessaging(configuration);
