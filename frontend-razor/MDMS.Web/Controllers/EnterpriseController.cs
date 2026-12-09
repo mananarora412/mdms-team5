@@ -19,6 +19,24 @@ public sealed class EnterpriseController(
     EnterpriseFormatting enterpriseFormatting,
     IStringLocalizer<SharedResource> L) : Controller
 {
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SubmitMeterCommands([FromForm] string commandType, [FromForm] int[] meterIds, [FromForm] int userId = 0, [FromForm] string? search = null, [FromForm] int? zoneId = null, [FromForm] string? status = null, [FromForm] string? sortBy = null, [FromForm] string? sortDir = null, [FromForm] int page = 1, [FromForm] int pageSize = 10, CancellationToken cancellationToken = default)
+    {
+        var ids = meterIds.Where(id => id > 0).Distinct().Take(201).ToArray();
+        if (ids.Length is 0 or > 200 || commandType is not ("PingMeter" or "RequestLatestReading"))
+        {
+            TempData["EnterpriseErrorMessage"] = "Command submission failed: choose up to 200 meters and a supported command.";
+            return RedirectToAction(nameof(Meters), new { userId, search, zoneId, status, sortBy, sortDir, page, pageSize });
+        }
+
+        var result = await apiClient.SubmitBulkMeterCommandAsync(new SubmitBulkMeterCommandApiRequest(commandType, ids), cancellationToken);
+        TempData[result.IsSuccess && result.Value is not null ? "EnterpriseStatusMessage" : "EnterpriseErrorMessage"] = result.IsSuccess && result.Value is not null
+            ? $"Batch {result.Value.RequestId} submitted for {result.Value.TotalCount} meters. Execution status is shown in Meter Inventory."
+            : $"Command submission failed: {result.ErrorMessage ?? "The command could not be submitted."}";
+        return RedirectToAction(nameof(Meters), new { userId, search, zoneId, status, sortBy, sortDir, page, pageSize, commandRequestId = result.IsSuccess ? result.Value?.RequestId : null });
+    }
+
     private const string AsyncTablePartialHeader = "X-MDMS-Table-Partial";
 
     private bool IsAsyncTablePartialRequest()
@@ -989,6 +1007,7 @@ public sealed class EnterpriseController(
         int page = 1,
         int pageSize = 10,
         int? detailMeterId = null,
+        long? commandRequestId = null,
         CancellationToken cancellationToken = default)
         => BuildMetersViewAsync(
             userId,
@@ -1004,7 +1023,8 @@ public sealed class EnterpriseController(
             formErrors: null,
             openEditModal: false,
             previewNotice: null,
-            cancellationToken);
+            cancellationToken,
+            commandRequestId);
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -2793,7 +2813,8 @@ public sealed class EnterpriseController(
         IReadOnlyDictionary<string, string>? formErrors,
         bool openEditModal,
         string? previewNotice,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? commandRequestId = null)
     {
         var isPartial = IsAsyncTablePartialRequest();
         var identityResult = await LoadIdentityAsync(userId, "meters", cancellationToken);
@@ -2995,6 +3016,7 @@ public sealed class EnterpriseController(
 
         var metersTable = new DataTableViewModel
         {
+            Selectable = true,
             Caption = L["Enterprise_MeterInventoryHeading"].Value,
             Columns =
             [
@@ -3080,11 +3102,15 @@ public sealed class EnterpriseController(
             pageSize = normalizedPageSize,
         }) ?? "#";
 
+        var commandSummaryResult = commandRequestId is > 0
+            ? await apiClient.GetBulkMeterCommandSummaryAsync(commandRequestId.Value, cancellationToken)
+            : null;
         return View("Meters", new EnterpriseMetersViewModel
         {
             Identity = identityResult.Value,
             MetersError = metersError,
             ChartError = reportResult is { IsSuccess: true } ? null : (reportResult?.ErrorMessage ?? "Unable to load consumption chart."),
+            CommandSummary = commandSummaryResult is { IsSuccess: true } ? commandSummaryResult.Value : null,
             Header = header,
             Search = normalizedSearch,
             ZoneId = effectiveZoneId,

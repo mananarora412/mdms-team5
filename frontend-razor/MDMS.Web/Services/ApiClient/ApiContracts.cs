@@ -750,3 +750,7 @@ public sealed record UpdateZoneSettingApiRequest(
 public sealed record UpdateAlertStatusApiRequest(
     string Status,
     string? Notes = null);
+
+public sealed record SubmitBulkMeterCommandApiRequest(string CommandType, IReadOnlyList<int> MeterIds, string? IdempotencyKey = null);
+public sealed record BulkMeterCommandSubmissionApiResponse(long RequestId, Guid CorrelationId, string CommandType, int TotalCount, string Status, DateTime CreatedAtUtc);
+public sealed record BulkMeterCommandSummaryApiResponse(long RequestId, string CommandType, string Status, int TotalCount, int PendingCount, int QueuedCount, int ProcessingCount, int SucceededCount, int FailedCount, DateTime CreatedAtUtc, DateTime? CompletedAtUtc);
