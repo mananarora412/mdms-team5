@@ -921,12 +921,6 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             request ?? new UpdateAlertStatusApiRequest("Resolved"),
             cancellationToken);
 
-    public Task<ApiReadResult<BulkMeterCommandSubmissionApiResponse>> SubmitBulkMeterCommandAsync(SubmitBulkMeterCommandApiRequest request, CancellationToken cancellationToken = default)
-        => SendJsonAsync<SubmitBulkMeterCommandApiRequest, BulkMeterCommandSubmissionApiResponse>(HttpMethod.Post, "api/meter-commands/bulk", request, cancellationToken);
-
-    public Task<ApiReadResult<BulkMeterCommandSummaryApiResponse>> GetBulkMeterCommandSummaryAsync(long requestId, CancellationToken cancellationToken = default)
-        => GetAsync<BulkMeterCommandSummaryApiResponse>($"api/meter-commands/{requestId}", cancellationToken);
-
     private async Task<ApiReadResult<TResponse>> PostCsvFileAsync<TResponse>(
         string relativeUri,
         Stream fileStream,

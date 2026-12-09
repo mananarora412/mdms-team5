@@ -284,9 +284,6 @@ public interface IMdmsApiClient
         UpdateAlertStatusApiRequest? request = null,
         CancellationToken cancellationToken = default);
 
-    Task<ApiReadResult<BulkMeterCommandSubmissionApiResponse>> SubmitBulkMeterCommandAsync(SubmitBulkMeterCommandApiRequest request, CancellationToken cancellationToken = default);
-    Task<ApiReadResult<BulkMeterCommandSummaryApiResponse>> GetBulkMeterCommandSummaryAsync(long requestId, CancellationToken cancellationToken = default);
-
     Task<ApiReadResult<UserMutationApiResponse>> CreateUserAsync(
         CreateUserApiRequest request,
         CancellationToken cancellationToken = default);
