@@ -374,3 +374,14 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
   - Inject optional `IRealtimeNotifier? realtimeNotifier = null` into `AlertEvaluator`/`AlertWriteService` (`A01`) and `INotificationDispatcher` (`S01`).
   - Always publish **only after** `transaction.CommitAsync(...)` succeeds, wrapped in a `try/catch` that logs warnings without failing business operations.
   - Use `RealtimeConstants.EventTypes` (`AlertCreated`, `AlertLifecycleChanged`, `NotificationCreated`, `NotificationUpdated`) and `RealtimeConstants.Scopes` (`Zone` for zone alerts; `User` for consumer notifications).
+
+---
+
+## 23. Shared React and Razor SignalR Clients (`M09.3` — M09 Complete)
+
+> **Status:** `M09` is complete across `M09.1` (hub & routing), `M09.2` (Worker-to-API bridge & M04/M05 producers), and `M09.3` (React & Razor SignalR clients with polling fallback).
+
+- **React (`frontend-react/src/shared/realtime/`):** `RealtimeProvider` + `useRealtimeInvalidation` manage one `@microsoft/signalr` connection per authenticated session, coalesce rapid bursts, prevent overlapping refreshes, and fall back to bounded polling when disconnected. Integrated with `RoleLayout` (header notifications) and `EndUser/MeterDataPage`.
+- **Razor (`frontend-razor/MDMS.Web/`):** `RealtimeController` (`GET /realtime/access-token`, `[Authorize]`, `no-store`) + `wwwroot/js/mdms-signalr.js` + `window.mdmsRefreshAsyncTables` maintain one SignalR connection per authenticated page while keeping `MDMS.Auth` `HttpOnly` and JWTs out of HTML markup. Integrated with `EndUser/MeterData` (`end-user-meter-data.js`).
+- **API CORS (`appsettings.Development.json`):** `Cors:AllowedOrigins` includes both React (`5173`) and Razor (`5180`/`7180`) origins for browser SignalR negotiate/transport requests.
+- **Local Verification:** Run `MDMS.API` (`5175`), `MDMS.Worker` (with `InternalRealtime:InternalApiKey` matching `MDMS.API`), `MDMS.Web` (`5180`), and `frontend-react` (`5173`); sign in as Consumer/ZoneAdmin/EnterpriseAdmin and verify live updates on `MeterData` and notification headers without reload.

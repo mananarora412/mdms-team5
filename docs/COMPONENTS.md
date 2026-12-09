@@ -606,3 +606,19 @@ export function MeterManagementTable() {
    - Use `error` props or `aria-invalid` to announce validation errors.
 5. **Update this document on contract changes:**
    - When extending or updating props of any shared component, update this specification so teammates and agents stay coordinated.
+
+---
+
+## 6. Shared SignalR Real-Time Infrastructure (`M09.3`)
+
+- **Location:** `frontend-react/src/shared/realtime/` (`RealtimeProvider.tsx`, `useRealtimeInvalidation.ts`, `realtimeContext.ts`, `index.ts`) and `frontend-react/src/shared/types/realtime.ts`.
+- **Lifecycle & Auth:** `RealtimeProvider` is mounted inside `AuthProvider` in `App.tsx`. It creates one `@microsoft/signalr` `HubConnection` per authenticated session (`API_BASE_URL` + `VITE_SIGNALR_HUB_PATH` default `/hubs/mdms`) using `accessTokenFactory: () => getStoredAccessToken() ?? ""`, handles React StrictMode cleanup safely, and stops immediately on logout/session expiry.
+- **Polling Fallback & Reconnect Recovery:** When `connectionState !== "connected"`, `useRealtimeInvalidation` runs bounded polling (`VITE_SIGNALR_POLL_INTERVAL_MS`, default `10000`ms, min `5000`ms) and stops polling once SignalR connects. On reconnect, subscribers automatically refetch to recover missed events.
+- **Feature-Owner Usage (`M11`/`M12`, `A04`/`A05`, `S03`/`S04`):**
+  ```tsx
+  useRealtimeInvalidation({
+    eventTypes: [RealtimeEventTypes.CommandStatusChanged, RealtimeEventTypes.AlertCreated],
+    onInvalidate: refreshCurrentPageDataSilently, // preserves filters, sort, pagination
+    debounceMs: 500,
+  });
+  ```

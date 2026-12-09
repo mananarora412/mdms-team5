@@ -381,4 +381,13 @@
             });
         });
     }
+
+    window.mdmsRefreshAsyncTables = (selector) => {
+        const targets = selector
+            ? Array.from(document.querySelectorAll(selector)).filter((el) => allContainers.includes(el))
+            : allContainers;
+        return Promise.all(
+            targets.map((container) =>
+                loadTable(container, window.location.href, { pushHistory: false, syncForm: false })));
+    };
 })();

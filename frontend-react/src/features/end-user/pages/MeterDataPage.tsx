@@ -13,6 +13,10 @@ import {
 } from "recharts";
 import { useAuth } from "../../auth/context/useAuth";
 import {
+  RealtimeEventTypes,
+  useRealtimeInvalidation,
+} from "../../../shared/realtime";
+import {
   Button,
   ChartCard,
   DataTable,
@@ -203,6 +207,44 @@ export default function MeterDataPage() {
       cancelled = true;
     };
   }, [userId, selectedMeterId, fromDate, toDate, page, sortBy, sortDir, readingsKey, dateRangeError, t]);
+
+  const refreshMeterDataSilently = useCallback(async () => {
+    if (!userId || dateRangeError) return;
+    try {
+      const [nextAnalytics, nextReadings] = await Promise.all([
+        getConsumptionAnalytics({
+          userId,
+          timeRange: range,
+          meterId: selectedMeterId,
+          from: fromDate || undefined,
+          to: toDate || undefined,
+        }),
+        getMeterReadingsPaged({
+          meterId: selectedMeterId,
+          from: fromDate || undefined,
+          to: toDate || undefined,
+          page,
+          pageSize: PAGE_SIZE,
+          sortBy,
+          sortDir,
+        }),
+      ]);
+      setChartError(null);
+      setAnalytics(nextAnalytics);
+      setReadingsError(null);
+      setReadings(nextReadings.items);
+      setTotalReadings(nextReadings.totalCount);
+    } catch {
+      // Preserve current visible data on transient background refresh failures.
+    }
+  }, [userId, dateRangeError, range, selectedMeterId, fromDate, toDate, page, sortBy, sortDir]);
+
+  useRealtimeInvalidation({
+    eventTypes: [RealtimeEventTypes.ReadingIngested],
+    onInvalidate: refreshMeterDataSilently,
+    enabled: Boolean(userId) && !dateRangeError,
+    debounceMs: 600,
+  });
 
   const handleSortChange = (columnKey: string, direction: "asc" | "desc" | null) => {
     if (!direction) {

@@ -6,6 +6,10 @@ import { Loader } from "../shared/components/Loader";
 import { AppLayout } from "../shared/layout/AppLayout";
 import type { RoleProfile, UserRole } from "../shared/layout/navConfig";
 import {
+  RealtimeEventTypes,
+  useRealtimeInvalidation,
+} from "../shared/realtime";
+import {
   getLatestNotifications,
   getUnreadNotificationCount,
   markAllNotificationsAsRead,
@@ -93,6 +97,34 @@ export function RoleLayout({ role }: RoleLayoutProps) {
       window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, fetchHeaderNotifications);
     };
   }, [user, notifKey]);
+
+  const refreshNotificationsSilent = useCallback(async () => {
+    if (!user) return;
+    try {
+      const [count, latest] = await Promise.all([
+        getUnreadNotificationCount(),
+        getLatestNotifications(10),
+      ]);
+      setUnreadCount(count);
+      setNotifications(latest);
+      setNotificationsError(null);
+    } catch {
+      // Keep existing header notifications on transient background refresh error.
+    }
+  }, [user]);
+
+  useRealtimeInvalidation({
+    eventTypes: [
+      RealtimeEventTypes.NotificationCreated,
+      RealtimeEventTypes.NotificationUpdated,
+      RealtimeEventTypes.AlertCreated,
+      RealtimeEventTypes.AlertLifecycleChanged,
+    ],
+    onInvalidate: refreshNotificationsSilent,
+    enabled: Boolean(user),
+    debounceMs: 300,
+    pollIntervalMs: 15_000,
+  });
 
   const handleMarkNotificationRead = useCallback(
     async (notificationId: number) => {
