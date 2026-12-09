@@ -103,6 +103,59 @@ public sealed class M07PaymentUnitTests
         Assert.Equal("mock_provider_disabled", prodBlocked.ErrorCode);
     }
 
+    [Fact]
+    public void RazorpayOptions_TryValidate_EnforcesTestModeWhenEnabled()
+    {
+        // Disabled: empty credentials are allowed
+        Assert.True(RazorpayOptions.TryValidate(new RazorpayOptions(), razorpayEnabled: false, out _));
+
+        // Enabled with valid rzp_test_ key and secret (no WebhookSecret required)
+        Assert.True(RazorpayOptions.TryValidate(new RazorpayOptions
+        {
+            KeyId = "rzp_test_1234567890",
+            KeySecret = "secret_value"
+        }, razorpayEnabled: true, out _));
+
+        // Live key rejected
+        Assert.False(RazorpayOptions.TryValidate(new RazorpayOptions
+        {
+            KeyId = "rzp_live_1234567890",
+            KeySecret = "secret_value"
+        }, razorpayEnabled: true, out var liveError));
+        Assert.Contains("rzp_test_", liveError, StringComparison.Ordinal);
+
+        // Missing secret rejected
+        Assert.False(RazorpayOptions.TryValidate(new RazorpayOptions
+        {
+            KeyId = "rzp_test_1234567890",
+            KeySecret = ""
+        }, razorpayEnabled: true, out _));
+
+        // Invalid timeout rejected
+        Assert.False(RazorpayOptions.TryValidate(new RazorpayOptions
+        {
+            RequestTimeoutSeconds = 2
+        }, razorpayEnabled: false, out _));
+    }
+
+    [Fact]
+    public void RazorpayPaymentGateway_VerifyCheckoutSignature_ValidatesHmacSha256InConstantTime()
+    {
+        const string orderId = "order_test_001";
+        const string paymentId = "pay_test_001";
+        const string secret = "test_key_secret_abc";
+
+        var payload = System.Text.Encoding.UTF8.GetBytes($"{orderId}|{paymentId}");
+        var key = System.Text.Encoding.UTF8.GetBytes(secret);
+        var validSig = Convert.ToHexString(System.Security.Cryptography.HMACSHA256.HashData(key, payload)).ToLowerInvariant();
+
+        Assert.True(RazorpayPaymentGateway.VerifyCheckoutSignature(orderId, paymentId, validSig, secret));
+        Assert.False(RazorpayPaymentGateway.VerifyCheckoutSignature(orderId, paymentId, "0000" + validSig[4..], secret));
+        Assert.False(RazorpayPaymentGateway.VerifyCheckoutSignature("order_other", paymentId, validSig, secret));
+        Assert.False(RazorpayPaymentGateway.VerifyCheckoutSignature(orderId, "pay_other", validSig, secret));
+        Assert.False(RazorpayPaymentGateway.VerifyCheckoutSignature(orderId, paymentId, validSig, "wrong_secret"));
+    }
+
     private sealed class StubHostEnvironment(string environmentName) : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = environmentName;

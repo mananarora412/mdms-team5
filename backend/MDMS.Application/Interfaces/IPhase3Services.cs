@@ -52,7 +52,8 @@ public sealed record GatewayOrderResult(
     bool Succeeded,
     string? GatewayOrderId,
     string? ErrorCode = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    bool IsAmbiguous = false);
 
 public sealed record GatewayVerificationResult(
     bool Succeeded,
@@ -60,7 +61,13 @@ public sealed record GatewayVerificationResult(
     bool IsCaptured,
     string? GatewayPaymentId,
     string? ErrorCode = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    string? GatewayOrderId = null,
+    long? VerifiedAmountMinorUnits = null,
+    string? VerifiedCurrency = null,
+    string? GatewayStatus = null,
+    string? PaymentMethod = null,
+    bool IsTransientFailure = false);
 
 /// <summary>
 /// Provider abstraction implemented by MockPaymentGateway and RazorpayPaymentGateway (M07 — Manan).

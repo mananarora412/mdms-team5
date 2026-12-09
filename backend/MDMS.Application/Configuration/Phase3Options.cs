@@ -377,6 +377,50 @@ public sealed class RazorpayOptions
     public string KeyId { get; set; } = string.Empty;
     public string KeySecret { get; set; } = string.Empty;
     public string WebhookSecret { get; set; } = string.Empty;
+    public string BaseUrl { get; set; } = "https://api.razorpay.com/v1/";
+    public int RequestTimeoutSeconds { get; set; } = 15;
+
+    public static bool TryValidate(RazorpayOptions options, bool razorpayEnabled, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (options.RequestTimeoutSeconds is < 5 or > 60)
+        {
+            error = "Razorpay:RequestTimeoutSeconds must be between 5 and 60.";
+            return false;
+        }
+
+        if (!Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var baseUri) ||
+            (baseUri.Scheme != Uri.UriSchemeHttps && baseUri.Scheme != Uri.UriSchemeHttp))
+        {
+            error = "Razorpay:BaseUrl must be a valid HTTP or HTTPS URI.";
+            return false;
+        }
+
+        if (razorpayEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(options.KeyId))
+            {
+                error = "Razorpay:KeyId must be configured when Payments:EnableRazorpay is true.";
+                return false;
+            }
+
+            if (!options.KeyId.Trim().StartsWith("rzp_test_", StringComparison.Ordinal))
+            {
+                error = "Razorpay:KeyId must be a Test Mode key starting with 'rzp_test_'. Live-mode keys are prohibited.";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(options.KeySecret))
+            {
+                error = "Razorpay:KeySecret must be configured when Payments:EnableRazorpay is true.";
+                return false;
+            }
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }
 
 public sealed class SmsOptions

@@ -28,6 +28,7 @@ public sealed class PaymentService(
     IBusinessEventPublisher businessEventPublisher,
     TimeProvider timeProvider,
     IOptions<PaymentOptions> paymentOptions,
+    IOptions<RazorpayOptions> razorpayOptions,
     ILogger<PaymentService> logger,
     IHostEnvironment? hostEnvironment = null,
     IRealtimeNotifier? realtimeNotifier = null) : IPaymentService
@@ -48,6 +49,7 @@ public sealed class PaymentService(
     };
 
     private readonly PaymentOptions _options = paymentOptions.Value;
+    private readonly RazorpayOptions _razorpayOptions = razorpayOptions.Value;
 
     public async Task<PaymentOrderResponseDto> CreateOrderAsync(
         int billId,
@@ -310,8 +312,34 @@ public sealed class PaymentService(
             return ToOrderResponseDto(trackedReservation);
         }
 
-        var failureReason = SanitizeFailureReason(gatewayResult.ErrorMessage, "Payment gateway failed to create payment order.");
+        var failureReason = SanitizeFailureReason(
+            gatewayResult.ErrorMessage,
+            gatewayResult.IsAmbiguous
+                ? "Payment gateway order creation outcome is uncertain."
+                : "Payment gateway failed to create payment order.");
         var failureCode = Truncate(gatewayResult.ErrorCode, 100) ?? "gateway_order_failed";
+
+        if (gatewayResult.IsAmbiguous)
+        {
+            trackedReservation.Status = "PendingVerification";
+            trackedReservation.FailureCode = failureCode;
+            trackedReservation.FailureReason = failureReason;
+            trackedReservation.ReconciliationNote = $"Ambiguous {normalizedProvider} order creation at {postGatewayUtc:O}; requires verification or expiry.";
+            trackedReservation.ConcurrencyStamp = Guid.NewGuid();
+
+            auditWriter.Add(new AuditEntry(
+                ActorUserId: actorUserId,
+                Action: "Payment.CreateOrder",
+                Resource: $"Bill:{billId}",
+                Status: "Uncertain",
+                Details: $"Ambiguous {normalizedProvider} order outcome for Bill {billId} (Tx {trackedReservation.PaymentTransactionId}): {failureCode}",
+                TimestampUtc: postGatewayUtc));
+
+            await dbContext.SaveChangesAsync(cancellationToken);
+            dbContext.ChangeTracker.Clear();
+
+            throw PaymentOperationException.GatewayError(502, failureCode, failureReason);
+        }
 
         trackedReservation.Status = "Failed";
         trackedReservation.FailureCode = failureCode;
@@ -589,16 +617,420 @@ public sealed class PaymentService(
         return resultDto;
     }
 
-    public Task<PaymentResultDto> VerifyRazorpayAsync(
+    public async Task<PaymentResultDto> VerifyRazorpayAsync(
         int actorUserId,
         VerifyRazorpayPaymentRequest request,
         CancellationToken cancellationToken = default)
     {
-        throw new PaymentOperationException(
-            501,
-            "razorpay_not_implemented",
-            "Razorpay verification is not yet implemented.",
-            "Razorpay checkout verification is scheduled for M07.2.");
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (actorUserId <= 0)
+        {
+            throw new ForbiddenAccessException("Authenticated consumer identity is required.");
+        }
+
+        if (request.PaymentTransactionId <= 0)
+        {
+            throw PaymentOperationException.Validation(
+                nameof(request.PaymentTransactionId),
+                "PaymentTransactionId must be a positive integer.",
+                "invalid_payment_transaction_id");
+        }
+
+        var trimmedOrderId = request.RazorpayOrderId?.Trim();
+        var trimmedPaymentId = request.RazorpayPaymentId?.Trim();
+        var trimmedSignature = request.RazorpaySignature?.Trim();
+
+        if (string.IsNullOrWhiteSpace(trimmedOrderId))
+        {
+            throw PaymentOperationException.Validation(
+                nameof(request.RazorpayOrderId),
+                "RazorpayOrderId is required.",
+                "invalid_razorpay_order_id");
+        }
+
+        if (string.IsNullOrWhiteSpace(trimmedPaymentId))
+        {
+            throw PaymentOperationException.Validation(
+                nameof(request.RazorpayPaymentId),
+                "RazorpayPaymentId is required.",
+                "invalid_razorpay_payment_id");
+        }
+
+        if (string.IsNullOrWhiteSpace(trimmedSignature))
+        {
+            throw PaymentOperationException.Validation(
+                nameof(request.RazorpaySignature),
+                "RazorpaySignature is required.",
+                "invalid_razorpay_signature");
+        }
+
+        EnsureProviderEnabled(RazorpayPaymentGateway.Provider);
+        var gateway = ResolveGateway(RazorpayPaymentGateway.Provider);
+
+        var precheckTx = await dbContext.PaymentTransactions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.PaymentTransactionId == request.PaymentTransactionId, cancellationToken);
+
+        if (precheckTx is null)
+        {
+            throw PaymentOperationException.NotFound(
+                "payment_transaction_not_found",
+                $"Payment transaction {request.PaymentTransactionId} was not found.");
+        }
+
+        if (precheckTx.UserId != actorUserId)
+        {
+            throw new ForbiddenAccessException("You do not have permission to verify this payment transaction.");
+        }
+
+        if (!string.Equals(precheckTx.Provider, RazorpayPaymentGateway.Provider, StringComparison.Ordinal))
+        {
+            throw PaymentOperationException.Conflict(
+                "invalid_payment_provider",
+                $"Payment transaction {precheckTx.PaymentTransactionId} uses provider '{precheckTx.Provider}', not 'Razorpay'.");
+        }
+
+        if (precheckTx.Status is "Succeeded" or "CapturedUnapplied")
+        {
+            return ToResultDto(precheckTx);
+        }
+
+        if (precheckTx.Status is "Failed" or "Cancelled")
+        {
+            throw PaymentOperationException.Conflict(
+                "payment_transaction_terminal",
+                $"Payment transaction {precheckTx.PaymentTransactionId} is already in terminal state '{precheckTx.Status}'.");
+        }
+
+        if (string.IsNullOrWhiteSpace(precheckTx.GatewayOrderId) ||
+            !string.Equals(precheckTx.GatewayOrderId, trimmedOrderId, StringComparison.Ordinal))
+        {
+            await auditWriter.WriteIndependentAsync(
+                new AuditEntry(
+                    ActorUserId: actorUserId,
+                    Action: "Payment.VerifyFailed",
+                    Resource: $"Bill:{precheckTx.BillId}",
+                    Status: "Failed",
+                    Details: $"Razorpay order ID mismatch for Tx {precheckTx.PaymentTransactionId}.",
+                    TimestampUtc: timeProvider.GetUtcNow().UtcDateTime),
+                cancellationToken);
+
+            throw PaymentOperationException.Conflict(
+                "razorpay_order_mismatch",
+                "Provided RazorpayOrderId does not match the reserved order for this transaction.");
+        }
+
+        // Verify signature and fetch authoritative payment state from Razorpay OUTSIDE any DB transaction.
+        var verification = await gateway.VerifyPaymentAsync(
+            precheckTx.GatewayOrderId,
+            trimmedPaymentId,
+            trimmedSignature,
+            precheckTx.AmountMinorUnits,
+            precheckTx.Currency,
+            cancellationToken);
+
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var correlationId = Guid.NewGuid();
+        int? settledUserId = null;
+        int? settledBillId = null;
+        PaymentResultDto resultDto;
+
+        await using (var dbTx = await dbContext.Database.BeginTransactionAsync(cancellationToken))
+        {
+            try
+            {
+                var tx = await dbContext.PaymentTransactions
+                    .FromSqlInterpolated(
+                        $"""
+                        SELECT * FROM "PaymentTransactions"
+                        WHERE "PaymentTransactionId" = {request.PaymentTransactionId}
+                        FOR UPDATE
+                        """)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (tx is null)
+                {
+                    await dbTx.RollbackAsync(cancellationToken);
+                    dbContext.ChangeTracker.Clear();
+                    throw PaymentOperationException.NotFound(
+                        "payment_transaction_not_found",
+                        $"Payment transaction {request.PaymentTransactionId} was not found.");
+                }
+
+                var bill = await dbContext.Bills
+                    .FromSqlInterpolated($"SELECT * FROM \"Bills\" WHERE \"BillId\" = {tx.BillId} FOR UPDATE")
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (bill is null)
+                {
+                    await dbTx.RollbackAsync(cancellationToken);
+                    dbContext.ChangeTracker.Clear();
+                    throw PaymentOperationException.NotFound("bill_not_found", $"Bill {tx.BillId} was not found.");
+                }
+
+                if (bill.UserId != actorUserId || tx.UserId != actorUserId)
+                {
+                    await dbTx.RollbackAsync(cancellationToken);
+                    dbContext.ChangeTracker.Clear();
+                    throw new ForbiddenAccessException("You do not have permission to verify this payment transaction.");
+                }
+
+                if (tx.Status is "Succeeded" or "CapturedUnapplied")
+                {
+                    await dbTx.RollbackAsync(cancellationToken);
+                    dbContext.ChangeTracker.Clear();
+                    return ToResultDto(tx);
+                }
+
+                if (!verification.IsSignatureValid)
+                {
+                    auditWriter.Add(new AuditEntry(
+                        ActorUserId: actorUserId,
+                        Action: "Payment.VerifyFailed",
+                        Resource: $"Bill:{bill.BillId}",
+                        Status: "Failed",
+                        Details: $"Invalid Razorpay signature for Tx {tx.PaymentTransactionId} ({tx.GatewayOrderId}).",
+                        TimestampUtc: utcNow));
+
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await dbTx.CommitAsync(cancellationToken);
+                    dbContext.ChangeTracker.Clear();
+
+                    throw PaymentOperationException.Validation(
+                        nameof(request.RazorpaySignature),
+                        verification.ErrorMessage ?? "Razorpay payment signature verification failed.",
+                        verification.ErrorCode ?? "invalid_razorpay_signature");
+                }
+
+                if (verification.IsTransientFailure)
+                {
+                    if (tx.Status == "Created")
+                    {
+                        tx.Status = "PendingVerification";
+                    }
+
+                    tx.GatewayPaymentId ??= trimmedPaymentId;
+                    tx.GatewaySignature ??= trimmedSignature;
+                    tx.FailureCode = Truncate(verification.ErrorCode, 100) ?? "razorpay_verification_unavailable";
+                    tx.FailureReason = SanitizeFailureReason(
+                        verification.ErrorMessage,
+                        "Payment verification is pending due to a temporary Razorpay error.");
+                    tx.ReconciliationNote = $"Transient verification failure at {utcNow:O}; requires re-verification or M07.3 reconciliation.";
+                    tx.ConcurrencyStamp = Guid.NewGuid();
+
+                    auditWriter.Add(new AuditEntry(
+                        ActorUserId: actorUserId,
+                        Action: "Payment.VerifyPending",
+                        Resource: $"Bill:{bill.BillId}",
+                        Status: "PendingVerification",
+                        Details: $"Razorpay verification deferred for Tx {tx.PaymentTransactionId}: {tx.FailureCode}",
+                        TimestampUtc: utcNow));
+
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await dbTx.CommitAsync(cancellationToken);
+                    resultDto = ToResultDto(tx);
+                    dbContext.ChangeTracker.Clear();
+                    return resultDto;
+                }
+
+                if (!verification.IsCaptured)
+                {
+                    if (string.Equals(verification.GatewayStatus, "authorized", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(verification.GatewayStatus, "created", StringComparison.OrdinalIgnoreCase))
+                    {
+                        tx.Status = "PendingVerification";
+                        tx.PaymentMethod = verification.PaymentMethod ?? tx.PaymentMethod;
+                        tx.GatewayPaymentId = verification.GatewayPaymentId ?? trimmedPaymentId;
+                        tx.GatewaySignature = trimmedSignature;
+                        tx.FailureCode = "payment_pending_capture";
+                        tx.FailureReason = "Payment is authorized at Razorpay and awaiting capture.";
+                        tx.ReconciliationNote = $"Razorpay payment {tx.GatewayPaymentId} was '{verification.GatewayStatus}' at {utcNow:O}.";
+                        tx.ConcurrencyStamp = Guid.NewGuid();
+
+                        auditWriter.Add(new AuditEntry(
+                            ActorUserId: actorUserId,
+                            Action: "Payment.VerifyPending",
+                            Resource: $"Bill:{bill.BillId}",
+                            Status: "PendingVerification",
+                            Details: $"Razorpay payment {tx.GatewayPaymentId} is '{verification.GatewayStatus}' and pending capture.",
+                            TimestampUtc: utcNow));
+
+                        await dbContext.SaveChangesAsync(cancellationToken);
+                        await dbTx.CommitAsync(cancellationToken);
+                        resultDto = ToResultDto(tx);
+                        dbContext.ChangeTracker.Clear();
+                        return resultDto;
+                    }
+
+                    if (string.Equals(verification.ErrorCode, "razorpay_payment_mismatch", StringComparison.Ordinal))
+                    {
+                        tx.Status = "Failed";
+                        tx.FailureCode = "razorpay_payment_mismatch";
+                        tx.FailureReason = SanitizeFailureReason(
+                            verification.ErrorMessage,
+                            "Razorpay payment details do not match the reserved order, amount, or currency.");
+                        tx.CompletedAtUtc = utcNow;
+                        tx.ConcurrencyStamp = Guid.NewGuid();
+
+                        auditWriter.Add(new AuditEntry(
+                            ActorUserId: actorUserId,
+                            Action: "Payment.VerifyFailed",
+                            Resource: $"Bill:{bill.BillId}",
+                            Status: "Failed",
+                            Details: $"Razorpay payment mismatch for Tx {tx.PaymentTransactionId}.",
+                            TimestampUtc: utcNow));
+
+                        await StagePaymentFailedEventIfAbsentAsync(tx, utcNow, correlationId, cancellationToken);
+                        await dbContext.SaveChangesAsync(cancellationToken);
+                        await dbTx.CommitAsync(cancellationToken);
+                        dbContext.ChangeTracker.Clear();
+
+                        throw PaymentOperationException.Conflict("razorpay_payment_mismatch", tx.FailureReason!);
+                    }
+
+                    tx.Status = "Failed";
+                    tx.PaymentMethod = verification.PaymentMethod ?? tx.PaymentMethod;
+                    tx.GatewayPaymentId = verification.GatewayPaymentId ?? trimmedPaymentId;
+                    tx.FailureCode = Truncate(verification.ErrorCode, 100) ?? "razorpay_payment_failed";
+                    tx.FailureReason = SanitizeFailureReason(verification.ErrorMessage, "Razorpay payment failed.");
+                    tx.CompletedAtUtc = utcNow;
+                    tx.ConcurrencyStamp = Guid.NewGuid();
+
+                    auditWriter.Add(new AuditEntry(
+                        ActorUserId: actorUserId,
+                        Action: "Payment.VerifyFailed",
+                        Resource: $"Bill:{bill.BillId}",
+                        Status: "Failed",
+                        Details: $"Razorpay payment failed for Tx {tx.PaymentTransactionId}: {tx.FailureCode}",
+                        TimestampUtc: utcNow));
+
+                    await StagePaymentFailedEventIfAbsentAsync(tx, utcNow, correlationId, cancellationToken);
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await dbTx.CommitAsync(cancellationToken);
+                    resultDto = ToResultDto(tx);
+                    dbContext.ChangeTracker.Clear();
+                    return resultDto;
+                }
+
+                // External payment is verified as captured. Check whether it can be applied to the bill.
+                var billExpectedMinorUnits = CurrencyMinorUnitHelper.ToMinorUnits(bill.TotalAmount, bill.Currency);
+                var hasOtherSucceeded = await dbContext.PaymentTransactions
+                    .AsNoTracking()
+                    .AnyAsync(
+                        p => p.BillId == bill.BillId
+                            && p.PaymentTransactionId != tx.PaymentTransactionId
+                            && p.Status == "Succeeded",
+                        cancellationToken);
+
+                var isBillPaidOrConflict = string.Equals(bill.Status, "Paid", StringComparison.Ordinal) || hasOtherSucceeded;
+                var isAmountMismatch = tx.ReservedAmount != bill.TotalAmount
+                    || tx.Amount != bill.TotalAmount
+                    || verification.VerifiedAmountMinorUnits != billExpectedMinorUnits
+                    || !string.Equals(verification.VerifiedCurrency, CurrencyMinorUnitHelper.NormalizeSupportedCurrency(bill.Currency), StringComparison.Ordinal);
+
+                if (isBillPaidOrConflict || isAmountMismatch)
+                {
+                    var conflictCode = isBillPaidOrConflict ? "bill_already_paid" : "bill_amount_updated";
+                    var conflictReason = isBillPaidOrConflict
+                        ? "Payment was captured at Razorpay, but the bill is already Paid."
+                        : "Payment was captured at Razorpay, but the bill payable amount changed before settlement.";
+
+                    MarkCapturedUnapplied(
+                        tx,
+                        gatewayPaymentId: verification.GatewayPaymentId ?? trimmedPaymentId,
+                        gatewaySignature: trimmedSignature,
+                        paymentMethod: verification.PaymentMethod,
+                        conflictCode: conflictCode,
+                        conflictReason: conflictReason,
+                        utcNow: utcNow);
+
+                    auditWriter.Add(new AuditEntry(
+                        ActorUserId: actorUserId,
+                        Action: "Payment.CapturedUnapplied",
+                        Resource: $"Bill:{bill.BillId}",
+                        Status: "CapturedUnapplied",
+                        Details: $"Captured Razorpay payment {tx.GatewayPaymentId} preserved as CapturedUnapplied for Tx {tx.PaymentTransactionId}: {conflictCode}",
+                        TimestampUtc: utcNow));
+
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await dbTx.CommitAsync(cancellationToken);
+                    resultDto = ToResultDto(tx);
+                    dbContext.ChangeTracker.Clear();
+                    return resultDto;
+                }
+
+                var meterZoneId = await dbContext.Meters
+                    .AsNoTracking()
+                    .Where(m => m.MeterId == bill.MeterId)
+                    .Select(m => m.ZoneId)
+                    .FirstAsync(cancellationToken);
+
+                var (_, _, timeZoneId) = await snapshotProvider.GetActiveBillingContextAsync(cancellationToken);
+                var businessTimeZone = BillingPeriodHelper.ResolveTimeZoneOrDefault(timeZoneId);
+
+                await SettleSuccessfulPaymentInActiveTransactionAsync(
+                    tx: tx,
+                    bill: bill,
+                    meterZoneId: meterZoneId,
+                    actorUserId: actorUserId,
+                    paymentMethod: verification.PaymentMethod ?? tx.PaymentMethod,
+                    gatewayPaymentId: verification.GatewayPaymentId ?? trimmedPaymentId,
+                    gatewaySignature: trimmedSignature,
+                    businessTimeZone: businessTimeZone,
+                    utcNow: utcNow,
+                    correlationId: correlationId,
+                    cancellationToken: cancellationToken);
+
+                await dbContext.SaveChangesAsync(cancellationToken);
+                await dbTx.CommitAsync(cancellationToken);
+
+                settledUserId = bill.UserId;
+                settledBillId = bill.BillId;
+                resultDto = ToResultDto(tx);
+                dbContext.ChangeTracker.Clear();
+            }
+            catch (OperationCanceledException)
+            {
+                await dbTx.RollbackAsync(CancellationToken.None);
+                dbContext.ChangeTracker.Clear();
+                throw;
+            }
+            catch (PaymentOperationException)
+            {
+                throw;
+            }
+            catch (ForbiddenAccessException)
+            {
+                throw;
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                await dbTx.RollbackAsync(CancellationToken.None);
+                dbContext.ChangeTracker.Clear();
+                throw new ConcurrencyConflictException(
+                    "The bill or payment transaction was modified concurrently. Reload and try again.",
+                    ex);
+            }
+            catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex, out var constraintName))
+            {
+                await dbTx.RollbackAsync(CancellationToken.None);
+                dbContext.ChangeTracker.Clear();
+                throw MapUniqueConstraintToException(constraintName, ex);
+            }
+        }
+
+        if (settledUserId.HasValue && settledBillId.HasValue)
+        {
+            await PublishRealtimeInvalidationBestEffortAsync(
+                "PaymentCompleted",
+                settledUserId.Value,
+                settledBillId.Value,
+                utcNow,
+                correlationId);
+        }
+
+        return resultDto;
     }
 
     public Task HandleRazorpayWebhookAsync(
@@ -608,9 +1040,9 @@ public sealed class PaymentService(
     {
         throw new PaymentOperationException(
             501,
-            "razorpay_not_implemented",
-            "Razorpay webhook handling is not yet implemented.",
-            "Razorpay webhook reconciliation is scheduled for M07.2.");
+            "razorpay_webhook_deferred",
+            "Razorpay webhooks are deferred until deployment.",
+            "Razorpay webhook handling is postponed until M14-M15 deployment.");
     }
 
     /// <summary>
@@ -863,7 +1295,35 @@ public sealed class PaymentService(
         reservation.FailureReason = amountChanged
             ? "Bill payable amount changed; create a new payment order."
             : "Payment order expired before completion.";
+        if (!string.IsNullOrWhiteSpace(reservation.GatewayOrderId))
+        {
+            reservation.ReconciliationNote ??=
+                $"Local reservation expired at {utcNow:O}; external order {reservation.GatewayOrderId} preserved for reconciliation.";
+        }
         reservation.CompletedAtUtc ??= utcNow;
+        reservation.ConcurrencyStamp = Guid.NewGuid();
+    }
+
+    private static void MarkCapturedUnapplied(
+        PaymentTransaction reservation,
+        string gatewayPaymentId,
+        string gatewaySignature,
+        string? paymentMethod,
+        string conflictCode,
+        string conflictReason,
+        DateTime utcNow)
+    {
+        reservation.Status = "CapturedUnapplied";
+        if (!string.IsNullOrWhiteSpace(paymentMethod))
+        {
+            reservation.PaymentMethod = paymentMethod;
+        }
+        reservation.GatewayPaymentId = gatewayPaymentId;
+        reservation.GatewaySignature = gatewaySignature;
+        reservation.VerifiedAtUtc = utcNow;
+        reservation.FailureCode = conflictCode;
+        reservation.FailureReason = conflictReason;
+        reservation.ReconciliationNote = $"External Razorpay capture {gatewayPaymentId} verified at {utcNow:O} but not applied to bill ({conflictCode}).";
         reservation.ConcurrencyStamp = Guid.NewGuid();
     }
 
@@ -977,13 +1437,25 @@ public sealed class PaymentService(
             return;
         }
 
-        if (string.Equals(provider, "Razorpay", StringComparison.Ordinal) && !_options.EnableRazorpay)
+        if (string.Equals(provider, "Razorpay", StringComparison.Ordinal))
         {
-            throw new PaymentOperationException(
-                400,
-                "razorpay_provider_disabled",
-                "Payment provider disabled.",
-                "Razorpay payment provider is not enabled.");
+            if (!_options.EnableRazorpay)
+            {
+                throw new PaymentOperationException(
+                    400,
+                    "razorpay_provider_disabled",
+                    "Payment provider disabled.",
+                    "Razorpay payment provider is not enabled.");
+            }
+
+            if (!RazorpayOptions.TryValidate(_razorpayOptions, razorpayEnabled: true, out var rzpError))
+            {
+                throw new PaymentOperationException(
+                    400,
+                    "razorpay_invalid_configuration",
+                    "Razorpay configuration is invalid.",
+                    rzpError);
+            }
         }
     }
 
@@ -1004,7 +1476,7 @@ public sealed class PaymentService(
         return gateway;
     }
 
-    private static PaymentOrderResponseDto ToOrderResponseDto(PaymentTransaction tx)
+    private PaymentOrderResponseDto ToOrderResponseDto(PaymentTransaction tx)
         => new(
             PaymentTransactionId: tx.PaymentTransactionId,
             BillId: tx.BillId,
@@ -1015,7 +1487,9 @@ public sealed class PaymentService(
             AmountMinorUnits: tx.AmountMinorUnits,
             Currency: tx.Currency,
             ExpiresAtUtc: tx.ExpiresAtUtc,
-            RazorpayKeyId: null);
+            RazorpayKeyId: string.Equals(tx.Provider, RazorpayPaymentGateway.Provider, StringComparison.Ordinal)
+                ? _razorpayOptions.KeyId.Trim()
+                : null);
 
     private static PaymentResultDto ToResultDto(PaymentTransaction tx)
         => new(

@@ -47,4 +47,20 @@ public sealed class PaymentsController(
         var result = await paymentService.ExecuteMockAsync(id, actorUserId, request, cancellationToken);
         return Ok(result);
     }
+
+    [HttpPost("payments/razorpay/verify")]
+    [ProducesResponseType(typeof(PaymentResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> VerifyRazorpay(
+        [FromBody] VerifyRazorpayPaymentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var actorUserId = currentUserService.GetRequiredUser().UserId;
+        var result = await paymentService.VerifyRazorpayAsync(actorUserId, request, cancellationToken);
+        return Ok(result);
+    }
 }

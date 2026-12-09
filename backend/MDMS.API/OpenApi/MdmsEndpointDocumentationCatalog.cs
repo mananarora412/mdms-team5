@@ -545,6 +545,32 @@ internal static class MdmsEndpointDocumentationCatalog
                 ("verifiedAtUtc", "2026-12-09T04:31:00Z"),
                 ("completedAtUtc", "2026-12-09T04:31:00Z")));
 
+        d[("Payments", "VerifyRazorpay")] = new(
+            paymentsTag,
+            "Verify a Razorpay Test Mode checkout payment",
+            "ConsumerOnly endpoint. Verifies the HMAC-SHA256 Razorpay checkout signature in constant time, retrieves authoritative payment status/amount/currency directly from Razorpay, settles captured payments atomically, preserves unapplied captures (`CapturedUnapplied`), and returns `PendingVerification` for authorized-uncaptured or transient upstream states.",
+            RequestExample: Obj(
+                ("paymentTransactionId", 43),
+                ("razorpayOrderId", "order_test_123456"),
+                ("razorpayPaymentId", "pay_test_123456"),
+                ("razorpaySignature", "<hmac-sha256-hex>")),
+            ResponseExample: Obj(
+                ("paymentTransactionId", 43),
+                ("billId", 101),
+                ("provider", "Razorpay"),
+                ("paymentMethod", "UPI"),
+                ("amount", 1276.80),
+                ("currency", "INR"),
+                ("status", "Succeeded"),
+                ("gatewayOrderId", "order_test_123456"),
+                ("gatewayPaymentId", "pay_test_123456"),
+                ("receiptNumber", "RCP-2026-000043"),
+                ("failureCode", null),
+                ("failureReason", null),
+                ("createdAtUtc", "2026-12-09T04:30:00Z"),
+                ("verifiedAtUtc", "2026-12-09T04:31:00Z"),
+                ("completedAtUtc", "2026-12-09T04:31:00Z")));
+
         // =====================================================================
         // 9. Alerts (AlertsController — 7)
         // =====================================================================
