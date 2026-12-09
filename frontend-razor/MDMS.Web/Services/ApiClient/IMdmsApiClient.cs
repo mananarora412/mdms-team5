@@ -209,6 +209,20 @@ public interface IMdmsApiClient
         MeterReadingPagedApiQuery? query = null,
         CancellationToken cancellationToken = default);
 
+    Task<ApiReadResult<BulkMeterCommandSubmissionApiResponse>> SubmitBulkMeterCommandAsync(
+        SubmitBulkMeterCommandApiRequest request,
+        CancellationToken cancellationToken = default);
+    Task<ApiReadResult<PagedApiResponse<BulkMeterCommandRequestApiResponse>>> GetBulkMeterCommandsPagedAsync(
+        BulkMeterCommandPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+    Task<ApiReadResult<BulkMeterCommandSummaryApiResponse>> GetBulkMeterCommandSummaryAsync(
+        long requestId,
+        CancellationToken cancellationToken = default);
+    Task<ApiReadResult<PagedApiResponse<MeterCommandApiResponse>>> GetMeterCommandsPagedAsync(
+        long requestId,
+        MeterCommandPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default);
+
     Task<ApiReadResult<PagedApiResponse<AlertListItemApiResponse>>> GetAlertsPagedAsync(
         AlertPagedApiQuery? query = null,
         CancellationToken cancellationToken = default);

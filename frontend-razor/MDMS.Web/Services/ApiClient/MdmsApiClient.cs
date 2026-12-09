@@ -459,6 +459,42 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
         return GetAsync<PagedApiResponse<MeterReadingListItemApiResponse>>(uri, cancellationToken);
     }
 
+    public Task<ApiReadResult<BulkMeterCommandSubmissionApiResponse>> SubmitBulkMeterCommandAsync(
+        SubmitBulkMeterCommandApiRequest request,
+        CancellationToken cancellationToken = default)
+        => SendJsonAsync<SubmitBulkMeterCommandApiRequest, BulkMeterCommandSubmissionApiResponse>(
+            HttpMethod.Post, "api/meter-commands/bulk", request, cancellationToken);
+
+    public Task<ApiReadResult<PagedApiResponse<BulkMeterCommandRequestApiResponse>>> GetBulkMeterCommandsPagedAsync(
+        BulkMeterCommandPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("commandType", query?.CommandType)
+            .Add("status", query?.Status)
+            .Add("zoneId", query?.ZoneId)
+            .BuildUri("api/meter-commands/paged");
+        return GetAsync<PagedApiResponse<BulkMeterCommandRequestApiResponse>>(uri, cancellationToken);
+    }
+
+    public Task<ApiReadResult<BulkMeterCommandSummaryApiResponse>> GetBulkMeterCommandSummaryAsync(
+        long requestId,
+        CancellationToken cancellationToken = default)
+        => GetAsync<BulkMeterCommandSummaryApiResponse>($"api/meter-commands/{requestId}", cancellationToken);
+
+    public Task<ApiReadResult<PagedApiResponse<MeterCommandApiResponse>>> GetMeterCommandsPagedAsync(
+        long requestId,
+        MeterCommandPagedApiQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = new ApiQueryBuilder()
+            .AddPaged(query)
+            .Add("status", query?.Status)
+            .BuildUri($"api/meter-commands/{requestId}/commands");
+        return GetAsync<PagedApiResponse<MeterCommandApiResponse>>(uri, cancellationToken);
+    }
+
     public Task<ApiReadResult<PagedApiResponse<AlertListItemApiResponse>>> GetAlertsPagedAsync(
         AlertPagedApiQuery? query = null,
         CancellationToken cancellationToken = default)

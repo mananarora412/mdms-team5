@@ -229,6 +229,7 @@ public sealed class ZoneController(
         int page = 1,
         int pageSize = 10,
         bool openAdd = false,
+        long? commandRequestId = null,
         CancellationToken cancellationToken = default)
     {
         var isPartial = IsAsyncTablePartialRequest();
@@ -309,7 +310,8 @@ public sealed class ZoneController(
             statusMessage: isPartial ? null : TempData["ZoneMetersStatus"] as string,
             errorMessage: isPartial ? null : TempData["ZoneMetersError"] as string,
             bulkResult: bulkResult,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            commandRequestId: isPartial ? null : commandRequestId);
 
         if (isPartial)
         {
@@ -852,6 +854,61 @@ public sealed class ZoneController(
         }
 
         return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SubmitMeterCommand(
+        [FromForm] int[]? meterIds,
+        string? commandType,
+        string? idempotencyKey,
+        string? search = null,
+        string? status = null,
+        string? sortBy = null,
+        string? sortDir = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var routeValues = new { search, status, sortBy, sortDir, page, pageSize };
+        var identityResult = LoadIdentity("meters");
+        if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is null)
+        {
+            TempData["ZoneMetersError"] = identityResult.ErrorMessage ?? "Zone context is unavailable.";
+            return RedirectToAction(nameof(Meters), routeValues);
+        }
+
+        var cleanIds = (meterIds ?? []).Where(id => id > 0).Distinct().ToArray();
+        var normalizedType = commandType?.Trim();
+        if (cleanIds.Length == 0)
+        {
+            TempData["ZoneMetersError"] = "Select at least one meter before sending a command.";
+            return RedirectToAction(nameof(Meters), routeValues);
+        }
+        if (normalizedType is not ("PingMeter" or "RequestLatestReading"))
+        {
+            TempData["ZoneMetersError"] = "Choose a supported meter command.";
+            return RedirectToAction(nameof(Meters), routeValues);
+        }
+
+        var submission = await apiClient.SubmitBulkMeterCommandAsync(
+            new SubmitBulkMeterCommandApiRequest(
+                normalizedType,
+                cleanIds,
+                Guid.TryParse(idempotencyKey, out var parsedKey) ? parsedKey.ToString("N") : Guid.NewGuid().ToString("N")),
+            cancellationToken);
+
+        if (!submission.IsSuccess || submission.Value is null)
+        {
+            TempData["ZoneMetersError"] = submission.ErrorMessage ?? "The command could not be submitted.";
+        }
+        else
+        {
+            TempData["ZoneMetersStatus"] = $"Command request #{submission.Value.RequestId} was queued for {submission.Value.TotalCount} meter(s).";
+            return RedirectToAction(nameof(Meters), new { search, status, sortBy, sortDir, page, pageSize, commandRequestId = submission.Value.RequestId });
+        }
+
+        return RedirectToAction(nameof(Meters), routeValues);
     }
 
     [HttpGet]
@@ -2740,7 +2797,8 @@ public sealed class ZoneController(
         MeterImportPreviewApiResponse? importPreview = null,
         string? importPreviewPayloadJson = null,
         string? importErrorMessage = null,
-        BulkMeterDeactivationApiResponse? bulkResult = null)
+        BulkMeterDeactivationApiResponse? bulkResult = null,
+        long? commandRequestId = null)
     {
         var trimmedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         var normalizedStatus = AllowedStatuses.FirstOrDefault(s => string.Equals(s, status?.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -2773,6 +2831,24 @@ public sealed class ZoneController(
         else
         {
             await metersTask;
+        }
+
+        ApiReadResult<PagedApiResponse<BulkMeterCommandRequestApiResponse>>? commandHistoryResult = null;
+        ApiReadResult<BulkMeterCommandSummaryApiResponse>? selectedCommandResult = null;
+        ApiReadResult<PagedApiResponse<MeterCommandApiResponse>>? selectedCommandItemsResult = null;
+        if (!skipOwnersLookup)
+        {
+            commandHistoryResult = await apiClient.GetBulkMeterCommandsPagedAsync(
+                new BulkMeterCommandPagedApiQuery { ZoneId = zoneId, Page = 1, PageSize = 10, SortBy = "createdAtUtc", SortDir = "desc" },
+                cancellationToken);
+            if (commandRequestId is > 0)
+            {
+                selectedCommandResult = await apiClient.GetBulkMeterCommandSummaryAsync(commandRequestId.Value, cancellationToken);
+                selectedCommandItemsResult = await apiClient.GetMeterCommandsPagedAsync(
+                    commandRequestId.Value,
+                    new MeterCommandPagedApiQuery { Page = 1, PageSize = 100, SortBy = "meterNumber", SortDir = "asc" },
+                    cancellationToken);
+            }
         }
 
         var metersResult = metersTask.Result;
@@ -2919,6 +2995,17 @@ public sealed class ZoneController(
                 EmptyDescription = L["Zone_NoMetersFoundDesc"].Value,
                 Pagination = pagination,
             },
+            CommandHistory = commandHistoryResult is { IsSuccess: true, Value: not null } ? commandHistoryResult.Value : null,
+            SelectedCommand = selectedCommandResult is { IsSuccess: true, Value: not null } ? selectedCommandResult.Value : null,
+            SelectedCommandResults = selectedCommandItemsResult is { IsSuccess: true, Value: not null } ? selectedCommandItemsResult.Value.Items : [],
+            CommandHistoryError = commandHistoryResult is { IsSuccess: false }
+                ? commandHistoryResult.ErrorMessage
+                : selectedCommandResult is { IsSuccess: false }
+                    ? selectedCommandResult.ErrorMessage
+                    : selectedCommandItemsResult is { IsSuccess: false }
+                        ? selectedCommandItemsResult.ErrorMessage
+                        : null,
+            CommandRequestId = commandRequestId,
             TotalCount = totalCount,
             Search = trimmedSearch,
             Status = normalizedStatus,
