@@ -58,8 +58,8 @@ public static class WorkerServiceCollectionExtensions
         services.AddHostedService<BusinessEventProcessorHostedService>();
         services.AddHostedService<NotificationReminderAndRetryHostedService>();
 
-        // Future Phase 3 scheduled jobs register here using the same BackgroundService + IServiceScopeFactory pattern:
-        // - A02: RetentionCleanupJob
+        // A02: Approved, gated and bounded meter-reading/audit-log retention cleanup
+        services.AddHostedService<RetentionCleanupHostedService>();
 
         return services;
     }

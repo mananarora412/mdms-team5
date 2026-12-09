@@ -316,7 +316,7 @@ erDiagram
 | `GET /api/notifications/deliveries/paged` | `AllRoles` (scoped) | Per-channel delivery status (`S01`) | `PagedResult<NotificationDeliveryDto>` |
 | `PUT /api/EnterpriseSettings/current` | `EnterpriseOnly` | Extended with `tariffMode`, `fixedTariffRate`, `dateFormat` | Validates `FixedTariffRate > 0` |
 | `GET /api/EnterpriseSettings/permissions` & `PUT` | `EnterpriseOnly` | View/update editable `RolePermissions` (`Extra`) | Rejects revoking core Enterprise admin access |
-| `POST /api/EnterpriseSettings/retention/run` | `EnterpriseOnly` | Trigger retention dry-run or execution (`A02`) | Req: `{ dryRun: true/false }` → `{ readingsAffected, auditLogsAffected, executedAtUtc }` |
+| `POST /api/EnterpriseSettings/retention/run` | `EnterpriseOnly` + `retention.execute` | Preview or run retention cleanup (`A02`) | Req: `{ dryRun: true/false }` → `RetentionRunResultDto` with counts, preservation count, UTC cutoffs, configured days, summary, execution time and actor ID; concurrent run returns `409` |
 
 **Representative JSON Payload (`POST /api/billing/generate` Response):**
 ```json
@@ -383,7 +383,7 @@ erDiagram
 | `NotificationDelivery` | `NotificationDelivery__*` | `MaxAttempts=3`, `RetryIntervalSeconds=60`, `DueReminderDaysBefore=3` | No | Sai Varsha (`S01`) |
 | `InternalRealtime` | `InternalRealtime__*` | `ApiBaseUrl=http://localhost:5175`, `InternalApiKey` | `InternalApiKey` **Yes** | Manan (`M09`) |
 | `SignalR` | `SignalR__*` | `HubPath=/hubs/mdms`, `PollingFallbackIntervalSeconds=10` | No | Manan (`M09`) |
-| `RetentionScheduler` | `RetentionScheduler__*` | `Enabled=false`, `CheckIntervalHours=24`, `BatchSize=500` | No | Aroma (`A02`) |
+| `RetentionScheduler` | `RetentionScheduler__*` | `Enabled=false`, `DestructiveCleanupApproved=false`, `CheckIntervalHours=24`, `BatchSize=500` | No | Aroma (`A02`); enable approval only after M10 sign-off |
 
 ---
 
@@ -396,7 +396,7 @@ erDiagram
   3. `MonthlyBillingJob` (`M06`): Daily check on 1st of month in configured `EnterpriseSettings.TimeZone`.
   4. `OverdueBillJob` (`M06`): Daily check after midnight in configured `TimeZone`.
   5. `NotificationReminderAndRetryJob` (`S01`): Periodic due-soon reminders + bounded delivery retries.
-  6. `RetentionCleanupJob` (`A02`): Daily/weekly bounded batch cleanup.
+  6. `RetentionCleanupHostedService` (`A02`): Configurable bounded-batch cleanup, gated by M10 approval.
 - **Overlap & Restart Safety:** Each job uses an in-process `SemaphoreSlim(1, 1)` + database idempotency constraints (unique `(MeterId, BillingMonth)`, `UQ_Alerts_Unresolved_Meter_Rule`, `UQ_NotificationDeliveries_Event_User_Channel`, `UQ_MeterReadings_Time`) so restarts or concurrent runs never duplicate records.
 
 ---
@@ -431,11 +431,10 @@ erDiagram
    - **Preserved:** All `Bills`, `BillDays`, `PaymentTransactions`, `BulkCommandRequests`, `MeterCommands`, readings at or after `RetentionPolicyHelper.ComputeActiveBillingPeriodStartUtc(nowUtc, TimeZone)` (active business-timezone billing period), and the latest boundary reading per meter required for next-month opening-reading / cumulative-reading continuity (including `Meter.LastReading` / `Meter.LastAlertEvaluatedReadingId` references).
    - **Coexistence:** Existing hourly/daily `MeterReadings` rollups remain deduplicated via `ReportingTimeHelper.DeduplicateHourlyAndDailyRollups`; no separate aggregate table is required.
    - **Dry-Run:** `IRetentionService.RunAsync(dryRun: true, actorUserId, ct)` performs zero destructive writes, zero mutations to `MeterReadings`/`AuditLogs`, and returns `RetentionRunResultDto` (`ReadingsAffected`, `AuditLogsAffected`, `ReadingsPreservedForBilling`, `DataRetentionCutoffUtc`, `AuditLogRetentionCutoffUtc`, `DataRetentionDays`, `AuditLogRetentionDays`, `ActorUserId`).
-   - **Actor & Audit:** `actorUserId = null` indicates system/Worker-initiated execution; non-null indicates Enterprise Admin-initiated execution. Every live run (and optionally dry-run, see unresolved decisions below) records an `AuditLogs` entry via `IAuditWriter` (`ActorUserId = actorUserId`, action `Retention.Execute` / `Retention.DryRun`, outcome, and counts without leaking row payloads).
-   - **Unresolved Semantics Requiring Explicit Approval Before Destructive Enablement:**
-     1. *Hard delete vs. archive/hide for `MeterReadings` and `AuditLogs`*: whether `A02` deletes eligible rows in bounded batches (`RetentionSchedulerOptions.BatchSize`) or moves/soft-hides them.
-     2. *Unbilled historical months*: whether readings belonging to closed historical months that have no `Bill` yet (e.g., meters with missing bills) are preserved or eligible once past `DataRetentionPeriod`.
-     3. *Audit log exemptions & metadata updates*: whether `EnterpriseSetting.Update`, `Retention.*`, or financial audit entries are exempt from `AuditLogRetention`, and whether dry-runs update `EnterpriseSetting.LastRetentionRunAtUtc`/`LastRetentionSummary` or only live runs do.
+   - **Approved cleanup semantics (A02):** Hard-delete eligible `MeterReadings` and `AuditLogs`; apply audit retention uniformly with no category exemptions. Preserve readings in unbilled consumption periods, all readings needed for billing boundaries, and the latest reading per meter for billing/simulator continuity. Never delete `Bills`, `BillDays`, `PaymentTransactions`, or other financial records.
+   - **Dry-Run:** `IRetentionService.RunAsync(dryRun: true, actorUserId, ct)` is strictly read-only and returns eligible deletion counts and cutoffs. It does not write audit rows or update retention-run metadata.
+   - **Live execution:** use bounded batches and a transaction-safe, rerunnable cleanup. Only after a successful live run (including a zero-deletion run), update `EnterpriseSetting.LastRetentionRunAtUtc` and `LastRetentionSummary` and write an `IAuditWriter` entry with action `Retention.Execute`, actor (`null` for Worker; Enterprise Admin ID for manual runs), outcome, and aggregate counts only.
+   - **Overlap and enablement:** manual and scheduled runs share one execution gate. Scheduled destructive cleanup remains disabled unless `RetentionScheduler:Enabled=true` and `RetentionScheduler:DestructiveCleanupApproved=true`; the latter is the M10 retention-boundary sign-off gate. No unresolved retention-policy decisions remain after the A02 approval.
 3. **Verification:** Verified on disposable fresh PostgreSQL (`Scenario A`) and disposable Phase 2 DB upgrade (`Scenario B`) in `M02Phase3FoundationTests`. Applying `dotnet ef database update` + `--seed` to the shared local development database requires explicit authorization because it regenerates the 576 synthetic Phase 2 user-level bills into meter-level bills.
 
 ---

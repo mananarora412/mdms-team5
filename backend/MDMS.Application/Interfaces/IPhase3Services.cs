@@ -380,6 +380,12 @@ public interface IRetentionService
         CancellationToken cancellationToken = default);
 }
 
+public sealed class RetentionExecutionInProgressException : InvalidOperationException
+{
+    public RetentionExecutionInProgressException()
+        : base("A retention run is already in progress. Try again after it finishes.") { }
+}
+
 /// <summary>
 /// Publishes best-effort SignalR invalidations via Worker-to-API bridge or in-process hub (M09 — Manan).
 /// </summary>
