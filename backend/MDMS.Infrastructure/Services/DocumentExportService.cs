@@ -15,7 +15,8 @@ namespace MDMS.Infrastructure.Services;
 public sealed class DocumentExportService(
     IReportReadService reportReadService,
     IBillReadService billReadService,
-    IAuditLogReadService auditLogReadService) : IDocumentExportService
+    IAuditLogReadService auditLogReadService,
+    IPaymentReadService paymentReadService) : IDocumentExportService
 {
     static DocumentExportService()
     {
@@ -445,6 +446,151 @@ public sealed class DocumentExportService(
             pdfBytes,
             "application/pdf",
             $"bill-{bill.BillId}-{bill.BillingMonth:yyyy-MM}.pdf");
+    }
+
+    public async Task<MutationResult<ExportFileDto>> ExportPaymentReceiptPdfAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default)
+    {
+        var receiptResult = await paymentReadService.GetReceiptDocumentAsync(paymentTransactionId, cancellationToken);
+        if (!receiptResult.Succeeded || receiptResult.Value is null)
+        {
+            return new MutationResult<ExportFileDto>(false, null, receiptResult.Error);
+        }
+
+        var r = receiptResult.Value;
+        var paidAtIst = ReportingTimeHelper.ToIstDateTime(r.CompletedAtUtc);
+        var periodLabel = $"{r.BillingMonth:MMMM yyyy} ({r.BillingPeriodStart:yyyy-MM-dd} to {r.BillingPeriodEnd:yyyy-MM-dd})";
+
+        var pdfBytes = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(28);
+                page.DefaultTextStyle(x => x.FontSize(9.5f).FontColor("#1F2937"));
+
+                page.Header().Column(col =>
+                {
+                    col.Item().Row(row =>
+                    {
+                        row.RelativeItem().Column(left =>
+                        {
+                            left.Item().Text("MDMS Payment Receipt").FontSize(16).Bold().FontColor("#9A4D1E");
+                            left.Item().Text($"Receipt {r.ReceiptNumber} — Bill #{r.BillId}").FontSize(10).FontColor("#4B5563");
+                        });
+                        row.ConstantItem(190).AlignRight().Column(right =>
+                        {
+                            right.Item().Text($"Status: {r.Status}").FontSize(10).Bold().FontColor("#065F46");
+                            right.Item().Text($"Paid: {paidAtIst:yyyy-MM-dd HH:mm:ss} IST").FontSize(8).FontColor("#6B7280");
+                        });
+                    });
+                    col.Item().PaddingTop(8).LineHorizontal(1).LineColor("#E5E7EB");
+                });
+
+                page.Content().PaddingVertical(14).Column(col =>
+                {
+                    col.Spacing(14);
+
+                    col.Item().Border(1).BorderColor("#E5E7EB").Background("#F9FAFB").Padding(12).Row(row =>
+                    {
+                        row.RelativeItem().Column(left =>
+                        {
+                            left.Spacing(3);
+                            left.Item().Text("Customer & Meter Details").Bold().FontColor("#111827");
+                            left.Item().Text($"Customer: {r.CustomerName}");
+                            if (!string.IsNullOrWhiteSpace(r.CustomerEmail))
+                            {
+                                left.Item().Text($"Email: {r.CustomerEmail}");
+                            }
+                            left.Item().Text($"Zone: {r.ZoneName ?? "N/A"}");
+                            left.Item().Text($"Meter: {r.MeterNumber}");
+                            left.Item().Text($"Billing Period: {periodLabel}");
+                        });
+
+                        row.ConstantItem(230).Column(right =>
+                        {
+                            right.Spacing(3);
+                            right.Item().Text("Payment Reference").Bold().FontColor("#111827");
+                            right.Item().Text($"Receipt No: {r.ReceiptNumber}");
+                            right.Item().Text($"Transaction ID: #{r.PaymentTransactionId}");
+                            right.Item().Text($"Provider: {r.Provider}");
+                            right.Item().Text($"Method: {(string.IsNullOrWhiteSpace(r.PaymentMethod) ? "N/A" : r.PaymentMethod)}");
+                            if (!string.IsNullOrWhiteSpace(r.GatewayPaymentId))
+                            {
+                                right.Item().Text($"Gateway Ref: {r.GatewayPaymentId}");
+                            }
+                            if (!string.IsNullOrWhiteSpace(r.GatewayOrderId))
+                            {
+                                right.Item().Text($"Order Ref: {r.GatewayOrderId}");
+                            }
+                            right.Item().Text($"Paid UTC: {r.CompletedAtUtc:yyyy-MM-dd HH:mm:ss} UTC");
+                        });
+                    });
+
+                    col.Item().Text("Settled Charge Summary").FontSize(11).Bold().FontColor("#111827");
+
+                    col.Item().Table(table =>
+                    {
+                        table.ColumnsDefinition(columns =>
+                        {
+                            columns.RelativeColumn(3f);
+                            columns.RelativeColumn(1.4f);
+                        });
+
+                        table.Header(header =>
+                        {
+                            header.Cell().Background("#9A4D1E").Padding(6).Text("Component").Bold().FontColor("#FFFFFF").FontSize(9);
+                            header.Cell().Background("#9A4D1E").Padding(6).AlignRight().Text($"Amount ({r.Currency})").Bold().FontColor("#FFFFFF").FontSize(9);
+                        });
+
+                        var lines = new List<(string Label, decimal Value)>
+                        {
+                            ($"Energy Charge ({r.TariffMode}, {r.TotalConsumption:0.######} kWh)", r.EnergyCharge),
+                            ("Fixed Charge", r.FixedCharge),
+                            ("Electricity Tax", r.TaxAmount),
+                            ("Late Fee", r.LateFee)
+                        };
+
+                        for (var i = 0; i < lines.Count; i++)
+                        {
+                            var bg = i % 2 == 0 ? "#FFFFFF" : "#F9FAFB";
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E5E7EB").Padding(6).Text(lines[i].Label);
+                            table.Cell().Background(bg).BorderBottom(0.5f).BorderColor("#E5E7EB").Padding(6).AlignRight().Text(lines[i].Value.ToString("0.00", CultureInfo.InvariantCulture));
+                        }
+
+                        table.Footer(footer =>
+                        {
+                            footer.Cell().Background("#F3F4F6").Padding(7).Text("Total Paid").Bold().FontColor("#111827");
+                            footer.Cell().Background("#F3F4F6").Padding(7).AlignRight().Text($"{r.Currency} {r.Amount:0.00}").FontSize(11).Bold().FontColor("#9A4D1E");
+                        });
+                    });
+
+                    col.Item().PaddingTop(4).Text("This is an electronically generated receipt from MDMS based on persisted payment verification records. No payment card credentials are stored or printed.")
+                        .FontSize(8)
+                        .FontColor("#6B7280");
+                });
+
+                page.Footer().AlignCenter().Text(text =>
+                {
+                    text.Span("MDMS — Meter Data Management System | Page ").FontSize(8).FontColor("#6B7280");
+                    text.CurrentPageNumber().FontSize(8).FontColor("#6B7280");
+                    text.Span(" of ").FontSize(8).FontColor("#6B7280");
+                    text.TotalPages().FontSize(8).FontColor("#6B7280");
+                });
+            });
+        }).GeneratePdf();
+
+        var safeToken = SanitizeFileToken(r.ReceiptNumber);
+        if (string.IsNullOrWhiteSpace(safeToken))
+        {
+            safeToken = $"payment-{r.PaymentTransactionId}";
+        }
+
+        return MutationResult<ExportFileDto>.Ok(new ExportFileDto(
+            pdfBytes,
+            "application/pdf",
+            $"payment-receipt-{safeToken}.pdf"));
     }
 
     public async Task<ScopedReadResult<ExportFileDto>> ExportAuditLogsAsync(

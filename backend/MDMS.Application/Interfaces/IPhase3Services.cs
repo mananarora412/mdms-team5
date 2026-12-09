@@ -138,6 +138,24 @@ public interface IPaymentReconciliationService
 }
 
 /// <summary>
+/// Scoped query service for payment transaction history and receipt metadata (S02 — Sai Varsha).
+/// </summary>
+public interface IPaymentReadService
+{
+    Task<ScopedReadResult<PagedResult<PaymentTransactionDto>>> GetPagedAsync(
+        PaymentPagedQuery query,
+        CancellationToken cancellationToken = default);
+
+    Task<MutationResult<PaymentReceiptMetadataDto>> GetReceiptMetadataAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default);
+
+    Task<MutationResult<PaymentReceiptDocumentDto>> GetReceiptDocumentAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Publishes persisted meter commands to RabbitMQ after database commit (M03/M04 — Manan).
 /// </summary>
 public interface IBulkCommandPublisher

@@ -36,6 +36,10 @@ public interface IDocumentExportService
         int? zoneId,
         CancellationToken cancellationToken = default);
 
+    Task<MutationResult<ExportFileDto>> ExportPaymentReceiptPdfAsync(
+        long paymentTransactionId,
+        CancellationToken cancellationToken = default);
+
     Task<ScopedReadResult<ExportFileDto>> ExportAuditLogsAsync(
         AuditLogPagedQuery query,
         string format,

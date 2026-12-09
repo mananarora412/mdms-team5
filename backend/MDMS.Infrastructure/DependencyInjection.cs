@@ -117,6 +117,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IPaymentGateway>(sp => sp.GetRequiredService<RazorpayPaymentGateway>());
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IPaymentReadService, PaymentReadService>();
         services.AddScoped<IPaymentReconciliationService, PaymentReconciliationService>();
         services.AddSingleton<SimulatorRoundRobinCursor>();
         services.AddSingleton<ISimulatorRandomSource, DefaultSimulatorRandomSource>();
