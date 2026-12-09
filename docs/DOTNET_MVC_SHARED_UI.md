@@ -75,7 +75,7 @@ Use the MVC project's Bootstrap classes where useful, while custom styles use th
 | `GetBillsPagedAsync(query?, ct)` | `GET /api/bills/paged` | `BillPagedApiQuery` (`UserId`, `ZoneId`, `Status`, `From`, `To`) | `PagedApiResponse<BillListItemApiResponse>` |
 | `GetBillDetailsAsync(billId, userId?, zoneId?, ct)` | `GET /api/bills/{id}/details` | `int billId`, optional `userId`, `zoneId` | `BillDetailApiResponse` |
 | `GetMeterReadingsPagedAsync(query?, ct)` | `GET /api/meterreadings/paged` | `MeterReadingPagedApiQuery` (`MeterId`, `UserId`, `ZoneId`, `Source`, `From`, `To`) | `PagedApiResponse<MeterReadingListItemApiResponse>` |
-| `GetAlertsPagedAsync(query?, ct)` | `GET /api/alerts/paged` | `AlertPagedApiQuery` (`ZoneId`, `MeterId`, `Severity`, `Status`, `From`, `To`) | `PagedApiResponse<AlertListItemApiResponse>` |
+| `GetAlertsPagedAsync(query?, ct)` | `GET /api/alerts/paged` | `AlertPagedApiQuery` (`ZoneId`, `MeterId`, `Severity`, `RuleType`, `Status`, `From`, `To`) | `PagedApiResponse<AlertListItemApiResponse>` |
 | `GetNotificationsPagedAsync(query?, ct)` | `GET /api/notifications/paged` | `NotificationPagedApiQuery` (`UserId`, `Type`, `IsRead`, `From`, `To`) | `PagedApiResponse<NotificationListItemApiResponse>` |
 | `GetAuditLogsPagedAsync(query?, ct)` | `GET /api/auditlogs/paged` | `AuditLogPagedApiQuery` (`UserId`, `Status`, `Action`, `Resource`, `From`, `To`, plus shared search/sort/page fields) | `PagedApiResponse<AuditLogListItemApiResponse>` |
 | `ExportAuditLogsAsync(query?, format, ct)` | `GET /api/auditlogs/export` | The same actor/action/resource/status/date/search/sort filters and `format` (`csv` or `pdf`) | `ApiFileDownload` containing all matching records |

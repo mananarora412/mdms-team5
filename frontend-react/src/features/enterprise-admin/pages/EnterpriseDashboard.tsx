@@ -31,6 +31,7 @@ import {
 } from "../components/EnterpriseConsumptionHeatmap";
 import { EnterpriseConsumptionTooltip } from "../components/EnterpriseConsumptionTooltip";
 import { EnterpriseZoneMap } from "../components/EnterpriseZoneMap";
+import { formatChartDateRange } from "../../../shared/utils/chartContext";
 
 import { formatLocalizedDate, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import type { EnterpriseDashboardPageDto } from "../services/enterpriseDashboardService";
@@ -45,12 +46,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatChartDateRange } from "../../../shared/utils/chartContext";
-
-
-
-
-
 export default function EnterpriseDashboard() {
   const { t, i18n } = useTranslation();
   const [dashboard, setDashboard] = useState<EnterpriseDashboardPageDto | null>(null);
@@ -122,6 +117,16 @@ export default function EnterpriseDashboard() {
     [dashboard],
   );
   const criticalAlerts = dashboard?.recentCriticalAlerts ?? [];
+  const currentComparisonPeriod = formatChartDateRange(
+    dashboard?.zoneComparison.from,
+    dashboard?.zoneComparison.to,
+    i18n.language,
+  );
+  const previousComparisonPeriod = formatChartDateRange(
+    dashboard?.zoneComparison.previousFrom,
+    dashboard?.zoneComparison.previousTo,
+    i18n.language,
+  );
 
   if (loading) {
     return (
@@ -219,13 +224,7 @@ export default function EnterpriseDashboard() {
       {/* Average Consumption per Zone (ZoneConsumptionChart pattern) */}
       <ChartCard
         title={t("enterprise.dashboard.consumptionByZone")}
-        description={[
-          formatChartDateRange(dashboard?.zoneComparison.from, dashboard?.zoneComparison.to, i18n.language),
-          `Average per meter (${t("meters.unitKwh")})`,
-          formatChartDateRange(dashboard?.zoneComparison.previousFrom, dashboard?.zoneComparison.previousTo, i18n.language)
-            ? `vs. ${formatChartDateRange(dashboard?.zoneComparison.previousFrom, dashboard?.zoneComparison.previousTo, i18n.language)}`
-            : null,
-        ].filter(Boolean).join(" · ")}
+        description={`Average per meter (${t("meters.unitKwh")})`}
         controls={<TimeRangeToggle options={["Week", "Month", "Year"]} value={period} onChange={setPeriod} />}
       >
         {zoneChartData.length > 0 ? (
@@ -287,7 +286,8 @@ export default function EnterpriseDashboard() {
                       cursor={{ fill: "var(--surface-hover)", opacity: 0.6 }}
                       content={
                         <EnterpriseConsumptionTooltip
-                          periodLabel={t(`common.${period.toLowerCase()}`, { defaultValue: period }).toLowerCase()}
+                          currentLabel={currentComparisonPeriod ? `${t("common.current")} (${currentComparisonPeriod})` : undefined}
+                          previousLabel={previousComparisonPeriod ? `${t("common.previous")} (${previousComparisonPeriod})` : undefined}
                         />
                       }
                     />

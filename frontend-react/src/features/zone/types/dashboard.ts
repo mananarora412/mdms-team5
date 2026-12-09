@@ -2,7 +2,10 @@ export type ZoneDashboardRange = "Day" | "Week" | "Month" | "Year";
 
 export interface ZoneConsumptionSeriesResult {
   points: ZoneConsumptionPoint[];
-  periodLabel: string | null;
+  from: string | null;
+  to: string | null;
+  previousFrom: string | null;
+  previousTo: string | null;
   unit: string;
   granularity: string;
   hasData: boolean;
@@ -25,6 +28,7 @@ export interface ZoneDashboardMetrics {
   pendingAlerts: number;
   openAlerts: number;
   acknowledgedAlerts: number;
+  criticalPendingAlerts: number;
   currentAvgPerMeterKwh: number;
   currentTotalKwh: number;
   currentPeriodLabel: string;
@@ -40,4 +44,5 @@ export interface ZoneDashboardData {
   weeklyRangeLabel: string | null;
   monthlyRangeLabel: string | null;
   latestDate: string | null;
+  latestReadingAt: string | null;
 }

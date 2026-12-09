@@ -94,8 +94,6 @@ public sealed class ZoneController(
         {
             Response.Headers.Append("Vary", ChartPartialHeader);
             Response.Headers.CacheControl = "no-store";
-            var zoneName = currentUserAccessor.GetCurrentUser()?.ZoneName ?? L["Zone_AssignedFallback"].Value;
-
             var partialSeriesResult = await apiClient.GetConsumptionAnalyticsAsync(
                 "zone",
                 scopeId: zoneId,
@@ -107,8 +105,7 @@ public sealed class ZoneController(
                 return Json(new
                 {
                     hasData = false,
-                    subtitle = BuildZoneDashboardRangeSubtitle(selectedRange, null),
-                    footer = L["Zone_ChartFooter", selectedRange, zoneName].Value,
+                    subtitle = BuildZoneDashboardRangeSubtitle(selectedRange, "kWh"),
                     error = partialSeriesResult.ErrorMessage ?? L["Zone_SeriesLoadError"].Value,
                 });
             }
@@ -116,13 +113,10 @@ public sealed class ZoneController(
             var partialPoints = partialSeriesResult.Value.Points ?? [];
             var partialHasData = partialSeriesResult.Value.HasData && partialPoints.Any(p => p.CurrentKwh > 0 || p.PreviousKwh > 0);
             var partialChart = partialHasData ? BuildAnalyticsChartConfig(partialSeriesResult.Value, partialPoints) : null;
-            var partialPeriodLabel = $"{partialSeriesResult.Value.From.ToString("dd MMM yyyy", CultureInfo.CurrentCulture)} – {partialSeriesResult.Value.To.ToString("dd MMM yyyy", CultureInfo.CurrentCulture)}";
-
             return Json(new
             {
                 hasData = partialHasData,
-                subtitle = BuildZoneDashboardRangeSubtitle(selectedRange, partialPeriodLabel),
-                footer = L["Zone_ChartFooter", selectedRange, zoneName].Value,
+                subtitle = BuildZoneDashboardRangeSubtitle(selectedRange, partialSeriesResult.Value.Unit),
                 error = (string?)null,
                 chart = partialChart,
             });
@@ -200,12 +194,7 @@ public sealed class ZoneController(
         else
         {
             var points = seriesResult.Value.Points ?? [];
-            var currentRange = ChartContextHelper.FormatDateRange(seriesResult.Value.From, seriesResult.Value.To, culture);
-            var prevRange = ChartContextHelper.FormatDateRange(seriesResult.Value.PreviousFrom, seriesResult.Value.PreviousTo, culture);
-            var granularityLabel = ChartContextHelper.FormatGranularityLabel(seriesResult.Value.Granularity);
-            var chartSubtitle = prevRange is not null
-                ? $"{currentRange} · {granularityLabel} ({seriesResult.Value.Unit}) · vs. {prevRange}"
-                : $"{currentRange} · {granularityLabel} ({seriesResult.Value.Unit})";
+            var chartSubtitle = BuildZoneDashboardRangeSubtitle(selectedRange, seriesResult.Value.Unit);
             hasChartData = seriesResult.Value.HasData && points.Any(p => p.CurrentKwh > 0 || p.PreviousKwh > 0);
             activeChart = new ChartCardViewModel(
                 "zone-dashboard-consumption-chart",
@@ -216,10 +205,6 @@ public sealed class ZoneController(
                 hasChartData ? BuildAnalyticsChartConfig(seriesResult.Value, points) : null);
         }
 
-        var footerText = d.LatestReadingDate.HasValue
-            ? L["Zone_ChartFooterWithDate", selectedRange, d.ZoneName, d.LatestReadingDate.Value.ToString("dd MMM yyyy", culture)].Value
-            : L["Zone_ChartFooter", selectedRange, d.ZoneName].Value;
-
         return View(new ZoneDashboardViewModel
         {
             Identity = identity,
@@ -229,7 +214,7 @@ public sealed class ZoneController(
             ActiveChart = activeChart,
             HasChartData = hasChartData,
             ChartError = chartError,
-            ChartFooter = footerText,
+            LastSyncedAt = d.LatestReadingAt.HasValue ? FormatIstTimestamp(d.LatestReadingAt.Value) : null,
             AddMeterUrl = addMeterUrl,
             GenerateReportUrl = generateReportUrl,
         });
@@ -1065,7 +1050,7 @@ public sealed class ZoneController(
                 usageChart = new ChartCardViewModel(
                     $"meter-usage-chart-{meter.MeterId}",
                     "Meter Usage",
-                    $"{selectedRange} consumption trend in {chartResult.Value.Unit}.",
+                    $"Consumption trend ({chartResult.Value.Unit}).",
                     $"Line chart showing {selectedRange.ToLowerInvariant()} consumption for meter {meter.MeterNumber}",
                     new TimeRangeToggleViewModel("meter-usage-range", selectedRange, MeterDetailRanges),
                     BuildAnalyticsChartConfig(chartResult.Value, points));
@@ -2081,20 +2066,20 @@ public sealed class ZoneController(
             ? new ChartCardViewModel(
                 "zone-reports-trend-chart",
                 "Energy Usage Trend",
-                $"{selectedMeterLabel} · {periodLabel} · {granularityLabel} ({report.Unit})",
-                $"Line chart showing zone energy usage trend from {periodLabel}",
+                    $"{selectedMeterLabel} · {granularityLabel} ({report.Unit})",
+                    $"Line chart showing zone energy usage trend for {report.Unit}",
                 null,
                 new ChartConfigViewModel(
                     "line",
                     points.Select(p => p.Label).ToArray(),
                     [
                         new ChartDatasetViewModel(
-                            $"Current ({report.Unit})",
+                            $"Current ({report.From:dd MMM yyyy} – {report.To:dd MMM yyyy})",
                             points.Select(p => p.CurrentKwh).ToArray(),
                             ColorToken: "--chart-1",
                             Fill: true),
                         new ChartDatasetViewModel(
-                            $"Previous ({report.Unit})",
+                            $"Previous ({report.From.AddDays(-((report.To.DayNumber - report.From.DayNumber + 1))):dd MMM yyyy} – {report.From.AddDays(-1):dd MMM yyyy})",
                             points.Select(p => p.PreviousKwh).ToArray(),
                             ColorToken: "--chart-4",
                             Fill: false),
@@ -2237,7 +2222,10 @@ public sealed class ZoneController(
     [HttpGet]
     public async Task<IActionResult> Alerts(
         string? severity = null,
+        string? ruleType = null,
         string? status = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
         string? sortBy = null,
         string? sortDir = null,
         int page = 1,
@@ -2287,8 +2275,10 @@ public sealed class ZoneController(
         }
 
         var allowedSeverities = new[] { "Critical", "Warning", "Info" };
+        var allowedRuleTypes = new[] { "HighConsumption", "LowConsumption", "AbnormalFrequency", "InactiveMeter", "Manual" };
         var allowedAlertStatuses = new[] { "Open", "Acknowledged", "Resolved" };
         var normalizedSeverity = allowedSeverities.FirstOrDefault(s => string.Equals(s, severity?.Trim(), StringComparison.OrdinalIgnoreCase));
+        var normalizedRuleType = allowedRuleTypes.FirstOrDefault(s => string.Equals(s, ruleType?.Trim(), StringComparison.OrdinalIgnoreCase));
         var normalizedStatus = allowedAlertStatuses.FirstOrDefault(s => string.Equals(s, status?.Trim(), StringComparison.OrdinalIgnoreCase));
         var normalizedSortBy = NormalizeAlertSortBy(sortBy) ?? "createdAt";
         var normalizedSortDir = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
@@ -2301,7 +2291,10 @@ public sealed class ZoneController(
             {
                 ZoneId = zoneId,
                 Severity = normalizedSeverity,
+                RuleType = normalizedRuleType,
                 Status = normalizedStatus,
+                From = from,
+                To = to,
                 SortBy = normalizedSortBy,
                 SortDir = normalizedSortDir,
                 Page = normalizedPage,
@@ -2311,11 +2304,11 @@ public sealed class ZoneController(
 
         var columns = new List<DataTableColumnViewModel>
         {
-            BuildSortableColumn("title", L["Zone_AlertColumn"].Value, normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = "title", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("title", L["Zone_AlertColumn"].Value, normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, ruleType = normalizedRuleType, status = normalizedStatus, from, to, sortBy = "title", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
             new("meter", L["EndUser_MeterLabel"].Value),
-            BuildSortableColumn("severity", L["Zone_Severity"].Value, normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = "severity", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("status", L["Common_Status"].Value, normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = "status", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
-            BuildSortableColumn("createdAt", L["Zone_CreatedIst"].Value, normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = "createdAt", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("severity", L["Zone_Severity"].Value, normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, ruleType = normalizedRuleType, status = normalizedStatus, from, to, sortBy = "severity", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("status", L["Common_Status"].Value, normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, ruleType = normalizedRuleType, status = normalizedStatus, from, to, sortBy = "status", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
+            BuildSortableColumn("createdAt", L["Zone_CreatedIst"].Value, normalizedSortBy, normalizedSortDir, dir => Url.Action(nameof(Alerts), new { severity = normalizedSeverity, ruleType = normalizedRuleType, status = normalizedStatus, from, to, sortBy = "createdAt", sortDir = dir, page = 1, pageSize = normalizedPageSize }) ?? "#"),
         };
 
         var rows = new List<DataTableRowViewModel>();
@@ -2337,7 +2330,10 @@ public sealed class ZoneController(
                 var currentListUrl = Url.Action(nameof(Alerts), new
                 {
                     severity = normalizedSeverity,
+                    ruleType = normalizedRuleType,
                     status = normalizedStatus,
+                    from,
+                    to,
                     sortBy = normalizedSortBy,
                     sortDir = normalizedSortDir,
                     page = normalizedPage,
@@ -2402,7 +2398,7 @@ public sealed class ZoneController(
                     a.AlertId.ToString(CultureInfo.InvariantCulture),
                     new Dictionary<string, DataTableCellViewModel>
                     {
-                        ["title"] = new(a.Title),
+                        ["title"] = new(string.Join(" · ", new[] { a.Title, a.RuleType?.Replace("Consumption", " Consumption").Replace("Frequency", " Frequency").Replace("Meter", " Meter"), a.OwnerName }.Where(value => !string.IsNullOrWhiteSpace(value)))),
                         ["meter"] = new(string.IsNullOrWhiteSpace(a.MeterNumber) ? "Zone-wide" : a.MeterNumber),
                         ["severity"] = new(a.Severity, a.Severity),
                         ["status"] = new(a.Status, a.Status),
@@ -2414,7 +2410,10 @@ public sealed class ZoneController(
             pagination = BuildPagination(paged, p => Url.Action(nameof(Alerts), new
             {
                 severity = normalizedSeverity,
+                ruleType = normalizedRuleType,
                 status = normalizedStatus,
+                from,
+                to,
                 sortBy = normalizedSortBy,
                 sortDir = normalizedSortDir,
                 page = p,
@@ -2428,15 +2427,15 @@ public sealed class ZoneController(
             Columns = columns,
             Rows = rows,
             EmptyTitle = "No alerts found",
-            EmptyDescription = "No operational alerts match the selected severity and status filters in your zone.",
+            EmptyDescription = "No operational alerts match the selected rule, severity, status, search, or creation date range in your zone.",
             Pagination = pagination,
         };
 
         if (isPartial)
         {
-            var showReset = normalizedSeverity is not null || normalizedStatus is not null || normalizedPageSize != 10;
+            var showReset = normalizedSeverity is not null || normalizedRuleType is not null || normalizedStatus is not null || from.HasValue || to.HasValue || normalizedPageSize != 10;
             ErrorStateViewModel? regionError = alertsError is not null
-                ? new ErrorStateViewModel("Alerts could not be loaded", alertsError, "Retry", Url.Action(nameof(Alerts), new { severity = normalizedSeverity, status = normalizedStatus, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }))
+                ? new ErrorStateViewModel("Alerts could not be loaded", alertsError, "Retry", Url.Action(nameof(Alerts), new { severity = normalizedSeverity, ruleType = normalizedRuleType, status = normalizedStatus, from, to, sortBy = normalizedSortBy, sortDir = normalizedSortDir, page = normalizedPage, pageSize = normalizedPageSize }))
                 : null;
 
             return AsyncTablePartial(new AsyncTableRegionViewModel(
@@ -2465,6 +2464,15 @@ public sealed class ZoneController(
             statusOptions.Add(new SelectOptionViewModel(s, s, string.Equals(normalizedStatus, s, StringComparison.OrdinalIgnoreCase)));
         }
 
+        var ruleTypeOptions = new List<SelectOptionViewModel>
+        {
+            new("", "All rules", string.IsNullOrWhiteSpace(normalizedRuleType)),
+        };
+        foreach (var ruleTypeOption in allowedRuleTypes)
+        {
+            ruleTypeOptions.Add(new SelectOptionViewModel(ruleTypeOption, ruleTypeOption, string.Equals(normalizedRuleType, ruleTypeOption, StringComparison.OrdinalIgnoreCase)));
+        }
+
         return View(new ZoneAlertsViewModel
         {
             Identity = identity,
@@ -2473,14 +2481,18 @@ public sealed class ZoneController(
             AlertsTable = table,
             TotalCount = totalCount,
             Severity = normalizedSeverity,
+            RuleType = normalizedRuleType,
             Status = normalizedStatus,
+            From = from,
+            To = to,
             SortBy = normalizedSortBy,
             SortDir = normalizedSortDir,
             Page = normalizedPage,
             PageSize = normalizedPageSize,
-            HasActiveFilters = normalizedSeverity is not null || normalizedStatus is not null,
+            HasActiveFilters = normalizedSeverity is not null || normalizedRuleType is not null || normalizedStatus is not null || from.HasValue || to.HasValue,
             ResetUrl = resetUrl,
             SeverityOptions = severityOptions,
+            RuleTypeOptions = ruleTypeOptions,
             StatusOptions = statusOptions,
             PageSizeOptions = BuildPageSizeOptions(normalizedPageSize),
             StatusMessage = TempData["ZoneAlertsStatus"] as string,
@@ -2495,7 +2507,10 @@ public sealed class ZoneController(
         string targetStatus,
         string? notes = null,
         string? severity = null,
+        string? ruleType = null,
         string? status = null,
+        DateOnly? from = null,
+        DateOnly? to = null,
         string? sortBy = null,
         string? sortDir = null,
         int page = 1,
@@ -2506,14 +2521,14 @@ public sealed class ZoneController(
         if (!identityResult.IsSuccess || identityResult.Value?.ZoneId is not int)
         {
             TempData["ZoneAlertsError"] = identityResult.ErrorMessage ?? "Zone context unavailable for updating alerts.";
-            return RedirectToAction(nameof(Alerts), new { severity, status, sortBy, sortDir, page, pageSize });
+            return RedirectToAction(nameof(Alerts), new { severity, ruleType, status, from, to, sortBy, sortDir, page, pageSize });
         }
 
         var trimmedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
         if (trimmedNotes is { Length: > 300 })
         {
             TempData["ZoneAlertsError"] = "Notes cannot exceed 300 characters.";
-            return RedirectToAction(nameof(Alerts), new { severity, status, sortBy, sortDir, page, pageSize });
+            return RedirectToAction(nameof(Alerts), new { severity, ruleType, status, from, to, sortBy, sortDir, page, pageSize });
         }
 
         var request = new UpdateAlertStatusApiRequest(targetStatus, trimmedNotes);
@@ -2530,7 +2545,7 @@ public sealed class ZoneController(
             TempData["ZoneAlertsStatus"] = $"Alert #{result.Value.AlertId} marked as {result.Value.Status}.";
         }
 
-        return RedirectToAction(nameof(Alerts), new { severity, status, sortBy, sortDir, page, pageSize });
+        return RedirectToAction(nameof(Alerts), new { severity, ruleType, status, from, to, sortBy, sortDir, page, pageSize });
     }
 
     [HttpGet]
@@ -3213,19 +3228,8 @@ public sealed class ZoneController(
             series.Unit);
     }
 
-    private string BuildZoneDashboardRangeSubtitle(string range, string? periodLabel)
-    {
-        var baseDescription = range switch
-        {
-            "Day" => L["Zone_RangeSubtitleDay"].Value,
-            "Month" => L["Zone_RangeSubtitleMonth"].Value,
-            "Year" => L["Zone_RangeSubtitleYear"].Value,
-            _ => L["Zone_RangeSubtitleWeek"].Value,
-        };
-        return string.IsNullOrWhiteSpace(periodLabel)
-            ? $"{baseDescription}."
-            : $"{baseDescription} ({periodLabel}).";
-    }
+    private string BuildZoneDashboardRangeSubtitle(string range, string unit) =>
+        L["Zone_ChartSubtitle", L[$"Common_{range}"].Value, unit].Value;
 
     private static (
         ChartCardViewModel? Chart,

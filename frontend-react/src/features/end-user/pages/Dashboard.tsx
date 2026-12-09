@@ -138,12 +138,7 @@ export default function Dashboard() {
     i18n.language,
   );
   const chartDescription = analytics
-    ? [
-        currentRangeLabel,
-        `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`,
-      ]
-        .filter(Boolean)
-        .join(" · ")
+    ? `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`
     : t("endUser.dashboard.consumptionOverviewDesc");
   const currentLegendLabel = currentRangeLabel
     ? `${t("common.current")} (${currentRangeLabel})`

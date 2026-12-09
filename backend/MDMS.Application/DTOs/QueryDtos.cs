@@ -190,6 +190,8 @@ public sealed record AlertPagedQuery : PagedQuery
 
     public string? Severity { get; init; }
 
+    public string? RuleType { get; init; }
+
     public string? Status { get; init; }
 
     public DateOnly? From { get; init; }
@@ -202,6 +204,12 @@ public sealed record AlertPagedQuery : PagedQuery
 
         if (QueryValidationHelper.ValidateAllowlist(Severity, nameof(Severity), "Critical", "Warning", "Info") is { } sevErr)
             yield return sevErr;
+
+        if (QueryValidationHelper.ValidateAllowlist(
+                RuleType,
+                nameof(RuleType),
+                "HighConsumption", "LowConsumption", "AbnormalFrequency", "InactiveMeter", "Manual") is { } ruleTypeErr)
+            yield return ruleTypeErr;
 
         if (QueryValidationHelper.ValidateAllowlist(Status, nameof(Status), "Open", "Acknowledged", "Resolved") is { } statusErr)
             yield return statusErr;

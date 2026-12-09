@@ -189,22 +189,6 @@ export function MeterUsageChart({ data, currentLabel, previousLabel }: MeterUsag
         </ResponsiveContainer>
       </div>
 
-      <div className="flex flex-wrap items-center gap-5 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-2">
-          <span
-            className="h-0.5 w-4 rounded-full"
-            style={{ background: "var(--chart-1)" }}
-          />
-          {t("endUser.meterData.currentPeriod")}
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span
-            className="h-0.5 w-4 border-t-2 border-dashed"
-            style={{ borderColor: "var(--chart-4)" }}
-          />
-          {t("endUser.meterData.previousPeriod")}
-        </span>
-      </div>
     </div>
   );
 }

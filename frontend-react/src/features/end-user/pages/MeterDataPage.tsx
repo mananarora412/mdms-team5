@@ -324,13 +324,7 @@ export default function MeterDataPage() {
     i18n.language,
   );
   const chartDescription = analytics
-    ? [
-        currentRangeLabel,
-        `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`,
-        previousRangeLabel ? `vs. ${previousRangeLabel}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
+    ? `${formatGranularityLabel(analytics.granularity)} (${analytics.unit})`
     : t("endUser.meterData.comparisonDesc");
   const currentLegendLabel = currentRangeLabel
     ? `${t("endUser.meterData.currentPeriod")} (${currentRangeLabel})`

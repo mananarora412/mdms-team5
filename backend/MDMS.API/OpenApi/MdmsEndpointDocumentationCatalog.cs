@@ -604,7 +604,7 @@ internal static class MdmsEndpointDocumentationCatalog
         d[("Alerts", "GetAlertsPaged")] = new(
             alertsTag,
             "List alerts (paged)",
-            "Server-side filtered, sorted, and paginated alerts. Enterprise Admin sees all alerts; Zone Admin is scoped to the assigned zone; Consumer is scoped to alerts for owned meters. Alert rows include rule type, observed value, threshold, evaluation window, and lifecycle metadata. `severity`: `Critical`, `Warning`, `Info`. `status`: `Open`, `Acknowledged`, `Resolved`.");
+            "Server-side filtered, sorted, and paginated alerts. Enterprise Admin sees all alerts; Zone Admin is scoped to the assigned zone; Consumer is scoped to alerts for owned meters. Alert rows include rule type, observed value, threshold, evaluation window, and lifecycle metadata. `severity`: `Critical`, `Warning`, `Info`. `ruleType`: `HighConsumption`, `LowConsumption`, `AbnormalFrequency`, `InactiveMeter`, `Manual`. `status`: `Open`, `Acknowledged`, `Resolved`.");
 
         d[("Alerts", "GetAlert")] = new(
             alertsTag,

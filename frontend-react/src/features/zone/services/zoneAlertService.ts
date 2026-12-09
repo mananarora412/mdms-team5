@@ -14,6 +14,8 @@ interface AlertListItemDto {
   severity: string;
   status: string;
   createdAt: string | null;
+  ruleType: string;
+  ownerName: string | null;
 }
 
 interface AlertDto {
@@ -34,6 +36,8 @@ function toAlert(dto: AlertListItemDto): ZoneAlert {
     zoneId: dto.zoneId,
     meterId: dto.meterId ?? 0,
     meterNumber: dto.meterNumber ?? undefined,
+    ruleType: dto.ruleType,
+    ownerName: dto.ownerName ?? undefined,
     title: dto.title,
     description: dto.description ?? "",
     severity: dto.severity,
@@ -55,7 +59,11 @@ export async function getZoneAlertsPage(query: ZoneAlertsQuery): Promise<ZoneAle
     sortDir: query.sortDirection ?? "desc",
   };
   if (query.severity && query.severity !== "all") params.severity = query.severity;
+  if (query.ruleType && query.ruleType !== "all") params.ruleType = query.ruleType;
   if (query.status && query.status !== "all") params.status = query.status;
+  if (query.from) params.from = query.from;
+  if (query.to) params.to = query.to;
+  if (query.search?.trim()) params.search = query.search.trim();
 
   const [page, total] = await Promise.all([
     apiClient.get<PagedResult<AlertListItemDto>>("/api/alerts/paged", { params }),

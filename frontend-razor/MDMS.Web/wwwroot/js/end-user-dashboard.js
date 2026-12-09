@@ -22,6 +22,8 @@
     const peakValueEl = card.querySelector("[data-summary-peak-value]");
     const deltaEl = card.querySelector("[data-summary-delta]");
     const subtitleEl = card.querySelector("[data-chart-subtitle]");
+    const currentLegendEl = card.querySelector("[data-current-period-label]");
+    const previousLegendEl = card.querySelector("[data-previous-period-label]");
     const canvasWrap = card.querySelector("[data-chart-canvas-wrap]");
     const loadingEl = card.querySelector("[data-chart-loading]");
     const emptyEl = card.querySelector("[data-chart-empty]");
@@ -97,8 +99,8 @@
             }
         }
 
-        if (subtitleEl && series.from && series.to) {
-            subtitleEl.textContent = `${series.from} – ${series.to} (${series.granularity || series.timeRange})`;
+        if (subtitleEl) {
+            subtitleEl.textContent = `${series.granularity || series.timeRange} consumption (${unit})`;
         }
     };
 
@@ -132,6 +134,19 @@
         const currentValues = series.points.map((p) => (p.hasData ? Number(p.currentKwh) : null));
         const previousValues = series.points.map((p) => Number(p.previousKwh ?? 0));
         const unit = series.unit || "kWh";
+        const formatRange = (from, to) => {
+            if (!from || !to) return "";
+            const fmt = (value) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
+            return from === to ? fmt(from) : `${fmt(from)} – ${fmt(to)}`;
+        };
+        const currentRange = formatRange(series.from, series.to);
+        const previousRange = formatRange(series.previousFrom, series.previousTo);
+        const currentBase = currentLegendEl?.dataset.baseLabel || "Current";
+        const previousBase = previousLegendEl?.dataset.baseLabel || "Previous";
+        const currentLabel = `${currentBase}${currentRange ? ` (${currentRange})` : ""}`;
+        const previousLabel = `${previousBase}${previousRange ? ` (${previousRange})` : ""}`;
+        if (currentLegendEl) currentLegendEl.textContent = currentLabel;
+        if (previousLegendEl) previousLegendEl.textContent = previousLabel;
 
         const ctx = canvas.getContext("2d");
         const gradient = ctx ? ctx.createLinearGradient(0, 0, 0, 280) : theme.chart1FillTop;
@@ -142,7 +157,7 @@
 
         const datasets = [
             {
-                label: "Previous",
+                label: previousLabel,
                 data: previousValues,
                 borderColor: theme.chart4,
                 borderWidth: 1.5,
@@ -154,7 +169,7 @@
                 order: 2,
             },
             {
-                label: "Current",
+                label: currentLabel,
                 data: currentValues,
                 borderColor: theme.chart1,
                 backgroundColor: gradient,

@@ -6,6 +6,7 @@ import {
   Button,
   DataTable,
   EmptyState,
+  Input,
   Label,
   Modal,
   PageHeader,
@@ -21,6 +22,8 @@ import {
 } from "../../../shared/components";
 import { formatLocalizedDateTime, translateStatusLabel } from "../../../shared/i18n/format";
 import { useZone } from "../context/zoneContext";
+import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
+import { RealtimeEventTypes } from "../../../shared/types/realtime";
 import {
   acknowledgeZoneAlert,
   getZoneAlertsPage,
@@ -28,6 +31,7 @@ import {
 } from "../services/zoneAlertService";
 import type {
   AlertSeverityFilter,
+  AlertRuleFilter,
   AlertSortColumn,
   AlertSortDirection,
   AlertStatusFilter,
@@ -74,6 +78,7 @@ export default function ZoneAlertsPage() {
   } = useZone();
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const [searchDraft, setSearchDraft] = useState(searchParams.get("search") ?? "");
   const [rows, setRows] = useState<ZoneAlert[]>([]);
   const [totalRecords, setTotalRecords] = useState(0);
   const [totalZoneAlerts, setTotalZoneAlerts] = useState(0);
@@ -93,6 +98,12 @@ export default function ZoneAlertsPage() {
   const severityFilter: AlertSeverityFilter =
     rawSeverity === "Critical" || rawSeverity === "Warning" || rawSeverity === "Info"
       ? rawSeverity
+      : "all";
+  const rawRuleType = searchParams.get("ruleType");
+  const ruleTypeFilter: AlertRuleFilter =
+    rawRuleType === "HighConsumption" || rawRuleType === "LowConsumption" ||
+    rawRuleType === "AbnormalFrequency" || rawRuleType === "InactiveMeter" || rawRuleType === "Manual"
+      ? rawRuleType
       : "all";
   const rawStatus = searchParams.get("status");
   const statusFilter: AlertStatusFilter =
@@ -120,6 +131,9 @@ export default function ZoneAlertsPage() {
         : "desc";
   const parsedPage = Number(searchParams.get("page"));
   const currentPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const searchFilter = searchParams.get("search")?.trim() ?? "";
+  const fromFilter = searchParams.get("from") ?? "";
+  const toFilter = searchParams.get("to") ?? "";
 
   const updateTableParams = useCallback(
     (updates: Record<string, string | null>, replace = false) => {
@@ -138,11 +152,25 @@ export default function ZoneAlertsPage() {
   const queryKey = JSON.stringify({
     zoneId,
     severityFilter,
+    ruleTypeFilter,
     statusFilter,
     sortColumn,
     sortDirection,
     currentPage,
+    searchFilter,
+    fromFilter,
+    toFilter,
     reloadTick,
+  });
+
+  const refreshAlerts = useCallback(() => {
+    setReloadTick((tick) => tick + 1);
+  }, []);
+
+  useRealtimeInvalidation({
+    eventTypes: [RealtimeEventTypes.AlertCreated, RealtimeEventTypes.AlertLifecycleChanged],
+    onInvalidate: refreshAlerts,
+    enabled: Boolean(zoneId),
   });
 
   useEffect(() => {
@@ -152,9 +180,13 @@ export default function ZoneAlertsPage() {
     getZoneAlertsPage({
       zoneId,
       severity: severityFilter,
+      ruleType: ruleTypeFilter,
       status: statusFilter,
       sortColumn,
       sortDirection,
+      search: searchFilter,
+      from: fromFilter || undefined,
+      to: toFilter || undefined,
       page: currentPage,
       pageSize: PAGE_SIZE,
     })
@@ -182,10 +214,14 @@ export default function ZoneAlertsPage() {
   }, [
     zoneId,
     severityFilter,
+    ruleTypeFilter,
     statusFilter,
     sortColumn,
     sortDirection,
     currentPage,
+    searchFilter,
+    fromFilter,
+    toFilter,
     queryKey,
     t,
   ]);
@@ -204,6 +240,13 @@ export default function ZoneAlertsPage() {
     [updateTableParams],
   );
 
+  const handleRuleTypeChange = useCallback(
+    (value: string) => {
+      updateTableParams({ ruleType: value === "all" ? null : value, page: null });
+    },
+    [updateTableParams],
+  );
+
   const handleSortChange = useCallback(
     (columnKey: string, direction: "asc" | "desc" | null) => {
       updateTableParams({
@@ -216,7 +259,16 @@ export default function ZoneAlertsPage() {
   );
 
   const handleClearFilters = useCallback(() => {
-    updateTableParams({ severity: null, status: null, page: null });
+    setSearchDraft("");
+    updateTableParams({ severity: null, ruleType: null, status: null, search: null, from: null, to: null, page: null });
+  }, [updateTableParams]);
+
+  const handleApplySearch = useCallback(() => {
+    updateTableParams({ search: searchDraft.trim() || null, page: null });
+  }, [searchDraft, updateTableParams]);
+
+  const handleDateFilterChange = useCallback((key: "from" | "to", value: string) => {
+    updateTableParams({ [key]: value || null, page: null });
   }, [updateTableParams]);
 
   const handlePageChange = useCallback(
@@ -302,6 +354,18 @@ export default function ZoneAlertsPage() {
     [t],
   );
 
+  const ruleTypeOptions = useMemo<{ value: AlertRuleFilter; label: string }[]>(
+    () => [
+      { value: "all", label: t("zone.alerts.allRuleTypes") },
+      { value: "HighConsumption", label: t("zone.alerts.ruleHighConsumption") },
+      { value: "LowConsumption", label: t("zone.alerts.ruleLowConsumption") },
+      { value: "AbnormalFrequency", label: t("zone.alerts.ruleAbnormalFrequency") },
+      { value: "InactiveMeter", label: t("zone.alerts.ruleInactiveMeter") },
+      { value: "Manual", label: t("zone.alerts.ruleManual") },
+    ],
+    [t],
+  );
+
   const columns = useMemo<Column<ZoneAlert>[]>(
     () => [
       {
@@ -322,7 +386,11 @@ export default function ZoneAlertsPage() {
         cell: (row) => (
           <div className="min-w-[220px] space-y-0.5">
             <p className="font-medium text-foreground">{row.title}</p>
-            <p className="text-xs text-muted-foreground">{row.description}</p>
+            <p className="text-xs text-muted-foreground">
+              {[row.ruleType?.replace(/([a-z])([A-Z])/g, "$1 $2"), row.ownerName, row.description]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           </div>
         ),
       },
@@ -421,12 +489,20 @@ export default function ZoneAlertsPage() {
   );
 
   const hasActiveFilters =
-    severityFilter !== "all" || statusFilter !== "all";
+    severityFilter !== "all" || ruleTypeFilter !== "all" || statusFilter !== "all" || Boolean(searchFilter || fromFilter || toFilter);
   const combinedError = zoneError ?? error;
   const loading = isZoneLoading || (Boolean(zoneId) && settledQueryKey !== queryKey);
 
   const filtersNode = (
     <div className="flex flex-wrap items-center gap-2">
+      <Input
+        value={searchDraft}
+        onChange={(event) => setSearchDraft(event.target.value)}
+        onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); handleApplySearch(); } }}
+        placeholder={t("zone.alerts.searchPlaceholder")}
+        aria-label={t("zone.alerts.searchPlaceholder")}
+        className="h-8 w-[190px] bg-surface text-xs"
+      />
       <Select value={severityFilter} onValueChange={handleSeverityChange}>
         <SelectTrigger
           aria-label={t("zone.alerts.filterBySeverityAria")}
@@ -439,6 +515,17 @@ export default function ZoneAlertsPage() {
             <SelectItem key={option.value} value={option.value} className="text-xs">
               {option.label}
             </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select value={ruleTypeFilter} onValueChange={handleRuleTypeChange}>
+        <SelectTrigger aria-label={t("zone.alerts.filterByRuleTypeAria")} className="h-8 w-[176px] bg-surface text-xs">
+          <SelectValue placeholder={t("zone.alerts.allRuleTypes")} />
+        </SelectTrigger>
+        <SelectContent>
+          {ruleTypeOptions.map((option) => (
+            <SelectItem key={option.value} value={option.value} className="text-xs">{option.label}</SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -458,6 +545,18 @@ export default function ZoneAlertsPage() {
           ))}
         </SelectContent>
       </Select>
+
+      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span>{t("common.from")}</span>
+        <Input type="date" value={fromFilter} onChange={(event) => handleDateFilterChange("from", event.target.value)} className="h-8 w-[145px] bg-surface text-xs" />
+      </label>
+      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span>{t("common.to")}</span>
+        <Input type="date" value={toFilter} min={fromFilter || undefined} onChange={(event) => handleDateFilterChange("to", event.target.value)} className="h-8 w-[145px] bg-surface text-xs" />
+      </label>
+      <Button variant="outline" size="sm" onClick={handleApplySearch} className="h-8 px-2.5 text-xs">
+        {t("common.filter")}
+      </Button>
 
       {hasActiveFilters && (
         <Button
