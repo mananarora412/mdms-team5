@@ -78,7 +78,8 @@ public sealed class SignalRRealtimeNotifier(
                 return [];
             }
 
-            if (invalidation.EventType.StartsWith("Notification", StringComparison.OrdinalIgnoreCase))
+            if (invalidation.EventType.StartsWith("Notification", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(invalidation.EventType, RealtimeConstants.EventTypes.ReadingIngested, StringComparison.OrdinalIgnoreCase))
             {
                 return [MdmsHubGroups.User(invalidation.ScopeId.Value)];
             }

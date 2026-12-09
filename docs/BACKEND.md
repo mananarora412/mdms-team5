@@ -341,7 +341,8 @@ Refer to [backend/README.md](../backend/README.md) for exact CLI commands.
   - Routing rules (never uses `Clients.All`; skips invalid/missing `ScopeId`):
     - `Enterprise` -> `["role:EnterpriseAdmin"]`
     - `Zone` or `Meter` (`ScopeId = zoneId`) -> `["role:EnterpriseAdmin", "zone:{zoneId}"]`
-    - `User` (`ScopeId = userId`) -> `["user:{userId}"]` for `Notification*` events, or `["role:EnterpriseAdmin", "user:{userId}"]` for `Bill*`/`Payment*` events.
+    - `User` (`ScopeId = userId`) -> `["user:{userId}"]` for `Notification*` and `ReadingIngested` events, or `["role:EnterpriseAdmin", "user:{userId}"]` for `Bill*`/`Payment*` events.
+  - **Consumer-specific reading invalidations (`M09.2`):** `MeterReadingIngestor` currently emits `ReadingIngested` with `ScopeType = "Meter"` and `ScopeId = meter.ZoneId` (reaching `role:EnterpriseAdmin` and `zone:{zoneId}`). To notify owning consumers of their own readings without leaking other consumers' events, `M09.2` should also emit a paired `ReadingIngested` event with `ScopeType = "User"` and `ScopeId = meter.OwnerUserId`, which routes exclusively to `user:{userId}` without duplicating to `role:EnterpriseAdmin`.
   - Client method `"Invalidate"` delivers `SignalRInvalidationMessage` (`{ eventType, scopeType, scopeId, entityId, occurredAtUtc }`).
 - **Next Steps (`M09.2` & `M09.3`):**
   - `M09.2`: Implement `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`) in `MDMS.API` delegating to `IRealtimeNotifier.PublishInvalidationAsync`, and register an HTTP `IRealtimeNotifier` in `MDMS.Worker`.

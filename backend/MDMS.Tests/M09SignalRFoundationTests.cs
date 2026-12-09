@@ -88,6 +88,11 @@ public sealed class M09SignalRUnitTests
             SignalRRealtimeNotifier.ResolveTargetGroups(
                 new RealtimeInvalidationEvent("NotificationCreated", "User", 17, 300, now, corr)));
 
+        Assert.Equal(
+            ["user:17"],
+            SignalRRealtimeNotifier.ResolveTargetGroups(
+                new RealtimeInvalidationEvent("ReadingIngested", "User", 17, 100, now, corr)));
+
         // Missing ScopeId or unknown ScopeType must produce empty targets (never Clients.All).
         Assert.Empty(SignalRRealtimeNotifier.ResolveTargetGroups(
             new RealtimeInvalidationEvent("ReadingIngested", "Meter", null, 100, now, corr)));

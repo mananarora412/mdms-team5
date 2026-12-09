@@ -705,5 +705,5 @@ All payment endpoints below require `MdmsPolicies.ConsumerOnly` and enforce stri
 - **Audience Routing:**
   - `ScopeType = "Enterprise"` -> `role:EnterpriseAdmin`
   - `ScopeType = "Zone"` or `"Meter"` (`ScopeId = zoneId`) -> `role:EnterpriseAdmin`, `zone:{zoneId}`
-  - `ScopeType = "User"` (`ScopeId = userId`) -> `user:{userId}` (for `Notification*`), or `role:EnterpriseAdmin`, `user:{userId}` (for `Bill*`/`Payment*`)
+  - `ScopeType = "User"` (`ScopeId = userId`) -> `user:{userId}` (for `Notification*` and `ReadingIngested`), or `role:EnterpriseAdmin`, `user:{userId}` (for `Bill*`/`Payment*`). Note: `MeterReadingIngestor` currently emits `ScopeType = "Meter"` (`ScopeId = zoneId`); consumer-specific `ScopeType = "User"` (`ScopeId = ownerUserId`) reading invalidations will be paired in `M09.2`.
 - **Integration Notes (`M09.2` / `M09.3`):** `M09.2` will expose `POST /internal/realtime/invalidate` (`X-MDMS-Internal-Key`) to forward Worker invalidations to `IRealtimeNotifier`. `M09.3` clients should connect using the configured `AllowedOrigins`, handle `"Invalidate"`, and maintain bounded polling fallback (`SignalR:PollingFallbackIntervalSeconds`, default `10`s) while disconnected.
