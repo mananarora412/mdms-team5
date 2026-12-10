@@ -2,6 +2,7 @@
 @using System.Text.Json
 @model EnterpriseMetersViewModel
 @inject IStringLocalizer<SharedResource> L
+@inject MDMS.Web.Services.Formatting.EnterpriseFormatting Formatting
 @{
     ViewData["Title"] = Model.Header.Title;
     string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
@@ -212,7 +213,7 @@ else
                 <div class="table-wrap"><table class="data-table"><thead><tr><th>Request</th><th>Command</th><th>Meters</th><th>Status</th><th>Submitted</th><th>Completed</th><th></th></tr></thead><tbody>
                 @foreach (var request in Model.CommandHistory.Items)
                 {
-                    <tr><td>#@request.RequestId</td><td>@(request.CommandType == "PingMeter" ? "Ping" : "Latest reading")</td><td>@request.TotalCount</td><td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(request.Status))' /></td><td>@request.CreatedAtUtc.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)</td><td>@(request.CompletedAtUtc?.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "—")</td><td><a class="button button-ghost button-sm" href="@Url.Action("Meters", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, commandRequestId = request.RequestId })">View results</a></td></tr>
+                    <tr><td>#@request.RequestId</td><td>@(request.CommandType == "PingMeter" ? "Ping" : "Latest reading")</td><td>@request.TotalCount</td><td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(request.Status))' /></td><td>@Formatting.FormatDateTime(request.CreatedAtUtc)</td><td>@Formatting.FormatDateTime(request.CompletedAtUtc)</td><td><a class="button button-ghost button-sm" href="@Url.Action("Meters", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, commandRequestId = request.RequestId })">View results</a></td></tr>
                 }
                 </tbody></table></div>
             }
@@ -230,7 +231,7 @@ else
                         <div class="table-wrap mt-3"><table class="data-table"><thead><tr><th>Meter</th><th>Status</th><th>Result</th><th>Error</th><th>Queued</th><th>Completed</th></tr></thead><tbody>
                         @foreach (var result in Model.SelectedCommandResults)
                         {
-                            <tr><td>@result.MeterNumber</td><td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(result.Status))' /></td><td>@(result.ResultSummary ?? "—")</td><td>@(result.ErrorMessage ?? "—")</td><td>@(result.QueuedAtUtc?.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "—")</td><td>@(result.CompletedAtUtc?.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "—")</td></tr>
+                            <tr><td>@result.MeterNumber</td><td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(result.Status))' /></td><td>@(result.ResultSummary ?? "—")</td><td>@(result.ErrorMessage ?? "—")</td><td>@Formatting.FormatDateTime(result.QueuedAtUtc)</td><td>@Formatting.FormatDateTime(result.CompletedAtUtc)</td></tr>
                         }
                         </tbody></table></div>
                     }

@@ -41,22 +41,25 @@ public sealed class EnterpriseFormatting
 
     public string FormatDate(DateOnly date)
     {
-        var pattern = Config.DateFormat switch
-        {
-            "MM/dd/yyyy" => "MM/dd/yyyy",
-            "yyyy-MM-dd" => "yyyy-MM-dd",
-            "full" => "dddd, dd MMMM yyyy",
-            _ => "dd/MM/yyyy",
-        };
+        var pattern = GetDatePattern();
         return date.ToString(pattern, pattern == "full" ? CultureInfo.CurrentCulture : CultureInfo.InvariantCulture);
     }
 
     public string FormatFullDate(DateOnly date) => date.ToString("dddd, dd MMMM yyyy", CultureInfo.CurrentCulture);
 
-    public string FormatDateTime(DateTime utcTimestamp)
+    public string FormatDateTime(DateTime? utcTimestamp)
     {
-        var utc = utcTimestamp.Kind == DateTimeKind.Utc ? utcTimestamp : DateTime.SpecifyKind(utcTimestamp, DateTimeKind.Utc);
-        return TimeZoneInfo.ConvertTimeFromUtc(utc, ResolveTimeZone()).ToString("g", CultureInfo.CurrentCulture);
+        if (utcTimestamp is null)
+        {
+            return "—";
+        }
+
+        var timestamp = utcTimestamp.Value;
+        var utc = timestamp.Kind == DateTimeKind.Utc ? timestamp : DateTime.SpecifyKind(timestamp, DateTimeKind.Utc);
+        var local = TimeZoneInfo.ConvertTimeFromUtc(utc, ResolveTimeZone());
+        var datePattern = GetDatePattern();
+        var culture = datePattern == "full" ? CultureInfo.CurrentCulture : CultureInfo.InvariantCulture;
+        return local.ToString($"{datePattern} h:mm tt", culture);
     }
 
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ResolveTimeZone()));
@@ -67,4 +70,12 @@ public sealed class EnterpriseFormatting
         catch (TimeZoneNotFoundException) { return TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"); }
         catch (InvalidTimeZoneException) { return TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"); }
     }
+
+    private string GetDatePattern() => Config.DateFormat switch
+    {
+        "MM/dd/yyyy" => "MM/dd/yyyy",
+        "yyyy-MM-dd" => "yyyy-MM-dd",
+        "full" => "dddd, dd MMMM yyyy",
+        _ => "dd/MM/yyyy",
+    };
 }

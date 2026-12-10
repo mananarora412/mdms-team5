@@ -28,6 +28,7 @@ TestResults/
 
 # Local secrets and environment overrides
 .env
+.env.example
 .env.*.local
 appsettings.Local.json
 appsettings.*.local.json

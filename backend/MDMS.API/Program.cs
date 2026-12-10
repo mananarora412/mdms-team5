@@ -22,6 +22,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -366,6 +367,14 @@ builder.Services.AddCors(options =>
 builder.Services.AddMdmsOpenApi();
 
 var app = builder.Build();
+
+// Apply the checked-in schema before serving requests. Compose waits for PostgreSQL
+// health before starting the API, making a fresh local stack self-initializing.
+using (var migrationScope = app.Services.CreateScope())
+{
+    var dbContext = migrationScope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
 
 if (args.Contains("--seed", StringComparer.OrdinalIgnoreCase))
 {
