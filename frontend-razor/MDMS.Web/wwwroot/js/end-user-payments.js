@@ -441,6 +441,23 @@
             setBusy(true, configEl.dataset.labelOpening);
             await loadRazorpaySdk();
 
+            let callbackHandled = false;
+            let lastGatewayFailure = null;
+            const rzpMethod =
+                state.method === "UPI"
+                    ? "upi"
+                    : state.method === "Card"
+                        ? "card"
+                        : state.method === "NetBanking"
+                            ? "netbanking"
+                            : undefined;
+
+            const ensureDialogOpen = () => {
+                if (!checkoutDialog.open) {
+                    checkoutDialog.showModal();
+                }
+            };
+
             const rzp = new window.Razorpay({
                 key: order.razorpayKeyId,
                 amount: order.amountMinorUnits,
@@ -451,6 +468,7 @@
                 prefill: {
                     name: configEl.dataset.customerName || undefined,
                     email: configEl.dataset.customerEmail || undefined,
+                    method: rzpMethod,
                 },
                 notes: {
                     billId: String(billId),
@@ -458,6 +476,8 @@
                 },
                 theme: { color: "#b45309" },
                 handler: async (response) => {
+                    callbackHandled = true;
+                    ensureDialogOpen();
                     setBusy(true, configEl.dataset.labelVerifying);
                     try {
                         const result = await postJson(configEl.dataset.verifyUrl, {
@@ -474,8 +494,20 @@
                     }
                 },
                 modal: {
+                    escape: true,
                     ondismiss: () => {
+                        if (callbackHandled) return;
+                        ensureDialogOpen();
                         setBusy(false);
+                        if (lastGatewayFailure) {
+                            showResult({
+                                tone: "danger",
+                                title: configEl.dataset.labelFailedTitle,
+                                desc: lastGatewayFailure.reason,
+                                allowRetry: true,
+                            });
+                            return;
+                        }
                         showResult({
                             tone: "neutral",
                             title: configEl.dataset.labelCancelledTitle,
@@ -491,17 +523,20 @@
                 clearStoredOrder(billId);
                 state.activeOrder = null;
                 state.idempotencyKey = generateIdempotencyKey(billId);
-                setBusy(false);
-                showResult({
-                    tone: "danger",
-                    title: configEl.dataset.labelFailedTitle,
-                    desc: evt?.error?.description || evt?.error?.reason || "Payment was declined by Razorpay.",
-                    allowRetry: true,
-                });
+                lastGatewayFailure = {
+                    reason: evt?.error?.description || evt?.error?.reason || "Payment was declined by Razorpay.",
+                };
             });
 
+            // Close native <dialog> top-layer overlay so Razorpay Checkout appears on top and receives input.
+            if (checkoutDialog.open) {
+                checkoutDialog.close();
+            }
             rzp.open();
         } catch (err) {
+            if (!checkoutDialog.open) {
+                checkoutDialog.showModal();
+            }
             setBusy(false);
             handleFailureError(err);
         }
