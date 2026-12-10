@@ -271,6 +271,7 @@ function PaymentCheckoutModalContent({
             : undefined;
 
     let callbackHandled = false;
+    let lastGatewayFailure: { code: string | null; reason: string } | null = null;
     const checkout = new Razorpay({
       key: order.razorpayKeyId,
       amount: order.amountMinorUnits,
@@ -290,6 +291,12 @@ function PaymentCheckoutModalContent({
         escape: true,
         ondismiss: () => {
           if (callbackHandled) return;
+          if (lastGatewayFailure) {
+            setErrorCode(lastGatewayFailure.code);
+            setErrorMessage(lastGatewayFailure.reason);
+            setPhase("failed");
+            return;
+          }
           setErrorMessage(t("endUser.payments.cancelledDesc"));
           setPhase("cancelled");
         },
@@ -330,14 +337,14 @@ function PaymentCheckoutModalContent({
     });
 
     checkout.on("payment.failed", (failure) => {
-      callbackHandled = true;
       const reason =
         failure?.error?.description ||
         failure?.error?.reason ||
         t("endUser.payments.failedTitle");
-      setErrorMessage(reason);
-      setErrorCode(failure?.error?.code ?? "razorpay_payment_failed");
-      setPhase("failed");
+      lastGatewayFailure = {
+        code: failure?.error?.code ?? "razorpay_payment_failed",
+        reason,
+      };
     });
 
     checkout.open();
@@ -523,7 +530,7 @@ function PaymentCheckoutModalContent({
 
   return (
     <Dialog
-      open={open}
+      open={open && phase !== "opening_razorpay"}
       onOpenChange={(nextOpen) => {
         if (!nextOpen && isBusy) return;
         onOpenChange(nextOpen);
