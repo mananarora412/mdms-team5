@@ -80,8 +80,9 @@ public sealed class M02Phase3FoundationTests : IAsyncLifetime
         using var scope = _serviceProvider.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
 
-        var meter = await dbContext.Meters.FirstAsync();
-        var duplicateMonth = new DateOnly(2025, 11, 1);
+        var existingBill = await dbContext.Bills.OrderBy(b => b.BillId).FirstAsync();
+        var meter = await dbContext.Meters.FirstAsync(m => m.MeterId == existingBill.MeterId);
+        var duplicateMonth = existingBill.BillingMonth;
 
         dbContext.Bills.Add(new Bill
         {
