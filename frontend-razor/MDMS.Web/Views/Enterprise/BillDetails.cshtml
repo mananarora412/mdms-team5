@@ -1,0 +1,103 @@
+@using System.Text.Json
+@model EnterpriseBillDetailsViewModel
+@inject MDMS.Web.Services.Formatting.EnterpriseFormatting Formatting
+@{
+    var bill = Model.Bill;
+    ViewData["Title"] = $"Bill {bill.BillId} details";
+    using var snapshot = string.IsNullOrWhiteSpace(bill.TariffSnapshotJson) ? (JsonDocument?)null : TryParseSnapshot(bill.TariffSnapshotJson);
+    decimal SnapshotValue(string name)
+    {
+        return snapshot is not null && snapshot.RootElement.ValueKind == JsonValueKind.Object
+            && snapshot.RootElement.TryGetProperty(name, out var value) && value.TryGetDecimal(out var parsed) ? parsed : 0m;
+    }
+    string Rate(decimal amount) => $"{Formatting.FormatCurrency(amount, bill.Currency)} / kWh";
+    string Money(decimal amount) => Formatting.FormatCurrency(amount, bill.Currency);
+    var tariffMode = snapshot is not null && snapshot.RootElement.ValueKind == JsonValueKind.Object && snapshot.RootElement.TryGetProperty("mode", out var modeValue) ? modeValue.GetString() : bill.TariffMode;
+    string SnapshotRate(string name) => snapshot is null ? "—" : Rate(SnapshotValue(name));
+    string SnapshotMoney(string name) => snapshot is null ? "—" : Money(SnapshotValue(name));
+    var isSlab = string.Equals(tariffMode, "Slab", StringComparison.OrdinalIgnoreCase);
+}
+@functions {
+    private static JsonDocument? TryParseSnapshot(string json)
+    {
+        try { return JsonDocument.Parse(json); }
+        catch (JsonException) { return null; }
+    }
+}
+<partial name="Components/_PageHeader" model='@(new PageHeaderViewModel($"Bill {bill.BillId}", bill.BillingMonth.ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture), "Enterprise"))' />
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div class="d-flex align-items-center gap-2"><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(bill.Status))' /><span class="stat-hint">@(bill.PaidOn.HasValue ? $"Paid {Formatting.FormatDate(bill.PaidOn.Value)}" : $"Due {Formatting.FormatDate(bill.DueDate)}")</span></div>
+    <div class="d-flex flex-wrap gap-2"><a class="button button-secondary" href="@Model.BackUrl">Back to Billing</a><a class="button button-primary" asp-action="BillPdf" asp-route-id="@bill.BillId">Download PDF</a></div>
+</div>
+<section class="panel mb-4" aria-labelledby="bill-summary-heading">
+    <div class="panel-heading"><div><h2 id="bill-summary-heading">Bill summary</h2></div></div>
+    <dl class="bill-summary-grid mb-0">
+        <div><dt>Consumer</dt><dd>@bill.CustomerName</dd><small>@bill.CustomerEmail</small></div>
+        <div><dt>Meter</dt><dd>@(bill.MeterNumber ?? string.Join(", ", bill.MeterNumbers))</dd></div>
+        <div><dt>Zone</dt><dd>@(bill.ZoneName ?? "—")</dd></div>
+        <div><dt>Billing period</dt><dd>@(bill.BillingPeriodStart.HasValue ? Formatting.FormatDate(bill.BillingPeriodStart.Value) : "—") – @(bill.BillingPeriodEnd.HasValue ? Formatting.FormatDate(bill.BillingPeriodEnd.Value) : "—")</dd></div>
+        <div><dt>Consumption</dt><dd>@bill.TotalConsumptionKwh.ToString("N2") kWh</dd></div>
+        <div><dt>Total amount</dt><dd>@Money(bill.TotalAmount)</dd></div>
+        <div><dt>Generated</dt><dd>@(bill.GeneratedAtUtc.HasValue ? Formatting.FormatDateTime(bill.GeneratedAtUtc.Value) : "—")</dd></div>
+        <div><dt>Due date</dt><dd>@Formatting.FormatDate(bill.DueDate)</dd></div>
+    </dl>
+</section>
+<div class="settings-grid-2 mb-4">
+    <section class="panel" aria-labelledby="bill-charges-heading">
+        <div class="panel-heading"><div><h2 id="bill-charges-heading">Charge breakdown</h2></div></div>
+        <div class="table-wrap"><table class="data-table"><tbody>
+            <tr><td>Energy charge</td><td class="text-end">@Money(bill.EnergyCharge ?? 0)</td></tr>
+            <tr><td>Fixed charge</td><td class="text-end">@Money(bill.FixedCharge ?? 0)</td></tr>
+            <tr><td>Tax</td><td class="text-end">@Money(bill.TaxAmount ?? 0)</td></tr>
+            <tr><td>Late fee</td><td class="text-end">@Money(bill.LateFee ?? 0)</td></tr>
+            <tr><th>Total</th><th class="text-end">@Money(bill.TotalAmount)</th></tr>
+        </tbody></table></div>
+    </section>
+    <section class="panel" aria-labelledby="bill-tariff-heading">
+        <div class="panel-heading"><div><h2 id="bill-tariff-heading">Applied tariff</h2><p class="stat-hint">Stored values at bill generation</p></div></div>
+        <dl class="bill-tariff-grid mb-0">
+            <div><dt>Tariff mode</dt><dd>@(isSlab ? "Slab" : "Fixed")</dd></div>
+            @if (isSlab)
+            {
+                <div><dt>Tax rate</dt><dd>@(snapshot is null ? "—" : SnapshotValue("taxRate").ToString("P2", System.Globalization.CultureInfo.CurrentCulture))</dd></div>
+                <div><dt>@(snapshot is null ? "Slab 1 rate" : $"Slab 1 · up to {SnapshotValue("slab1LimitKwh").ToString("N0")} kWh")</dt><dd>@SnapshotRate("slab1Rate")</dd></div>
+                <div><dt>@(snapshot is null ? "Slab 2 rate" : $"Slab 2 · {SnapshotValue("slab1LimitKwh").ToString("N0")}–{SnapshotValue("slab2LimitKwh").ToString("N0")} kWh")</dt><dd>@SnapshotRate("slab2Rate")</dd></div>
+                <div><dt>@(snapshot is null ? "Slab 3 rate" : $"Slab 3 · above {SnapshotValue("slab2LimitKwh").ToString("N0")} kWh")</dt><dd>@SnapshotRate("slab3Rate")</dd></div>
+                <div><dt>Fixed charge</dt><dd>@SnapshotMoney("fixedCharge")</dd></div>
+            }
+            else
+            {
+                <div><dt>Tariff rate</dt><dd>@SnapshotRate("fixedRatePerKwh")</dd></div>
+            }
+            <div><dt>Late fee</dt><dd>@SnapshotMoney("lateFee")</dd></div>
+        </dl>
+    </section>
+</div>
+<section class="panel mb-4" aria-labelledby="bill-daily-heading">
+    <div class="panel-heading"><div><h2 id="bill-daily-heading">Daily consumption and charges</h2><p class="stat-hint">@bill.BillDays.Count billing days</p></div></div>
+    @if (bill.BillDays.Count > 0)
+    {
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Meter reading</th><th>Consumption</th><th class="text-end">Charge</th></tr></thead><tbody>
+            @foreach (var day in bill.BillDays) { <tr><td>@Formatting.FormatDate(day.ReadingDate)</td><td>@day.MeterReading.ToString("N2")</td><td>@day.Consumption.ToString("N2") kWh</td><td class="text-end">@Money(day.Cost)</td></tr> }
+        </tbody></table></div>
+    }
+    else
+    {
+        <partial name="Components/_EmptyState" model='@(new EmptyStateViewModel("No daily detail", "Daily consumption data is not available for this bill."))' />
+    }
+</section>
+<section class="panel" aria-labelledby="bill-payment-heading">
+    <div class="panel-heading"><div><h2 id="bill-payment-heading">Payment information</h2></div></div>
+    <dl class="bill-payment-grid mb-0"><div><dt>Payment status</dt><dd><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(bill.Status))' /></dd></div><div><dt>Paid on</dt><dd>@(bill.PaidOn.HasValue ? Formatting.FormatDate(bill.PaidOn.Value) : "—")</dd></div></dl>
+</section>
+<style>
+    .bill-summary-grid, .bill-tariff-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 20px; padding: 0 20px 20px; }
+    .bill-summary-grid > div, .bill-tariff-grid > div, .bill-payment-grid > div { min-width: 0; }
+    .bill-summary-grid dt, .bill-tariff-grid dt, .bill-payment-grid dt { color: var(--muted-foreground); font-size: .75rem; font-weight: 500; margin-bottom: 4px; }
+    .bill-summary-grid dd, .bill-tariff-grid dd, .bill-payment-grid dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .bill-summary-grid small { display: block; color: var(--muted-foreground); overflow-wrap: anywhere; }
+    .bill-tariff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 0; }
+    .bill-payment-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 0 20px 20px; }
+    @@media (max-width: 900px) { .bill-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @@media (max-width: 575.98px) { .bill-summary-grid, .bill-tariff-grid, .bill-payment-grid { grid-template-columns: 1fr; } }
+</style>

@@ -164,12 +164,12 @@ else
             </div>
         </form>
 
-        <div id="zone-meters-bulk-bar" hidden
-            class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 mb-3 rounded border">
+        <div id="zone-meters-bulk-bar"
+            class="d-none d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 mb-3 rounded border">
             <span class="small fw-semibold" id="zone-meters-selected-label" data-selected-tpl-one="@L["Zone_SelectedMetersOne", "__COUNT__"]" data-selected-tpl-other="@L["Zone_SelectedMetersOther", "__COUNT__"]"><span id="zone-meters-selected-count">0</span></span>
-            <div class="d-flex flex-wrap gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
                 <button class="button button-secondary" type="button" id="zone-meters-clear-selection-btn">@L["Zone_ClearSelection"]</button>
-                <select class="form-select" id="zone-meter-command-type" aria-label="Command type" style="width:auto">
+                <select class="form-select" id="zone-meter-command-type" aria-label="Command type" style="width:auto; min-width: 190px;">
                     <option value="PingMeter">Ping meters</option>
                     <option value="RequestLatestReading">Request latest reading</option>
                 </select>
@@ -662,7 +662,7 @@ else
                         : (selectedLabelEl.dataset.selectedTplOther || "__COUNT__ meters selected");
                     selectedLabelEl.textContent = tpl.replace("__COUNT__", String(n));
                 }
-                if (bulkBar) bulkBar.hidden = selectedIds.size === 0;
+                if (bulkBar) bulkBar.classList.toggle("d-none", selectedIds.size === 0);
 
                 if (!tableContent) return;
                 const rowBoxes = Array.from(tableContent.querySelectorAll("[data-table-row-select]"));

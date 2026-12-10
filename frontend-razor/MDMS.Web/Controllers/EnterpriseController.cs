@@ -55,8 +55,20 @@ public sealed class EnterpriseController(
         => RedirectToAction(nameof(Dashboard));
 
     [HttpGet]
-    public Task<IActionResult> Billing(string? search = null, string? status = null, DateOnly? from = null, DateOnly? to = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, int? detailBillId = null, CancellationToken cancellationToken = default)
-        => BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, detailBillId, null, null, null, cancellationToken: cancellationToken);
+    public Task<IActionResult> Billing(string? search = null, string? status = null, DateOnly? from = null, DateOnly? to = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
+        => BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, null, null, null, null, cancellationToken: cancellationToken);
+
+    [HttpGet]
+    public async Task<IActionResult> BillDetails(int id, string? search = null, string? status = null, DateOnly? from = null, DateOnly? to = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
+    {
+        if (id <= 0) return NotFound();
+        var identityResult = await LoadIdentityAsync(null, "billing", cancellationToken);
+        if (!identityResult.IsSuccess || identityResult.Value is null) return Forbid();
+        var result = await apiClient.GetBillDetailsAsync(id, cancellationToken: cancellationToken);
+        if (!result.IsSuccess || result.Value is null) return StatusCode(result.StatusCode ?? StatusCodes.Status502BadGateway, result.ErrorMessage);
+        var returnUrl = Url.Action(nameof(Billing), new { search, status, from, to, sortBy, sortDir, page, pageSize }) ?? Url.Action(nameof(Billing))!;
+        return View("BillDetails", new EnterpriseBillDetailsViewModel(result.Value, returnUrl));
+    }
 
     [HttpGet]
     public async Task<IActionResult> BillingMeterOptions(string? search = null, CancellationToken cancellationToken = default)
@@ -188,20 +200,17 @@ public sealed class EnterpriseController(
                     ["amount"] = new(enterpriseFormatting.FormatCurrency(bill.TotalAmount, bill.Currency)),
                     ["due"] = new(enterpriseFormatting.FormatDate(bill.DueDate)), ["status"] = new(bill.Status, bill.Status),
                 },
-                [new("View details", Url.Action(nameof(Billing), new { search = normalizedSearch, status = normalizedStatus, from, to, sortBy = normalizedSort, sortDir = normalizedDir, page = pageNumber, pageSize = normalizedPageSize, detailBillId = bill.BillId }) ?? "#", Icon: "eye")])).ToArray(),
+                [new("View details", Url.Action(nameof(BillDetails), new { id = bill.BillId, search = normalizedSearch, status = normalizedStatus, from, to, sortBy = normalizedSort, sortDir = normalizedDir, page = pageNumber, pageSize = normalizedPageSize }) ?? "#", Icon: "eye")])).ToArray(),
             EmptyTitle = "No bills found", EmptyDescription = "No bills match the current filters.",
             Pagination = bills is not null ? BuildPagination(bills, PageUrl) : null,
         };
         if (isPartial) return AsyncTablePartial(new AsyncTableRegionViewModel(table, billsResult.IsSuccess ? null : new ErrorStateViewModel("Bills unavailable", billsResult.ErrorMessage ?? "The backend returned no bill data."), $"{bills?.TotalCount ?? 0} bills", normalizedSearch is not null || normalizedStatus is not null || from.HasValue || to.HasValue, resetUrl));
 
-        var detailResult = detailBillId is > 0 ? await apiClient.GetBillDetailsAsync(detailBillId.Value, cancellationToken: cancellationToken) : null;
         return View("Billing", new EnterpriseBillingViewModel
         {
             Identity = identityResult.Value, Header = header, BillsError = billsResult.IsSuccess ? null : billsResult.ErrorMessage,
             Search = normalizedSearch, Status = normalizedStatus, From = from, To = to, SortBy = normalizedSort, SortDir = normalizedDir,
             Page = pageNumber, PageSize = normalizedPageSize, TotalCount = bills?.TotalCount ?? 0, ResetUrl = resetUrl, BillsTable = table,
-            SelectedBill = detailResult is { IsSuccess: true } ? detailResult.Value : null, BillDetailError = detailResult is { IsSuccess: false } ? detailResult.ErrorMessage : null,
-            CloseDetailUrl = Url.Action(nameof(Billing), new { search = normalizedSearch, status = normalizedStatus, from, to, sortBy = normalizedSort, sortDir = normalizedDir, page = pageNumber, pageSize = normalizedPageSize }) ?? "#",
             GenerationForm = generationForm ?? new EnterpriseBillGenerationForm { BillingMonth = DateTime.Today.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture) },
             GenerationPreview = preview, GenerationError = generationError,
             BillingMonthError = generationError?.Contains("billing month", StringComparison.OrdinalIgnoreCase) == true ? generationError : null,
@@ -3307,15 +3316,31 @@ public sealed class EnterpriseController(
             pageSize = normalizedPageSize,
         }) ?? "#";
 
+        var commandHistoryTask = apiClient.GetBulkMeterCommandsPagedAsync(
+            new BulkMeterCommandPagedApiQuery { Page = 1, PageSize = 10, SortBy = "createdAtUtc", SortDir = "desc" },
+            cancellationToken);
         var commandSummaryResult = commandRequestId is > 0
             ? await apiClient.GetBulkMeterCommandSummaryAsync(commandRequestId.Value, cancellationToken)
             : null;
+        var commandResultsTask = commandRequestId is > 0
+            ? apiClient.GetMeterCommandsPagedAsync(
+                commandRequestId.Value,
+                new MeterCommandPagedApiQuery { Page = 1, PageSize = 100, SortBy = "meterNumber", SortDir = "asc" },
+                cancellationToken)
+            : Task.FromResult<ApiReadResult<PagedApiResponse<MeterCommandApiResponse>>?>(null);
+        var commandHistoryResult = await commandHistoryTask;
+        var selectedCommandResults = await commandResultsTask;
         return View("Meters", new EnterpriseMetersViewModel
         {
             Identity = identityResult.Value,
             MetersError = metersError,
             ChartError = reportResult is { IsSuccess: true } ? null : (reportResult?.ErrorMessage ?? "Unable to load consumption chart."),
             CommandSummary = commandSummaryResult is { IsSuccess: true } ? commandSummaryResult.Value : null,
+            CommandHistory = commandHistoryResult is { IsSuccess: true, Value: not null } ? commandHistoryResult.Value : null,
+            CommandHistoryError = commandHistoryResult is { IsSuccess: false } ? commandHistoryResult.ErrorMessage : null,
+            SelectedCommand = commandSummaryResult is { IsSuccess: true } ? commandSummaryResult.Value : null,
+            SelectedCommandResults = selectedCommandResults is { IsSuccess: true, Value: not null } ? selectedCommandResults.Value.Items : [],
+            CommandRequestId = commandRequestId,
             Header = header,
             Search = normalizedSearch,
             ZoneId = effectiveZoneId,

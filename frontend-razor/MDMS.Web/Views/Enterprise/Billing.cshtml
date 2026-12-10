@@ -1,0 +1,226 @@
+@model EnterpriseBillingViewModel
+@inject MDMS.Web.Services.Formatting.EnterpriseFormatting EnterpriseFormatting
+@{
+    ViewData["Title"] = Model.Header.Title;
+    var region = new AsyncTableRegionViewModel(Model.BillsError is null ? Model.BillsTable : null,
+        Model.BillsError is null ? null : new ErrorStateViewModel("Bills unavailable", Model.BillsError),
+        $"{Model.TotalCount} bills", Model.Search is not null || Model.Status is not null || Model.From.HasValue || Model.To.HasValue, Model.ResetUrl);
+    var isReviewStage = Model.GenerationPreview is not null;
+}
+<style>
+    .billing-meter-options { max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md, 10px); padding: 6px; }
+    .billing-meter-option { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 8px; cursor: pointer; }
+    .billing-meter-option:hover { background: var(--surface-subtle, var(--muted)); }
+    .billing-meter-option strong, .billing-meter-option small { display: block; }
+    .billing-meter-option small { color: var(--muted-foreground); margin-top: 2px; }
+    .billing-preview-summary { min-width: 0; }
+    #generate-bills-dialog { width: min(640px, calc(100vw - 32px)); max-height: min(88dvh, 720px); }
+    #generate-bills-dialog .mdms-dialog-form { width: 100%; max-width: 100%; overflow: hidden; }
+    #generate-bills-dialog .mdms-dialog-body { min-width: 0; }
+    #generate-bills-dialog .billing-meter-options { max-height: 180px; }
+    .billing-skipped-list { max-height: 150px; overflow-y: auto; color: var(--muted-foreground); padding-left: 1.25rem; }
+</style>
+<partial name="Components/_PageHeader" model="Model.Header" />
+@if (TempData["EnterpriseStatusMessage"] is string statusMessage) { <div class="alert alert-success" role="status">@statusMessage</div> }
+@if (TempData["EnterpriseErrorMessage"] is string errorMessage) { <div class="alert alert-danger" role="alert">@errorMessage</div> }
+@if (Model.IdentityError is not null) { <div class="alert alert-danger" role="alert">@Model.IdentityError</div> }
+@if (Model.GenerationResult is not null)
+{
+    <dialog class="mdms-dialog" id="generation-results-dialog" aria-labelledby="generation-results-title">
+        <div class="mdms-dialog-form">
+            <div class="mdms-dialog-header"><h2 id="generation-results-title">Generation complete · @DateTime.ParseExact(Model.GenerationResult.BillingMonth, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture).ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture)</h2></div>
+            <div class="mdms-dialog-body" role="status"><p class="mb-0">@Model.GenerationResult.GeneratedCount bills generated · @Model.GenerationResult.SkippedCount skipped</p>
+                @if (Model.GenerationResult.SkippedItems.Count > 0) { <details class="mt-3"><summary class="small fw-semibold">Skipped meters (@Model.GenerationResult.SkippedCount)</summary><ul class="mt-2 mb-0 small billing-skipped-list">@foreach (var item in Model.GenerationResult.SkippedItems) { <li><strong>@item.MeterNumber</strong> — @item.Reason</li> }</ul></details> }
+            </div>
+            <div class="mdms-dialog-footer"><a class="button button-primary" href="@Url.Action("Billing", new { search = Model.Search, status = Model.Status, from = Model.From, to = Model.To, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize })">Return to Billing</a></div>
+        </div>
+    </dialog>
+}
+<section class="panel" data-mdms-async-table data-async-table-id="enterprise-bills" data-async-table-url="@Url.Action("Billing")">
+    <div class="panel-heading">
+        <div>
+            <h2>Bills</h2>
+            <p class="stat-hint">Search, filter and review stored bills and tariff snapshots.</p>
+        </div>
+        <button class="button button-primary" type="button" data-open-generation>Generate Monthly Bills</button>
+    </div>
+    <form method="get" asp-action="Billing" class="filter-toolbar" role="search" data-async-table-form>
+        <label class="filter-field filter-field-search">Search<input class="form-control" name="search" value="@Model.Search" placeholder="Meter, consumer or zone" /></label>
+        <label class="filter-field filter-field-select">Status<select class="form-select" name="status"><option value="">All statuses</option>@foreach (var s in new[] { "Pending", "Overdue", "Paid" }) { <option selected="@(Model.Status == s)" value="@s">@s</option> }</select></label>
+        <label class="filter-field filter-field-date">From<input class="form-control" type="date" name="from" value="@Model.From" /></label><label class="filter-field filter-field-date">To<input class="form-control" type="date" name="to" value="@Model.To" /></label>
+        <label class="filter-field filter-field-rows">Rows<select class="form-select" name="pageSize" data-async-table-pagesize>@foreach (var size in new[] { 10, 25, 50 }) { <option value="@size" selected="@(Model.PageSize == size)">@size</option> }</select></label>
+        <input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" />
+        <div class="filter-actions"><noscript><button class="button button-primary">Apply</button></noscript><a class="button button-secondary" href="@Model.ResetUrl" data-async-table-reset>Reset</a></div>
+    </form>
+    <div class="async-table-region" data-async-table-region aria-busy="false"><div class="async-table-loading" data-async-table-loading hidden><partial name="Components/_Loader" /><span>Refreshing bills…</span></div><div class="async-table-content" data-async-table-content><partial name="Components/_AsyncTableRegion" model="region" /></div></div>
+</section>
+
+<dialog class="mdms-dialog" id="generate-bills-dialog" aria-labelledby="generate-title">
+    <form class="mdms-dialog-form" method="post" asp-action="PreviewBillGeneration" data-generation-edit-form hidden="@isReviewStage">
+        @Html.AntiForgeryToken()
+        <div class="mdms-dialog-header"><h2 id="generate-title">Generate monthly bills</h2></div>
+        <div class="mdms-dialog-body">
+            <p class="stat-hint mb-3">Choose a billing month and which meters to include. You will review the preview before creating bills.</p>
+            <div class="mb-3"><label class="form-label" for="billing-month-input">Billing month</label><input class="form-control" id="billing-month-input" name="BillingMonth" type="month" value="@Model.GenerationForm.BillingMonth" required aria-describedby="billing-month-error" />
+                @if (Model.BillingMonthError is not null) { <small id="billing-month-error" class="field-error" role="alert">@Model.BillingMonthError</small> }
+            </div>
+            <fieldset class="border-0 p-0 m-0">
+                <legend class="form-label">Generation scope</legend>
+                <label class="d-flex gap-2 align-items-start mb-2"><input class="form-check-input mt-1" type="radio" name="GenerationScope" value="all" checked="@(Model.GenerationForm.GenerationScope == "all")" /><span><strong>All eligible meters</strong><small class="d-block stat-hint">Include every meter eligible for this billing period.</small></span></label>
+                <label class="d-flex gap-2 align-items-start"><input class="form-check-input mt-1" type="radio" name="GenerationScope" value="selected" checked="@(Model.GenerationForm.GenerationScope == "selected")" /><span><strong>Selected meters</strong><small class="d-block stat-hint">Choose meters by meter number, consumer and zone.</small></span></label>
+            </fieldset>
+            <div id="billing-meter-picker" class="mt-3" hidden>
+                <label class="form-label" for="billing-meter-search">Search meters</label><input class="form-control" id="billing-meter-search" type="search" placeholder="Search meter, consumer or zone" autocomplete="off" />
+                <p class="stat-hint mt-2"><span id="selected-meter-count">0</span> selected</p><div id="billing-meter-options" class="billing-meter-options" aria-live="polite"></div>
+                @if (Model.MeterSelectionError is not null) { <small class="field-error" role="alert">@Model.MeterSelectionError</small> }
+                <input type="hidden" id="billing-meter-ids" name="MeterIds" value="@Model.GenerationForm.MeterIds" />
+            </div>
+            @if (Model.GenerationError is not null && !isReviewStage) { <p class="text-danger mt-3" role="alert">@Model.GenerationError</p> }
+        </div>
+        <div class="mdms-dialog-footer">
+            <input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="status" value="@Model.Status" /><input type="hidden" name="from" value="@Model.From" /><input type="hidden" name="to" value="@Model.To" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <button class="button button-secondary" type="button" data-close-generation>Cancel</button><button class="button button-primary" type="submit" data-generation-submit>Preview bills</button>
+        </div>
+    </form>
+
+    @if (Model.GenerationPreview is not null)
+    {
+        <form method="post" asp-action="GenerateBills" class="mdms-dialog-form" data-generation-confirm>
+            @Html.AntiForgeryToken()
+            <div class="mdms-dialog-header"><h2>Review billing preview</h2></div>
+            <div class="mdms-dialog-body">
+                <p class="stat-hint mb-3">Confirm the billing run details below before generating bills.</p>
+                <div class="notice billing-preview-summary">
+                <div><strong>@DateTime.ParseExact(Model.GenerationPreview.BillingMonth, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture).ToString("MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture)</strong> · @Model.GenerationPreview.TariffMode tariff · @(Model.GenerationForm.GenerationScope == "all" ? "All eligible meters" : $"Selected meters ({Model.SelectedMeterIds.Count})")</div>
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <span class="status-pill">@Model.GenerationPreview.GeneratedCount eligible to generate</span><span class="status-pill">@Model.GenerationPreview.SkippedCount skipped</span>
+                </div>
+                @if (Model.GenerationPreview.GeneratedCount == 0) { <p class="text-warning mt-3 mb-0">No meters are eligible for bill generation in this period.</p> }
+                @if (Model.GenerationPreview.SkippedItems.Count > 0)
+                {
+                    <details class="mt-3">
+                        <summary class="small fw-semibold">Skipped meters (@Model.GenerationPreview.SkippedItems.Count)</summary>
+                        <ul class="mt-2 mb-0 small billing-skipped-list">@foreach (var item in Model.GenerationPreview.SkippedItems) { <li><strong>@item.MeterNumber</strong> — @item.Reason</li> }</ul>
+                    </details>
+                }
+                </div>
+                @if (Model.GenerationError is not null) { <p class="text-danger mt-3" role="alert">@Model.GenerationError</p> }
+            </div>
+            <div class="mdms-dialog-footer">
+                <input type="hidden" name="BillingMonth" value="@Model.GenerationPreview.BillingMonth" /><input type="hidden" name="GenerationScope" value="@Model.GenerationForm.GenerationScope" /><input type="hidden" name="MeterIds" value="@Model.GenerationForm.MeterIds" />
+                <input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="status" value="@Model.Status" /><input type="hidden" name="from" value="@Model.From" /><input type="hidden" name="to" value="@Model.To" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" />
+                <button class="button button-secondary" type="button" data-back-to-edit>Back</button><button class="button button-primary" type="submit" data-generation-submit @(Model.GenerationPreview.GeneratedCount == 0 ? "disabled" : "")>Generate bills</button>
+            </div>
+        </form>
+    }
+</dialog>
+
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const dialog = document.getElementById('generate-bills-dialog');
+    const resultsDialog = document.getElementById('generation-results-dialog');
+    resultsDialog?.showModal();
+    const editForm = dialog?.querySelector('[data-generation-edit-form]');
+    const picker = document.getElementById('billing-meter-picker');
+    const search = document.getElementById('billing-meter-search');
+    const options = document.getElementById('billing-meter-options');
+    const idsInput = document.getElementById('billing-meter-ids');
+    const selected = new Set((idsInput?.value || '').split(',').filter(Boolean));
+    const count = document.getElementById('selected-meter-count');
+    const scopeInputs = [...document.querySelectorAll('input[name="GenerationScope"]')];
+
+    const updateScope = () => {
+        const isSelected = scopeInputs.find(input => input.checked)?.value === 'selected';
+        if (picker) picker.hidden = !isSelected;
+        if (isSelected) loadMeters(search?.value || '');
+    };
+
+    const showEditStage = () => {
+        dialog?.querySelector('[data-generation-confirm]')?.remove();
+        if (editForm) editForm.hidden = false;
+    };
+
+    const renderMeters = (items) => {
+        if (!options) return;
+        options.replaceChildren();
+        if (!items.length) {
+            options.textContent = 'No matching meters found.';
+            return;
+        }
+        items.forEach(meter => {
+            const label = document.createElement('label');
+            label.className = 'billing-meter-option';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.value = String(meter.meterId);
+            checkbox.checked = selected.has(checkbox.value);
+            checkbox.addEventListener('change', () => {
+                checkbox.checked ? selected.add(checkbox.value) : selected.delete(checkbox.value);
+                if (idsInput) idsInput.value = [...selected].join(',');
+                if (count) count.textContent = String(selected.size);
+            });
+            const text = document.createElement('span');
+            const title = document.createElement('strong');
+            title.textContent = meter.meterNumber;
+            const details = document.createElement('small');
+            details.textContent = meter.consumer + ' · ' + meter.zone;
+            text.append(title, details);
+            label.append(checkbox, text);
+            options.append(label);
+        });
+    };
+
+    let timer;
+    const loadMeters = (query) => {
+        if (!options) return;
+        options.textContent = 'Loading meters…';
+        clearTimeout(timer);
+        timer = setTimeout(() => fetch('@Url.Action("BillingMeterOptions")?search=' + encodeURIComponent(query))
+            .then(response => { if (!response.ok) throw new Error('Meters could not be loaded.'); return response.json(); })
+            .then(renderMeters)
+            .catch(error => { options.textContent = error.message; }), 200);
+    };
+
+    document.querySelector('[data-open-generation]')?.addEventListener('click', () => {
+        showEditStage();
+        dialog?.showModal();
+        updateScope();
+    });
+
+    search?.addEventListener('input', () => loadMeters(search.value));
+    scopeInputs.forEach(input => input.addEventListener('change', () => {
+        if (input.checked && input.value === 'all') {
+            selected.clear();
+            if (idsInput) idsInput.value = '';
+            if (count) count.textContent = '0';
+        }
+        updateScope();
+    }));
+
+    document.querySelector('[data-back-to-edit]')?.addEventListener('click', () => {
+        showEditStage();
+        updateScope();
+    });
+
+    document.querySelectorAll('[data-close-generation]').forEach(button => button.addEventListener('click', () => dialog?.close()));
+
+    if (dialog && ('@(Model.GenerationPreview is not null || Model.GenerationError is not null)' === 'True')) {
+        dialog.showModal();
+        if (editForm && !editForm.hidden) updateScope();
+    }
+
+    document.querySelectorAll('#generate-bills-dialog form').forEach(form => form.addEventListener('submit', () => {
+        const button = form.querySelector('[data-generation-submit]');
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Working…';
+        }
+    }));
+
+    if (count) count.textContent = String(selected.size);
+
+});
+</script>
+}

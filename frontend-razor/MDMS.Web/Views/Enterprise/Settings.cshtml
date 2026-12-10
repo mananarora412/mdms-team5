@@ -229,17 +229,59 @@ else
         @if (Model.PermissionError is not null) { <p class="text-danger" role="alert">@Model.PermissionError</p> }
         @if (Model.PermissionMatrix is { } matrix) {
             <form method="post" asp-action="SaveRolePermissions" id="role-permissions-form">@Html.AntiForgeryToken()
-                <div class="table-responsive"><table class="table"><thead><tr><th>Permission</th>@foreach (var role in matrix.Roles) { <th class="text-center">@role</th> }</tr></thead><tbody>
-                @foreach (var group in matrix.Catalog.GroupBy(item => item.Category)) { <tr><th colspan="@(matrix.Roles.Count + 1)" class="text-muted">@group.Key</th></tr>
-                    @foreach (var definition in group) { <tr><td><strong>@definition.DisplayName</strong><div class="stat-hint">@definition.Description</div></td>
-                        @foreach (var role in matrix.Roles) { var item = matrix.Permissions.FirstOrDefault(permission => permission.RoleName == role && permission.PermissionKey == definition.PermissionKey); <td class="text-center">
-                            @if (item is not null && item.IsEditable) { var index = matrix.Permissions.Where(p => p.IsEditable).TakeWhile(p => p != item).Count(); <input type="hidden" name="permissions[@index].RoleName" value="@role" /><input type="hidden" name="permissions[@index].PermissionKey" value="@definition.PermissionKey" /><input type="checkbox" name="permissions[@index].IsGranted" value="true" checked="@item.IsGranted" data-permission-original="@(item.IsGranted ? "true" : "false")" /><input type="hidden" name="permissions[@index].IsGranted" value="false" /> }
-                            else if (item is not null) { <span title="@item.ProtectionReason">@(item.IsGranted ? "Granted · protected" : "Not granted · protected")</span> } else { <span class="text-muted">Not applicable</span> }
-                        </td> }
-                    </tr> }
-                }
-                </tbody></table></div>
-                <div class="settings-actions"><button type="button" class="button button-secondary" data-permission-cancel disabled>Cancel</button><button type="submit" class="button button-primary" data-permission-save disabled>Save permissions</button></div>
+                <div class="table-responsive" style="border: 1px solid var(--border); border-radius: var(--radius-md, 10px);">
+                    <table class="data-table w-100 mb-0" style="min-width: 680px; border-collapse: collapse;">
+                        <thead style="background: var(--surface-subtle, var(--muted)); border-bottom: 1px solid var(--border);">
+                            <tr>
+                                <th class="p-3 text-start">Permission</th>
+                                @foreach (var role in matrix.Roles) { <th class="p-3 text-center">@role</th> }
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var group in matrix.Catalog.GroupBy(item => item.Category))
+                        {
+                            <tr style="background: var(--surface-subtle, var(--muted)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+                                <th colspan="@(matrix.Roles.Count + 1)" class="px-3 py-2 text-start" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-foreground);">@group.Key</th>
+                            </tr>
+                            @foreach (var definition in group)
+                            {
+                                <tr style="border-top: 1px solid var(--border);">
+                                    <td class="p-3">
+                                        <strong style="color: var(--foreground);">@definition.DisplayName</strong>
+                                        <div class="stat-hint mt-1" style="color: var(--muted-foreground);">@definition.Description</div>
+                                    </td>
+                                    @foreach (var role in matrix.Roles)
+                                    {
+                                        var item = matrix.Permissions.FirstOrDefault(permission => permission.RoleName == role && permission.PermissionKey == definition.PermissionKey);
+                                        <td class="p-3 text-center" title="@(item?.ProtectionReason ?? (item?.IsEditable == true ? "" : "Protected permission"))">
+                                            @if (item is not null && item.IsEditable)
+                                            {
+                                                var index = matrix.Permissions.Where(p => p.IsEditable).TakeWhile(p => p != item).Count();
+                                                <input type="hidden" name="permissions[@index].RoleName" value="@role" />
+                                                <input type="hidden" name="permissions[@index].PermissionKey" value="@definition.PermissionKey" />
+                                                <input type="checkbox" name="permissions[@index].IsGranted" value="true" checked="@item.IsGranted" data-permission-original="@(item.IsGranted ? "true" : "false")" style="accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer;" />
+                                                <input type="hidden" name="permissions[@index].IsGranted" value="false" />
+                                            }
+                                            else if (item is not null)
+                                            {
+                                                <div class="d-inline-flex flex-column align-items-center gap-1">
+                                                    <input type="checkbox" checked="@item.IsGranted" disabled style="accent-color: var(--primary); width: 16px; height: 16px; opacity: 0.6;" />
+                                                    <span style="font-size: 10px; color: var(--muted-foreground);">Protected</span>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <span style="color: var(--muted-foreground);">—</span>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="settings-actions mt-3"><button type="button" class="button button-secondary" data-permission-cancel disabled>Cancel</button><button type="submit" class="button button-primary" data-permission-save disabled>Save permissions</button></div>
             </form>
         }
     </section>

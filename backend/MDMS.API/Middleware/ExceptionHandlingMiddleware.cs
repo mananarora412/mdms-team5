@@ -15,6 +15,19 @@ public sealed class ExceptionHandlingMiddleware(
         {
             await next(context);
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogDebug(
+                "Request {Method} {Path} was canceled by the client (TraceId: {TraceId}).",
+                context.Request.Method,
+                context.Request.Path,
+                context.TraceIdentifier);
+
+            if (!context.Response.HasStarted)
+            {
+                context.Response.StatusCode = 499;
+            }
+        }
         catch (ForbiddenAccessException ex)
         {
             logger.LogWarning(

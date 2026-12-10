@@ -7,6 +7,14 @@
     string? FieldError(string name) => Model.FormErrors.TryGetValue(name, out var err) ? err : null;
     var showDetailModal = Model.SelectedMeterDetail is not null || Model.MeterDetailError is not null;
 }
+<style>
+    #enterprise-meters-bulk-bar { background: var(--surface); border: 1px solid var(--border); min-height: 0; }
+    #enterprise-meters-bulk-bar .form-select { width: 220px; min-width: 220px; min-height: 36px; }
+    #enterprise-meters-bulk-bar .bulk-command-actions { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
+    #enterprise-meters-bulk-bar :disabled { opacity: .55; cursor: not-allowed; }
+    #enterprise-meter-command-confirm-dialog { width: min(440px, calc(100vw - 32px)); }
+    @@media (max-width: 767.98px) { #enterprise-meters-bulk-bar { flex-wrap: wrap; } #enterprise-meters-bulk-bar .bulk-command-actions { width: 100%; margin-left: 0; flex-wrap: wrap; } }
+</style>
 
 @if (Model.IdentityError is not null || Model.Identity is null)
 {
@@ -95,23 +103,19 @@ else
                     }
                 </div>
             </div>
-            <form asp-controller="Enterprise" asp-action="SubmitMeterCommands" method="post" class="d-flex flex-column flex-sm-row flex-wrap align-items-stretch align-items-sm-end justify-content-between gap-2 px-1 pb-2" data-enterprise-command-form>
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
-                <input type="hidden" name="search" value="@Model.Search" />
-                <input type="hidden" name="zoneId" value="@Model.ZoneId" />
-                <input type="hidden" name="status" value="@Model.Status" />
-                <input type="hidden" name="sortBy" value="@Model.SortBy" />
-                <input type="hidden" name="sortDir" value="@Model.SortDir" />
-                <input type="hidden" name="page" value="@Model.Page" />
-                <input type="hidden" name="pageSize" value="@Model.PageSize" />
-                <div class="d-flex flex-column flex-sm-row flex-wrap align-items-sm-end gap-2 gap-sm-3">
-                    <label class="filter-field mb-0"><span class="filter-label">Command</span><select class="form-select" name="commandType"><option value="PingMeter">Ping meter</option><option value="RequestLatestReading">Request latest reading</option></select></label>
-                    <p class="mb-2 small fw-semibold" data-command-selection-count aria-live="polite">0 meters selected</p>
+            <div id="enterprise-meters-bulk-bar"
+                class="d-flex align-items-center gap-3 px-3 py-2 mb-3 rounded">
+                <span class="small fw-semibold" data-command-selection-count aria-live="polite">0 meters selected</span>
+                <span class="stat-hint small" data-command-selection-hint>Select meters from the table to send a command.</span>
+                <div class="bulk-command-actions">
+                    <select class="form-select" id="enterprise-meter-command-type" aria-label="Command type">
+                        <option value="PingMeter">Ping meters</option>
+                        <option value="RequestLatestReading">Request latest reading</option>
+                    </select>
+                    <button class="button button-secondary" type="button" id="enterprise-meters-clear-selection-btn" disabled>Clear selection</button>
+                    <button class="button button-primary" type="button" id="enterprise-meter-command-open-btn">Send command</button>
                 </div>
-                <div data-enterprise-command-ids></div>
-                <button class="button button-primary align-self-start align-self-sm-end" type="submit" disabled data-enterprise-command-submit>Submit command</button>
-            </form>
+            </div>
             @if (Model.CommandSummary is { } summary)
             {
                 var pendingCommands = summary.PendingCount + summary.QueuedCount + summary.ProcessingCount;
@@ -194,6 +198,67 @@ else
                 </div>
             </div>
         </section>
+
+        <section class="panel mt-4" aria-labelledby="enterprise-command-history-title">
+            <div class="panel-heading">
+                <div><h2 id="enterprise-command-history-title">Meter command history</h2><p class="stat-hint">Recent asynchronous commands across all distribution zones.</p></div>
+            </div>
+            @if (Model.CommandHistoryError is not null)
+            {
+                <div class="alert alert-danger" role="alert">@Model.CommandHistoryError</div>
+            }
+            else if (Model.CommandHistory?.Items.Count > 0)
+            {
+                <div class="table-wrap"><table class="data-table"><thead><tr><th>Request</th><th>Command</th><th>Meters</th><th>Status</th><th>Submitted</th><th>Completed</th><th></th></tr></thead><tbody>
+                @foreach (var request in Model.CommandHistory.Items)
+                {
+                    <tr><td>#@request.RequestId</td><td>@(request.CommandType == "PingMeter" ? "Ping" : "Latest reading")</td><td>@request.TotalCount</td><td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(request.Status))' /></td><td>@request.CreatedAtUtc.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)</td><td>@(request.CompletedAtUtc?.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "—")</td><td><a class="button button-ghost button-sm" href="@Url.Action("Meters", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize, commandRequestId = request.RequestId })">View results</a></td></tr>
+                }
+                </tbody></table></div>
+            }
+            else
+            {
+                <p class="text-muted">No meter commands have been submitted.</p>
+            }
+            @if (Model.SelectedCommand is not null)
+            {
+                var command = Model.SelectedCommand;
+                <div class="mt-4 rounded border p-3">
+                    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2"><div><h3>Request #@command.RequestId · @command.Status</h3><p class="stat-hint">Queued @command.QueuedCount · Processing @command.ProcessingCount · Succeeded @command.SucceededCount · Failed @command.FailedCount</p></div><a class="button button-secondary" href="@Url.Action("Meters", "Enterprise", new { userId = Model.Identity.UserId, search = Model.Search, zoneId = Model.ZoneId, status = Model.Status, sortBy = Model.SortBy, sortDir = Model.SortDir, page = Model.Page, pageSize = Model.PageSize })">Close results</a></div>
+                    @if (Model.SelectedCommandResults.Count > 0)
+                    {
+                        <div class="table-wrap mt-3"><table class="data-table"><thead><tr><th>Meter</th><th>Status</th><th>Result</th><th>Error</th><th>Queued</th><th>Completed</th></tr></thead><tbody>
+                        @foreach (var result in Model.SelectedCommandResults)
+                        {
+                            <tr><td>@result.MeterNumber</td><td><partial name="Components/_StatusBadge" model='@(new StatusBadgeViewModel(result.Status))' /></td><td>@(result.ResultSummary ?? "—")</td><td>@(result.ErrorMessage ?? "—")</td><td>@(result.QueuedAtUtc?.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "—")</td><td>@(result.CompletedAtUtc?.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "—")</td></tr>
+                        }
+                        </tbody></table></div>
+                    }
+                </div>
+            }
+        </section>
+
+        <dialog class="mdms-dialog" id="enterprise-meter-command-confirm-dialog" aria-labelledby="enterprise-command-confirm-title">
+            <form asp-controller="Enterprise" asp-action="SubmitMeterCommands" method="post" class="mdms-dialog-form" data-enterprise-command-form>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                <input type="hidden" name="search" value="@Model.Search" />
+                <input type="hidden" name="zoneId" value="@Model.ZoneId" />
+                <input type="hidden" name="status" value="@Model.Status" />
+                <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                <input type="hidden" name="page" value="@Model.Page" />
+                <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                <input type="hidden" name="commandType" id="enterprise-command-confirm-type" value="PingMeter" />
+                <div data-enterprise-command-ids></div>
+                <div class="mdms-dialog-header"><h2 id="enterprise-command-confirm-title">Send meter command</h2></div>
+                <div class="mdms-dialog-body"><p class="stat-hint mb-0" id="enterprise-command-confirm-text">Submit this command to the selected meters?</p></div>
+                <div class="mdms-dialog-footer">
+                    <button class="button button-secondary" type="button" id="enterprise-command-confirm-cancel">Cancel</button>
+                    <button class="button button-primary" type="submit" data-enterprise-command-submit disabled>Send command</button>
+                </div>
+            </form>
+        </dialog>
     </div>
 
     <dialog class="mdms-dialog" id="meter-details-modal" aria-labelledby="meter-details-modal-title">
@@ -295,10 +360,18 @@ else
                 }
             }
             if (window.mdmsRealtime?.subscribe) window.mdmsRealtime.subscribe({ eventTypes: ["ReadingIngested", "CommandStatusChanged"], onInvalidate: () => window.location.reload() });
+            const bulkBar = document.getElementById("enterprise-meters-bulk-bar");
+            const clearBtn = document.getElementById("enterprise-meters-clear-selection-btn");
+            const commandTypeSelect = document.getElementById("enterprise-meter-command-type");
+            const openConfirmBtn = document.getElementById("enterprise-meter-command-open-btn");
+            const confirmDialog = document.getElementById("enterprise-meter-command-confirm-dialog");
+            const confirmCancelBtn = document.getElementById("enterprise-command-confirm-cancel");
+            const confirmTypeInput = document.getElementById("enterprise-command-confirm-type");
+            const confirmText = document.getElementById("enterprise-command-confirm-text");
             const form = document.querySelector("[data-enterprise-command-form]");
             if (!form) return;
             const submit = form.querySelector("[data-enterprise-command-submit]");
-            const countLabel = form.querySelector("[data-command-selection-count]");
+            const countLabel = document.querySelector("[data-command-selection-count]");
             const ids = form.querySelector("[data-enterprise-command-ids]");
             const tableContainer = document.querySelector("[data-mdms-async-table]");
             const selectedMeterIds = new Set();
@@ -313,9 +386,30 @@ else
                     selectAll.checked = rowBoxes.length > 0 && selectedVisible === rowBoxes.length;
                     selectAll.indeterminate = selectedVisible > 0 && selectedVisible < rowBoxes.length;
                 }
+                if (bulkBar) bulkBar.classList.remove("d-none");
                 if (countLabel) countLabel.textContent = `${selectedMeterIds.size} ${selectedMeterIds.size === 1 ? "meter" : "meters"} selected`;
-                if (submit) submit.disabled = selectedMeterIds.size === 0 || submitting;
+                if (clearBtn) clearBtn.disabled = selectedMeterIds.size === 0 || submitting;
+                const selectionHint = bulkBar?.querySelector("[data-command-selection-hint]");
+                if (selectionHint) {
+                    selectionHint.hidden = selectedMeterIds.size > 0 && selectedMeterIds.size <= 200;
+                    selectionHint.textContent = selectedMeterIds.size > 200 ? "Select no more than 200 meters." : "Select meters from the table to send a command.";
+                }
+                if (openConfirmBtn) openConfirmBtn.disabled = selectedMeterIds.size === 0 || selectedMeterIds.size > 200 || submitting;
+                if (submit) submit.disabled = selectedMeterIds.size === 0 || selectedMeterIds.size > 200 || submitting;
             };
+            clearBtn?.addEventListener("click", () => {
+                selectedMeterIds.clear();
+                updateCount();
+            });
+            openConfirmBtn?.addEventListener("click", () => {
+                if (selectedMeterIds.size === 0 || selectedMeterIds.size > 200) return;
+                const cmdType = commandTypeSelect?.value || "PingMeter";
+                if (confirmTypeInput) confirmTypeInput.value = cmdType;
+                const cmdLabel = cmdType === "PingMeter" ? "Ping meters" : "Request latest reading";
+                if (confirmText) confirmText.textContent = `Submit "${cmdLabel}" to ${selectedMeterIds.size} selected ${selectedMeterIds.size === 1 ? "meter" : "meters"}?`;
+                confirmDialog?.showModal();
+            });
+            confirmCancelBtn?.addEventListener("click", () => confirmDialog?.close());
             document.addEventListener("change", (event) => {
                 if (!(event.target instanceof HTMLInputElement)) return;
                 if (event.target.matches("[data-table-row-select]")) {
@@ -329,7 +423,7 @@ else
             tableContainer?.addEventListener("mdms:tableupdated", updateCount);
             updateCount();
             form.addEventListener("submit", (event) => {
-                if (submitting || selectedMeterIds.size === 0 || selectedMeterIds.size > 200 || !window.confirm(`Submit this command to ${selectedMeterIds.size} selected meters?`)) { event.preventDefault(); return; }
+                if (submitting || selectedMeterIds.size === 0 || selectedMeterIds.size > 200) { event.preventDefault(); return; }
                 submitting = true;
                 if (submit) submit.textContent = "Submitting…";
                 updateCount();

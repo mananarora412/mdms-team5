@@ -33,6 +33,11 @@ public sealed class EnterpriseMetersViewModel
     public string? MetersError { get; init; }
     public string? ChartError { get; init; }
     public BulkMeterCommandSummaryApiResponse? CommandSummary { get; init; }
+    public PagedApiResponse<BulkMeterCommandRequestApiResponse>? CommandHistory { get; init; }
+    public string? CommandHistoryError { get; init; }
+    public BulkMeterCommandSummaryApiResponse? SelectedCommand { get; init; }
+    public IReadOnlyList<MeterCommandApiResponse> SelectedCommandResults { get; init; } = [];
+    public long? CommandRequestId { get; init; }
     public PageHeaderViewModel Header { get; init; } = new("Meter Management");
 
     public string? Search { get; init; }
