@@ -75,6 +75,9 @@ const EnterpriseZoneDetails = lazy(
 const EnterpriseMeters = lazy(
   () => import("../features/enterprise-admin/pages/EnterpriseMeters"),
 );
+const EnterpriseBilling = lazy(
+  () => import("../features/enterprise-admin/pages/EnterpriseBilling"),
+);
 const EnterpriseUsers = lazy(
   () => import("../features/enterprise-admin/pages/EnterpriseUsers"),
 );
@@ -229,6 +232,10 @@ const router = createBrowserRouter([
               {
                 path: "meters",
                 element: <EnterpriseMeters />,
+              },
+              {
+                path: "billing",
+                element: <EnterpriseBilling />,
               },
               {
                 path: "users",

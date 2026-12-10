@@ -12,6 +12,11 @@ interface EnterpriseSettingDto {
   emailNotifications: boolean | null;
   smsnotifications?: boolean | null;
   smsNotifications?: boolean | null;
+  tariffMode?: "Slab" | "Fixed";
+  fixedTariffRate?: number;
+  dateFormat?: string;
+  lastRetentionRunAtUtc?: string | null;
+  lastRetentionSummary?: string | null;
 }
 
 export interface UpdateEnterpriseSettingsRequest {
@@ -23,6 +28,9 @@ export interface UpdateEnterpriseSettingsRequest {
   currency: string;
   emailNotifications: boolean;
   smsNotifications: boolean;
+  tariffMode?: "Slab" | "Fixed";
+  fixedTariffRate?: number;
+  dateFormat?: string;
 }
 
 function toSettings(setting: EnterpriseSettingDto): EnterpriseSettingsData {
@@ -38,6 +46,11 @@ function toSettings(setting: EnterpriseSettingDto): EnterpriseSettingsData {
     emailNotifications: setting.emailNotifications ?? false,
     smsNotifications: setting.smsNotifications ?? setting.smsnotifications ?? false,
     updatedAt: "",
+    tariffMode: setting.tariffMode ?? "Slab",
+    fixedTariffRate: setting.fixedTariffRate ?? 5,
+    dateFormat: setting.dateFormat ?? "dd/MM/yyyy",
+    lastRetentionRunAtUtc: setting.lastRetentionRunAtUtc ?? null,
+    lastRetentionSummary: setting.lastRetentionSummary ?? null,
   };
 }
 
@@ -51,6 +64,11 @@ export async function getEnterpriseSettings(): Promise<EnterpriseSettingsData> {
 export async function updateEnterpriseSettings(
   request: UpdateEnterpriseSettingsRequest,
 ): Promise<EnterpriseSettingsData> {
+  const { data } = await apiClient.put<EnterpriseSettingDto>("/api/enterprisesettings", request);
+  return toSettings(data);
+}
+
+export async function updateEnterpriseTariff(request: { tariffMode: "Slab" | "Fixed"; fixedTariffRate: number }): Promise<EnterpriseSettingsData> {
   const { data } = await apiClient.put<EnterpriseSettingDto>("/api/enterprisesettings", request);
   return toSettings(data);
 }

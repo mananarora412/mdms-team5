@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Gauge, Zap } from "lucide-react";
@@ -30,7 +30,9 @@ import {
   type MeterTableRow,
 } from "../../../shared/components";
 
-import { getEnterpriseMetersData } from "../services/enterpriseMeterService";
+import { getEnterpriseMetersData, getEnterpriseCommandSummary, submitEnterpriseMeterCommand } from "../services/enterpriseMeterService";
+import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
+import { RealtimeEventTypes } from "../../../shared/types/realtime";
 import type { Meter, Zone, ConsumptionSeries } from "../types/EnterpriseMeters";
 import { getZoneConsumers, updateMeter, updateMeterStatus } from "../services/enterpriseManagementService";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
@@ -82,6 +84,65 @@ export default function EnterpriseMeters() {
   const [writeErrors, setWriteErrors] = useState<Record<string, string>>({});
   const [statusSaving, setStatusSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [commandType, setCommandType] = useState<"PingMeter" | "RequestLatestReading">("PingMeter");
+  const [commandRequestId, setCommandRequestId] = useState<number | null>(null);
+  const [commandSummary, setCommandSummary] = useState<{ requestId: number; commandType: string; status: string; totalCount: number; pendingCount: number; queuedCount: number; processingCount: number; succeededCount: number; failedCount: number } | null>(null);
+  const [commandBusy, setCommandBusy] = useState(false);
+  const commandSubmittingRef = useRef(false);
+  const completedToastRequestRef = useRef<number | null>(null);
+
+  const refreshCommandSummary = useCallback(async (requestId: number) => {
+    const summary = await getEnterpriseCommandSummary(requestId);
+    setCommandSummary(summary);
+    const pendingCount = summary.pendingCount + summary.queuedCount + summary.processingCount;
+    if (pendingCount === 0 && completedToastRequestRef.current !== requestId) {
+      completedToastRequestRef.current = requestId;
+      const message = t("enterprise.meters.commandExecutionToast", { succeeded: summary.succeededCount, failed: summary.failedCount });
+      if (summary.failedCount === 0) toast.success(message);
+      else toast.error(message);
+    }
+    return summary;
+  }, [t]);
+
+  const reloadMeters = useCallback(() => setRefreshKey((key) => key + 1), []);
+  useRealtimeInvalidation({ eventTypes: [RealtimeEventTypes.ReadingIngested, RealtimeEventTypes.CommandStatusChanged], onInvalidate: reloadMeters });
+  useRealtimeInvalidation({ eventTypes: [RealtimeEventTypes.CommandStatusChanged], onInvalidate: async () => {
+    if (!commandRequestId) return;
+    try { await refreshCommandSummary(commandRequestId); } catch { /* page-level API error remains authoritative */ }
+  }});
+
+  useEffect(() => {
+    if (!commandRequestId || (commandSummary && ["Completed", "Failed", "PartiallySucceeded"].includes(commandSummary.status))) return;
+    const timer = window.setInterval(() => { void refreshCommandSummary(commandRequestId).catch(() => undefined); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [commandRequestId, commandSummary, refreshCommandSummary]);
+
+  const submitCommand = async () => {
+    const ids = selectedKeys.map(Number).filter(Number.isInteger);
+    if (!ids.length || commandBusy || commandSubmittingRef.current) return;
+    if (!window.confirm(t("enterprise.meters.confirmCommand", { count: ids.length }))) return;
+    commandSubmittingRef.current = true;
+    setCommandBusy(true);
+    try {
+      const response = await submitEnterpriseMeterCommand(commandType, ids);
+      setCommandSummary(null);
+      setCommandRequestId(response.requestId);
+      completedToastRequestRef.current = null;
+      toast.success(t("enterprise.meters.commandSubmitted"));
+      setSelectedKeys([]);
+      commandSubmittingRef.current = false;
+      setCommandBusy(false);
+      try { await refreshCommandSummary(response.requestId); }
+      catch { toast.error(t("enterprise.meters.executionStatusError")); }
+      return;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("enterprise.meters.commandError"));
+    } finally {
+      commandSubmittingRef.current = false;
+      setCommandBusy(false);
+    }
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -195,12 +256,6 @@ export default function EnterpriseMeters() {
         subtitle={t("enterprise.meters.subtitle")}
       />
 
-      {error && (
-        <div className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-[13px] text-destructive">
-          {error}
-        </div>
-      )}
-
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
@@ -289,8 +344,38 @@ export default function EnterpriseMeters() {
         </div>
       </ChartCard>
 
-      {/* Shared MeterTable with Zone column & filter (§3.8) */}
-      <MeterTable
+      <section className="space-y-3" aria-labelledby="enterprise-meter-inventory-heading">
+        <div>
+          <h2 id="enterprise-meter-inventory-heading" className="text-base font-semibold text-foreground">{t("enterprise.meters.inventoryTitle")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("enterprise.meters.inventoryDescription")}</p>
+        </div>
+        <div className="flex flex-col gap-2.5 py-1 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <div className="min-w-48 space-y-1"><Label htmlFor="enterprise-command-type">{t("enterprise.meters.commandType")}</Label><select id="enterprise-command-type" className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" value={commandType} onChange={(event) => setCommandType(event.target.value as typeof commandType)}><option value="PingMeter">{t("enterprise.meters.commandNames.ping")}</option><option value="RequestLatestReading">{t("enterprise.meters.commandNames.latestReading")}</option></select></div>
+            <p className="text-sm font-medium tabular-nums text-muted-foreground" aria-live="polite">{t("enterprise.meters.selectedCount", { count: selectedKeys.length })}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedKeys.length > 0 && <Button variant="outline" size="sm" onClick={() => setSelectedKeys([])}>{t("enterprise.meters.clearSelection")}</Button>}
+            <Button onClick={() => void submitCommand()} disabled={selectedKeys.length === 0 || commandBusy}>{commandBusy ? t("enterprise.meters.submittingCommand") : t("enterprise.meters.submitCommand")}</Button>
+          </div>
+        </div>
+        {commandSummary && (() => {
+          const pendingCount = commandSummary.pendingCount + commandSummary.queuedCount + commandSummary.processingCount;
+          const isFinished = pendingCount === 0;
+          const completedCount = commandSummary.succeededCount + commandSummary.failedCount;
+          const progress = commandSummary.totalCount > 0 ? Math.round((completedCount / commandSummary.totalCount) * 100) : 0;
+          const statusTone = pendingCount > 0 ? "warning" : commandSummary.failedCount > 0 ? "danger" : "success";
+          return <div className="rounded-lg bg-muted/50 px-3 py-2.5" role="status" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium text-foreground">{t(`enterprise.meters.commandNames.${commandSummary.commandType === "PingMeter" ? "ping" : "latestReading"}`)}</span><StatusBadge status={commandSummary.status} tone={statusTone} dot={pendingCount > 0} /><span className="text-xs text-muted-foreground">{isFinished ? t("enterprise.meters.executionComplete") : t("enterprise.meters.executionInProgress")}</span></div>
+              {isFinished && <Button variant="ghost" size="sm" onClick={() => { setCommandSummary(null); setCommandRequestId(null); }}>{t("enterprise.meters.dismissExecution")}</Button>}
+            </div>
+            {!isFinished && <progress className="mt-2 h-1.5 w-full overflow-hidden rounded-full accent-primary" value={progress} max={100} aria-label={t("enterprise.meters.executionProgress", { progress })} />}
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="font-medium text-success">{t("enterprise.meters.succeededCount", { count: commandSummary.succeededCount })}</span><span className="font-medium text-destructive">{t("enterprise.meters.failedCount", { count: commandSummary.failedCount })}</span><span className="font-medium text-muted-foreground">{t("enterprise.meters.pendingCount", { count: pendingCount })}</span></div>
+          </div>;
+        })()}
+        {error && <div className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-[13px] text-destructive" role="alert">{error}</div>}
+        <MeterTable
         rows={meterRows}
         loading={loading}
         showZoneColumn
@@ -311,6 +396,9 @@ export default function EnterpriseMeters() {
         currentPage={currentPage}
         pageSize={PAGE_SIZE}
         totalRecords={totalRecords}
+        selectable
+        selectedKeys={selectedKeys}
+        onSelectionChange={setSelectedKeys}
         onPageChange={(page) => updateTableParams({ page: page > 1 ? String(page) : null })}
         onViewDetails={(meter) => setSelectedMeter(meter)}
         onEdit={(meter) => void openMeterEdit(meter)}
@@ -322,7 +410,8 @@ export default function EnterpriseMeters() {
             description={t("enterprise.meters.emptyDesc")}
           />
         }
-      />
+        />
+      </section>
 
       {/* Meter Details Modal */}
       <Modal open={Boolean(editingMeter)} onOpenChange={(open) => { if (!open) setEditingMeter(null); }} title={t("zone.modals.editMeter")} description={t("enterprise.meters.editModalDesc")} size="md">

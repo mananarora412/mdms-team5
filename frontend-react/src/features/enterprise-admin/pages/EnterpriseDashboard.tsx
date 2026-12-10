@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
@@ -35,6 +35,8 @@ import { formatChartDateRange } from "../../../shared/utils/chartContext";
 
 import { formatLocalizedDate, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import type { EnterpriseDashboardPageDto } from "../services/enterpriseDashboardService";
+import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
+import { RealtimeEventTypes } from "../../../shared/types/realtime";
 import {
   Bar,
   BarChart,
@@ -58,6 +60,12 @@ export default function EnterpriseDashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const refreshDashboard = useCallback(async () => {
+    try { setDashboard(await getEnterpriseDashboardData(period)); setError(null); }
+    catch { setError(t("enterprise.dashboard.loadError")); }
+  }, [period, t]);
+  useRealtimeInvalidation({ eventTypes: [RealtimeEventTypes.ReadingIngested, RealtimeEventTypes.AlertCreated, RealtimeEventTypes.AlertLifecycleChanged], onInvalidate: refreshDashboard });
 
   useEffect(() => {
     const fetchDashboardData = async () => {

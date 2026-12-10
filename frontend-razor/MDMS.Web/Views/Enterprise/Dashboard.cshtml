@@ -231,6 +231,12 @@ else
 }
 
 @section Scripts {
+    <script>
+        (() => {
+            const refresh = () => window.location.reload();
+            if (window.mdmsRealtime?.subscribe) window.mdmsRealtime.subscribe({ eventTypes: ["ReadingIngested", "AlertCreated", "AlertLifecycleChanged"], onInvalidate: refresh });
+        })();
+    </script>
     <script src="~/js/enterprise-zone-map.js" asp-append-version="true"></script>
     <script>
         (function () {

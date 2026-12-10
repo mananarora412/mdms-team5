@@ -44,6 +44,25 @@ export interface EnterpriseMeterQuery {
   sortDir?: "asc" | "desc";
 }
 
+export interface BulkCommandSubmission {
+  requestId: number;
+  correlationId: string;
+  commandType: string;
+  totalCount: number;
+  status: string;
+  createdAtUtc: string;
+}
+
+export async function submitEnterpriseMeterCommand(commandType: "PingMeter" | "RequestLatestReading", meterIds: number[]) {
+  const { data } = await apiClient.post<BulkCommandSubmission>("/api/meter-commands/bulk", { commandType, meterIds });
+  return data;
+}
+
+export async function getEnterpriseCommandSummary(requestId: number) {
+  const { data } = await apiClient.get<{ requestId: number; commandType: string; status: string; totalCount: number; pendingCount: number; queuedCount: number; processingCount: number; succeededCount: number; failedCount: number }>(`/api/meter-commands/${requestId}`);
+  return data;
+}
+
 export async function getEnterpriseMetersData(query: EnterpriseMeterQuery) {
   const [meters, zones, dashboard] = await Promise.all([
     apiClient.get<PagedResult<MeterListItemDto>>("/api/meters/paged", { params: query }),

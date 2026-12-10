@@ -24,6 +24,8 @@ import {
 import { formatLocalizedDateTime, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { acknowledgeEnterpriseAlert, getEnterpriseAlertsData, resolveEnterpriseAlert } from "../services/enterpriseAlertService";
 import type { Alert, Zone } from "../types/EnterpriseAlerts";
+import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
+import { RealtimeEventTypes } from "../../../shared/types/realtime";
 
 
 
@@ -79,6 +81,8 @@ export default function EnterpriseAlerts() {
   const [actionNotes, setActionNotes] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
+  const refreshAlerts = useCallback(() => setReloadTick((tick) => tick + 1), []);
+  useRealtimeInvalidation({ eventTypes: [RealtimeEventTypes.AlertCreated, RealtimeEventTypes.AlertLifecycleChanged], onInvalidate: refreshAlerts });
 
   const search = searchParams.get("search") ?? "";
   const severityFilter = searchParams.get("severity") ?? "all";

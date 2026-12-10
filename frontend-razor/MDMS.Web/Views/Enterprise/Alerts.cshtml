@@ -179,6 +179,12 @@ else
 @section Scripts {
     <script>
         (() => {
+            const refresh = () => window.location.reload();
+            if (window.mdmsRealtime?.subscribe) window.mdmsRealtime.subscribe({ eventTypes: ["AlertCreated", "AlertLifecycleChanged"], onInvalidate: refresh });
+        })();
+    </script>
+    <script>
+        (() => {
             const modal = document.getElementById("alert-details-modal");
             if (!modal) return;
 

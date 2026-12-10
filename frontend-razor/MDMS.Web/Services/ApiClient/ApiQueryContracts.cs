@@ -46,6 +46,8 @@ public sealed record BillPagedApiQuery : PagedApiQuery
 
     public string? Status { get; init; }
 
+    public int? MeterId { get; init; }
+
     public DateOnly? From { get; init; }
 
     public DateOnly? To { get; init; }

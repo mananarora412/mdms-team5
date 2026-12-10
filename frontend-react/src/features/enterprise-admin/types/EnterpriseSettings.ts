@@ -9,6 +9,11 @@ export interface EnterpriseSettingsData {
   currency: string;
   emailNotifications: boolean;
   smsNotifications: boolean;
+  tariffMode: "Slab" | "Fixed";
+  fixedTariffRate: number;
+  dateFormat: string;
+  lastRetentionRunAtUtc: string | null;
+  lastRetentionSummary: string | null;
   updatedAt: string;
 }
 

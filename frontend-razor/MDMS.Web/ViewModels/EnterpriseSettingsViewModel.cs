@@ -36,6 +36,13 @@ public sealed class EnterpriseSettingsFormInput
     public bool SmsNotifications { get; set; }
 }
 
+public sealed class RolePermissionFormItem
+{
+    public string RoleName { get; set; } = string.Empty;
+    public string PermissionKey { get; set; } = string.Empty;
+    public bool IsGranted { get; set; }
+}
+
 public sealed class EnterpriseSettingsViewModel
 {
     public UserApiResponse? Identity { get; init; }
@@ -54,4 +61,11 @@ public sealed class EnterpriseSettingsViewModel
     public IReadOnlyList<SelectOptionViewModel> TimeZoneOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> LanguageOptions { get; init; } = [];
     public IReadOnlyList<SelectOptionViewModel> CurrencyOptions { get; init; } = [];
+    public string TariffMode { get; init; } = "Slab";
+    public decimal FixedTariffRate { get; init; } = 5m;
+    public DateTime? LastRetentionRunAtUtc { get; init; }
+    public string? LastRetentionSummary { get; init; }
+    public RolePermissionMatrixApiResponse? PermissionMatrix { get; init; }
+    public string? PermissionError { get; init; }
+    public string? TariffError { get; init; }
 }

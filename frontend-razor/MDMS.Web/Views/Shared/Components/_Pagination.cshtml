@@ -8,10 +8,12 @@
     var recordsSummary = Model.TotalRecords == 1
         ? L["Table_RecordsCount_One", formattedCount].Value
         : L["Table_RecordsCount_Other", formattedCount].Value;
+    var start = Model.TotalRecords == 0 ? 0 : (Model.CurrentPage - 1) * Model.PageSize + 1;
+    var end = Math.Min(Model.CurrentPage * Model.PageSize, Model.TotalRecords);
 }
 <nav class="pagination" aria-label="@L["Table_PaginationAria"]">
     @if (Model.PreviousUrl is not null) { <a class="page-link" href="@Model.PreviousUrl" rel="prev">@L["Table_Previous"]</a> } else { <span class="page-link is-disabled" aria-disabled="true">@L["Table_Previous"]</span> }
-    @foreach (var link in Model.Links) { if (link.IsCurrent) { <span class="page-link is-current" aria-current="page">@link.Page</span> } else { <a class="page-link" href="@link.Url">@link.Page</a> } }
-    <span class="page-summary">@recordsSummary</span>
+    @foreach (var link in Model.Links) { if (link.IsEllipsis) { <span class="page-link is-ellipsis" aria-hidden="true">…</span> } else if (link.IsCurrent) { <span class="page-link is-current" aria-current="page">@link.Page</span> } else { <a class="page-link" href="@link.Url">@link.Page</a> } }
+    <span class="page-summary">@recordsSummary · @start–@end</span>
     @if (Model.NextUrl is not null) { <a class="page-link" href="@Model.NextUrl" rel="next">@L["Table_Next"]</a> } else { <span class="page-link is-disabled" aria-disabled="true">@L["Table_Next"]</span> }
 </nav>

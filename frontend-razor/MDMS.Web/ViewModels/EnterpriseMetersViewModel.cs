@@ -32,6 +32,7 @@ public sealed class EnterpriseMetersViewModel
     public string? IdentityError { get; init; }
     public string? MetersError { get; init; }
     public string? ChartError { get; init; }
+    public BulkMeterCommandSummaryApiResponse? CommandSummary { get; init; }
     public PageHeaderViewModel Header { get; init; } = new("Meter Management");
 
     public string? Search { get; init; }

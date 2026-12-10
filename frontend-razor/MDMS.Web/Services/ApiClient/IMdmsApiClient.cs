@@ -165,6 +165,8 @@ public interface IMdmsApiClient
     Task<ApiReadResult<EnterpriseSettingApiResponse>> UpdateEnterpriseSettingAsync(
         UpdateEnterpriseSettingApiRequest request,
         CancellationToken cancellationToken = default);
+    Task<ApiReadResult<RolePermissionMatrixApiResponse>> GetRolePermissionMatrixAsync(CancellationToken cancellationToken = default);
+    Task<ApiReadResult<RolePermissionMatrixApiResponse>> UpdateRolePermissionMatrixAsync(UpdateRolePermissionsApiRequest request, CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<EnterpriseSettingApiResponse>> GetEnterpriseSettingAsync(
         int settingId,
@@ -199,6 +201,7 @@ public interface IMdmsApiClient
     Task<ApiReadResult<PagedApiResponse<BillListItemApiResponse>>> GetBillsPagedAsync(
         BillPagedApiQuery? query = null,
         CancellationToken cancellationToken = default);
+    Task<ApiReadResult<GenerateBillsApiResponse>> GenerateBillsAsync(GenerateBillsApiRequest request, CancellationToken cancellationToken = default);
 
     Task<ApiReadResult<BillDetailApiResponse>> GetBillDetailsAsync(
         int billId,

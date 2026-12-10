@@ -109,6 +109,7 @@ export const ROLE_NAVIGATION: Record<UserRole, NavGroup[]> = {
         { label: "Dashboard", icon: LayoutGrid, to: "/enterprise/dashboard" },
         { label: "Zone Management", icon: Map, to: "/enterprise/zones" },
         { label: "Meter Management", icon: Gauge, to: "/enterprise/meters" },
+        { label: "Billing Management", icon: FileText, to: "/enterprise/billing" },
       ],
     },
     {

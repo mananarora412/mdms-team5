@@ -20,8 +20,8 @@
 else
 {
     <partial name="Components/_PageHeader" model="@Model.Header" />
-    @if (TempData["EnterpriseStatusMessage"] is string statusMessage) { <div class="notice mb-4" role="status" aria-live="polite">@statusMessage</div> }
-    @if (TempData["EnterpriseErrorMessage"] is string errorMessage) { <div class="notice notice-error mb-4" role="alert">@errorMessage</div> }
+    @if (TempData["EnterpriseStatusMessage"] is string statusMessage) { <span hidden data-command-toast="@statusMessage"></span> }
+    @if (TempData["EnterpriseErrorMessage"] is string errorMessage) { <span hidden data-command-toast="@errorMessage"></span> }
 
     @if (!string.IsNullOrWhiteSpace(Model.PreviewNotice))
     {
@@ -95,6 +95,47 @@ else
                     }
                 </div>
             </div>
+            <form asp-controller="Enterprise" asp-action="SubmitMeterCommands" method="post" class="d-flex flex-column flex-sm-row flex-wrap align-items-stretch align-items-sm-end justify-content-between gap-2 px-1 pb-2" data-enterprise-command-form>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="userId" value="@Model.Identity.UserId" />
+                <input type="hidden" name="search" value="@Model.Search" />
+                <input type="hidden" name="zoneId" value="@Model.ZoneId" />
+                <input type="hidden" name="status" value="@Model.Status" />
+                <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                <input type="hidden" name="sortDir" value="@Model.SortDir" />
+                <input type="hidden" name="page" value="@Model.Page" />
+                <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                <div class="d-flex flex-column flex-sm-row flex-wrap align-items-sm-end gap-2 gap-sm-3">
+                    <label class="filter-field mb-0"><span class="filter-label">Command</span><select class="form-select" name="commandType"><option value="PingMeter">Ping meter</option><option value="RequestLatestReading">Request latest reading</option></select></label>
+                    <p class="mb-2 small fw-semibold" data-command-selection-count aria-live="polite">0 meters selected</p>
+                </div>
+                <div data-enterprise-command-ids></div>
+                <button class="button button-primary align-self-start align-self-sm-end" type="submit" disabled data-enterprise-command-submit>Submit command</button>
+            </form>
+            @if (Model.CommandSummary is { } summary)
+            {
+                var pendingCommands = summary.PendingCount + summary.QueuedCount + summary.ProcessingCount;
+                var isFinished = pendingCommands == 0;
+                var commandName = summary.CommandType == "PingMeter" ? "Ping meter" : "Request latest reading";
+                var completedCommands = summary.SucceededCount + summary.FailedCount;
+                var progressPercent = summary.TotalCount > 0 ? Math.Min(100, completedCommands * 100 / summary.TotalCount) : 0;
+                <div class="notice mb-2 p-2" role="status" aria-live="polite" data-command-execution-status data-finished="@isFinished.ToString().ToLowerInvariant()" data-request-id="@summary.RequestId" data-succeeded="@summary.SucceededCount" data-failed="@summary.FailedCount">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <strong class="small">@commandName</strong>
+                            <span class="status-pill @(isFinished ? (summary.FailedCount > 0 ? "status-danger" : "status-success") : "status-warning")">@summary.Status</span>
+                            <span class="small" style="color:var(--muted-foreground)">@(isFinished ? "Execution complete" : "Execution in progress")</span>
+                        </div>
+                        @if (isFinished) { <button class="button button-secondary" type="button" data-dismiss-command-summary>Dismiss</button> }
+                    </div>
+                    @if (!isFinished) { <progress class="w-100 mt-2" value="@progressPercent" max="100" aria-label="Command execution progress" style="accent-color:var(--primary)"></progress> }
+                    <div class="d-flex flex-wrap gap-3 mt-2 small">
+                        <span class="status-success px-2 py-1 rounded-pill">@summary.SucceededCount succeeded</span>
+                        <span class="status-danger px-2 py-1 rounded-pill">@summary.FailedCount failed</span>
+                        <span class="status-pill px-2 py-1 rounded-pill">@pendingCommands pending</span>
+                    </div>
+                </div>
+            }
 
             <form method="get" asp-controller="Enterprise" asp-action="Meters" class="filter-toolbar" role="search" data-async-table-form>
                 <input type="hidden" name="userId" value="@Model.Identity.UserId" />
@@ -236,6 +277,72 @@ else
 }
 
 @section Scripts {
+    <script>
+        (() => {
+            document.querySelectorAll("[data-command-toast]").forEach((node) => {
+                if (typeof window.mdmsToast === "function") window.mdmsToast(node.getAttribute("data-command-toast") || "");
+                node.remove();
+            });
+            const executionSummary = document.querySelector("[data-command-execution-status][data-finished='true']");
+            if (executionSummary) {
+                const requestId = executionSummary.getAttribute("data-request-id");
+                const toastKey = requestId ? `mdms-command-execution-${requestId}` : null;
+                if (toastKey && !window.sessionStorage.getItem(toastKey)) {
+                    const succeeded = executionSummary.getAttribute("data-succeeded") || "0";
+                    const failed = executionSummary.getAttribute("data-failed") || "0";
+                    if (typeof window.mdmsToast === "function") window.mdmsToast(`Command execution finished: ${succeeded} succeeded, ${failed} failed.`);
+                    window.sessionStorage.setItem(toastKey, "shown");
+                }
+            }
+            if (window.mdmsRealtime?.subscribe) window.mdmsRealtime.subscribe({ eventTypes: ["ReadingIngested", "CommandStatusChanged"], onInvalidate: () => window.location.reload() });
+            const form = document.querySelector("[data-enterprise-command-form]");
+            if (!form) return;
+            const submit = form.querySelector("[data-enterprise-command-submit]");
+            const countLabel = form.querySelector("[data-command-selection-count]");
+            const ids = form.querySelector("[data-enterprise-command-ids]");
+            const tableContainer = document.querySelector("[data-mdms-async-table]");
+            const selectedMeterIds = new Set();
+            let submitting = false;
+            const getRowBoxes = () => Array.from(tableContainer?.querySelectorAll("[data-table-row-select]") || []);
+            const updateCount = () => {
+                const rowBoxes = getRowBoxes();
+                rowBoxes.forEach((box) => { box.checked = selectedMeterIds.has(box.value); });
+                const selectedVisible = rowBoxes.filter((box) => selectedMeterIds.has(box.value)).length;
+                const selectAll = tableContainer?.querySelector("[data-table-select-all]");
+                if (selectAll) {
+                    selectAll.checked = rowBoxes.length > 0 && selectedVisible === rowBoxes.length;
+                    selectAll.indeterminate = selectedVisible > 0 && selectedVisible < rowBoxes.length;
+                }
+                if (countLabel) countLabel.textContent = `${selectedMeterIds.size} ${selectedMeterIds.size === 1 ? "meter" : "meters"} selected`;
+                if (submit) submit.disabled = selectedMeterIds.size === 0 || submitting;
+            };
+            document.addEventListener("change", (event) => {
+                if (!(event.target instanceof HTMLInputElement)) return;
+                if (event.target.matches("[data-table-row-select]")) {
+                    if (event.target.checked) selectedMeterIds.add(event.target.value);
+                    else selectedMeterIds.delete(event.target.value);
+                } else if (event.target.matches("[data-table-select-all]")) {
+                    getRowBoxes().forEach((box) => event.target.checked ? selectedMeterIds.add(box.value) : selectedMeterIds.delete(box.value));
+                } else return;
+                updateCount();
+            });
+            tableContainer?.addEventListener("mdms:tableupdated", updateCount);
+            updateCount();
+            form.addEventListener("submit", (event) => {
+                if (submitting || selectedMeterIds.size === 0 || selectedMeterIds.size > 200 || !window.confirm(`Submit this command to ${selectedMeterIds.size} selected meters?`)) { event.preventDefault(); return; }
+                submitting = true;
+                if (submit) submit.textContent = "Submitting…";
+                updateCount();
+                ids.replaceChildren(...Array.from(selectedMeterIds, (id) => { const input = document.createElement("input"); input.type = "hidden"; input.name = "meterIds"; input.value = id; return input; }));
+            });
+            document.querySelector("[data-dismiss-command-summary]")?.addEventListener("click", () => {
+                document.querySelector("[data-command-execution-status]")?.remove();
+                const url = new URL(window.location.href);
+                url.searchParams.delete("commandRequestId");
+                window.history.replaceState({}, "", url);
+            });
+        })();
+    </script>
     <script>
         (() => {
             const editModal = document.getElementById("meter-edit-modal");
