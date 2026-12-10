@@ -13,9 +13,22 @@ namespace MDMS.Infrastructure.Persistence;
 /// </summary>
 public static class MdmsDbSeeder
 {
-    private static readonly DateOnly SeedReferenceDate = new(2026, 11, 28);
-    private static readonly DateOnly ReadingStartDate = new(2025, 11, 1);
-    private static readonly DateOnly HourlyWindowStartDate = SeedReferenceDate.AddDays(-119); // 120 days (~4 months)
+    private static DateTime NormalizeToMinuteUtc(DateTime utcNow)
+    {
+        var utc = utcNow.Kind == DateTimeKind.Utc ? utcNow : utcNow.ToUniversalTime();
+        return new DateTime(utc.Year, utc.Month, utc.Day, utc.Hour, utc.Minute, 0, DateTimeKind.Utc).AddMinutes(-1);
+    }
+
+    private static (DateOnly ReadingStartDate, DateOnly FirstCompletedMonth, DateOnly LastCompletedMonth, DateOnly TodayIst, DateOnly HourlyWindowStartDate, DateTime SeedCutoffUtc) ResolveRelativeSeedWindow(DateTime nowUtc)
+    {
+        var seedCutoffUtc = NormalizeToMinuteUtc(nowUtc);
+        var todayIst = BillingPeriodHelper.ToBusinessDate(seedCutoffUtc, BillingPeriodHelper.DefaultIstTimeZone);
+        var currentMonth = new DateOnly(todayIst.Year, todayIst.Month, 1);
+        var firstCompletedMonth = currentMonth.AddMonths(-12);
+        var lastCompletedMonth = currentMonth.AddMonths(-1);
+        var hourlyWindowStartDate = todayIst.AddDays(-119); // 120 days (~4 months)
+        return (firstCompletedMonth, firstCompletedMonth, lastCompletedMonth, todayIst, hourlyWindowStartDate, seedCutoffUtc);
+    }
 
     private static readonly (string Name, string Code, string Location, string Pincode, string Description, decimal Latitude, decimal Longitude)[] ZoneCatalog =
     [
@@ -99,7 +112,8 @@ public static class MdmsDbSeeder
         }
 
         var nowUtc = DateTime.UtcNow;
-        var today = DateOnly.FromDateTime(nowUtc);
+        var window = ResolveRelativeSeedWindow(nowUtc);
+        var today = window.TodayIst;
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -189,8 +203,8 @@ public static class MdmsDbSeeder
                     PhoneNumber = $"+91 9845{(i + 1) * 10000 + c * 17:D6}",
                     Status = status,
                     CreatedAt = nowUtc,
-                    DeactivatedAt = status == "Deactivated" ? new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc) : null,
-                    DeactivationReason = status == "Deactivated" ? "Account deactivated in 2026" : null
+                    DeactivatedAt = status == "Deactivated" ? nowUtc.AddMonths(-6) : null,
+                    DeactivationReason = status == "Deactivated" ? "Account deactivated during service audit" : null
                 };
                 await CreateSeedUserAsync(userManager, roleService, consumer, MdmsRoles.Consumer, developmentPassword, userRolesById, cancellationToken);
                 consumers.Add((consumer, c, i, zone.ZoneName));
@@ -221,7 +235,7 @@ public static class MdmsDbSeeder
         // 4b. UserNotificationPreferences & UserStatusHistories for all 53 users
         var allUsers = await context.Users.OrderBy(u => u.Id).ToListAsync(cancellationToken);
         context.UserNotificationPreferences.AddRange(BuildNotificationPreferences(allUsers, nowUtc));
-        context.UserStatusHistories.AddRange(BuildStatusHistories(allUsers, userRolesById));
+        context.UserStatusHistories.AddRange(BuildStatusHistories(allUsers, userRolesById, nowUtc));
         await context.SaveChangesAsync(cancellationToken);
 
         // 5. Meters: 1 per customer + extra meter for customer 1, 5, 9 (60 total)
@@ -260,9 +274,17 @@ public static class MdmsDbSeeder
         context.Meters.AddRange(meters);
         await context.SaveChangesAsync(cancellationToken);
 
-        // 6. MeterReadings: 393 days across all 60 meters + 120 days of hourly readings for 12 demo meters
+        // 6. MeterReadings: last 12 completed months + current month up to seedCutoffUtc (no future readings)
         var zoneNameById = zones.ToDictionary(z => z.ZoneId, z => z.ZoneName);
-        var meterReadings = BuildMeterReadings(meters, zoneNameById, existingKeys: null, out var latestByMeter);
+        var meterReadings = BuildMeterReadings(
+            meters,
+            zoneNameById,
+            window.ReadingStartDate,
+            window.TodayIst,
+            window.HourlyWindowStartDate,
+            window.SeedCutoffUtc,
+            existingKeys: null,
+            out var latestByMeter);
         context.MeterReadings.AddRange(meterReadings);
         foreach (var meter in meters)
         {
@@ -272,8 +294,8 @@ public static class MdmsDbSeeder
             }
         }
 
-        // 7 & 8. Twelve monthly meter-level bills per meter (720 total) with reconciled BillDays & Mock PaymentTransactions
-        var (bills, pendingBillDays) = BuildSeedMeterBillsAndDays(meters, meterReadings, nowUtc);
+        // 7 & 8. Completed-month meter-level bills (subset unbilled in recent month for manual generation testing) with reconciled BillDays & Mock PaymentTransactions
+        var (bills, pendingBillDays) = BuildSeedMeterBillsAndDays(meters, meterReadings, window.FirstCompletedMonth, window.TodayIst, nowUtc);
         context.Bills.AddRange(bills);
         await context.SaveChangesAsync(cancellationToken);
 
@@ -299,7 +321,7 @@ public static class MdmsDbSeeder
         {
             var rn = idx + 1;
             var zoneName = zoneNameById[meter.ZoneId];
-            var (ruleType, title, description, severity, observed, threshold) = (rn % 4) switch
+            var (ruleType, title, description, severity, observed, threshold) = (rn % 5) switch
             {
                 0 => (
                     "HighConsumption",
@@ -324,6 +346,14 @@ public static class MdmsDbSeeder
                     "Warning",
                     3.50m,
                     3.00m
+                ),
+                3 => (
+                    "LowConsumption",
+                    $"Sustained low daily usage — {zoneName}",
+                    $"Meter {meter.MeterNumber} recorded 1.25 kWh over a completed 24-hour window, below the 2.00 kWh {zoneName} zone threshold.",
+                    "Warning",
+                    1.25m,
+                    2.00m
                 ),
                 _ => (
                     "Manual",
@@ -367,13 +397,15 @@ public static class MdmsDbSeeder
 
         // 10. 24 realistic notifications: 4 varied for default demo consumer + 20 across all zones
         var defaultConsumer = consumers.First(c => c.ZoneIndex == 0 && c.CustomerNo == 1).User;
+        var lastCompletedMonthLabel = window.LastCompletedMonth.ToString("MMMM yyyy");
+        var currentDueDateLabel = BillingPeriodHelper.GetPeriod(window.LastCompletedMonth, BillingPeriodHelper.DefaultIstTimeZone).DueDate.ToString("dd MMM yyyy");
         var notifications = new List<Notification>
         {
             new()
             {
                 UserId = defaultConsumer.Id,
-                Title = "October 2026 electricity bill ready",
-                Message = "Your monthly bill for October 2026 has been generated. Review your daily usage breakdown under Bills & Payments.",
+                Title = $"{lastCompletedMonthLabel} electricity bill ready",
+                Message = $"Your monthly bill for {lastCompletedMonthLabel} has been generated. Review your daily usage breakdown under Bills & Payments.",
                 Type = "Billing",
                 IsRead = false,
                 CreatedAt = nowUtc.AddDays(-1)
@@ -382,7 +414,7 @@ public static class MdmsDbSeeder
             {
                 UserId = defaultConsumer.Id,
                 Title = "Upcoming payment due reminder",
-                Message = "Your pending electricity invoice is due on 15 Nov 2026. Pay before the due date to avoid late surcharge.",
+                Message = $"Your pending electricity invoice is due on {currentDueDateLabel}. Pay before the due date to avoid late surcharge.",
                 Type = "Payment",
                 IsRead = false,
                 CreatedAt = nowUtc.AddDays(-3)
@@ -455,25 +487,28 @@ public static class MdmsDbSeeder
 
         context.Notifications.AddRange(notifications);
 
-        // 11. 40 meaningful audit log entries with varied actions, resources, and statuses
+        // 11. 50 meaningful audit log entries: 40 recent + 10 older (> 180 days) to support Retention Preview
         var auditTemplates = new (string Action, string Resource, string Status)[]
         {
-            ("Viewed meter telemetry", "Meter/KA-MNG-0021", "Success"),
-            ("Generated monthly billing batch", "Bills/2026-10", "Success"),
+            ("Viewed meter telemetry", $"Meter/{meters.First().MeterNumber}", "Success"),
+            ("Generated monthly billing batch", $"Bills/{window.LastCompletedMonth:yyyy-MM}", "Success"),
             ("Signed into MDMS portal", "Auth/Session", "Success"),
             ("Updated notification preferences", "User/NotificationPreferences", "Success"),
             ("Reviewed zone consumption report", "Report/Mangalore", "Success"),
             ("Acknowledged peak load alert", "Alert/Udupi", "Success"),
             ("Inspected consumer account", "User/ConsumerProfile", "Success"),
             ("Invalid credential attempt", "Auth/Login", "Failed"),
-            ("Cross-zone meter edit blocked", "Meter/KA-UDP-0151", "Denied"),
+            ("Cross-zone meter edit blocked", "Meter/CrossZone", "Denied"),
             ("Threshold configuration warning", "ZoneSettings/Surathkal", "Warning")
         };
 
-        var auditLogs = Enumerable.Range(1, 40).Select(rn =>
+        var auditLogs = Enumerable.Range(1, 50).Select(rn =>
         {
             var user = allUsers[(rn - 1) % allUsers.Count];
             var template = auditTemplates[(rn - 1) % auditTemplates.Length];
+            var timestamp = rn <= 40
+                ? nowUtc.AddHours(-rn * 2)
+                : nowUtc.AddDays(-(185 + (rn - 40) * 6));
 
             return new AuditLog
             {
@@ -481,7 +516,7 @@ public static class MdmsDbSeeder
                 Action = template.Action,
                 Resource = template.Resource,
                 Status = template.Status,
-                Timestamp = nowUtc.AddHours(-rn * 2)
+                Timestamp = timestamp
             };
         }).ToList();
 
@@ -512,6 +547,11 @@ public static class MdmsDbSeeder
 
         await context.SaveChangesAsync(cancellationToken);
 
+        // 14. Representative BulkCommandRequests & MeterCommands
+        var bulkCommandBatches = BuildSeedBulkCommands(enterpriseAdmin, zoneAdmins, zones, meters, nowUtc);
+        context.BulkCommandRequests.AddRange(bulkCommandBatches);
+        await context.SaveChangesAsync(cancellationToken);
+
         var seedDeliveries = notifications.Select(n => new NotificationDelivery
         {
             NotificationId = n.NotificationId,
@@ -536,9 +576,11 @@ public static class MdmsDbSeeder
     private static (List<Bill> Bills, List<(Bill Bill, BillDay Day)> PendingBillDays) BuildSeedMeterBillsAndDays(
         List<Meter> meters,
         List<MeterReading> readings,
+        DateOnly firstCompletedMonth,
+        DateOnly todayIst,
         DateTime nowUtc)
     {
-        var baseMonth = new DateOnly(2025, 11, 1);
+        var baseMonth = firstCompletedMonth;
         var bills = new List<Bill>(capacity: meters.Count * 12);
         var pendingBillDays = new List<(Bill Bill, BillDay Day)>(capacity: meters.Count * 366);
 
@@ -567,18 +609,57 @@ public static class MdmsDbSeeder
             for (var mo = 0; mo < 12; mo++)
             {
                 var billingMonth = baseMonth.AddMonths(mo);
+
+                // Leave a subset of meters unbilled in the most recently completed month (mo == 11)
+                // and a few in mo == 10 so manual bill generation demonstrates eligible + duplicate skip behavior.
+                if (mo == 11 && meter.MeterId % 3 == 0)
+                {
+                    continue;
+                }
+
+                if (mo == 10 && meter.MeterId % 20 == 0)
+                {
+                    continue;
+                }
+
+                if (meter.Status != "Active" && mo >= 10)
+                {
+                    continue;
+                }
+
                 var period = BillingPeriodHelper.GetPeriod(billingMonth, BillingPeriodHelper.DefaultIstTimeZone);
                 var periodStart = period.PeriodStartDate;
                 var periodEnd = period.PeriodEndDate;
                 var dueDate = period.DueDate;
 
                 var statusBucket = (meter.MeterId + mo) % 5;
-                var status = statusBucket switch
+                string status;
+                if (mo < 10)
                 {
-                    0 or 1 or 2 => "Paid",
-                    3 => "Pending",
-                    _ => "Overdue"
-                };
+                    status = statusBucket == 4 ? "Overdue" : "Paid";
+                }
+                else if (dueDate < todayIst)
+                {
+                    status = statusBucket switch
+                    {
+                        0 or 1 or 2 => "Paid",
+                        _ => "Overdue"
+                    };
+                }
+                else
+                {
+                    status = statusBucket switch
+                    {
+                        0 or 1 or 2 => "Paid",
+                        _ => "Pending"
+                    };
+                }
+
+                // Ensure some Pending bills exist even if dueDate < todayIst in mo == 11
+                if (mo == 11 && statusBucket == 3)
+                {
+                    status = "Pending";
+                }
 
                 var daysInMonth = DateTime.DaysInMonth(billingMonth.Year, billingMonth.Month);
                 var dailySummaries = new List<DailyConsumptionSummary>(capacity: daysInMonth);
@@ -666,14 +747,16 @@ public static class MdmsDbSeeder
         return (bills, pendingBillDays);
     }
 
-    private static List<PaymentTransaction> BuildSeedMockPayments(List<Bill> bills, DateTime nowUtc) =>
-        bills
+    private static List<PaymentTransaction> BuildSeedMockPayments(List<Bill> bills, DateTime nowUtc)
+    {
+        var payments = bills
             .Where(b => b.Status == "Paid")
             .Select(b =>
             {
                 var paidAt = b.PaidOn.HasValue
                     ? new DateTime(b.PaidOn.Value.Year, b.PaidOn.Value.Month, b.PaidOn.Value.Day, 10, 0, 0, DateTimeKind.Utc)
                     : nowUtc;
+                var cappedPaidAt = paidAt > nowUtc ? nowUtc.AddHours(-2) : paidAt;
                 return new PaymentTransaction
                 {
                     BillId = b.BillId,
@@ -689,13 +772,181 @@ public static class MdmsDbSeeder
                     GatewayOrderId = $"MOCK-ORD-SEED-{b.BillId:D6}",
                     GatewayPaymentId = $"MOCK-PAY-SEED-{b.BillId:D6}",
                     ReceiptNumber = $"RCP-SEED-{b.BillId:D6}",
-                    CreatedAtUtc = paidAt,
-                    VerifiedAtUtc = paidAt,
-                    CompletedAtUtc = paidAt,
+                    CreatedAtUtc = cappedPaidAt,
+                    VerifiedAtUtc = cappedPaidAt,
+                    CompletedAtUtc = cappedPaidAt,
                     ConcurrencyStamp = Guid.NewGuid()
                 };
             })
             .ToList();
+
+        // Add representative non-succeeded (Failed / Cancelled) mock attempts on unpaid bills for payment history
+        var unpaidBills = bills.Where(b => b.Status is "Pending" or "Overdue").Take(2).ToList();
+        for (var i = 0; i < unpaidBills.Count; i++)
+        {
+            var bill = unpaidBills[i];
+            var attemptTime = nowUtc.AddDays(-(i + 1));
+            var status = i == 0 ? "Failed" : "Cancelled";
+            payments.Add(new PaymentTransaction
+            {
+                BillId = bill.BillId,
+                UserId = bill.UserId,
+                Provider = "Mock",
+                PaymentMethod = "Simulated",
+                Amount = bill.TotalAmount,
+                AmountMinorUnits = (long)Math.Round(bill.TotalAmount * 100m, 0),
+                ReservedAmount = 0m,
+                Currency = bill.Currency,
+                Status = status,
+                IdempotencyKey = $"seed-attempt-{bill.BillId}",
+                GatewayOrderId = $"MOCK-ORD-ATTEMPT-{bill.BillId:D6}",
+                FailureReason = i == 0 ? "Simulated mock gateway timeout" : "Cancelled by user during checkout",
+                CreatedAtUtc = attemptTime,
+                CompletedAtUtc = attemptTime.AddMinutes(1),
+                ConcurrencyStamp = Guid.NewGuid()
+            });
+        }
+
+        return payments;
+    }
+
+    private static List<BulkCommandRequest> BuildSeedBulkCommands(
+        User enterpriseAdmin,
+        Dictionary<int, User> zoneAdmins,
+        List<Zone> zones,
+        List<Meter> meters,
+        DateTime nowUtc)
+    {
+        var batches = new List<BulkCommandRequest>();
+        if (meters.Count < 4)
+        {
+            return batches;
+        }
+
+        // Batch 1: EnterpriseAdmin PingMeter across 4 active meters (Completed)
+        var pingMeters = meters.Where(m => m.Status == "Active").Take(4).ToList();
+        var batch1Created = nowUtc.AddDays(-2);
+        var batch1 = new BulkCommandRequest
+        {
+            CorrelationId = Guid.NewGuid(),
+            IdempotencyKey = "seed-bulk-ping-1",
+            RequestedByUserId = enterpriseAdmin.Id,
+            RequestedByRole = MdmsRoles.EnterpriseAdmin,
+            ScopeZoneId = null,
+            CommandType = nameof(MeterCommandType.PingMeter),
+            TotalCount = pingMeters.Count,
+            Status = nameof(BulkCommandRequestStatus.Completed),
+            CreatedAtUtc = batch1Created,
+            CompletedAtUtc = batch1Created.AddSeconds(12),
+            MeterCommands = pingMeters.Select((m, idx) => new MeterCommand
+            {
+                MeterId = m.MeterId,
+                CommandType = nameof(MeterCommandType.PingMeter),
+                Status = nameof(MeterCommandStatus.Succeeded),
+                AttemptCount = 1,
+                MessageId = $"seed-cmd-ping-{m.MeterId}",
+                ResultSummary = $"Ping succeeded in {22 + idx * 9} ms",
+                ResultPayloadJson = $"{{\"meterId\":{m.MeterId},\"meterNumber\":\"{m.MeterNumber}\",\"reachable\":true,\"latencyMs\":{22 + idx * 9}}}",
+                QueuedAtUtc = batch1Created.AddSeconds(1),
+                ClaimedAtUtc = batch1Created.AddSeconds(2),
+                CompletedAtUtc = batch1Created.AddSeconds(3 + idx)
+            }).ToList()
+        };
+        batches.Add(batch1);
+
+        // Batch 2: Zone 1 Admin RequestLatestReading (CompletedWithErrors: active + deactivated meter)
+        var zone1 = zones[0];
+        if (zoneAdmins.TryGetValue(zone1.ZoneId, out var zone1Admin))
+        {
+            var zone1Meters = meters.Where(m => m.ZoneId == zone1.ZoneId).OrderBy(m => m.MeterId).ToList();
+            var selected = zone1Meters.Where(m => m.Status == "Active").Take(3).ToList();
+            var inactiveInZone = zone1Meters.FirstOrDefault(m => m.Status != "Active");
+            if (inactiveInZone is not null)
+            {
+                selected.Add(inactiveInZone);
+            }
+
+            if (selected.Count > 0)
+            {
+                var batch2Created = nowUtc.AddHours(-18);
+                var hasErrors = selected.Any(m => m.Status != "Active");
+                var batch2 = new BulkCommandRequest
+                {
+                    CorrelationId = Guid.NewGuid(),
+                    IdempotencyKey = "seed-bulk-reading-z1",
+                    RequestedByUserId = zone1Admin.Id,
+                    RequestedByRole = MdmsRoles.ZoneAdmin,
+                    ScopeZoneId = zone1.ZoneId,
+                    CommandType = nameof(MeterCommandType.RequestLatestReading),
+                    TotalCount = selected.Count,
+                    Status = hasErrors ? nameof(BulkCommandRequestStatus.CompletedWithErrors) : nameof(BulkCommandRequestStatus.Completed),
+                    CreatedAtUtc = batch2Created,
+                    CompletedAtUtc = batch2Created.AddSeconds(18),
+                    MeterCommands = selected.Select((m, idx) =>
+                    {
+                        var isSuccess = m.Status == "Active";
+                        return new MeterCommand
+                        {
+                            MeterId = m.MeterId,
+                            CommandType = nameof(MeterCommandType.RequestLatestReading),
+                            Status = isSuccess ? nameof(MeterCommandStatus.Succeeded) : nameof(MeterCommandStatus.Failed),
+                            AttemptCount = isSuccess ? 1 : 3,
+                            MessageId = $"seed-cmd-read-{m.MeterId}",
+                            ResultSummary = isSuccess
+                                ? $"Latest reading {m.LastReading ?? 0m:0.######} kWh"
+                                : "Meter is deactivated and unreachable",
+                            ResultPayloadJson = isSuccess
+                                ? $"{{\"meterId\":{m.MeterId},\"meterNumber\":\"{m.MeterNumber}\",\"readingValue\":{m.LastReading ?? 0m:0.######}}}"
+                                : null,
+                            ErrorMessage = isSuccess ? null : "Meter is deactivated; telemetry endpoint offline.",
+                            QueuedAtUtc = batch2Created.AddSeconds(1),
+                            ClaimedAtUtc = batch2Created.AddSeconds(3),
+                            CompletedAtUtc = batch2Created.AddSeconds(5 + idx)
+                        };
+                    }).ToList()
+                };
+                batches.Add(batch2);
+            }
+        }
+
+        // Batch 3: Zone 2 Admin PingMeter (Completed)
+        if (zones.Count > 1 && zoneAdmins.TryGetValue(zones[1].ZoneId, out var zone2Admin))
+        {
+            var zone2Meters = meters.Where(m => m.ZoneId == zones[1].ZoneId && m.Status == "Active").Take(3).ToList();
+            if (zone2Meters.Count > 0)
+            {
+                var batch3Created = nowUtc.AddHours(-6);
+                batches.Add(new BulkCommandRequest
+                {
+                    CorrelationId = Guid.NewGuid(),
+                    IdempotencyKey = "seed-bulk-ping-z2",
+                    RequestedByUserId = zone2Admin.Id,
+                    RequestedByRole = MdmsRoles.ZoneAdmin,
+                    ScopeZoneId = zones[1].ZoneId,
+                    CommandType = nameof(MeterCommandType.PingMeter),
+                    TotalCount = zone2Meters.Count,
+                    Status = nameof(BulkCommandRequestStatus.Completed),
+                    CreatedAtUtc = batch3Created,
+                    CompletedAtUtc = batch3Created.AddSeconds(8),
+                    MeterCommands = zone2Meters.Select((m, idx) => new MeterCommand
+                    {
+                        MeterId = m.MeterId,
+                        CommandType = nameof(MeterCommandType.PingMeter),
+                        Status = nameof(MeterCommandStatus.Succeeded),
+                        AttemptCount = 1,
+                        MessageId = $"seed-cmd-ping-z2-{m.MeterId}",
+                        ResultSummary = $"Ping succeeded in {19 + idx * 7} ms",
+                        ResultPayloadJson = $"{{\"meterId\":{m.MeterId},\"meterNumber\":\"{m.MeterNumber}\",\"reachable\":true,\"latencyMs\":{19 + idx * 7}}}",
+                        QueuedAtUtc = batch3Created.AddSeconds(1),
+                        ClaimedAtUtc = batch3Created.AddSeconds(2),
+                        CompletedAtUtc = batch3Created.AddSeconds(4 + idx)
+                    }).ToList()
+                });
+            }
+        }
+
+        return batches;
+    }
 
     private static bool AssignMissingMeterCoordinates(IEnumerable<Zone> zones, IEnumerable<Meter> meters)
     {
@@ -751,6 +1002,7 @@ public static class MdmsDbSeeder
         CancellationToken cancellationToken)
     {
         var nowUtc = DateTime.UtcNow;
+        var window = ResolveRelativeSeedWindow(nowUtc);
         var changed = false;
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
@@ -865,7 +1117,8 @@ public static class MdmsDbSeeder
             .ToHashSetAsync(cancellationToken);
         var missingHistories = BuildStatusHistories(
             users.Where(u => !existingHistoryUserIds.Contains(u.Id)),
-            userRolesById);
+            userRolesById,
+            nowUtc);
 
         if (missingHistories.Count > 0)
         {
@@ -876,9 +1129,9 @@ public static class MdmsDbSeeder
         var meters = await context.Meters.OrderBy(m => m.MeterId).ToListAsync(cancellationToken);
         var hourlyMeterIds = GetHourlyMeterIds(meters);
         var hourlyWindowStartUtc = new DateTime(
-            HourlyWindowStartDate.Year,
-            HourlyWindowStartDate.Month,
-            HourlyWindowStartDate.Day,
+            window.HourlyWindowStartDate.Year,
+            window.HourlyWindowStartDate.Month,
+            window.HourlyWindowStartDate.Day,
             0, 0, 0, DateTimeKind.Utc);
 
         // Remove any legacy daily 23:59 rollup readings on hourly meters within the extended hourly window
@@ -904,14 +1157,31 @@ public static class MdmsDbSeeder
             .Select(r => (r.MeterId, r.ReadingTime))
             .ToHashSet();
 
-        var zoneNameById = await context.Zones
-            .AsNoTracking()
-            .ToDictionaryAsync(z => z.ZoneId, z => z.ZoneName, cancellationToken);
-        var missingReadings = BuildMeterReadings(meters, zoneNameById, existingReadingKeys, out _);
-        if (missingReadings.Count > 0)
+        if (existingReadingKeys.Count == 0 || obsoleteDailyRollups.Count > 0)
         {
-            context.MeterReadings.AddRange(missingReadings);
-            changed = true;
+            var zoneNameById = await context.Zones
+                .AsNoTracking()
+                .ToDictionaryAsync(z => z.ZoneId, z => z.ZoneName, cancellationToken);
+            var backfillCutoffUtc = existingReadingKeys.Count > 0
+                ? new DateTime(window.TodayIst.Year, window.TodayIst.Month, window.TodayIst.Day, 0, 0, 0, DateTimeKind.Utc)
+                : window.SeedCutoffUtc;
+            var backfillEndDate = existingReadingKeys.Count > 0
+                ? window.TodayIst.AddDays(-1)
+                : window.TodayIst;
+            var missingReadings = BuildMeterReadings(
+                meters,
+                zoneNameById,
+                window.ReadingStartDate,
+                backfillEndDate,
+                window.HourlyWindowStartDate,
+                backfillCutoffUtc,
+                existingReadingKeys,
+                out _);
+            if (missingReadings.Count > 0)
+            {
+                context.MeterReadings.AddRange(missingReadings);
+                changed = true;
+            }
         }
 
         // Backfill missing default RolePermissions (never overwrite existing customized entries)
@@ -933,12 +1203,16 @@ public static class MdmsDbSeeder
         var hasBills = await context.Bills.AnyAsync(cancellationToken);
         if (!hasBills && meters.Count > 0)
         {
+            var readingRangeStartUtc = new DateTime(
+                window.FirstCompletedMonth.Year,
+                window.FirstCompletedMonth.Month,
+                1,
+                0, 0, 0, DateTimeKind.Utc);
             var allReadings = await context.MeterReadings
                 .AsNoTracking()
-                .Where(r => r.ReadingTime >= new DateTime(2025, 11, 1, 0, 0, 0, DateTimeKind.Utc)
-                    && r.ReadingTime <= new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc))
+                .Where(r => r.ReadingTime >= readingRangeStartUtc && r.ReadingTime <= window.SeedCutoffUtc)
                 .ToListAsync(cancellationToken);
-            var (bills, pendingBillDays) = BuildSeedMeterBillsAndDays(meters, allReadings, nowUtc);
+            var (bills, pendingBillDays) = BuildSeedMeterBillsAndDays(meters, allReadings, window.FirstCompletedMonth, window.TodayIst, nowUtc);
             context.Bills.AddRange(bills);
             await context.SaveChangesAsync(cancellationToken);
 
@@ -952,6 +1226,24 @@ public static class MdmsDbSeeder
             var mockPayments = BuildSeedMockPayments(bills, nowUtc);
             context.PaymentTransactions.AddRange(mockPayments);
             changed = true;
+        }
+
+        // Backfill representative BulkCommandRequests if none exist yet
+        if (!await context.BulkCommandRequests.AnyAsync(cancellationToken) && meters.Count >= 4)
+        {
+            var entAdmin = users.FirstOrDefault(u => userRolesById.GetValueOrDefault(u.Id) == MdmsRoles.EnterpriseAdmin);
+            var zAdmins = users
+                .Where(u => userRolesById.GetValueOrDefault(u.Id) == MdmsRoles.ZoneAdmin && u.ZoneId.HasValue)
+                .ToDictionary(u => u.ZoneId!.Value, u => u);
+            if (entAdmin is not null)
+            {
+                var bulkBatches = BuildSeedBulkCommands(entAdmin, zAdmins, zones, meters, nowUtc);
+                if (bulkBatches.Count > 0)
+                {
+                    context.BulkCommandRequests.AddRange(bulkBatches);
+                    changed = true;
+                }
+            }
         }
 
         // Backfill simulated NotificationDeliveries for existing seeded notifications if none exist yet
@@ -1001,19 +1293,20 @@ public static class MdmsDbSeeder
 
     private static List<UserStatusHistory> BuildStatusHistories(
         IEnumerable<User> users,
-        IReadOnlyDictionary<int, string> userRolesById)
+        IReadOnlyDictionary<int, string> userRolesById,
+        DateTime nowUtc)
     {
         var histories = new List<UserStatusHistory>();
         foreach (var user in users)
         {
             var role = userRolesById.GetValueOrDefault(user.Id, MdmsRoles.Consumer);
             var joinDate = (user.Id % 3 == 0)
-                ? new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Utc)
-                : new DateTime(2024, 1, 15, 0, 0, 0, DateTimeKind.Utc);
+                ? nowUtc.AddMonths(-22)
+                : nowUtc.AddMonths(-30);
 
             if (string.Equals(user.Status, "Deactivated", StringComparison.OrdinalIgnoreCase))
             {
-                var deactivatedAt = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+                var deactivatedAt = user.DeactivatedAt ?? nowUtc.AddMonths(-6);
                 histories.Add(new UserStatusHistory
                 {
                     UserId = user.Id,
@@ -1028,7 +1321,7 @@ public static class MdmsDbSeeder
                     Status = "Deactivated",
                     EffectiveFrom = deactivatedAt,
                     EffectiveTo = null,
-                    Notes = "Account deactivated in 2026"
+                    Notes = "Account deactivated during service audit"
                 });
             }
             else if (string.Equals(user.Status, "Pending", StringComparison.OrdinalIgnoreCase))
@@ -1037,15 +1330,15 @@ public static class MdmsDbSeeder
                 {
                     UserId = user.Id,
                     Status = "Pending",
-                    EffectiveFrom = new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc),
+                    EffectiveFrom = nowUtc.AddMonths(-3),
                     EffectiveTo = null,
                     Notes = "Pending meter commissioning"
                 });
             }
             else if (role == MdmsRoles.Consumer && user.Id % 13 == 0)
             {
-                var suspendedAt = new DateTime(2025, 5, 1, 0, 0, 0, DateTimeKind.Utc);
-                var reactivatedAt = new DateTime(2026, 1, 15, 0, 0, 0, DateTimeKind.Utc);
+                var suspendedAt = nowUtc.AddMonths(-18);
+                var reactivatedAt = nowUtc.AddMonths(-11);
                 histories.Add(new UserStatusHistory
                 {
                     UserId = user.Id,
@@ -1060,7 +1353,7 @@ public static class MdmsDbSeeder
                     Status = "Deactivated",
                     EffectiveFrom = suspendedAt,
                     EffectiveTo = reactivatedAt,
-                    Notes = "Temporary disconnection during 2025"
+                    Notes = "Temporary disconnection"
                 });
                 histories.Add(new UserStatusHistory
                 {
@@ -1068,7 +1361,7 @@ public static class MdmsDbSeeder
                     Status = "Active",
                     EffectiveFrom = reactivatedAt,
                     EffectiveTo = null,
-                    Notes = "Reconnected in 2026"
+                    Notes = "Reconnected account"
                 });
             }
             else
@@ -1114,16 +1407,13 @@ public static class MdmsDbSeeder
             return 0;
         }
 
+        var window = ResolveRelativeSeedWindow(DateTime.UtcNow);
         var windowStartUtc = new DateTime(
-            ReadingStartDate.Year,
-            ReadingStartDate.Month,
-            ReadingStartDate.Day,
+            window.ReadingStartDate.Year,
+            window.ReadingStartDate.Month,
+            window.ReadingStartDate.Day,
             0, 0, 0, DateTimeKind.Utc);
-        var windowEndUtc = new DateTime(
-            SeedReferenceDate.Year,
-            SeedReferenceDate.Month,
-            SeedReferenceDate.Day,
-            23, 59, 59, DateTimeKind.Utc);
+        var windowEndUtc = window.SeedCutoffUtc;
 
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
@@ -1131,7 +1421,15 @@ public static class MdmsDbSeeder
             .Where(r => r.ReadingTime >= windowStartUtc && r.ReadingTime <= windowEndUtc)
             .ExecuteDeleteAsync(cancellationToken);
 
-        var refreshedReadings = BuildMeterReadings(meters, zones, existingKeys: null, out var latestByMeter);
+        var refreshedReadings = BuildMeterReadings(
+            meters,
+            zones,
+            window.ReadingStartDate,
+            window.TodayIst,
+            window.HourlyWindowStartDate,
+            window.SeedCutoffUtc,
+            existingKeys: null,
+            out var latestByMeter);
         context.MeterReadings.AddRange(refreshedReadings);
 
         var postWindowLatest = await context.MeterReadings
@@ -1157,6 +1455,10 @@ public static class MdmsDbSeeder
     private static List<MeterReading> BuildMeterReadings(
         List<Meter> meters,
         IReadOnlyDictionary<int, string> zoneNamesById,
+        DateOnly readingStartDate,
+        DateOnly endDate,
+        DateOnly hourlyWindowStartDate,
+        DateTime seedCutoffUtc,
         HashSet<(int MeterId, DateTime ReadingTime)>? existingKeys,
         out Dictionary<int, decimal> latestByMeter)
     {
@@ -1169,20 +1471,33 @@ public static class MdmsDbSeeder
         {
             var cumulative = 1000.0m + (meter.MeterId * 25m);
             var isHourlyMeter = hourlyMeterIds.Contains(meter.MeterId);
+            var isCommercial = string.Equals(meter.TariffCategory, "Commercial", StringComparison.OrdinalIgnoreCase);
             var zoneName = zoneNamesById.TryGetValue(meter.ZoneId, out var name) ? name : string.Empty;
+            var meterEndDate = string.Equals(meter.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                ? endDate
+                : endDate.AddDays(-35);
+            DateTime? lastEmittedTs = null;
 
-            for (var date = ReadingStartDate; date <= SeedReferenceDate; date = date.AddDays(1))
+            for (var date = readingStartDate; date <= meterEndDate; date = date.AddDays(1))
             {
-                var dailyBase = ComputeSeedDailyConsumption(meter.MeterId, meter.ZoneId, zoneName, date);
+                var dailyBase = ComputeSeedDailyConsumption(meter.MeterId, meter.ZoneId, zoneName, meter.TariffCategory, date);
 
-                if (isHourlyMeter && date >= HourlyWindowStartDate)
+                if (isHourlyMeter && date >= hourlyWindowStartDate)
                 {
                     for (var hour = 0; hour < 24; hour++)
                     {
                         var ts = new DateTime(date.Year, date.Month, date.Day, hour, 0, 0, DateTimeKind.Utc);
-                        var weight = hour is >= 18 and <= 21 ? 1.45m : hour is >= 0 and <= 5 ? 0.55m : 1.00m;
+                        if (ts > seedCutoffUtc)
+                        {
+                            break;
+                        }
+
+                        var weight = isCommercial
+                            ? (hour is >= 9 and <= 18 ? 1.45m : hour is >= 0 and <= 5 ? 0.40m : 0.90m)
+                            : (hour is >= 18 and <= 21 ? 1.45m : hour is >= 6 and <= 9 ? 1.20m : hour is >= 0 and <= 5 ? 0.55m : 0.95m);
                         var hourlyConsumption = Math.Round((dailyBase / 24.0m) * weight, 2);
                         cumulative += hourlyConsumption;
+                        lastEmittedTs = ts;
 
                         if (existingKeys is null || !existingKeys.Contains((meter.MeterId, ts)))
                         {
@@ -1205,28 +1520,57 @@ public static class MdmsDbSeeder
                 else
                 {
                     var ts = new DateTime(date.Year, date.Month, date.Day, 23, 59, 0, DateTimeKind.Utc);
-                    var dailyConsumption = Math.Round(dailyBase, 2);
-                    cumulative += dailyConsumption;
-
-                    if (existingKeys is null || !existingKeys.Contains((meter.MeterId, ts)))
+                    if (ts <= seedCutoffUtc)
                     {
-                        var isManual = date.Day % 10 == 0;
-                        var isEstimated = !isManual && date.Day == 28 && meter.MeterId % 7 == 0;
-                        readings.Add(new MeterReading
+                        var dailyConsumption = Math.Round(dailyBase, 2);
+                        cumulative += dailyConsumption;
+                        lastEmittedTs = ts;
+
+                        if (existingKeys is null || !existingKeys.Contains((meter.MeterId, ts)))
                         {
-                            MeterId = meter.MeterId,
-                            ReadingTime = ts,
-                            ReadingValue = Math.Round(cumulative, 2),
-                            Consumption = dailyConsumption,
-                            Source = isManual ? "Manual" : isEstimated ? "Estimated" : "SmartMeter",
-                            Notes = isManual
-                                ? "Field technician visual verification"
-                                : isEstimated
-                                    ? "Estimated from 7-day rolling average"
-                                    : date.Day % 15 == 0
-                                        ? "Scheduled AMI daily rollup"
-                                        : null
-                        });
+                            var isManual = date.Day % 10 == 0;
+                            var isEstimated = !isManual && date.Day == 28 && meter.MeterId % 7 == 0;
+                            readings.Add(new MeterReading
+                            {
+                                MeterId = meter.MeterId,
+                                ReadingTime = ts,
+                                ReadingValue = Math.Round(cumulative, 2),
+                                Consumption = dailyConsumption,
+                                Source = isManual ? "Manual" : isEstimated ? "Estimated" : "SmartMeter",
+                                Notes = isManual
+                                    ? "Field technician visual verification"
+                                    : isEstimated
+                                        ? "Estimated from 7-day rolling average"
+                                        : date.Day % 15 == 0
+                                            ? "Scheduled AMI daily rollup"
+                                            : null
+                            });
+                        }
+                    }
+                    else if (string.Equals(meter.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                        && date == meterEndDate
+                        && (!lastEmittedTs.HasValue || seedCutoffUtc > lastEmittedTs.Value))
+                    {
+                        var dayStartUtc = new DateTime(date.Year, date.Month, date.Day, 0, 0, 0, DateTimeKind.Utc);
+                        var elapsedFraction = seedCutoffUtc > dayStartUtc
+                            ? Math.Clamp((decimal)(seedCutoffUtc - dayStartUtc).TotalHours / 24m, 0.05m, 0.95m)
+                            : 0.25m;
+                        var partialConsumption = Math.Round(dailyBase * elapsedFraction, 2);
+                        cumulative += partialConsumption;
+                        lastEmittedTs = seedCutoffUtc;
+
+                        if (existingKeys is null || !existingKeys.Contains((meter.MeterId, seedCutoffUtc)))
+                        {
+                            readings.Add(new MeterReading
+                            {
+                                MeterId = meter.MeterId,
+                                ReadingTime = seedCutoffUtc,
+                                ReadingValue = Math.Round(cumulative, 2),
+                                Consumption = partialConsumption,
+                                Source = "SmartMeter",
+                                Notes = "Initial current-day telemetry baseline"
+                            });
+                        }
                     }
                 }
             }
@@ -1237,9 +1581,18 @@ public static class MdmsDbSeeder
         return readings;
     }
 
-    private static decimal ComputeSeedDailyConsumption(int meterId, int zoneId, string zoneName, DateOnly date)
+    private static decimal ComputeSeedDailyConsumption(
+        int meterId,
+        int zoneId,
+        string zoneName,
+        string? tariffCategory,
+        DateOnly date)
     {
         var meterBase = 6.0m + ((meterId * 17 + date.Month * 5 + date.Day * 3) % 70) / 10.0m;
+
+        var categoryFactor = string.Equals(tariffCategory, "Commercial", StringComparison.OrdinalIgnoreCase)
+            ? 1.65m
+            : 1.00m;
 
         var zoneFactor = zoneName switch
         {
@@ -1290,7 +1643,8 @@ public static class MdmsDbSeeder
             _ => 0.86m + ((bucket - 15) % 30) * 0.01m  // normal variation (0.86 - 1.15)
         };
 
-        var scaled = meterBase * zoneFactor * monthFactor * dowFactor * dayWave;
-        return Math.Round(Math.Clamp(scaled, 1.50m, 24.50m), 2);
+        var scaled = meterBase * categoryFactor * zoneFactor * monthFactor * dowFactor * dayWave;
+        var maxDaily = string.Equals(tariffCategory, "Commercial", StringComparison.OrdinalIgnoreCase) ? 38.00m : 24.50m;
+        return Math.Round(Math.Clamp(scaled, 1.50m, maxDaily), 2);
     }
 }

@@ -179,6 +179,10 @@ public static class MdmsSeedValidator
             .Select(r => new { r.MeterId, r.ReadingTime })
             .ToListAsync(cancellationToken);
 
+        var futureReadingCutoff = DateTime.UtcNow.AddMinutes(1);
+        var futureReadingCount = readingTimes.Count(r => r.ReadingTime > futureReadingCutoff);
+        if (futureReadingCount > 0) failures.Add($"Found {futureReadingCount} future MeterReadings after {futureReadingCutoff:O}.");
+
         var maxMonthsForMeter = readingTimes
             .GroupBy(r => r.MeterId)
             .Select(g => g.Select(r => (r.ReadingTime.Year, r.ReadingTime.Month)).Distinct().Count())
@@ -202,6 +206,20 @@ public static class MdmsSeedValidator
         var hasUnread = await context.Notifications.AnyAsync(n => !n.IsRead, cancellationToken);
         var hasRead = await context.Notifications.AnyAsync(n => n.IsRead, cancellationToken);
         if (!hasUnread || !hasRead) failures.Add("Notifications must include both read and unread items.");
+
+        // Alert lifecycle diversity
+        var alertStatuses = await context.Alerts.Select(a => a.Status).Distinct().ToListAsync(cancellationToken);
+        foreach (var required in new[] { "Open", "Acknowledged", "Resolved" })
+        {
+            if (!alertStatuses.Contains(required)) failures.Add($"Missing Alert status '{required}'.");
+        }
+
+        // Bulk command execution outcomes
+        var bulkRequestCount = await context.BulkCommandRequests.CountAsync(cancellationToken);
+        var meterCommandCount = await context.MeterCommands.CountAsync(cancellationToken);
+        summary.Add($"BulkCommandRequests={bulkRequestCount}, MeterCommands={meterCommandCount}");
+        if (bulkRequestCount < 3) failures.Add($"Expected >= 3 BulkCommandRequests, found {bulkRequestCount}.");
+        if (meterCommandCount < 10) failures.Add($"Expected >= 10 MeterCommands, found {meterCommandCount}.");
 
         // Demo identities summary
         var demoUsers = await context.Users
