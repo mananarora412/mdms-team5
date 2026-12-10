@@ -148,33 +148,28 @@ export function PaginationBar({
     return null;
   }
 
-  // Calculate visible page range (up to 5 pages around current)
+  // Always show the first/last page and a five-page window around the current page.
   const getPageNumbers = () => {
     const pages: (number | "ellipsis")[] = [];
+    const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
     if (totalPages <= 7) {
       for (let i = 1; i <= totalPages; i++) pages.push(i);
     } else {
-      pages.push(1);
-      if (currentPage > 3) pages.push("ellipsis");
-
-      const start = Math.max(2, currentPage - 1);
-      const end = Math.min(totalPages - 1, currentPage + 1);
-
-      for (let i = start; i <= end; i++) {
-        if (!pages.includes(i)) pages.push(i);
-      }
-
-      if (currentPage < totalPages - 2) pages.push("ellipsis");
-      if (!pages.includes(totalPages)) pages.push(totalPages);
+      const start = Math.max(1, Math.min(safeCurrentPage - 2, totalPages - 4));
+      const end = Math.min(totalPages, start + 4);
+      if (start > 1) pages.push(1);
+      if (start > 2) pages.push("ellipsis");
+      for (let page = start; page <= end; page++) pages.push(page);
+      if (end < totalPages - 1) pages.push("ellipsis");
+      if (end < totalPages) pages.push(totalPages);
     }
     return pages;
   };
 
   const pages = getPageNumbers();
 
-  const recordStart = totalRecords && pageSize ? (currentPage - 1) * pageSize + 1 : undefined;
-  const recordEnd =
-    totalRecords && pageSize ? Math.min(currentPage * pageSize, totalRecords) : undefined;
+  const recordStart = totalRecords !== undefined && pageSize ? (totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1) : undefined;
+  const recordEnd = totalRecords !== undefined && pageSize ? Math.min(currentPage * pageSize, totalRecords) : undefined;
 
   return (
     <div
@@ -185,9 +180,8 @@ export function PaginationBar({
     >
       {showRecordCount && totalRecords !== undefined && recordStart !== undefined && (
         <div className="num font-medium">
-          {t("table.showingRecords", {
-            count: totalRecords,
-            from: formatLocalizedNumber(totalRecords === 0 ? 0 : recordStart, undefined, i18n.language),
+          {t("table.showingRange", {
+            from: formatLocalizedNumber(recordStart, undefined, i18n.language),
             to: formatLocalizedNumber(recordEnd ?? 0, undefined, i18n.language),
             total: formatLocalizedNumber(totalRecords, undefined, i18n.language),
           })}

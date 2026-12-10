@@ -213,11 +213,58 @@ else
             </div>
         </form>
     }
+    <section class="panel mt-4" aria-labelledby="billing-tariff-heading">
+        <div class="panel-heading"><div><h2 id="billing-tariff-heading">Billing &amp; Tariff</h2><p class="stat-hint">Tariff changes apply to future bill generation and do not modify historical bills.</p></div></div>
+        @if (Model.TariffError is not null || Model.SaveErrorMessage is not null) { <p class="text-danger" role="alert">@(Model.TariffError ?? Model.SaveErrorMessage)</p> }
+        <form method="post" asp-action="SaveTariffSettings" id="tariff-settings-form" class="settings-grid-2">
+            @Html.AntiForgeryToken()
+            <div class="form-field"><label class="form-label" for="tariffMode">Tariff mode</label><select class="form-select" id="tariffMode" name="tariffMode" data-original="@Model.TariffMode"><option value="Slab" selected="@(Model.TariffMode == "Slab")">Slab</option><option value="Fixed" selected="@(Model.TariffMode == "Fixed")">Fixed</option></select><small class="stat-hint">Active mode: @Model.TariffMode</small></div>
+            <div class="form-field" data-fixed-rate><label class="form-label" for="fixedTariffRate">Fixed per-unit rate</label><input class="form-control" type="number" min="0.01" max="1000" step="0.01" id="fixedTariffRate" name="fixedTariffRate" value="@Model.FixedTariffRate" data-original="@Model.FixedTariffRate" /></div>
+            <div class="settings-actions" style="grid-column:1/-1"><button class="button button-secondary" type="button" data-tariff-cancel>Cancel</button><button class="button button-primary" type="submit" data-tariff-save disabled>Save tariff</button></div>
+        </form>
+        <div class="mt-3 rounded border p-3" data-slab-details><strong>Configured Slab structure</strong><p class="stat-hint">0–100 kWh: ₹3.50/unit · 101–300 kWh: ₹5.50/unit · 301–500 kWh: ₹7.50/unit · above 500 kWh: ₹9.00/unit. Fixed charge ₹75, GST 5%, due date 15 days after generation; late fee rules are applied by the backend.</p></div>
+    </section>
+    <section class="panel mt-4" aria-labelledby="retention-operations-heading"><div class="panel-heading"><div><h2 id="retention-operations-heading">Retention Operations</h2><p class="stat-hint">Meter data: @Model.FormInput.DataRetentionPeriod days · Audit logs: @Model.FormInput.AuditLogRetention days</p></div></div><p>Last operation: @(Model.LastRetentionRunAtUtc?.ToLocalTime().ToString("g") ?? "No recorded cleanup")</p><p class="stat-hint">@(Model.LastRetentionSummary ?? "The cleanup preview and execution API is not available yet.")</p><p class="stat-hint">Preview and cleanup controls will appear when the backend operation is available.</p></section>
+    <section class="panel mt-4" aria-labelledby="role-permissions-heading"><div class="panel-heading"><div><h2 id="role-permissions-heading">Role Permissions</h2><p class="stat-hint">Edit backend-supported grants. Protected permissions remain immutable.</p></div></div>
+        @if (Model.PermissionError is not null) { <p class="text-danger" role="alert">@Model.PermissionError</p> }
+        @if (Model.PermissionMatrix is { } matrix) {
+            <form method="post" asp-action="SaveRolePermissions" id="role-permissions-form">@Html.AntiForgeryToken()
+                <div class="table-responsive"><table class="table"><thead><tr><th>Permission</th>@foreach (var role in matrix.Roles) { <th class="text-center">@role</th> }</tr></thead><tbody>
+                @foreach (var group in matrix.Catalog.GroupBy(item => item.Category)) { <tr><th colspan="@(matrix.Roles.Count + 1)" class="text-muted">@group.Key</th></tr>
+                    @foreach (var definition in group) { <tr><td><strong>@definition.DisplayName</strong><div class="stat-hint">@definition.Description</div></td>
+                        @foreach (var role in matrix.Roles) { var item = matrix.Permissions.FirstOrDefault(permission => permission.RoleName == role && permission.PermissionKey == definition.PermissionKey); <td class="text-center">
+                            @if (item is not null && item.IsEditable) { var index = matrix.Permissions.Where(p => p.IsEditable).TakeWhile(p => p != item).Count(); <input type="hidden" name="permissions[@index].RoleName" value="@role" /><input type="hidden" name="permissions[@index].PermissionKey" value="@definition.PermissionKey" /><input type="checkbox" name="permissions[@index].IsGranted" value="true" checked="@item.IsGranted" data-permission-original="@(item.IsGranted ? "true" : "false")" /><input type="hidden" name="permissions[@index].IsGranted" value="false" /> }
+                            else if (item is not null) { <span title="@item.ProtectionReason">@(item.IsGranted ? "Granted · protected" : "Not granted · protected")</span> } else { <span class="text-muted">Not applicable</span> }
+                        </td> }
+                    </tr> }
+                }
+                </tbody></table></div>
+                <div class="settings-actions"><button type="button" class="button button-secondary" data-permission-cancel disabled>Cancel</button><button type="submit" class="button button-primary" data-permission-save disabled>Save permissions</button></div>
+            </form>
+        }
+    </section>
 }
 
 @section Scripts {
     <script>
         (() => {
+            const tariffForm = document.getElementById("tariff-settings-form");
+            if (tariffForm) {
+                const mode = tariffForm.querySelector("#tariffMode");
+                const rate = tariffForm.querySelector("#fixedTariffRate");
+                const save = tariffForm.querySelector("[data-tariff-save]");
+                const cancel = tariffForm.querySelector("[data-tariff-cancel]");
+                const slab = document.querySelector("[data-slab-details]");
+                const sync = () => { const dirty = mode.value !== mode.dataset.original || rate.value !== rate.dataset.original; save.disabled = !dirty; document.querySelector("[data-fixed-rate]").hidden = mode.value !== "Fixed"; slab.hidden = mode.value !== "Slab"; };
+                mode.addEventListener("change", sync); rate.addEventListener("input", sync); cancel.addEventListener("click", () => { mode.value = mode.dataset.original; rate.value = rate.dataset.original; sync(); }); sync();
+            }
+            const permissionForm = document.getElementById("role-permissions-form");
+            if (permissionForm) {
+                const boxes = [...permissionForm.querySelectorAll("input[type=checkbox][data-permission-original]")];
+                const save = permissionForm.querySelector("[data-permission-save]"); const cancel = permissionForm.querySelector("[data-permission-cancel]");
+                const sync = () => { const dirty = boxes.some(box => String(box.checked) !== box.dataset.permissionOriginal); save.disabled = !dirty; cancel.disabled = !dirty; };
+                boxes.forEach(box => box.addEventListener("change", sync)); cancel.addEventListener("click", () => { boxes.forEach(box => box.checked = box.dataset.permissionOriginal === "true"); sync(); }); sync();
+            }
             const form = document.getElementById("enterprise-settings-form");
             if (!form) return;
 

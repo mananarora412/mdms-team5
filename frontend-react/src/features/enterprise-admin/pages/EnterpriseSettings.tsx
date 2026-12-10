@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Clock, Database, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import {
   Button,
   ChartCard,
+  Checkbox,
   Input,
   Label,
   PageHeader,
@@ -17,12 +18,14 @@ import {
   Switch,
   toast,
 } from "../../../shared/components";
-import { formatLocalizedNumber } from "../../../shared/i18n/format";
+import { formatLocalizedCurrency, formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
 import { useAuth } from "../../auth/context/useAuth";
 import {
   getEnterpriseSettings,
   updateEnterpriseSettings,
+  updateEnterpriseTariff,
 } from "../services/enterpriseSettingsService";
+import { getRolePermissionMatrix, updateRolePermissionMatrix, type RolePermissionMatrix } from "../services/enterprisePermissionsService";
 import type { EnterpriseSettingsData, SettingsErrors } from "../types/EnterpriseSettings";
 import { isApiError } from "../../../shared/types/api";
 
@@ -41,6 +44,11 @@ const defaultSettings: EnterpriseSettingsData = {
   emailNotifications: true,
   smsNotifications: false,
   updatedAt: "",
+  tariffMode: "Slab",
+  fixedTariffRate: 5,
+  dateFormat: "dd/MM/yyyy",
+  lastRetentionRunAtUtc: null,
+  lastRetentionSummary: null,
 };
 
 export default function EnterpriseSettings() {
@@ -55,6 +63,16 @@ export default function EnterpriseSettings() {
   const [reloadTick, setReloadTick] = useState(0);
   const [errors, setErrors] = useState<SettingsErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [tariffDraft, setTariffDraft] = useState<{ tariffMode: "Slab" | "Fixed"; fixedTariffRate: number }>({ tariffMode: defaultSettings.tariffMode, fixedTariffRate: defaultSettings.fixedTariffRate });
+  const [tariffSaved, setTariffSaved] = useState(tariffDraft);
+  const [tariffSaving, setTariffSaving] = useState(false);
+  const [tariffError, setTariffError] = useState<string | null>(null);
+  const [permissionMatrix, setPermissionMatrix] = useState<RolePermissionMatrix | null>(null);
+  const [permissionDraft, setPermissionDraft] = useState<Record<string, boolean>>({});
+  const [permissionLoading, setPermissionLoading] = useState(true);
+  const [permissionSaving, setPermissionSaving] = useState(false);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
+  const permissionDirty = Boolean(permissionMatrix?.permissions.some((item) => item.isEditable && permissionDraft[`${item.roleName}:${item.permissionKey}`] !== item.isGranted));
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -63,6 +81,9 @@ export default function EnterpriseSettings() {
         setLoadError(null);
         const data = await getEnterpriseSettings();
         setSettings({ ...defaultSettings, ...data });
+        const tariff = { tariffMode: data.tariffMode, fixedTariffRate: data.fixedTariffRate };
+        setTariffDraft(tariff);
+        setTariffSaved(tariff);
       } catch (error) {
         console.error("Failed to load enterprise settings:", error);
         setLoadError(error instanceof Error ? error.message : t("enterprise.settings.loadError"));
@@ -72,6 +93,19 @@ export default function EnterpriseSettings() {
     };
 
     loadSettings();
+  }, [reloadTick, t]);
+
+  useEffect(() => {
+    let active = true;
+    void getRolePermissionMatrix().then((matrix) => {
+      if (!active) return;
+      setPermissionMatrix(matrix);
+      setPermissionDraft(Object.fromEntries(matrix.permissions.map((item) => [`${item.roleName}:${item.permissionKey}`, item.isGranted])));
+      setPermissionError(null);
+    }).catch((error: unknown) => {
+      if (active) setPermissionError(error instanceof Error ? error.message : t("enterprise.settings.permissionsLoadError"));
+    }).finally(() => { if (active) setPermissionLoading(false); });
+    return () => { active = false; };
   }, [reloadTick, t]);
 
   const handleChange = (
@@ -149,6 +183,9 @@ export default function EnterpriseSettings() {
         smsNotifications: settings.smsNotifications,
       });
       setSettings({ ...defaultSettings, ...updated });
+      const tariff = { tariffMode: updated.tariffMode, fixedTariffRate: updated.fixedTariffRate };
+      setTariffDraft(tariff);
+      setTariffSaved(tariff);
       await refreshSession();
       toast.success(t("enterprise.settings.savedToast"));
     } catch (error: unknown) {
@@ -169,6 +206,49 @@ export default function EnterpriseSettings() {
       setSaving(false);
     }
   };
+
+  const saveTariff = async () => {
+    if (tariffSaving) return;
+    if (!Number.isFinite(tariffDraft.fixedTariffRate) || tariffDraft.fixedTariffRate < 0.01 || tariffDraft.fixedTariffRate > 1000) {
+      setTariffError(t("enterprise.settings.fixedRateRange"));
+      return;
+    }
+    setTariffSaving(true); setTariffError(null);
+    try {
+      const updated = await updateEnterpriseTariff(tariffDraft);
+      const next = { tariffMode: updated.tariffMode, fixedTariffRate: updated.fixedTariffRate };
+      setTariffDraft(next); setTariffSaved(next); setSettings((current) => ({ ...current, ...next }));
+      toast.success(t("enterprise.settings.tariffSaved"));
+    } catch (error) { const fields = isApiError(error) ? Object.values(error.fieldErrors).flat().join(" ") : ""; const message = [error instanceof Error ? error.message : t("enterprise.settings.tariffSaveError"), fields].filter(Boolean).join(" "); setTariffError(message); toast.error(message); }
+    finally { setTariffSaving(false); }
+  };
+
+  const savePermissions = async () => {
+    if (!permissionMatrix || !permissionDirty || permissionSaving) return;
+    const changes = permissionMatrix.permissions.filter((item) => item.isEditable && permissionDraft[`${item.roleName}:${item.permissionKey}`] !== item.isGranted)
+      .map((item) => ({ roleName: item.roleName, permissionKey: item.permissionKey, isGranted: permissionDraft[`${item.roleName}:${item.permissionKey}`] }));
+    if (!changes.length) return;
+    setPermissionSaving(true); setPermissionError(null);
+    try {
+      const updated = await updateRolePermissionMatrix(changes);
+      setPermissionMatrix(updated);
+      setPermissionDraft(Object.fromEntries(updated.permissions.map((item) => [`${item.roleName}:${item.permissionKey}`, item.isGranted])));
+      await refreshSession();
+      toast.success(t("enterprise.settings.permissionsSaved"));
+    } catch (error) { const fields = isApiError(error) ? Object.values(error.fieldErrors).flat().join(" ") : ""; const message = [error instanceof Error ? error.message : t("enterprise.settings.permissionsSaveError"), fields].filter(Boolean).join(" "); setPermissionError(message); toast.error(message); }
+    finally { setPermissionSaving(false); }
+  };
+
+  const tariffDirty = tariffDraft.tariffMode !== tariffSaved.tariffMode || tariffDraft.fixedTariffRate !== tariffSaved.fixedTariffRate;
+  const permissionGroups = useMemo(() => {
+    const grouped = new Map<string, NonNullable<typeof permissionMatrix>["catalog"]>();
+    permissionMatrix?.catalog.forEach((definition) => {
+      const group = grouped.get(definition.category) ?? [];
+      group.push(definition);
+      grouped.set(definition.category, group);
+    });
+    return [...grouped.entries()];
+  }, [permissionMatrix]);
 
   if (loading) {
     return (
@@ -465,6 +545,71 @@ export default function EnterpriseSettings() {
             />
           </div>
         </div>
+      </ChartCard>
+
+      <ChartCard
+        title={t("enterprise.settings.billingTariffTitle")}
+        description={t("enterprise.settings.billingTariffDescription")}
+      >
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="enterprise-tariff-mode">{t("enterprise.settings.tariffMode")}</Label>
+              <Select value={tariffDraft.tariffMode} onValueChange={(value) => setTariffDraft((current) => ({ ...current, tariffMode: value as "Slab" | "Fixed" }))}>
+                <SelectTrigger id="enterprise-tariff-mode"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="Slab">{t("enterprise.settings.slabMode")}</SelectItem><SelectItem value="Fixed">{t("enterprise.settings.fixedMode")}</SelectItem></SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{t("enterprise.settings.activeTariff", { mode: t(tariffDraft.tariffMode === "Slab" ? "enterprise.settings.slabMode" : "enterprise.settings.fixedMode") })}</p>
+            </div>
+            {tariffDraft.tariffMode === "Fixed" && <div className="space-y-1.5">
+              <Label htmlFor="enterprise-fixed-rate">{t("enterprise.settings.fixedRate")}</Label>
+              <Input id="enterprise-fixed-rate" type="number" min="0.01" max="1000" step="0.01" value={tariffDraft.fixedTariffRate} onChange={(event) => setTariffDraft((current) => ({ ...current, fixedTariffRate: Number(event.target.value) }))} error={tariffError ?? undefined} />
+              <p className="text-xs text-muted-foreground">{t("enterprise.settings.fixedRateRange")}</p>
+            </div>}
+          </div>
+          {tariffDraft.tariffMode === "Slab" ? <div className="rounded-lg bg-muted/40 p-4">
+            <h3 className="text-sm font-semibold text-foreground">{t("enterprise.settings.officialSlabStructure")}</h3>
+            <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+              <p>0–100 kWh: {formatLocalizedCurrency(3.5, "INR", i18n.language)} / kWh</p><p>101–200 kWh: {formatLocalizedCurrency(4.8, "INR", i18n.language)} / kWh</p><p>&gt;200 kWh: {formatLocalizedCurrency(6, "INR", i18n.language)} / kWh</p><p>{t("enterprise.settings.fixedMonthlyCharge")}: {formatLocalizedCurrency(50, "INR", i18n.language)}</p><p>{t("enterprise.settings.electricityTax")}: 5%</p><p>{t("enterprise.settings.dueDateRule")}: 12th of the following month</p><p>{t("enterprise.settings.lateFeeRule")}: {formatLocalizedCurrency(25, "INR", i18n.language)} after due date</p>
+            </div>
+          </div> : null}
+          <p className="text-xs text-muted-foreground">{t("enterprise.settings.tariffHistoryNote")}</p>
+          {tariffError && <p role="alert" className="text-sm text-destructive">{tariffError}</p>}
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={!tariffDirty || tariffSaving} onClick={() => { setTariffDraft(tariffSaved); setTariffError(null); }}>{t("common.cancel")}</Button><Button type="button" disabled={!tariffDirty || tariffSaving} onClick={() => void saveTariff()}>{tariffSaving ? t("common.saving") : t("common.saveChanges")}</Button></div>
+        </div>
+      </ChartCard>
+
+      <ChartCard title={t("enterprise.settings.rolePermissionsTitle")} description={t("enterprise.settings.rolePermissionsDescription")}>
+        {permissionLoading ? <div className="space-y-3"><Skeleton className="h-8 w-full" /><Skeleton className="h-32 w-full" /></div>
+          : permissionError && !permissionMatrix ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-sm text-destructive"><span>{permissionError}</span><Button variant="outline" size="sm" onClick={() => setReloadTick((tick) => tick + 1)}>{t("common.retry")}</Button></div>
+          : permissionMatrix && <div className="space-y-4">
+            {permissionError && <p role="alert" className="text-sm text-destructive">{permissionError}</p>}
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <table className="w-full min-w-[680px] text-left text-sm">
+                <thead className="bg-muted/50"><tr><th className="p-3">{t("enterprise.settings.permission")}</th>{permissionMatrix.roles.map((role) => <th key={role} className="p-3 text-center">{role}</th>)}</tr></thead>
+                <tbody className="divide-y divide-border">{permissionGroups.map(([category, definitions]) => <Fragment key={category}>
+                  <tr key={`${category}-category`} className="bg-muted/30"><th colSpan={permissionMatrix.roles.length + 1} className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{category}</th></tr>
+                  {definitions.map((definition) => <tr key={definition.permissionKey}>
+                    <th className="p-3 font-medium"><span>{definition.displayName}</span><p className="mt-0.5 text-xs font-normal text-muted-foreground">{definition.description}</p></th>
+                    {permissionMatrix.roles.map((role) => {
+                      const item = permissionMatrix.permissions.find((entry) => entry.roleName === role && entry.permissionKey === definition.permissionKey);
+                      if (!item) return <td key={role} className="p-3 text-center text-muted-foreground">—</td>;
+                      const key = `${role}:${definition.permissionKey}`;
+                      return <td key={role} className="p-3 text-center" title={item.protectionReason ?? (item.isEditable ? "" : t("enterprise.settings.permissionLocked"))}>
+                        <div className="inline-flex flex-col items-center gap-1"><Checkbox aria-label={`${definition.displayName}: ${role}`} checked={permissionDraft[key] ?? item.isGranted} disabled={!item.isEditable || permissionSaving} onCheckedChange={(checked) => setPermissionDraft((current) => ({ ...current, [key]: checked === true }))} />{!item.isEditable && <span className="text-[10px] text-muted-foreground">{t("enterprise.settings.protected")}</span>}</div>
+                      </td>;
+                    })}
+                  </tr>)}
+                </Fragment>)}</tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2"><Button type="button" variant="outline" disabled={!permissionDirty || permissionSaving} onClick={() => { setPermissionDraft(Object.fromEntries(permissionMatrix.permissions.map((item) => [`${item.roleName}:${item.permissionKey}`, item.isGranted]))); setPermissionError(null); }}>{t("common.cancel")}</Button><Button type="button" disabled={!permissionDirty || permissionSaving} onClick={() => void savePermissions()}>{permissionSaving ? t("common.saving") : t("common.saveChanges")}</Button></div>
+          </div>}
+      </ChartCard>
+
+      <ChartCard title={t("enterprise.settings.retentionOperationsTitle")} description={t("enterprise.settings.retentionOperationsDescription")}>
+        <p className="text-sm text-muted-foreground">{settings.lastRetentionSummary ?? t("enterprise.settings.retentionOperationsUnavailable")}</p>
+        {settings.lastRetentionRunAtUtc && <p className="mt-2 text-xs text-muted-foreground">{t("enterprise.settings.lastRetentionRun", { date: formatLocalizedDateTime(settings.lastRetentionRunAtUtc, { dateStyle: "medium", timeStyle: "short" }, i18n.language) })}</p>}
       </ChartCard>
 
       <div className="flex flex-wrap items-center justify-end gap-3">

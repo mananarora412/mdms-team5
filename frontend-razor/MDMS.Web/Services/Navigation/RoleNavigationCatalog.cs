@@ -41,6 +41,7 @@ public static class RoleNavigationCatalog
             new("dashboard", "Dashboard", "grid", Controller: "Enterprise", Action: "Dashboard"),
             new("zones", "Zone Management", "map", Controller: "Enterprise", Action: "Zones"),
             new("meters", "Meter Management", "gauge", Controller: "Enterprise", Action: "Meters"),
+            new("billing", "Billing Management", "file", Controller: "Enterprise", Action: "Billing"),
         ]),
         new("Administration",
         [

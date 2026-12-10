@@ -70,7 +70,7 @@ public sealed class DataTableViewModel
     public PaginationViewModel? Pagination { get; init; }
 }
 
-public sealed record PaginationLinkViewModel(int Page, string Url, bool IsCurrent = false);
+public sealed record PaginationLinkViewModel(int Page, string Url, bool IsCurrent = false, bool IsEllipsis = false);
 
 public sealed record PaginationViewModel(
     int CurrentPage,

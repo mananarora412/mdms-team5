@@ -345,6 +345,12 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             request,
             cancellationToken);
 
+    public Task<ApiReadResult<RolePermissionMatrixApiResponse>> GetRolePermissionMatrixAsync(CancellationToken cancellationToken = default)
+        => GetAsync<RolePermissionMatrixApiResponse>("api/enterprisesettings/permissions", cancellationToken);
+
+    public Task<ApiReadResult<RolePermissionMatrixApiResponse>> UpdateRolePermissionMatrixAsync(UpdateRolePermissionsApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<UpdateRolePermissionsApiRequest, RolePermissionMatrixApiResponse>(HttpMethod.Put, "api/enterprisesettings/permissions", request, cancellationToken);
+
     public Task<ApiReadResult<EnterpriseSettingApiResponse>> GetEnterpriseSettingAsync(
         int settingId,
         CancellationToken cancellationToken = default)
@@ -423,6 +429,7 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
             .AddPaged(query)
             .Add("userId", query?.UserId)
             .Add("zoneId", query?.ZoneId)
+            .Add("meterId", query?.MeterId)
             .Add("status", query?.Status)
             .Add("from", query?.From)
             .Add("to", query?.To)
@@ -430,6 +437,9 @@ public sealed class MdmsApiClient(HttpClient httpClient) : IMdmsApiClient
 
         return GetAsync<PagedApiResponse<BillListItemApiResponse>>(uri, cancellationToken);
     }
+
+    public Task<ApiReadResult<GenerateBillsApiResponse>> GenerateBillsAsync(GenerateBillsApiRequest request, CancellationToken cancellationToken = default)
+        => SendJsonAsync<GenerateBillsApiRequest, GenerateBillsApiResponse>(HttpMethod.Post, "api/billing/generate", request, cancellationToken);
 
     public Task<ApiReadResult<BillDetailApiResponse>> GetBillDetailsAsync(
         int billId,

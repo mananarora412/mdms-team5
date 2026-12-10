@@ -60,5 +60,10 @@ export function enterpriseDateOptions(
     : pattern === "mdy"
       ? { month: "2-digit", day: "2-digit", year: "numeric" }
       : { day: "2-digit", month: "2-digit", year: "numeric" };
+  // Intl forbids combining dateStyle/timeStyle with individual date or time
+  // fields. Let explicit styles replace the enterprise pattern defaults.
+  if (options?.dateStyle || options?.timeStyle) {
+    return { ...options, timeZone: options.timeZone ?? resolveEnterpriseTimeZone() };
+  }
   return { ...defaults, ...options, timeZone: options?.timeZone ?? resolveEnterpriseTimeZone() };
 }

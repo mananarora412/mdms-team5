@@ -21,6 +21,7 @@
   <data name="Nav_MeterData" xml:space="preserve"><value>Meter Data</value></data>
   <data name="Nav_Alerts" xml:space="preserve"><value>Alerts</value></data>
   <data name="Nav_MeterManagement" xml:space="preserve"><value>Meter Management</value></data>
+  <data name="Nav_BillingManagement" xml:space="preserve"><value>Billing Management</value></data>
   <data name="Nav_UserManagement" xml:space="preserve"><value>User Management</value></data>
   <data name="Nav_ReportsAnalytics" xml:space="preserve"><value>Reports &amp; Analytics</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>Settings</value></data>

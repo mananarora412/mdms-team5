@@ -21,6 +21,7 @@
   <data name="Nav_MeterData" xml:space="preserve"><value>ಮೀಟರ್ ಡೇಟಾ</value></data>
   <data name="Nav_Alerts" xml:space="preserve"><value>ಎಚ್ಚರಿಕೆಗಳು</value></data>
   <data name="Nav_MeterManagement" xml:space="preserve"><value>ಮೀಟರ್ ನಿರ್ವಹಣೆ</value></data>
+  <data name="Nav_BillingManagement" xml:space="preserve"><value>ಬಿಲ್ಲಿಂಗ್ ನಿರ್ವಹಣೆ</value></data>
   <data name="Nav_UserManagement" xml:space="preserve"><value>ಬಳಕೆದಾರರ ನಿರ್ವಹಣೆ</value></data>
   <data name="Nav_ReportsAnalytics" xml:space="preserve"><value>ವರದಿಗಳು ಮತ್ತು ವಿಶ್ಲೇಷಣೆ</value></data>
   <data name="Nav_Settings" xml:space="preserve"><value>ಸೆಟ್ಟಿಂಗ್‌ಗಳು</value></data>

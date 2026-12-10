@@ -80,7 +80,12 @@ public sealed record EnterpriseSettingApiResponse(
     string? DefaultLanguage,
     string? Currency,
     bool? EmailNotifications,
-    bool? SmsNotifications);
+    bool? SmsNotifications,
+    string TariffMode = "Slab",
+    decimal FixedTariffRate = 5m,
+    string DateFormat = "dd/MM/yyyy",
+    DateTime? LastRetentionRunAtUtc = null,
+    string? LastRetentionSummary = null);
 
 public sealed record UpdateEnterpriseSettingApiRequest(
     int? DataRetentionPeriod,
@@ -90,7 +95,10 @@ public sealed record UpdateEnterpriseSettingApiRequest(
     string? DefaultLanguage,
     string? Currency,
     bool? EmailNotifications,
-    bool? SmsNotifications);
+    bool? SmsNotifications,
+    string? TariffMode = null,
+    decimal? FixedTariffRate = null,
+    string? DateFormat = null);
 
 public sealed record EnterpriseDashboardApiResponse(
     int TotalZones,
@@ -519,6 +527,16 @@ public sealed record BillDetailApiResponse(
     decimal? LateFee = null,
     DateTime? GeneratedAtUtc = null,
     DateTime? LateFeeAppliedAtUtc = null);
+
+public sealed record GenerateBillsApiRequest(string BillingMonth, IReadOnlyList<int>? MeterIds = null, bool DryRun = false);
+public sealed record GenerateBillsSkippedItemApiResponse(int MeterId, string MeterNumber, string Reason);
+public sealed record GenerateBillsApiResponse(string BillingMonth, string TariffMode, bool DryRun, int GeneratedCount, int SkippedCount, IReadOnlyList<GenerateBillsSkippedItemApiResponse> SkippedItems);
+
+public sealed record UpdateRolePermissionItemApiRequest(string RoleName, string PermissionKey, bool IsGranted);
+public sealed record UpdateRolePermissionsApiRequest(IReadOnlyList<UpdateRolePermissionItemApiRequest> Permissions);
+public sealed record RolePermissionDefinitionApiResponse(string PermissionKey, string DisplayName, string Description, string Category, IReadOnlyList<string> SupportedRoles);
+public sealed record RolePermissionMatrixItemApiResponse(int? PermissionId, string RoleName, string PermissionKey, string DisplayName, string Description, string Category, bool IsGranted, bool DefaultGranted, bool IsEditable, string? ProtectionReason, int? UpdatedByUserId, DateTime? UpdatedAtUtc);
+public sealed record RolePermissionMatrixApiResponse(IReadOnlyList<string> Roles, IReadOnlyList<RolePermissionDefinitionApiResponse> Catalog, IReadOnlyList<RolePermissionMatrixItemApiResponse> Permissions);
 
 public sealed record MeterReadingListItemApiResponse(
     long ReadingId,

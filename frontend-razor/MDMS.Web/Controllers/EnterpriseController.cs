@@ -55,6 +55,164 @@ public sealed class EnterpriseController(
         => RedirectToAction(nameof(Dashboard));
 
     [HttpGet]
+    public Task<IActionResult> Billing(string? search = null, string? status = null, DateOnly? from = null, DateOnly? to = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, int? detailBillId = null, CancellationToken cancellationToken = default)
+        => BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, detailBillId, null, null, null, cancellationToken: cancellationToken);
+
+    [HttpGet]
+    public async Task<IActionResult> BillingMeterOptions(string? search = null, CancellationToken cancellationToken = default)
+    {
+        var result = await apiClient.GetMetersPagedAsync(new MeterPagedApiQuery
+        {
+            Page = 1, PageSize = 50, Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            SortBy = "meterNumber", SortDir = "asc",
+        }, cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+            return StatusCode(result.StatusCode ?? StatusCodes.Status502BadGateway, new { error = result.ErrorMessage ?? "Meters could not be loaded." });
+        return Json(result.Value.Items.Select(meter => new
+        {
+            meterId = meter.MeterId,
+            meterNumber = meter.MeterNumber,
+            consumer = meter.OwnerName,
+            zone = meter.ZoneName,
+        }));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> PreviewBillGeneration([Bind(Prefix = "")] EnterpriseBillGenerationForm form, string? search = null, string? status = null, DateOnly? from = null, DateOnly? to = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
+    {
+        if (!DateTime.TryParseExact(form.BillingMonth, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            return await BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, null, form, null, "Choose a valid billing month (YYYY-MM).", cancellationToken: cancellationToken);
+        if (!TryGetGenerationMeterIds(form, out var meterIds))
+            return await BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, null, form, null, "Enter positive meter IDs separated by commas.", cancellationToken: cancellationToken);
+        var result = await apiClient.GenerateBillsAsync(new GenerateBillsApiRequest(form.BillingMonth, meterIds, DryRun: true), cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+            return await BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, null, form, null, result.ErrorMessage ?? "Billing preview failed.", cancellationToken: cancellationToken);
+        return await BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, null, form, result.Value, null, cancellationToken: cancellationToken);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> GenerateBills([Bind(Prefix = "")] EnterpriseBillGenerationForm form, string? search = null, string? status = null, DateOnly? from = null, DateOnly? to = null, string? sortBy = null, string? sortDir = null, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
+    {
+        if (!DateTime.TryParseExact(form.BillingMonth, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            return await BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, null, form, null, "Choose a valid billing month (YYYY-MM).", cancellationToken: cancellationToken);
+        if (!TryGetGenerationMeterIds(form, out var meterIds))
+            return await BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, null, form, null, "Enter positive meter IDs separated by commas.", cancellationToken: cancellationToken);
+        var result = await apiClient.GenerateBillsAsync(new GenerateBillsApiRequest(form.BillingMonth, meterIds, DryRun: false), cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+            return await BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, null, form, null, result.ErrorMessage ?? "Bill generation failed.", cancellationToken: cancellationToken);
+        return await BuildEnterpriseBillingViewAsync(search, status, from, to, sortBy, sortDir, page, pageSize, null, form, null, null, result.Value, cancellationToken);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> BillPdf(int id, CancellationToken cancellationToken = default)
+    {
+        if (id <= 0) return NotFound();
+        var result = await apiClient.DownloadBillPdfAsync(id, cancellationToken);
+        if (!result.IsSuccess || result.Value is null) return StatusCode(result.StatusCode ?? StatusCodes.Status502BadGateway, result.ErrorMessage);
+        return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
+    }
+
+    private static bool TryParseGenerationMeterIds(string? value, out IReadOnlyList<int>? meterIds)
+    {
+        meterIds = null;
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        var parts = value.Split(',', StringSplitOptions.TrimEntries);
+        var parsed = new List<int>(parts.Length);
+        foreach (var part in parts)
+        {
+            if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0) return false;
+            parsed.Add(id);
+        }
+        meterIds = parsed;
+        return true;
+    }
+
+    private static bool TryGetGenerationMeterIds(EnterpriseBillGenerationForm form, out IReadOnlyList<int>? meterIds)
+    {
+        meterIds = null;
+        if (form.GenerationScope == "all") return true;
+        return form.GenerationScope == "selected"
+            && TryParseGenerationMeterIds(form.MeterIds, out meterIds)
+            && meterIds is { Count: > 0 };
+    }
+
+    private async Task<IActionResult> BuildEnterpriseBillingViewAsync(
+        string? search, string? status, DateOnly? from, DateOnly? to, string? sortBy, string? sortDir,
+        int page, int pageSize, int? detailBillId, EnterpriseBillGenerationForm? generationForm,
+        GenerateBillsApiResponse? preview, string? generationError, GenerateBillsApiResponse? generationResult = null,
+        CancellationToken cancellationToken = default)
+    {
+        var isPartial = IsAsyncTablePartialRequest();
+        var identityResult = await LoadIdentityAsync(null, "billing", cancellationToken);
+        var header = new PageHeaderViewModel("Billing Management", "Review organization-wide bills and generate monthly statements.", "Enterprise");
+        if (!identityResult.IsSuccess || identityResult.Value is null)
+            return View("Billing", new EnterpriseBillingViewModel { IdentityError = identityResult.ErrorMessage ?? "The backend returned no identity.", Header = header });
+
+        var pageNumber = Math.Max(1, page);
+        var normalizedPageSize = pageSize is 10 or 25 or 50 ? pageSize : 10;
+        var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+        var normalizedStatus = string.IsNullOrWhiteSpace(status) || status.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : status.Trim();
+        var normalizedSort = string.IsNullOrWhiteSpace(sortBy) ? "billingMonth" : sortBy.Trim();
+        var normalizedDir = string.Equals(sortDir, "asc", StringComparison.OrdinalIgnoreCase) ? "asc" : "desc";
+        string SortUrl(string column) => Url.Action(nameof(Billing), new { search = normalizedSearch, status = normalizedStatus, from, to, sortBy = column, sortDir = NextSortDir(normalizedSort, normalizedDir, column), page = 1, pageSize = normalizedPageSize }) ?? "#";
+        string PageUrl(int target) => Url.Action(nameof(Billing), new { search = normalizedSearch, status = normalizedStatus, from, to, sortBy = normalizedSort, sortDir = normalizedDir, page = target, pageSize = normalizedPageSize }) ?? "#";
+        var resetUrl = Url.Action(nameof(Billing)) ?? "#";
+        var billsResult = await apiClient.GetBillsPagedAsync(new BillPagedApiQuery
+        {
+            Page = pageNumber, PageSize = normalizedPageSize, Search = normalizedSearch, Status = normalizedStatus,
+            From = from, To = to, SortBy = normalizedSort, SortDir = normalizedDir,
+        }, cancellationToken);
+        var bills = billsResult.Value;
+        var table = new DataTableViewModel
+        {
+            Caption = "Enterprise bills",
+            Columns =
+            [
+                new("meter", "Meter", Sortable: true, SortUrl: SortUrl("meterNumber"), SortDirection: ActiveSortDir(normalizedSort, normalizedDir, "meterNumber")),
+                new("consumer", "Consumer", Sortable: true, SortUrl: SortUrl("customerName"), SortDirection: ActiveSortDir(normalizedSort, normalizedDir, "customerName")),
+                new("zone", "Zone", Sortable: true, SortUrl: SortUrl("zoneName"), SortDirection: ActiveSortDir(normalizedSort, normalizedDir, "zoneName")),
+                new("period", "Billing Period", Sortable: true, SortUrl: SortUrl("billingMonth"), SortDirection: ActiveSortDir(normalizedSort, normalizedDir, "billingMonth")),
+                new("amount", "Amount", Sortable: true, SortUrl: SortUrl("totalAmount"), SortDirection: ActiveSortDir(normalizedSort, normalizedDir, "totalAmount")),
+                new("due", "Due Date", Sortable: true, SortUrl: SortUrl("dueDate"), SortDirection: ActiveSortDir(normalizedSort, normalizedDir, "dueDate")),
+                new("status", "Payment Status", Sortable: true, SortUrl: SortUrl("status"), SortDirection: ActiveSortDir(normalizedSort, normalizedDir, "status")),
+            ],
+            Rows = (bills?.Items ?? []).Select(bill => new DataTableRowViewModel(
+                bill.BillId.ToString(CultureInfo.InvariantCulture),
+                new Dictionary<string, DataTableCellViewModel>
+                {
+                    ["meter"] = new(bill.MeterNumber ?? (bill.MeterId.HasValue ? $"Meter {bill.MeterId}" : "—")),
+                    ["consumer"] = new(bill.CustomerName), ["zone"] = new(bill.ZoneName ?? "—"),
+                    ["period"] = new(bill.BillingMonth.ToString("MMM yyyy", CultureInfo.CurrentCulture)),
+                    ["amount"] = new(enterpriseFormatting.FormatCurrency(bill.TotalAmount, bill.Currency)),
+                    ["due"] = new(enterpriseFormatting.FormatDate(bill.DueDate)), ["status"] = new(bill.Status, bill.Status),
+                },
+                [new("View details", Url.Action(nameof(Billing), new { search = normalizedSearch, status = normalizedStatus, from, to, sortBy = normalizedSort, sortDir = normalizedDir, page = pageNumber, pageSize = normalizedPageSize, detailBillId = bill.BillId }) ?? "#", Icon: "eye")])).ToArray(),
+            EmptyTitle = "No bills found", EmptyDescription = "No bills match the current filters.",
+            Pagination = bills is not null ? BuildPagination(bills, PageUrl) : null,
+        };
+        if (isPartial) return AsyncTablePartial(new AsyncTableRegionViewModel(table, billsResult.IsSuccess ? null : new ErrorStateViewModel("Bills unavailable", billsResult.ErrorMessage ?? "The backend returned no bill data."), $"{bills?.TotalCount ?? 0} bills", normalizedSearch is not null || normalizedStatus is not null || from.HasValue || to.HasValue, resetUrl));
+
+        var detailResult = detailBillId is > 0 ? await apiClient.GetBillDetailsAsync(detailBillId.Value, cancellationToken: cancellationToken) : null;
+        return View("Billing", new EnterpriseBillingViewModel
+        {
+            Identity = identityResult.Value, Header = header, BillsError = billsResult.IsSuccess ? null : billsResult.ErrorMessage,
+            Search = normalizedSearch, Status = normalizedStatus, From = from, To = to, SortBy = normalizedSort, SortDir = normalizedDir,
+            Page = pageNumber, PageSize = normalizedPageSize, TotalCount = bills?.TotalCount ?? 0, ResetUrl = resetUrl, BillsTable = table,
+            SelectedBill = detailResult is { IsSuccess: true } ? detailResult.Value : null, BillDetailError = detailResult is { IsSuccess: false } ? detailResult.ErrorMessage : null,
+            CloseDetailUrl = Url.Action(nameof(Billing), new { search = normalizedSearch, status = normalizedStatus, from, to, sortBy = normalizedSort, sortDir = normalizedDir, page = pageNumber, pageSize = normalizedPageSize }) ?? "#",
+            GenerationForm = generationForm ?? new EnterpriseBillGenerationForm { BillingMonth = DateTime.Today.AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture) },
+            GenerationPreview = preview, GenerationError = generationError,
+            BillingMonthError = generationError?.Contains("billing month", StringComparison.OrdinalIgnoreCase) == true ? generationError : null,
+            MeterSelectionError = generationError?.Contains("meter", StringComparison.OrdinalIgnoreCase) == true ? generationError : null,
+            GenerationResult = generationResult,
+            SelectedMeterIds = TryParseGenerationMeterIds(generationForm?.MeterIds, out var selectedMeterIds) && selectedMeterIds is not null ? selectedMeterIds : [],
+            GenerationMeters = (await apiClient.GetMetersPagedAsync(new MeterPagedApiQuery { Page = 1, PageSize = 50, Search = null, SortBy = "meterNumber", SortDir = "asc" }, cancellationToken)).Value?.Items ?? [],
+        });
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Dashboard(
         string? timeRange = null,
         string? heatmapRange = null,
@@ -2675,6 +2833,45 @@ public sealed class EnterpriseController(
         return RedirectToAction(nameof(Settings));
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveTariffSettings(string tariffMode, decimal fixedTariffRate, CancellationToken cancellationToken = default)
+    {
+        if (tariffMode is not ("Slab" or "Fixed") || fixedTariffRate is < 0.01m or > 1000m)
+            return await BuildSettingsViewAsync(null, null, null, "Choose a supported tariff mode and a rate from 0.01 to 1,000.", null, cancellationToken);
+        var result = await apiClient.UpdateEnterpriseSettingAsync(new UpdateEnterpriseSettingApiRequest(null, null, null, null, null, null, null, null, tariffMode, fixedTariffRate), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            var validation = result.ValidationErrors?.SelectMany(entry => entry.Value).ToArray() ?? [];
+            var message = string.Join(" ", new[] { result.ErrorMessage, string.Join(" ", validation) }.Where(value => !string.IsNullOrWhiteSpace(value)));
+            return await BuildSettingsViewAsync(null, null, null, message.Length > 0 ? message : "Tariff settings could not be saved.", null, cancellationToken);
+        }
+        TempData["EnterpriseSettingsSuccess"] = "Tariff settings saved. Changes apply to bills generated in the future; historical bills are unchanged.";
+        return RedirectToAction(nameof(Settings));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveRolePermissions([FromForm] List<RolePermissionFormItem> permissions, CancellationToken cancellationToken = default)
+    {
+        var current = await apiClient.GetRolePermissionMatrixAsync(cancellationToken);
+        if (!current.IsSuccess || current.Value is null)
+            return await BuildSettingsViewAsync(null, null, null, current.ErrorMessage ?? "Permissions could not be loaded.", null, cancellationToken);
+        var allowed = current.Value.Permissions.Where(item => item.IsEditable).ToDictionary(item => $"{item.RoleName}:{item.PermissionKey}", StringComparer.Ordinal);
+        var updates = permissions.Where(item => allowed.TryGetValue($"{item.RoleName}:{item.PermissionKey}", out var existing) && existing.IsGranted != item.IsGranted)
+            .Select(item => new UpdateRolePermissionItemApiRequest(item.RoleName, item.PermissionKey, item.IsGranted)).ToArray();
+        if (updates.Length == 0) { TempData["EnterpriseSettingsSuccess"] = "No permission changes to save."; return RedirectToAction(nameof(Settings)); }
+        var result = await apiClient.UpdateRolePermissionMatrixAsync(new UpdateRolePermissionsApiRequest(updates), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            var validation = result.ValidationErrors?.SelectMany(entry => entry.Value).ToArray() ?? [];
+            var message = string.Join(" ", new[] { result.ErrorMessage, string.Join(" ", validation) }.Where(value => !string.IsNullOrWhiteSpace(value)));
+            return await BuildSettingsViewAsync(null, null, null, message.Length > 0 ? message : "Permissions could not be saved.", null, cancellationToken);
+        }
+        TempData["EnterpriseSettingsSuccess"] = "Role permissions saved.";
+        return RedirectToAction(nameof(Settings));
+    }
+
     private async Task<IActionResult> BuildSettingsViewAsync(
         EnterpriseSettingsFormInput? postedInput,
         IReadOnlyDictionary<string, string>? formErrors,
@@ -2699,6 +2896,8 @@ public sealed class EnterpriseController(
         }
 
         var resetUrl = Url.Action(nameof(Settings)) ?? "#";
+        var savedSettingsResult = await apiClient.GetCurrentEnterpriseSettingAsync(cancellationToken);
+        var permissionResult = await apiClient.GetRolePermissionMatrixAsync(cancellationToken);
 
         EnterpriseSettingsFormInput input;
         if (postedInput is not null)
@@ -2788,6 +2987,12 @@ public sealed class EnterpriseController(
             Header = header,
             SummaryCards = summaryCards,
             FormInput = input,
+            TariffMode = savedSettingsResult.Value?.TariffMode ?? "Slab",
+            FixedTariffRate = savedSettingsResult.Value?.FixedTariffRate ?? 5m,
+            LastRetentionRunAtUtc = savedSettingsResult.Value?.LastRetentionRunAtUtc,
+            LastRetentionSummary = savedSettingsResult.Value?.LastRetentionSummary,
+            PermissionMatrix = permissionResult.IsSuccess ? permissionResult.Value : null,
+            PermissionError = permissionResult.IsSuccess ? null : permissionResult.ErrorMessage,
             FormErrors = formErrors ?? new Dictionary<string, string>(),
             ValidationErrorSummary = validationErrorSummary,
             SaveErrorMessage = saveErrorMessage,
@@ -3466,17 +3671,24 @@ public sealed class EnterpriseController(
             return null;
         }
 
-        var links = Enumerable.Range(1, paged.TotalPages)
-            .Select(p => new PaginationLinkViewModel(p, pageUrlBuilder(p), p == paged.Page))
-            .ToArray();
+        var currentPage = Math.Clamp(paged.Page, 1, paged.TotalPages);
+        var startPage = paged.TotalPages <= 7 ? 1 : Math.Max(1, Math.Min(currentPage - 2, paged.TotalPages - 4));
+        var endPage = paged.TotalPages <= 7 ? paged.TotalPages : Math.Min(paged.TotalPages, startPage + 4);
+        var links = new List<PaginationLinkViewModel>();
+        if (startPage > 1) links.Add(new PaginationLinkViewModel(1, pageUrlBuilder(1), currentPage == 1));
+        if (startPage > 2) links.Add(new PaginationLinkViewModel(0, string.Empty, IsEllipsis: true));
+        for (var page = startPage; page <= endPage; page++)
+            links.Add(new PaginationLinkViewModel(page, pageUrlBuilder(page), page == currentPage));
+        if (endPage < paged.TotalPages - 1) links.Add(new PaginationLinkViewModel(0, string.Empty, IsEllipsis: true));
+        if (endPage < paged.TotalPages) links.Add(new PaginationLinkViewModel(paged.TotalPages, pageUrlBuilder(paged.TotalPages), currentPage == paged.TotalPages));
 
         return new PaginationViewModel(
-            paged.Page,
+            currentPage,
             paged.PageSize,
             paged.TotalCount,
             links,
-            paged.HasPrevious ? pageUrlBuilder(paged.Page - 1) : null,
-            paged.HasNext ? pageUrlBuilder(paged.Page + 1) : null);
+            currentPage > 1 ? pageUrlBuilder(currentPage - 1) : null,
+            currentPage < paged.TotalPages ? pageUrlBuilder(currentPage + 1) : null);
     }
 
     private async Task<IActionResult> RenderPlaceholderAsync(
