@@ -242,7 +242,7 @@ dotnet run --launch-profile http
 - `--verify-seed` runs `MdmsSeedValidator.ValidateAsync` to verify entity counts and relational integrity:
   - `4` Zones (Mangalore, Udupi, Surathkal, Mulki)
   - `54` Users (1 Enterprise Admin, 4 Zone Admins, 49 Consumers, including `mananarora1350@gmail.com`)
-  - `61` Meters, `588` Bills, approximately `17,885` BillDays, `25,929` MeterReadings, `24` Alerts, `40` AuditLogs
+  - `61` Meters, `702` Bills, `21,358` BillDays, `55,725` MeterReadings, `27` Alerts, `30` Notifications, `53` AuditLogs
 
 ### Seeded Development Accounts
 
@@ -250,7 +250,7 @@ All seeded accounts use the local password you configured in `Seed:DefaultPasswo
 
 | Role | Name | Email | `UserId` | `ZoneId` |
 |---|---|---|---|---|
-| `EnterpriseAdmin` | Vikramaditya Kulkarni | `vikram.kulkarni@example.com` | `53` | `null` |
+| `EnterpriseAdmin` | Vikramaditya Kulkarni | `vikram.kulkarni@example.com` | `54` | `null` |
 | `ZoneAdmin` (Mangalore) | Raghavendra Kamath | `raghavendra.kamath@example.com` | `1` | `1` |
 | `ZoneAdmin` (Udupi) | Meenakshi Bhat | `meenakshi.bhat@example.com` | `14` | `2` |
 | `ZoneAdmin` (Surathkal) | Prashanth Hegde | `prashanth.hegde@example.com` | `27` | `3` |

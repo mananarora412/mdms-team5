@@ -120,21 +120,21 @@ dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed
 | `Zones` | 4 | Mangalore, Udupi, Surathkal, Mulki |
 | `Users` | 54 | 1 EnterpriseAdmin, 4 ZoneAdmins, 49 Consumers (including `mananarora1350@gmail.com`) |
 | `Meters` | 61 | One meter per customer plus 12 additional meters |
-| `Bills` / `BillDays` | 588 / approximately 17,885 | 12 months/customer (`Paid`, `Pending`, `Overdue`) |
-| `MeterReadings` | 25,929 | 393 days across 61 meters + 7-day hourly series on 12 demo meters |
-| `Alerts` / `Notifications` / `AuditLogs` | 24 / 20+ / 40 | Varied severities, statuses, and read/unread states |
+| `Bills` / `BillDays` | 702 / 21,358 | Seeded status variety (`Paid`, `Pending`, `Overdue`) |
+| `MeterReadings` | 55,725 | Historical and hourly readings across 61 meters |
+| `Alerts` / `Notifications` / `AuditLogs` | 27 / 30 / 53 | Varied severities, statuses, and read/unread states |
 | `ZoneSettings` / `EnterpriseSettings` | 4 / 1 | 1 per zone + 1 organization-wide |
-| `UserNotificationPreferences` / `UserStatusHistories` | 53 / 61 | All users covered across 2024–2026 |
+| `UserNotificationPreferences` / `UserStatusHistories` | 54 / 62 | All users covered |
 
 | Role | Name | Email | `UserId` | `ZoneId` |
 |---|---|---|---|---|
-| Enterprise Admin | Vikramaditya Kulkarni | `vikram.kulkarni@example.com` | `53` | `null` |
+| Enterprise Admin | Vikramaditya Kulkarni | `vikram.kulkarni@example.com` | `54` | `null` |
 | Zone Admin (Mangalore) | Raghavendra Kamath | `raghavendra.kamath@example.com` | `1` | `1` |
-| Zone Admin (Udupi) | Meenakshi Bhat | `meenakshi.bhat@example.com` | `14` | `2` |
-| Zone Admin (Surathkal) | Prashanth Hegde | `prashanth.hegde@example.com` | `27` | `3` |
-| Zone Admin (Mulki) | Deepika Alva | `deepika.alva@example.com` | `40` | `4` |
+| Zone Admin (Udupi) | Meenakshi Bhat | `meenakshi.bhat@example.com` | `15` | `2` |
+| Zone Admin (Surathkal) | Prashanth Hegde | `prashanth.hegde@example.com` | `28` | `3` |
+| Zone Admin (Mulki) | Deepika Alva | `deepika.alva@example.com` | `41` | `4` |
 | End-user (Default Demo) | Ananya Shenoy | `ananya.shenoy@example.com` | `2` | `1` |
-| End-user (Presentation) | Manan Arora | `mananarora1350@gmail.com` | assigned during seeding | `1` |
+| End-user (Presentation) | Manan Arora | `mananarora1350@gmail.com` | `14` | `1` |
 
 ## Build and Run
 
