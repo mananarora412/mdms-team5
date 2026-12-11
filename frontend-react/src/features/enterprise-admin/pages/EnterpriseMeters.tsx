@@ -17,6 +17,7 @@ import {
   ChartTooltipCard,
   ConfirmDialog,
   Button,
+  DataTable,
   EmptyState,
   Input,
   Label,
@@ -30,7 +31,7 @@ import {
   type MeterTableRow,
 } from "../../../shared/components";
 
-import { getEnterpriseMetersData, getEnterpriseCommandSummary, submitEnterpriseMeterCommand } from "../services/enterpriseMeterService";
+import { getEnterpriseMetersData, getEnterpriseCommandHistory, getEnterpriseCommandResults, getEnterpriseCommandSummary, submitEnterpriseMeterCommand, type EnterpriseCommandBatch, type EnterpriseCommandSummary, type EnterpriseMeterCommand } from "../services/enterpriseMeterService";
 import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
 import { RealtimeEventTypes } from "../../../shared/types/realtime";
 import type { Meter, Zone, ConsumptionSeries } from "../types/EnterpriseMeters";
@@ -87,7 +88,18 @@ export default function EnterpriseMeters() {
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [commandType, setCommandType] = useState<"PingMeter" | "RequestLatestReading">("PingMeter");
   const [commandRequestId, setCommandRequestId] = useState<number | null>(null);
-  const [commandSummary, setCommandSummary] = useState<{ requestId: number; commandType: string; status: string; totalCount: number; pendingCount: number; queuedCount: number; processingCount: number; succeededCount: number; failedCount: number } | null>(null);
+  const [commandSummary, setCommandSummary] = useState<EnterpriseCommandSummary | null>(null);
+  const [commandHistory, setCommandHistory] = useState<EnterpriseCommandBatch[]>([]);
+  const [commandHistoryPage, setCommandHistoryPage] = useState(1);
+  const [commandHistoryTotal, setCommandHistoryTotal] = useState(0);
+  const [commandHistoryLoading, setCommandHistoryLoading] = useState(true);
+  const [commandHistoryError, setCommandHistoryError] = useState<string | null>(null);
+  const [commandResults, setCommandResults] = useState<EnterpriseMeterCommand[]>([]);
+  const [commandResultsPage, setCommandResultsPage] = useState(1);
+  const [commandResultsTotal, setCommandResultsTotal] = useState(0);
+  const [commandResultsLoading, setCommandResultsLoading] = useState(false);
+  const [commandResultsError, setCommandResultsError] = useState<string | null>(null);
+  const [commandRefreshKey, setCommandRefreshKey] = useState(0);
   const [commandBusy, setCommandBusy] = useState(false);
   const commandSubmittingRef = useRef(false);
   const completedToastRequestRef = useRef<number | null>(null);
@@ -105,18 +117,53 @@ export default function EnterpriseMeters() {
     return summary;
   }, [t]);
 
+  const refreshCommandHistory = useCallback(async () => {
+    setCommandHistoryError(null);
+    try {
+      const result = await getEnterpriseCommandHistory({ page: commandHistoryPage, pageSize: 10 });
+      setCommandHistory(result.items);
+      setCommandHistoryTotal(result.totalCount);
+    } catch (err) {
+      setCommandHistoryError(err instanceof Error ? err.message : "Unable to load command history.");
+    } finally {
+      setCommandHistoryLoading(false);
+    }
+  }, [commandHistoryPage]);
+
+  const refreshCommandResults = useCallback(async (requestId: number, page = commandResultsPage) => {
+    setCommandResultsError(null);
+    try {
+      const result = await getEnterpriseCommandResults(requestId, { page, pageSize: 10 });
+      setCommandResults(result.items);
+      setCommandResultsTotal(result.totalCount);
+    } catch (err) {
+      setCommandResultsError(err instanceof Error ? err.message : "Unable to load meter command results.");
+    } finally {
+      setCommandResultsLoading(false);
+    }
+  }, [commandResultsPage]);
+
+  useEffect(() => { void Promise.resolve().then(refreshCommandHistory); }, [refreshCommandHistory, commandRefreshKey]);
+  useEffect(() => {
+    if (commandRequestId !== null) void Promise.resolve().then(() => {
+      void refreshCommandSummary(commandRequestId).catch(() => undefined);
+      void refreshCommandResults(commandRequestId, commandResultsPage);
+    });
+  }, [commandRequestId, commandResultsPage, commandRefreshKey, refreshCommandSummary, refreshCommandResults]);
+
   const reloadMeters = useCallback(() => setRefreshKey((key) => key + 1), []);
   useRealtimeInvalidation({ eventTypes: [RealtimeEventTypes.ReadingIngested, RealtimeEventTypes.CommandStatusChanged], onInvalidate: reloadMeters });
-  useRealtimeInvalidation({ eventTypes: [RealtimeEventTypes.CommandStatusChanged], onInvalidate: async () => {
-    if (!commandRequestId) return;
-    try { await refreshCommandSummary(commandRequestId); } catch { /* page-level API error remains authoritative */ }
-  }});
+  useRealtimeInvalidation({ eventTypes: [RealtimeEventTypes.CommandStatusChanged], onInvalidate: () => setCommandRefreshKey((key) => key + 1) });
 
   useEffect(() => {
-    if (!commandRequestId || (commandSummary && ["Completed", "Failed", "PartiallySucceeded"].includes(commandSummary.status))) return;
-    const timer = window.setInterval(() => { void refreshCommandSummary(commandRequestId).catch(() => undefined); }, 5000);
+    if (!commandRequestId || (commandSummary && ["Completed", "CompletedWithErrors", "Failed"].includes(commandSummary.status))) return;
+    const timer = window.setInterval(() => {
+      void refreshCommandSummary(commandRequestId).catch(() => undefined);
+      void refreshCommandResults(commandRequestId, commandResultsPage);
+      void refreshCommandHistory();
+    }, 5000);
     return () => window.clearInterval(timer);
-  }, [commandRequestId, commandSummary, refreshCommandSummary]);
+  }, [commandRequestId, commandSummary, commandResultsPage, refreshCommandSummary, refreshCommandResults, refreshCommandHistory]);
 
   const submitCommand = async () => {
     const ids = selectedKeys.map(Number).filter(Number.isInteger);
@@ -126,8 +173,10 @@ export default function EnterpriseMeters() {
     setCommandBusy(true);
     try {
       const response = await submitEnterpriseMeterCommand(commandType, ids);
-      setCommandSummary(null);
       setCommandRequestId(response.requestId);
+      setCommandResultsPage(1);
+      setCommandHistoryPage(1);
+      setCommandRefreshKey((key) => key + 1);
       completedToastRequestRef.current = null;
       toast.success(t("enterprise.meters.commandSubmitted"));
       setSelectedKeys([]);
@@ -352,28 +401,13 @@ export default function EnterpriseMeters() {
         <div className="flex flex-col gap-2.5 py-1 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
             <div className="min-w-48 space-y-1"><Label htmlFor="enterprise-command-type">{t("enterprise.meters.commandType")}</Label><select id="enterprise-command-type" className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" value={commandType} onChange={(event) => setCommandType(event.target.value as typeof commandType)}><option value="PingMeter">{t("enterprise.meters.commandNames.ping")}</option><option value="RequestLatestReading">{t("enterprise.meters.commandNames.latestReading")}</option></select></div>
-            <p className="text-sm font-medium tabular-nums text-muted-foreground" aria-live="polite">{t("enterprise.meters.selectedCount", { count: selectedKeys.length })}</p>
+            <p className="text-sm font-medium tabular-nums text-muted-foreground sm:translate-y-3" aria-live="polite">{t("enterprise.meters.selectedCount", { count: selectedKeys.length })}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {selectedKeys.length > 0 && <Button variant="outline" size="sm" onClick={() => setSelectedKeys([])}>{t("enterprise.meters.clearSelection")}</Button>}
             <Button onClick={() => void submitCommand()} disabled={selectedKeys.length === 0 || commandBusy}>{commandBusy ? t("enterprise.meters.submittingCommand") : t("enterprise.meters.submitCommand")}</Button>
           </div>
         </div>
-        {commandSummary && (() => {
-          const pendingCount = commandSummary.pendingCount + commandSummary.queuedCount + commandSummary.processingCount;
-          const isFinished = pendingCount === 0;
-          const completedCount = commandSummary.succeededCount + commandSummary.failedCount;
-          const progress = commandSummary.totalCount > 0 ? Math.round((completedCount / commandSummary.totalCount) * 100) : 0;
-          const statusTone = pendingCount > 0 ? "warning" : commandSummary.failedCount > 0 ? "danger" : "success";
-          return <div className="rounded-lg bg-muted/50 px-3 py-2.5" role="status" aria-live="polite">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium text-foreground">{t(`enterprise.meters.commandNames.${commandSummary.commandType === "PingMeter" ? "ping" : "latestReading"}`)}</span><StatusBadge status={commandSummary.status} tone={statusTone} dot={pendingCount > 0} /><span className="text-xs text-muted-foreground">{isFinished ? t("enterprise.meters.executionComplete") : t("enterprise.meters.executionInProgress")}</span></div>
-              {isFinished && <Button variant="ghost" size="sm" onClick={() => { setCommandSummary(null); setCommandRequestId(null); }}>{t("enterprise.meters.dismissExecution")}</Button>}
-            </div>
-            {!isFinished && <progress className="mt-2 h-1.5 w-full overflow-hidden rounded-full accent-primary" value={progress} max={100} aria-label={t("enterprise.meters.executionProgress", { progress })} />}
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="font-medium text-success">{t("enterprise.meters.succeededCount", { count: commandSummary.succeededCount })}</span><span className="font-medium text-destructive">{t("enterprise.meters.failedCount", { count: commandSummary.failedCount })}</span><span className="font-medium text-muted-foreground">{t("enterprise.meters.pendingCount", { count: pendingCount })}</span></div>
-          </div>;
-        })()}
         {error && <div className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-[13px] text-destructive" role="alert">{error}</div>}
         <MeterTable
         rows={meterRows}
@@ -412,6 +446,75 @@ export default function EnterpriseMeters() {
         }
         />
       </section>
+
+      <section className="space-y-3" aria-labelledby="enterprise-command-history-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 id="enterprise-command-history-heading" className="text-base font-semibold">Meter command history</h2><p className="text-sm text-muted-foreground">Select a batch to review its execution and meter outcomes.</p></div>
+          <Button variant="outline" size="sm" disabled={commandHistoryLoading} onClick={() => { setCommandHistoryLoading(true); setCommandRefreshKey((key) => key + 1); }}>Refresh history</Button>
+        </div>
+        {commandHistoryError && <div className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive" role="alert">{commandHistoryError}</div>}
+        <DataTable
+          columns={[
+            { key: "requestId", header: "Batch", cell: (row: EnterpriseCommandBatch) => `#${row.requestId}` },
+            { key: "commandType", header: "Command", cell: (row: EnterpriseCommandBatch) => row.commandType === "PingMeter" ? "Ping meter" : "Request latest reading" },
+            { key: "totalCount", header: "Meters", cell: (row: EnterpriseCommandBatch) => row.totalCount },
+            { key: "status", header: "Status", cell: (row: EnterpriseCommandBatch) => <StatusBadge status={row.status} /> },
+            { key: "createdAtUtc", header: "Submitted", cell: (row: EnterpriseCommandBatch) => new Date(row.createdAtUtc).toLocaleString(i18n.language) },
+            { key: "completedAtUtc", header: "Completed", cell: (row: EnterpriseCommandBatch) => row.completedAtUtc ? new Date(row.completedAtUtc).toLocaleString(i18n.language) : "—" },
+            { key: "open", header: "", cell: (row: EnterpriseCommandBatch) => <Button variant="outline" size="sm" onClick={() => { setCommandSummary(null); setCommandResults([]); setCommandResultsLoading(true); setCommandRequestId(row.requestId); setCommandResultsPage(1); }}>View details</Button> },
+          ]}
+          rows={commandHistory}
+          getRowKey={(row) => String(row.requestId)}
+          loading={commandHistoryLoading}
+          currentPage={commandHistoryPage}
+          pageSize={10}
+          totalRecords={commandHistoryTotal}
+          onPageChange={(page) => { setCommandHistoryLoading(true); setCommandHistoryPage(page); }}
+          showPagination
+          empty={<EmptyState title="No meter commands yet" description="Submitted bulk commands will appear here." />}
+        />
+      </section>
+
+      <Modal
+        open={commandRequestId !== null}
+        onOpenChange={(open) => { if (!open) { setCommandRequestId(null); setCommandSummary(null); setCommandResults([]); } }}
+        title={`Batch #${commandRequestId ?? ""} details`}
+        description="Execution summary and individual meter command results."
+        size="xl"
+      >
+        {commandSummary && (() => {
+          const pendingCount = commandSummary.pendingCount + commandSummary.queuedCount + commandSummary.processingCount;
+          const isFinished = pendingCount === 0;
+          const completedCount = commandSummary.succeededCount + commandSummary.failedCount;
+          const progress = commandSummary.totalCount > 0 ? Math.round((completedCount / commandSummary.totalCount) * 100) : 0;
+          const statusTone = pendingCount > 0 ? "warning" : commandSummary.failedCount > 0 ? "danger" : "success";
+          return <div className="rounded-lg bg-muted/50 px-3 py-2.5" role="status" aria-live="polite">
+            <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium text-foreground">{t(`enterprise.meters.commandNames.${commandSummary.commandType === "PingMeter" ? "ping" : "latestReading"}`)}</span><StatusBadge status={commandSummary.status} tone={statusTone} dot={pendingCount > 0} /><span className="text-xs text-muted-foreground">{isFinished ? t("enterprise.meters.executionComplete") : t("enterprise.meters.executionInProgress")}</span></div>
+            {!isFinished && <progress className="mt-2 h-1.5 w-full overflow-hidden rounded-full accent-primary" value={progress} max={100} aria-label={t("enterprise.meters.executionProgress", { progress })} />}
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs"><span className="font-medium text-success">{t("enterprise.meters.succeededCount", { count: commandSummary.succeededCount })}</span><span className="font-medium text-destructive">{t("enterprise.meters.failedCount", { count: commandSummary.failedCount })}</span><span className="font-medium text-muted-foreground">{t("enterprise.meters.pendingCount", { count: pendingCount })}</span></div>
+          </div>;
+        })()}
+        {commandResultsError && <div className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive" role="alert">{commandResultsError}</div>}
+        <DataTable
+          columns={[
+            { key: "meterNumber", header: "Meter", cell: (row: EnterpriseMeterCommand) => <span className="font-medium">{row.meterNumber}</span> },
+            { key: "status", header: "Status", cell: (row: EnterpriseMeterCommand) => <StatusBadge status={row.status} /> },
+            { key: "resultSummary", header: "Outcome", cell: (row: EnterpriseMeterCommand) => <span title={row.resultPayloadJson ?? undefined}>{row.resultSummary ?? "—"}</span> },
+            { key: "errorMessage", header: "Error", cell: (row: EnterpriseMeterCommand) => row.errorMessage ?? "—" },
+            { key: "attemptCount", header: "Attempts", cell: (row: EnterpriseMeterCommand) => row.attemptCount },
+            { key: "completedAtUtc", header: "Completed", cell: (row: EnterpriseMeterCommand) => row.completedAtUtc ? new Date(row.completedAtUtc).toLocaleString(i18n.language) : "—" },
+          ]}
+          rows={commandResults}
+          getRowKey={(row) => String(row.commandId)}
+          loading={commandResultsLoading}
+          currentPage={commandResultsPage}
+          pageSize={10}
+          totalRecords={commandResultsTotal}
+          onPageChange={(page) => { setCommandResultsLoading(true); setCommandResultsPage(page); }}
+          showPagination
+          empty={<EmptyState title="No meter results" description="This command batch has no individual results yet." />}
+        />
+      </Modal>
 
       {/* Meter Details Modal */}
       <Modal open={Boolean(editingMeter)} onOpenChange={(open) => { if (!open) setEditingMeter(null); }} title={t("zone.modals.editMeter")} description={t("enterprise.meters.editModalDesc")} size="md">
