@@ -241,8 +241,8 @@ dotnet run --launch-profile http
 - `--seed` runs `MdmsDbSeeder.SeedAsync`, which is idempotent (it does not overwrite existing user passwords) and is **disabled when `ASPNETCORE_ENVIRONMENT=Production`**.
 - `--verify-seed` runs `MdmsSeedValidator.ValidateAsync` to verify entity counts and relational integrity:
   - `4` Zones (Mangalore, Udupi, Surathkal, Mulki)
-  - `53` Users (1 Enterprise Admin, 4 Zone Admins, 48 Consumers)
-  - `60` Meters, `576` Bills, `17,520` BillDays, `25,536` MeterReadings, `24` Alerts, `40` AuditLogs
+  - `54` Users (1 Enterprise Admin, 4 Zone Admins, 49 Consumers, including `mananarora1350@gmail.com`)
+  - `61` Meters, `588` Bills, approximately `17,885` BillDays, `25,929` MeterReadings, `24` Alerts, `40` AuditLogs
 
 ### Seeded Development Accounts
 

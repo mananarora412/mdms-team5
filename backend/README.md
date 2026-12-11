@@ -118,10 +118,10 @@ dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed
 | Entity / Table | Verified Count | Notes |
 |---|---|---|
 | `Zones` | 4 | Mangalore, Udupi, Surathkal, Mulki |
-| `Users` | 53 | 1 EnterpriseAdmin, 4 ZoneAdmins, 48 Consumers (12/zone) |
-| `Meters` | 60 | 15/zone; 12 multi-meter customers |
-| `Bills` / `BillDays` | 576 / 17,520 | 12 months/customer (`Paid`, `Pending`, `Overdue`) |
-| `MeterReadings` | 25,536 | 393 days across 60 meters + 7-day hourly series on 12 demo meters |
+| `Users` | 54 | 1 EnterpriseAdmin, 4 ZoneAdmins, 49 Consumers (including `mananarora1350@gmail.com`) |
+| `Meters` | 61 | One meter per customer plus 12 additional meters |
+| `Bills` / `BillDays` | 588 / approximately 17,885 | 12 months/customer (`Paid`, `Pending`, `Overdue`) |
+| `MeterReadings` | 25,929 | 393 days across 61 meters + 7-day hourly series on 12 demo meters |
 | `Alerts` / `Notifications` / `AuditLogs` | 24 / 20+ / 40 | Varied severities, statuses, and read/unread states |
 | `ZoneSettings` / `EnterpriseSettings` | 4 / 1 | 1 per zone + 1 organization-wide |
 | `UserNotificationPreferences` / `UserStatusHistories` | 53 / 61 | All users covered across 2024–2026 |
@@ -134,6 +134,7 @@ dotnet run --project backend/MDMS.API/MDMS.API.csproj -- --verify-seed
 | Zone Admin (Surathkal) | Prashanth Hegde | `prashanth.hegde@example.com` | `27` | `3` |
 | Zone Admin (Mulki) | Deepika Alva | `deepika.alva@example.com` | `40` | `4` |
 | End-user (Default Demo) | Ananya Shenoy | `ananya.shenoy@example.com` | `2` | `1` |
+| End-user (Presentation) | Manan Arora | `mananarora1350@gmail.com` | assigned during seeding | `1` |
 
 ## Build and Run
 

@@ -51,7 +51,8 @@ public static class MdmsDbSeeder
         [
             "Ananya Shenoy", "Karthik Pai", "Nandini Rao", "Suresh Shetty",
             "Priya D'Souza", "Rohan Fernandes", "Kavitha Nayak", "Arjun Acharya",
-            "Sneha Prabhu", "Manoj Salian", "Divya Kudva", "Harish Poojary"
+            "Sneha Prabhu", "Manoj Salian", "Divya Kudva", "Harish Poojary",
+            "Manan Arora"
         ],
         [
             "Aditi Upadhya", "Nikhil Ballal", "Shruti Tantri", "Vivek Hebbar",
@@ -133,7 +134,7 @@ public static class MdmsDbSeeder
         context.Zones.AddRange(zones);
         await context.SaveChangesAsync(cancellationToken);
 
-        // 2. One ZoneAdmin and 12 Consumers per zone (48 consumers + 4 zone admins)
+        // 2. One ZoneAdmin and the configured demo consumers per zone
         var zoneAdmins = new Dictionary<int, User>();
         var consumers = new List<(User User, int CustomerNo, int ZoneIndex, string ZoneName)>();
         var userRolesById = new Dictionary<int, string>();
@@ -183,7 +184,7 @@ public static class MdmsDbSeeder
             await CreateSeedUserAsync(userManager, roleService, admin, MdmsRoles.ZoneAdmin, developmentPassword, userRolesById, cancellationToken);
             zoneAdmins[zone.ZoneId] = admin;
 
-            for (var c = 1; c <= 12; c++)
+            for (var c = 1; c <= ConsumerNamesByZone[i].Length; c++)
             {
                 var fullName = ConsumerNamesByZone[i][c - 1];
                 var status = (c == 12 && (i == 1 || i == 3))
@@ -192,7 +193,9 @@ public static class MdmsDbSeeder
                         ? "Pending"
                         : "Active";
 
-                var consumerEmail = BuildSyntheticEmail(fullName);
+                var consumerEmail = fullName == "Manan Arora"
+                    ? "mananarora1350@gmail.com"
+                    : BuildSyntheticEmail(fullName);
                 var consumer = new User
                 {
                     ZoneId = zone.ZoneId,
@@ -232,13 +235,13 @@ public static class MdmsDbSeeder
         }
         await context.SaveChangesAsync(cancellationToken);
 
-        // 4b. UserNotificationPreferences & UserStatusHistories for all 53 users
+        // 4b. UserNotificationPreferences & UserStatusHistories for all seeded users
         var allUsers = await context.Users.OrderBy(u => u.Id).ToListAsync(cancellationToken);
         context.UserNotificationPreferences.AddRange(BuildNotificationPreferences(allUsers, nowUtc));
         context.UserStatusHistories.AddRange(BuildStatusHistories(allUsers, userRolesById, nowUtc));
         await context.SaveChangesAsync(cancellationToken);
 
-        // 5. Meters: 1 per customer + extra meter for customer 1, 5, 9 (60 total)
+        // 5. Meters: 1 per customer + extra meter for customer 1, 5, 9
         var meters = new List<Meter>();
         foreach (var (user, customerNo, zoneIdx, zoneName) in consumers)
         {
