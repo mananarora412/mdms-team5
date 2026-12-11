@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 @using System.Globalization
+@using System.Text.Json
 @using MDMS.Web
 @using MDMS.Web.Services.Auth
 @using MDMS.Web.Services.Navigation
@@ -79,6 +80,8 @@
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body data-mdms-user-id="@(currentAuthUser?.UserId.ToString(CultureInfo.InvariantCulture) ?? "")"
+      data-mdms-permissions="@JsonSerializer.Serialize(currentAuthUser?.EffectivePermissions ?? new Dictionary<string, bool>())"
+      data-mdms-permission-denied="@L["Permission_Denied"]"
       data-mdms-auto-logout-minutes="@autoLogoutMinutes.ToString(CultureInfo.InvariantCulture)"
       data-mdms-time-zone="@(clientConfiguration?.TimeZone ?? "Asia/Kolkata")"
       data-mdms-currency="@(clientConfiguration?.Currency ?? "INR")"
@@ -299,6 +302,7 @@
         <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
         <script src="~/js/mdms-signalr.js" asp-append-version="true"></script>
     }
+    <script src="~/js/mdms-permissions.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -169,6 +169,7 @@ public static class RealtimeConstants
         public const string PaymentFailed = "PaymentFailed";
         public const string NotificationCreated = "NotificationCreated";
         public const string NotificationUpdated = "NotificationUpdated";
+        public const string PermissionsChanged = "PermissionsChanged";
 
         public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -181,7 +182,8 @@ public static class RealtimeConstants
             PaymentCompleted,
             PaymentFailed,
             NotificationCreated,
-            NotificationUpdated
+            NotificationUpdated,
+            PermissionsChanged
         };
     }
 }

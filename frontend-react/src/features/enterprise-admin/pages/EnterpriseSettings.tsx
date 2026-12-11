@@ -32,6 +32,7 @@ import {
 import { getRolePermissionMatrix, updateRolePermissionMatrix, type RolePermissionMatrix } from "../services/enterprisePermissionsService";
 import type { EnterpriseSettingsData, SettingsErrors } from "../types/EnterpriseSettings";
 import { isApiError } from "../../../shared/types/api";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 
 
 
@@ -624,7 +625,7 @@ export default function EnterpriseSettings() {
           </div> : null}
           <p className="text-xs text-muted-foreground">{t("enterprise.settings.tariffHistoryNote")}</p>
           {tariffError && <p role="alert" className="text-sm text-destructive">{tariffError}</p>}
-          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={!tariffDirty || tariffSaving} onClick={() => { setTariffDraft(tariffSaved); setTariffError(null); }}>{t("common.cancel")}</Button><Button type="button" disabled={!tariffDirty || tariffSaving} onClick={() => void saveTariff()}>{tariffSaving ? t("common.saving") : t("common.saveChanges")}</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={!tariffDirty || tariffSaving} onClick={() => { setTariffDraft(tariffSaved); setTariffError(null); }}>{t("common.cancel")}</Button><PermissionButton permission="billing.tariff.manage" type="button" disabled={!tariffDirty || tariffSaving} onClick={() => void saveTariff()}>{tariffSaving ? t("common.saving") : t("common.saveChanges")}</PermissionButton></div>
         </div>
       </ChartCard>
 
@@ -652,7 +653,7 @@ export default function EnterpriseSettings() {
                 </Fragment>)}</tbody>
               </table>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2"><Button type="button" variant="outline" disabled={!permissionDirty || permissionSaving} onClick={() => { setPermissionDraft(Object.fromEntries(permissionMatrix.permissions.map((item) => [`${item.roleName}:${item.permissionKey}`, item.isGranted]))); setPermissionError(null); }}>{t("common.cancel")}</Button><Button type="button" disabled={!permissionDirty || permissionSaving} onClick={() => void savePermissions()}>{permissionSaving ? t("common.saving") : t("common.saveChanges")}</Button></div>
+            <div className="flex flex-wrap items-center justify-end gap-2"><Button type="button" variant="outline" disabled={!permissionDirty || permissionSaving} onClick={() => { setPermissionDraft(Object.fromEntries(permissionMatrix.permissions.map((item) => [`${item.roleName}:${item.permissionKey}`, item.isGranted]))); setPermissionError(null); }}>{t("common.cancel")}</Button><PermissionButton permission="permissions.manage" type="button" disabled={!permissionDirty || permissionSaving} onClick={() => void savePermissions()}>{permissionSaving ? t("common.saving") : t("common.saveChanges")}</PermissionButton></div>
           </div>}
       </ChartCard>
 
@@ -662,8 +663,8 @@ export default function EnterpriseSettings() {
         {settings.lastRetentionRunAtUtc && <p className="mt-2 text-xs text-muted-foreground">{t("enterprise.settings.lastRetentionRun", { date: formatLocalizedDateTime(settings.lastRetentionRunAtUtc, { dateStyle: "medium", timeStyle: "short" }, i18n.language) })}</p>}
         {retentionError && <p className="mt-3 text-sm text-destructive" role="alert">{retentionError}</p>}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" disabled={retentionLoading} onClick={() => void previewRetention()}>{retentionLoading ? "Working…" : "Preview cleanup"}</Button>
-          {retentionResult?.dryRun && <Button type="button" variant="destructive" disabled={retentionLoading} onClick={() => setRetentionConfirmOpen(true)}>Run cleanup</Button>}
+          <PermissionButton permission="retention.execute" type="button" variant="outline" disabled={retentionLoading} onClick={() => void previewRetention()}>{retentionLoading ? "Working…" : "Preview cleanup"}</PermissionButton>
+          {retentionResult?.dryRun && <PermissionButton permission="retention.execute" type="button" variant="destructive" disabled={retentionLoading} onClick={() => setRetentionConfirmOpen(true)}>Run cleanup</PermissionButton>}
         </div>
         {retentionResult && <div className="mt-4 space-y-3 rounded-lg border border-border p-4" role="status" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{retentionResult.dryRun ? "Read-only cleanup preview" : "Cleanup completed"}</h3><StatusBadge status={retentionResult.dryRun ? "Preview" : "Completed"} tone={retentionResult.dryRun ? "warning" : "success"} /></div>
@@ -692,10 +693,10 @@ export default function EnterpriseSettings() {
       />
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <Button type="submit" disabled={saving}>
+        <PermissionButton permission="policies.manage" type="submit" disabled={saving}>
           <Save className="mr-1.5 size-3.5" />
           {saving ? t("common.saving") : t("common.saveSettings")}
-        </Button>
+        </PermissionButton>
       </div>
     </form>
   );

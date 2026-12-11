@@ -44,6 +44,12 @@ public static class MdmsAuthTicketHelper
             claims.Add(new Claim(MdmsClaimTypes.PreferredLanguage, user.PreferredLanguage));
         }
 
+        foreach (var permission in user.EffectivePermissions ?? new Dictionary<string, bool>())
+        {
+            if (permission.Value)
+                claims.Add(new Claim(MdmsClaimTypes.EffectivePermission, permission.Key));
+        }
+
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         return new ClaimsPrincipal(identity);
     }
@@ -131,6 +137,10 @@ public static class MdmsAuthTicketHelper
         var currentAutoLogout = currentPrincipal?.FindFirstValue(MdmsClaimTypes.AutoLogoutMinutes);
         var currentTheme = currentPrincipal?.FindFirstValue(MdmsClaimTypes.PreferredTheme);
         var currentLanguage = currentPrincipal?.FindFirstValue(MdmsClaimTypes.PreferredLanguage);
+        var currentPermissions = currentPrincipal?.Claims.Where(c => c.Type == MdmsClaimTypes.EffectivePermission)
+            .Select(c => c.Value).Order(StringComparer.Ordinal).ToArray() ?? [];
+        var nextPermissions = (currentUser.EffectivePermissions ?? new Dictionary<string, bool>())
+            .Where(pair => pair.Value).Select(pair => pair.Key).Order(StringComparer.Ordinal).ToArray();
 
         var nextZoneId = currentUser.ZoneId?.ToString(CultureInfo.InvariantCulture);
         var nextAutoLogout = currentUser.AutoLogoutMinutes is > 0
@@ -142,6 +152,7 @@ public static class MdmsAuthTicketHelper
             !string.Equals(currentAutoLogout, nextAutoLogout, StringComparison.Ordinal) ||
             !string.Equals(currentTheme, currentUser.PreferredTheme, StringComparison.Ordinal) ||
             !string.Equals(currentLanguage, currentUser.PreferredLanguage, StringComparison.Ordinal) ||
+            !currentPermissions.SequenceEqual(nextPermissions, StringComparer.Ordinal) ||
             !string.Equals(currentZoneName, currentUser.ZoneName, StringComparison.Ordinal) ||
             !string.Equals(currentName, currentUser.FullName, StringComparison.Ordinal) ||
             !string.Equals(currentEmail, currentUser.Email, StringComparison.Ordinal))

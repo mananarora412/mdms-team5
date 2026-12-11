@@ -18,6 +18,7 @@ import {
   StatusBadge,
   type BadgeTone,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { formatLocalizedDateTime, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { exportEnterpriseAuditLogs, getEnterpriseAuditLogsData } from "../services/enterpriseAuditLogService";
 import type { AuditLog } from "../types/EnterpriseAuditLogs";
@@ -260,7 +261,7 @@ export default function EnterpriseAuditLogs() {
         eyebrow={t("roles.enterprise.label")}
         title={t("enterprise.auditLogs.title")}
         subtitle={t("enterprise.auditLogs.subtitle")}
-        actions={<div className="flex gap-2"><Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportLogs("csv")}><Download className="mr-1.5 size-4" />{exporting === "csv" ? t("zone.reports.exportingCsv") : t("zone.reports.exportCsv")}</Button><Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportLogs("pdf")}><Download className="mr-1.5 size-4" />{exporting === "pdf" ? t("zone.reports.exportingPdf") : t("zone.reports.exportPdf")}</Button></div>}
+        actions={<div className="flex gap-2"><PermissionButton permission="reports.export" size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportLogs("csv")}><Download className="mr-1.5 size-4" />{exporting === "csv" ? t("zone.reports.exportingCsv") : t("zone.reports.exportCsv")}</PermissionButton><PermissionButton permission="reports.export" size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportLogs("pdf")}><Download className="mr-1.5 size-4" />{exporting === "pdf" ? t("zone.reports.exportingPdf") : t("zone.reports.exportPdf")}</PermissionButton></div>}
       />
 
       {error && <div role="alert" className="panel flex flex-wrap items-center justify-between gap-3 border border-destructive/30 p-4 text-sm text-destructive"><span className="flex items-center gap-2"><AlertTriangle className="size-4" />{error}</span><Button size="sm" variant="outline" onClick={() => setRetryKey((key) => key + 1)}>{t("common.retry")}</Button></div>}

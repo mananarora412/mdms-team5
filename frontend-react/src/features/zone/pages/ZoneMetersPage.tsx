@@ -13,6 +13,7 @@ import {
   StatusBadge,
   toast,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { ROUTES } from "../../../app/routePaths";
 import { useZone } from "../context/zoneContext";
 import {
@@ -772,7 +773,7 @@ export default function ZoneMetersPage() {
                 <option value="PingMeter">Ping meters</option>
                 <option value="RequestLatestReading">Request latest reading</option>
               </select>
-              <Button
+              <PermissionButton permission="commands.bulk.submit"
                 variant="default"
                 size="sm"
                 disabled={commandSubmitting}
@@ -780,9 +781,9 @@ export default function ZoneMetersPage() {
               >
                 {commandSubmitting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
                 Send command
-              </Button>
+              </PermissionButton>
             </div>
-            <Button
+              <Button
               variant="destructive"
               size="sm"
               disabled={bulkSubmitting}
@@ -790,7 +791,7 @@ export default function ZoneMetersPage() {
             >
               <PowerOff className="mr-1.5 size-3.5" />
               {t("zone.meters.deactivateSelected", { count: selectedKeys.length })}
-            </Button>
+              </Button>
           </div>
         </div>
       )}

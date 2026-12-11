@@ -71,6 +71,8 @@ public sealed class EndUserBillsViewModel
 
     public string? HistoryErrorMessage { get; init; }
 
+    public bool HistoryPermissionDenied { get; init; }
+
     public RoleNavigationViewModel? Navigation { get; init; }
 }
 

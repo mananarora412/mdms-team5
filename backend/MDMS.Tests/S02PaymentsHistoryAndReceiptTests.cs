@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using MDMS.Application.DTOs;
+using MDMS.Application.Security;
 using MDMS.Domain.Constants;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Identity;
@@ -14,6 +15,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace MDMS.Tests;
@@ -49,6 +51,7 @@ public sealed class S02PaymentsHistoryAndReceiptTests : IAsyncLifetime
 
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(webHost =>
         {
+            webHost.ConfigureLogging(logging => logging.ClearProviders().AddConsole());
             webHost.UseEnvironment("Development");
             webHost.UseSetting("ConnectionStrings:DefaultConnection", _testConnectionString);
             webHost.UseSetting("Jwt:Issuer", M03AuthWebAppFixture.TestIssuer);
@@ -218,6 +221,43 @@ public sealed class S02PaymentsHistoryAndReceiptTests : IAsyncLifetime
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", enterpriseToken);
         var entPdf = await _client.GetAsync($"/api/payments/{_txBSucceededId}/receipt");
         Assert.Equal(HttpStatusCode.OK, entPdf.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReceiptPermission_RevocationAndRestore_AffectExistingSessionAndDirectApi()
+    {
+        var consumerToken = await LoginAsync("s02.consumer.a@test.local");
+        var enterpriseToken = await LoginAsync("s02.enterprise@test.local");
+
+        using var revoke = Authorized(HttpMethod.Put, "/api/enterprisesettings/permissions", enterpriseToken);
+        revoke.Content = JsonContent.Create(new UpdateRolePermissionsRequest([
+            new RolePermissionItemUpdate(MdmsRoles.Consumer, RolePermissionKeys.PaymentsReceiptDownload, false)
+        ]));
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(revoke)).StatusCode);
+
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", consumerToken);
+        var current = await _client.GetFromJsonAsync<AuthUserDto>("/api/auth/me");
+        Assert.NotNull(current?.EffectivePermissions);
+        Assert.False(current!.EffectivePermissions![RolePermissionKeys.PaymentsReceiptDownload]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync($"/api/payments/{_txASucceededId}/receipt")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync($"/api/payments/{_txASucceededId}/receipt/metadata")).StatusCode);
+
+        using var restore = Authorized(HttpMethod.Put, "/api/enterprisesettings/permissions", enterpriseToken);
+        restore.Content = JsonContent.Create(new UpdateRolePermissionsRequest([
+            new RolePermissionItemUpdate(MdmsRoles.Consumer, RolePermissionKeys.PaymentsReceiptDownload, true)
+        ]));
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(restore)).StatusCode);
+
+        var restored = await _client.GetFromJsonAsync<AuthUserDto>("/api/auth/me");
+        Assert.True(restored!.EffectivePermissions![RolePermissionKeys.PaymentsReceiptDownload]);
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"/api/payments/{_txASucceededId}/receipt")).StatusCode);
+    }
+
+    private static HttpRequestMessage Authorized(HttpMethod method, string url, string token)
+    {
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return request;
     }
 
     [Fact]

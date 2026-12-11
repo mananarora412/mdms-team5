@@ -14,6 +14,7 @@ import {
   toast,
   type Column,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { formatLocalizedDate, formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
 import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { ROUTES } from "../../../app/routePaths";
@@ -413,7 +414,7 @@ export default function ZoneMeterDetailsPage() {
           <div className="flex flex-wrap items-center gap-2">
             {meter && (
               <>
-                <Button
+                <PermissionButton permission="reports.export"
                   variant="outline"
                   size="sm"
                   disabled={exportingFormat !== null}
@@ -421,8 +422,8 @@ export default function ZoneMeterDetailsPage() {
                 >
                   <FileSpreadsheet className="mr-1.5 size-3.5" />
                   {exportingFormat === "csv" ? t("zone.meters.exporting") : t("zone.reports.exportCsv")}
-                </Button>
-                <Button
+                </PermissionButton>
+                <PermissionButton permission="reports.export"
                   variant="outline"
                   size="sm"
                   disabled={exportingFormat !== null}
@@ -430,7 +431,7 @@ export default function ZoneMeterDetailsPage() {
                 >
                   <Download className="mr-1.5 size-3.5" />
                   {exportingFormat === "pdf" ? t("zone.meters.exporting") : t("zone.reports.exportPdf")}
-                </Button>
+                </PermissionButton>
               </>
             )}
             {backButton}

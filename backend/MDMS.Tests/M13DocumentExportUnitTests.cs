@@ -1,5 +1,7 @@
 using MDMS.Application.DTOs;
 using MDMS.Application.Interfaces;
+using MDMS.Application.Security;
+using MDMS.Domain.Constants;
 using MDMS.Infrastructure.Services;
 
 namespace MDMS.Tests;
@@ -13,11 +15,27 @@ public class M13DocumentExportUnitTests
             new StubReportReadService(),
             new StubBillReadService(),
             new StubAuditLogReadService(),
-            new StubPaymentReadService());
+            new StubPaymentReadService(),
+            new StubCurrentUserService(),
+            new AllowExportEvaluator());
 
         var file = await svc.ExportBillPdfAsync(1, null, null);
         Assert.NotNull(file);
         Assert.True(file!.Content.Length > 100);
+    }
+
+    private sealed class StubCurrentUserService : ICurrentUserService
+    {
+        public CurrentUserContext? CurrentUser => new(1, MdmsRoles.EnterpriseAdmin, null, "Active");
+        public bool IsAuthenticated => true;
+        public CurrentUserContext GetRequiredUser() => CurrentUser!;
+    }
+
+    private sealed class AllowExportEvaluator : IRolePermissionEvaluator
+    {
+        public Task<bool> IsGrantedAsync(string roleName, string permissionKey, CancellationToken cancellationToken = default) => Task.FromResult(true);
+        public Task EnsureGrantedAsync(CurrentUserContext user, string permissionKey, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<IReadOnlyDictionary<string, bool>> GetEffectivePermissionsAsync(string roleName, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<string, bool>>(new Dictionary<string, bool>());
     }
 
     private sealed class StubBillReadService : IBillReadService

@@ -27,6 +27,7 @@ import {
   TimeRangeToggle,
   type TimeRange,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { formatChartDateRange } from "../../../shared/utils/chartContext";
 import { exportEnterpriseZoneComparison, getEnterpriseReportsData } from "../services/enterpriseReportsService";
@@ -184,12 +185,12 @@ export default function EnterpriseReports() {
                 ))}
               </SelectContent>
             </Select>
-            <Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportReport("csv")}>
+            <PermissionButton permission="reports.export" size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportReport("csv")}>
               {exporting === "csv" ? t("zone.meters.exporting") : t("zone.reports.exportCsv")}
-            </Button>
-            <Button size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportReport("pdf")}>
+            </PermissionButton>
+            <PermissionButton permission="reports.export" size="sm" variant="outline" disabled={loading || exporting !== null} onClick={() => void exportReport("pdf")}>
               {exporting === "pdf" ? t("zone.meters.exporting") : t("zone.reports.exportPdf")}
-            </Button>
+            </PermissionButton>
           </div>
         }
       />

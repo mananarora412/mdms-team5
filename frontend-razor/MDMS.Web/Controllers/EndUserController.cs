@@ -217,13 +217,33 @@ public sealed class EndUserController(
                     Key: "history",
                     Label: L["EndUser_TabPaymentHistory"].Value,
                     Url: Url.Action("Bills", "EndUser", new { tab = "history" }) ?? "/user/bills?tab=history",
-                    IsActive: activeTab == "history"),
+                    IsActive: activeTab == "history",
+                    PermissionKey: "payments.history.view"),
             ]);
 
         var culture = CultureInfo.CurrentCulture;
 
         if (activeTab == "history")
         {
+            if (authUser.EffectivePermissions?.GetValueOrDefault("payments.history.view") != true)
+            {
+                return View(new EndUserBillsViewModel
+                {
+                    UserId = currentUser.UserId,
+                    CustomerName = currentUser.FullName,
+                    CustomerEmail = currentUser.Email,
+                    ActiveTab = activeTab,
+                    Tabs = tabs,
+                    Header = header,
+                    SelectedStatus = normalizedStatus,
+                    SortBy = normalizedSortBy,
+                    SortDir = normalizedSortDir,
+                    Page = currentPage,
+                    HistoryPermissionDenied = true,
+                    Navigation = navigation,
+                });
+            }
+
             var paymentsResult = await apiClient.GetPaymentsPagedAsync(
                 new PaymentPagedApiQuery
                 {
@@ -407,6 +427,11 @@ public sealed class EndUserController(
         }
 
         var activeTab = NormalizeBillsTab(tab);
+        if (activeTab == "history" &&
+            currentUserAccessor.GetCurrentUser()?.EffectivePermissions?.GetValueOrDefault("payments.history.view") != true)
+        {
+            return Forbid();
+        }
         var culture = CultureInfo.CurrentCulture;
 
         if (activeTab == "history")

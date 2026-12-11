@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Bell, Check, CheckCheck, ShieldAlert } from "lucide-react";
 import {
@@ -271,8 +272,8 @@ export default function EnterpriseAlerts() {
         const isAcknowledged = row.status === "Acknowledged";
         if (!isOpen && !isAcknowledged) return <span className="text-xs text-muted-foreground">{t("zone.alerts.completed")}</span>;
         return <div className="flex items-center justify-end gap-1.5">
-          {isOpen && <Button type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Acknowledged")}><Check className="mr-1 size-3.5" />{t("zone.alerts.acknowledge")}</Button>}
-          <Button type="button" variant={isOpen ? "secondary" : "outline"} size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Resolved")}><CheckCheck className="mr-1 size-3.5" />{t("zone.alerts.resolve")}</Button>
+          {isOpen && <PermissionButton permission="alerts.acknowledge" type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Acknowledged")}><Check className="mr-1 size-3.5" />{t("zone.alerts.acknowledge")}</PermissionButton>}
+          <PermissionButton permission="alerts.resolve" type="button" variant={isOpen ? "secondary" : "outline"} size="sm" className="h-7 px-2.5 text-xs" onClick={() => openActionModal(row, "Resolved")}><CheckCheck className="mr-1 size-3.5" />{t("zone.alerts.resolve")}</PermissionButton>
         </div>;
       },
     },

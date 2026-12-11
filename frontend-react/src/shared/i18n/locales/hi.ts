@@ -1,5 +1,6 @@
 export const hiTranslations = {
   common: {
+    permissionDenied: "आपको यह कार्य करने की अनुमति नहीं है।",
     brand: "MDMS",
     loading: "लोड हो रहा है...",
     noData: "कोई डेटा उपलब्ध नहीं है",

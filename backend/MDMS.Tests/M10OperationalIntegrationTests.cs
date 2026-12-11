@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace MDMS.Tests;
@@ -36,8 +37,11 @@ public sealed class M10WebAppFixture : IAsyncLifetime
         };
         TestConnectionString = builder.ConnectionString;
 
+        await CreateTestDatabaseAsync(baseConnectionString, _testDatabaseName);
+
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(webHost =>
         {
+            webHost.ConfigureLogging(logging => logging.ClearProviders().AddConsole());
             webHost.UseEnvironment("Development");
             webHost.UseSetting("ConnectionStrings:DefaultConnection", TestConnectionString);
             webHost.UseSetting("Jwt:Issuer", M03AuthWebAppFixture.TestIssuer);
@@ -109,6 +113,19 @@ public sealed class M10WebAppFixture : IAsyncLifetime
 
         return config.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("No PostgreSQL connection string found for integration tests.");
+    }
+
+    private static async Task CreateTestDatabaseAsync(string baseConnectionString, string databaseName)
+    {
+        var adminBuilder = new NpgsqlConnectionStringBuilder(baseConnectionString)
+        {
+            Database = "postgres",
+            Pooling = false
+        };
+        await using var connection = new NpgsqlConnection(adminBuilder.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand($"CREATE DATABASE \"{databaseName}\";", connection);
+        await command.ExecuteNonQueryAsync();
     }
 }
 

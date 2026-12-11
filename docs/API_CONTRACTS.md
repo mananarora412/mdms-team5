@@ -708,11 +708,12 @@ Checkout/verification mutations (`POST /api/bills/{id}/payments/order`, `POST /a
   }
   ```
   - Never includes full entities, financial amounts, readings, or PII; clients must refetch authoritative REST endpoints upon invalidation.
-- **Supported Event Types (`RealtimeConstants.EventTypes`):** `ReadingIngested`, `AlertCreated`, `AlertLifecycleChanged`, `CommandStatusChanged`, `BillGenerated`, `BillOverdue`, `PaymentCompleted`, `PaymentFailed`, `NotificationCreated`, `NotificationUpdated`.
+- **Supported Event Types (`RealtimeConstants.EventTypes`):** `ReadingIngested`, `AlertCreated`, `AlertLifecycleChanged`, `CommandStatusChanged`, `BillGenerated`, `BillOverdue`, `PaymentCompleted`, `PaymentFailed`, `NotificationCreated`, `NotificationUpdated`, `PermissionsChanged`.
 - **Audience Routing:**
   - `ScopeType = "Enterprise"` -> `role:EnterpriseAdmin`
   - `ScopeType = "Zone"` or `"Meter"` (`ScopeId = zoneId`) -> `role:EnterpriseAdmin`, `zone:{zoneId}`
   - `ScopeType = "User"` (`ScopeId = userId`) -> `user:{userId}` (for `Notification*` and `ReadingIngested`), or `role:EnterpriseAdmin`, `user:{userId}` (for `Bill*`/`Payment*`). `MeterReadingIngestor` emits both `ScopeType = "Meter"` (`ScopeId = zoneId`) and paired `ScopeType = "User"` (`ScopeId = ownerUserId`) reading invalidations.
+  - `PermissionsChanged` is sent to authenticated SignalR connections as an invalidation-only event with no grant details; each client refetches its own effective permission data.
 - **Integration Notes (`M09.2` / `M09.3`):**
   - **Worker-to-API Bridge (`POST /internal/realtime/invalidate`, `M09.2` — Implemented):**
     - Accepts `RealtimeInvalidationEvent` (`eventType`, `scopeType`, `scopeId`, `entityId`, `occurredAtUtc`, `correlationId`).
@@ -737,10 +738,30 @@ Checkout/verification mutations (`POST /api/bills/{id}/payments/order`, `POST /a
 - **Retention (`A02`):** `POST /api/EnterpriseSettings/retention/run` accepts `{ "dryRun": true }` for a strictly read-only count preview or `{ "dryRun": false }` for actual cleanup. The response reports meter-reading and audit-log counts, preserved old readings, UTC cutoffs, configured day periods, actor, and execution time. `retention.execute` is required. Actual cleanup hard-deletes only meter readings older than the configured cutoff that are outside the active billing month, belong to an already-billed business month, are not the latest reading for their meter, and are not a referenced alert-evaluation reading; all audit-log categories use the configured cutoff with no exemptions. Bills, bill days, payments, and other financial records are never deleted. Successful live runs, including zero-delete runs, update retention metadata and record `Retention.Execute` with aggregate counts only. PostgreSQL transaction-scoped advisory locking prevents concurrent manual/Worker runs; contention returns `409` for manual calls and skips the Worker cycle. Scheduled cleanup defaults off and additionally requires `RetentionScheduler:DestructiveCleanupApproved=true` after M10 sign-off.
 - **Effective Permissions & Immediate Propagation:**
   - `GET /api/auth/me`, `POST /api/auth/login` (`AuthUserDto.effectivePermissions`), and `GET /api/profile` (`UserProfileDto.effectivePermissions`) return the current database-backed `Dictionary<string, bool>` for the user's role.
-  - `IRolePermissionEvaluator` queries `RolePermissions` per request (no cross-request stale cache or JWT permission claims), so matrix updates take effect on the very next HTTP request.
+  - `IRolePermissionEvaluator` queries `RolePermissions` per request (no cross-request stale cache or JWT permission claims), so matrix updates take effect on the very next HTTP request. Existing JWTs cannot preserve a revoked grant.
+  - A successful matrix update publishes the `PermissionsChanged` SignalR invalidation event without permission values. Authenticated clients refetch `/api/auth/me`; React also refreshes on focus and every 30 seconds, and Razor uses `/permissions/current` on focus and every 15 seconds. Missed events and disconnected clients therefore recover within the bounded polling interval. SignalR delivery is a UI refresh aid; backend checks do not depend on it.
 - **Backend Enforcement & Exclusions:**
   - Enforced alongside `[Authorize]` + zone/owner scope in `BillingController` (`billing.generate`), `SettingsWriteService` (`policies.manage`, `billing.tariff.manage`), `MeterCommandService` (`commands.bulk.submit`), `AlertWriteService` (`alerts.acknowledge`, `alerts.resolve`), `PaymentsController` (`payments.pay`), `PaymentReadService` (`payments.history.view`, `payments.receipt.download`), `DocumentExportService` (`reports.export` for reports/audit exports), and `EnterpriseSettingsController` (`permissions.manage`).
-  - **Excluded:** `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]` HMAC-authenticated callback), Worker system jobs (e.g., `MonthlyBillingHostedService` with `actorUserId = null`), bill/receipt PDF downloads governed by ownership/payment rules. The `retention.execute` permission gates the `A02` manual retention endpoint.
+  - **Excluded:** `POST /api/payments/razorpay/webhook` (`[AllowAnonymous]` HMAC-authenticated callback) and Worker system jobs (e.g., `MonthlyBillingHostedService` with `actorUserId = null`). Receipt downloads require `payments.receipt.download` plus payment ownership/scope; bill/report exports require `reports.export` plus the existing resource scope. The `retention.execute` permission gates the `A02` manual retention endpoint.
 - **Frontend Integration (`M11` / `M12`):**
-  - Read `effectivePermissions` from `/api/auth/me` (or `/api/profile`) to gate UI affordances; treat `403 Forbidden` from backend endpoints as authoritative.
+  - Read `effectivePermissions` from `/api/auth/me` (or `/api/profile`) to gate UI affordances; treat `403 Forbidden` from backend endpoints as authoritative. Permission denial is fail-closed while loading or when a key is absent. React `PermissionButton` and Razor `data-mdms-permission` controls keep actions visible but disabled with the localized permission-denied tooltip; routes and resource scopes remain protected by role/scope authorization.
   - Render the Enterprise Permissions Matrix from `GET /api/EnterpriseSettings/permissions` using `isEditable` and `protectionReason` to disable locked toggles, and submit changes to `PUT /api/EnterpriseSettings/permissions`.
+
+### Permission-to-operation coverage
+
+| Permission key | Protected backend operation | React surface | Razor surface |
+|---|---|---|---|
+| `billing.generate` | `POST /api/billing/generate` (`BillingController`) | Enterprise Billing generate/preview/detail actions | Enterprise Billing generate/preview controls |
+| `billing.tariff.manage` | Enterprise settings tariff writes (`SettingsWriteService`) | Enterprise Settings tariff save | Enterprise Settings tariff save |
+| `commands.bulk.submit` | Bulk command submission (`MeterCommandService`) | Enterprise and Zone Meters command actions | Enterprise and Zone Meters command actions |
+| `alerts.acknowledge` | Alert acknowledge mutation (`AlertWriteService`) | Enterprise and Zone alert row/modal actions | Enterprise and Zone alert row/modal actions |
+| `alerts.resolve` | Alert resolve mutation (`AlertWriteService`) | Enterprise and Zone alert row/modal actions | Enterprise and Zone alert row/modal actions |
+| `policies.manage` | Enterprise/zone policy writes (`SettingsWriteService`) | Enterprise Settings policy save | Enterprise Settings policy save |
+| `permissions.manage` | `GET/PUT /api/EnterpriseSettings/permissions` (`RolePermissionService`) | Enterprise Settings permission matrix | Enterprise Settings permission matrix |
+| `retention.execute` | `POST /api/EnterpriseSettings/retention/run` (`EnterpriseSettingsController`) | Enterprise Settings preview/run actions | Retention operation UI is not implemented in this frontend; the protected endpoint remains server-enforced |
+| `reports.export` | Report/audit export operations (`DocumentExportService`) | Enterprise and Zone report/audit exports; bill PDF export | Enterprise and Zone report/audit exports; bill PDF export |
+| `payments.pay` | Payment order, mock payment, and Razorpay verification (`PaymentsController`) | Bill payment and checkout submission | Bill payment and checkout submission |
+| `payments.history.view` | `GET /api/payments/paged` (`PaymentReadService`) for Consumers | Bills payment-history tab | Bills payment-history section |
+| `payments.receipt.download` | Receipt metadata and PDF (`PaymentReadService`) | Receipt view/download controls | Receipt view/download controls, including async-loaded rows |
+
+The capability catalog still determines applicable roles and immutable grants. Actions outside a role's matrix scope are not exposed as permission-grantable capabilities. Permission UI updates are static/build checked; the revocation/restoration backend workflow and existing-token request behavior are exercised by M10 and S02 integration tests. Razor auth-ticket permission claims are covered by a focused unit test.

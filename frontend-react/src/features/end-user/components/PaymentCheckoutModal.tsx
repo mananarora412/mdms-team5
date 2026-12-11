@@ -21,6 +21,7 @@ import {
   DialogTitle,
   StatusBadge,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { isApiError } from "../../../shared/types/api";
 import {
   createPaymentOrder,
@@ -601,16 +602,16 @@ function PaymentCheckoutModalContent({
 
             <div className="flex flex-wrap justify-end gap-2">
               {onViewReceipt && (
-                <Button
+                <PermissionButton permission="payments.receipt.download"
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => onViewReceipt(result.paymentTransactionId)}
                 >
                   {t("endUser.payments.viewReceipt")}
-                </Button>
+                </PermissionButton>
               )}
-              <Button
+              <PermissionButton permission="payments.receipt.download"
                 type="button"
                 size="sm"
                 onClick={handleDownloadSuccessReceipt}
@@ -622,7 +623,7 @@ function PaymentCheckoutModalContent({
                   <Download className="size-3.5" />
                 )}
                 {t("endUser.payments.downloadReceipt")}
-              </Button>
+              </PermissionButton>
             </div>
           </div>
         ) : phase === "creating_order" ||
@@ -876,7 +877,7 @@ function PaymentCheckoutModalContent({
                   ? t("endUser.payments.razorpayNote")
                   : t("endUser.payments.mockNote")}
               </span>
-              <Button
+              <PermissionButton permission="payments.pay"
                 type="button"
                 disabled={isBusy}
                 onClick={() => handleStartPayment(false)}
@@ -884,7 +885,7 @@ function PaymentCheckoutModalContent({
                 {t("endUser.payments.proceedToPay", {
                   amount: formatCurrency(bill.totalAmount, currency),
                 })}
-              </Button>
+              </PermissionButton>
             </div>
           </div>
         )}

@@ -12,6 +12,7 @@ import {
   StatusBadge,
   type Column,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
 import { RealtimeEventTypes, useRealtimeInvalidation } from "../../../shared/realtime";
 import { isApiError } from "../../../shared/types/api";
@@ -323,7 +324,7 @@ export default function BillDetailsPage() {
             >
               <Printer /> {t("common.print")}
             </Button>
-            <Button
+            <PermissionButton permission="reports.export"
               variant="outline"
               onClick={handleDownloadPdf}
               disabled={loading || !bill || downloadingPdf}
@@ -334,11 +335,11 @@ export default function BillDetailsPage() {
                 <Download />
               )}
               {downloadingPdf ? t("endUser.billDetails.downloading") : t("common.downloadPdf")}
-            </Button>
+            </PermissionButton>
             {bill && bill.status !== "Paid" && (
-              <Button onClick={() => setCheckoutOpen(true)}>
+              <PermissionButton permission="payments.pay" onClick={() => setCheckoutOpen(true)}>
                 {t("endUser.billDetails.payNow")}
-              </Button>
+              </PermissionButton>
             )}
           </div>
         }
@@ -512,21 +513,21 @@ export default function BillDetailsPage() {
 
                       {tx.status === "Succeeded" && (
                         <div className="flex items-center gap-2">
-                          <Button
+                          <PermissionButton permission="payments.receipt.download"
                             size="sm"
                             variant="outline"
                             onClick={() => setReceiptTransactionId(tx.paymentTransactionId)}
                           >
                             <Receipt /> {t("endUser.payments.viewReceipt")}
-                          </Button>
-                          <Button
+                          </PermissionButton>
+                          <PermissionButton permission="payments.receipt.download"
                             size="sm"
                             variant="ghost"
                             disabled={downloadingReceiptId === tx.paymentTransactionId}
                             onClick={() => void handleDownloadReceiptPdf(tx.paymentTransactionId)}
                           >
                             <Download /> {t("common.downloadPdf")}
-                          </Button>
+                          </PermissionButton>
                         </div>
                       )}
                     </div>

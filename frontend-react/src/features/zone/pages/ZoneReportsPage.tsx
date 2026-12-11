@@ -20,6 +20,7 @@ import {
   toast,
   type Column,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { formatLocalizedDateTime, formatLocalizedNumber, translateStatusLabel } from "../../../shared/i18n/format";
 import { formatChartDateRange, formatGranularityLabel } from "../../../shared/utils/chartContext";
 import { useZone } from "../context/zoneContext";
@@ -321,7 +322,7 @@ export default function ZoneReportsPage() {
         subtitle={t("zone.reports.subtitle")}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <PermissionButton permission="reports.export"
               variant="outline"
               size="sm"
               disabled={!canExportZone || exportingKey !== null}
@@ -329,18 +330,18 @@ export default function ZoneReportsPage() {
             >
               <FileSpreadsheet className="mr-1.5 size-3.5" />
               {exportingKey === "zone-csv" ? t("zone.reports.exportingCsv") : t("zone.reports.exportCsv")}
-            </Button>
-            <Button
+            </PermissionButton>
+            <PermissionButton permission="reports.export"
               size="sm"
               disabled={!canExportZone || exportingKey !== null}
               onClick={() => handleZoneExport("pdf")}
             >
               <Download className="mr-1.5 size-3.5" />
               {exportingKey === "zone-pdf" ? t("zone.reports.exportingPdf") : t("zone.reports.exportPdf")}
-            </Button>
+            </PermissionButton>
             {hasSelectedMeter && (
               <>
-                <Button
+                <PermissionButton permission="reports.export"
                   variant="outline"
                   size="sm"
                   disabled={!from || !to || exportingKey !== null}
@@ -348,8 +349,8 @@ export default function ZoneReportsPage() {
                 >
                   <Download className="mr-1.5 size-3.5" />
                   {exportingKey === "meter-csv" ? t("zone.reports.meterCsvLoading") : t("zone.reports.meterCsv")}
-                </Button>
-                <Button
+                </PermissionButton>
+                <PermissionButton permission="reports.export"
                   variant="outline"
                   size="sm"
                   disabled={!from || !to || exportingKey !== null}
@@ -357,7 +358,7 @@ export default function ZoneReportsPage() {
                 >
                   <Download className="mr-1.5 size-3.5" />
                   {exportingKey === "meter-pdf" ? t("zone.reports.meterPdfLoading") : t("zone.reports.meterPdf")}
-                </Button>
+                </PermissionButton>
               </>
             )}
           </div>

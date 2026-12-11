@@ -30,6 +30,7 @@ import {
   type MeterFilterOption,
   type MeterTableRow,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 
 import { getEnterpriseMetersData, getEnterpriseCommandHistory, getEnterpriseCommandResults, getEnterpriseCommandSummary, submitEnterpriseMeterCommand, type EnterpriseCommandBatch, type EnterpriseCommandSummary, type EnterpriseMeterCommand } from "../services/enterpriseMeterService";
 import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
@@ -405,7 +406,7 @@ export default function EnterpriseMeters() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {selectedKeys.length > 0 && <Button variant="outline" size="sm" onClick={() => setSelectedKeys([])}>{t("enterprise.meters.clearSelection")}</Button>}
-            <Button onClick={() => void submitCommand()} disabled={selectedKeys.length === 0 || commandBusy}>{commandBusy ? t("enterprise.meters.submittingCommand") : t("enterprise.meters.submitCommand")}</Button>
+            <PermissionButton permission="commands.bulk.submit" onClick={() => void submitCommand()} disabled={selectedKeys.length === 0 || commandBusy}>{commandBusy ? t("enterprise.meters.submittingCommand") : t("enterprise.meters.submitCommand")}</PermissionButton>
           </div>
         </div>
         {error && <div className="rounded-xl border border-destructive/25 bg-destructive-soft p-4 text-[13px] text-destructive" role="alert">{error}</div>}

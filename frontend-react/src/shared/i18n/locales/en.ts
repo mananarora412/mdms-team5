@@ -1,5 +1,6 @@
 export const enTranslations = {
   common: {
+    permissionDenied: "You do not have permission to perform this action.",
     brand: "MDMS",
     loading: "Loading...",
     noData: "No data available",

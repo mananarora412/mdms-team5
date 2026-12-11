@@ -174,7 +174,7 @@ else
                     <option value="PingMeter">Ping meters</option>
                     <option value="RequestLatestReading">Request latest reading</option>
                 </select>
-                <button class="button button-primary" type="button" id="zone-meter-command-open-btn">Send command</button>
+                <button class="button button-primary" type="button" id="zone-meter-command-open-btn" data-mdms-permission="commands.bulk.submit">Send command</button>
                 <button class="button button-destructive" type="button" data-dialog-target="zone-meter-bulk-confirm-dialog"
                     id="zone-meters-bulk-open-btn">@L["Zone_DeactivateSelected"]</button>
             </div>
@@ -363,7 +363,7 @@ else
             <div id="zone-meter-command-ids-container"></div>
             <div class="mdms-dialog-header"><h2 id="zone-meter-command-confirm-title">Confirm meter command</h2><button class="icon-button" type="button" data-close-command-dialog aria-label="@L["Common_CloseDialog"]">×</button></div>
             <div class="mdms-dialog-body"><p id="zone-meter-command-confirm-body"></p><p class="stat-hint">Commands are processed asynchronously. You can follow individual results in command history.</p></div>
-            <div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-command-dialog>@L["Common_Cancel"]</button><button class="button button-primary" type="submit" id="zone-meter-command-submit-btn">Send command</button></div>
+            <div class="mdms-dialog-footer"><button class="button button-secondary" type="button" data-close-command-dialog>@L["Common_Cancel"]</button><button class="button button-primary" type="submit" id="zone-meter-command-submit-btn" data-mdms-permission="commands.bulk.submit">Send command</button></div>
         </form>
     </dialog>
 

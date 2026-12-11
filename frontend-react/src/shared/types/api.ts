@@ -26,6 +26,8 @@ export interface AuthUserDto {
   autoLogoutMinutes?: number | null;
   preferredTheme?: "light" | "dark" | null;
   preferredLanguage?: "EN" | "HI" | "KN" | null;
+  /** Authoritative effective role grants returned by /api/auth/me. Missing data is treated as denied. */
+  effectivePermissions?: Readonly<Record<string, boolean>> | null;
 }
 
 export interface SessionActivityResponse {

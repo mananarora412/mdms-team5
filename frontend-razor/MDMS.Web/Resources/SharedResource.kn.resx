@@ -959,4 +959,5 @@
   <data name="EndUser_ReceiptNumber" xml:space="preserve"><value>ರಸೀದಿ ಸಂಖ್ಯೆ</value></data>
   <data name="EndUser_GatewayRef" xml:space="preserve"><value>ಗೇಟ್‌ವೇ ಉಲ್ಲೇಖ</value></data>
   <data name="EndUser_PaidAt" xml:space="preserve"><value>ಪೂರ್ಣಗೊಂಡ ಸಮಯ</value></data>
+  <data name="Permission_Denied" xml:space="preserve"><value>ಈ ಕ್ರಿಯೆಯನ್ನು ಮಾಡಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ.</value></data>
 </root>

@@ -2149,6 +2149,7 @@ public sealed class EnterpriseController(
                     actions.Add(new("Acknowledge", "#", DialogTarget: "alert-details-modal", Icon: "check", DataAttributes: new Dictionary<string, string>(dataAttributes)
                     {
                         ["alert-action"] = "Acknowledged",
+                        ["mdms-permission"] = "alerts.acknowledge",
                     }));
                 }
                 if (string.Equals(a.Status, "Open", StringComparison.OrdinalIgnoreCase)
@@ -2157,6 +2158,7 @@ public sealed class EnterpriseController(
                     actions.Add(new("Resolve", "#", Variant: "destructive", DialogTarget: "alert-details-modal", Icon: "check", DataAttributes: new Dictionary<string, string>(dataAttributes)
                     {
                         ["alert-action"] = "Resolved",
+                        ["mdms-permission"] = "alerts.resolve",
                     }));
                 }
 

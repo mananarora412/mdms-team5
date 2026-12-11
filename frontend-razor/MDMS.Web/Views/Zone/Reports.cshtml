@@ -51,12 +51,12 @@ else
                 @if (Model.ValidationError is null && Model.ReportError is null)
                 {
                     <div class="d-flex flex-wrap gap-2">
-                        <a class="button button-secondary" href="@Model.ExportCsvUrl">@L["Common_ExportCsv"]</a>
-                        <a class="button button-primary" href="@Model.ExportPdfUrl">@L["Common_ExportPdf"]</a>
+                        <a class="button button-secondary" data-mdms-permission="reports.export" href="@Model.ExportCsvUrl">@L["Common_ExportCsv"]</a>
+                        <a class="button button-primary" data-mdms-permission="reports.export" href="@Model.ExportPdfUrl">@L["Common_ExportPdf"]</a>
                         @if (!string.IsNullOrWhiteSpace(Model.MeterExportCsvUrl) && !string.IsNullOrWhiteSpace(Model.MeterExportPdfUrl))
                         {
-                            <a class="button button-secondary" href="@Model.MeterExportCsvUrl">@L["Zone_MeterCsv"]</a>
-                            <a class="button button-secondary" href="@Model.MeterExportPdfUrl">@L["Zone_MeterPdf"]</a>
+                            <a class="button button-secondary" data-mdms-permission="reports.export" href="@Model.MeterExportCsvUrl">@L["Zone_MeterCsv"]</a>
+                            <a class="button button-secondary" data-mdms-permission="reports.export" href="@Model.MeterExportPdfUrl">@L["Zone_MeterPdf"]</a>
                         }
                     </div>
                 }

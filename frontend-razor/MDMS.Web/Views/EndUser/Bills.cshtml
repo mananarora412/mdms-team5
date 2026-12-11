@@ -36,7 +36,11 @@
 
     @if (Model.ActiveTab == "history")
     {
-        if (Model.HistoryErrorMessage is not null)
+        if (Model.HistoryPermissionDenied)
+        {
+            <p role="status" class="panel p-4 text-sm text-muted-foreground">@L["Permission_Denied"]</p>
+        }
+        else if (Model.HistoryErrorMessage is not null)
         {
             var errorModel = new ErrorStateViewModel(
                 L["EndUser_PaymentsLoadError"],
@@ -56,7 +60,7 @@
         }
         else
         {
-            <section class="panel bills-panel" aria-label="@L["EndUser_PaymentHistoryTitle"]">
+            <section class="panel bills-panel" aria-label="@L["EndUser_PaymentHistoryTitle"]" data-mdms-permission="payments.history.view">
                 <div class="bills-toolbar bills-history-toolbar">
                     <div class="bills-toolbar-meta">
                         <strong>@L["EndUser_PaymentHistoryTitle"]</strong>
@@ -160,10 +164,10 @@
                                                 {
                                                     <button type="button"
                                                             class="button button-secondary bills-action-btn"
-                                                            data-view-receipt-id="@row.PaymentTransactionId">
+                                                            data-view-receipt-id="@row.PaymentTransactionId" data-mdms-permission="payments.receipt.download">
                                                         @L["EndUser_ViewReceipt"]
                                                     </button>
-                                                    <a href="@row.ReceiptDownloadUrl" class="button button-ghost bills-action-btn">@L["Common_DownloadPdf"]</a>
+                                                    <a href="@row.ReceiptDownloadUrl" class="button button-ghost bills-action-btn" data-mdms-permission="payments.receipt.download">@L["Common_DownloadPdf"]</a>
                                                 }
                                             </div>
                                         </td>

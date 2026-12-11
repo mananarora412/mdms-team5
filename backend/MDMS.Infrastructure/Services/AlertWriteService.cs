@@ -14,7 +14,7 @@ public sealed class AlertWriteService(
     IAuditWriter auditWriter,
     IBusinessEventPublisher eventPublisher,
     TimeProvider timeProvider,
-    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IAlertWriteService
+    IRolePermissionEvaluator rolePermissionEvaluator) : IAlertWriteService
 {
     public async Task<MutationResult<AlertDto>> UpdateStatusAsync(
         int alertId,
@@ -37,13 +37,10 @@ public sealed class AlertWriteService(
                 "Status must be one of: Acknowledged, Resolved.");
         }
 
-        if (rolePermissionEvaluator is not null)
-        {
-            var requiredPermission = targetStatus == "Acknowledged"
-                ? RolePermissionKeys.AlertsAcknowledge
-                : RolePermissionKeys.AlertsResolve;
-            await rolePermissionEvaluator.EnsureGrantedAsync(actor, requiredPermission, cancellationToken);
-        }
+        var requiredPermission = targetStatus == "Acknowledged"
+            ? RolePermissionKeys.AlertsAcknowledge
+            : RolePermissionKeys.AlertsResolve;
+        await rolePermissionEvaluator.EnsureGrantedAsync(actor, requiredPermission, cancellationToken);
 
         var alert = await dbContext.Alerts
             .Include(a => a.Meter)

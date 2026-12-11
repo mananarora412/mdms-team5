@@ -12,6 +12,7 @@ import {
   EmptyState,
   Skeleton,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { formatLocalizedDateTime } from "../../../shared/i18n/format";
 import { isApiError } from "../../../shared/types/api";
 import {
@@ -192,7 +193,7 @@ export function PaymentReceiptModal({
                   <Printer className="size-3.5" />
                   {t("common.print")}
                 </Button>
-                <Button
+            <PermissionButton permission="payments.receipt.download"
                   type="button"
                   size="sm"
                   onClick={handleDownloadPdf}
@@ -204,7 +205,7 @@ export function PaymentReceiptModal({
                     <Download className="size-3.5" />
                   )}
                   {t("endUser.payments.downloadReceipt")}
-                </Button>
+            </PermissionButton>
               </div>
             </div>
           )

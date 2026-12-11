@@ -31,6 +31,7 @@
             liveInFlight = true;
             try {
                 const activeTab = billsRoot.dataset.tab || "bills";
+                if (activeTab === "history" && window.mdmsHasPermission?.("payments.history.view") !== true) return;
                 const params = new URLSearchParams();
                 params.set("tab", activeTab);
                 if (activeTab === "history") {
@@ -122,11 +123,13 @@
                                 receiptBtn.type = "button";
                                 receiptBtn.className = "button button-secondary bills-action-btn";
                                 receiptBtn.setAttribute("data-view-receipt-id", String(row.paymentTransactionId));
+                                receiptBtn.setAttribute("data-mdms-permission", "payments.receipt.download");
                                 receiptBtn.textContent = "Receipt";
                                 actionsWrap.appendChild(receiptBtn);
 
                                 const pdfLink = document.createElement("a");
                                 pdfLink.href = row.receiptDownloadUrl;
+                                pdfLink.setAttribute("data-mdms-permission", "payments.receipt.download");
                                 pdfLink.className = "button button-ghost bills-action-btn";
                                 pdfLink.textContent = "Download PDF";
                                 actionsWrap.appendChild(pdfLink);
@@ -360,9 +363,11 @@
                                 receiptBtn.type = "button";
                                 receiptBtn.className = "button button-secondary bills-action-btn";
                                 receiptBtn.setAttribute("data-view-receipt-id", String(tx.paymentTransactionId));
+                                receiptBtn.setAttribute("data-mdms-permission", "payments.receipt.download");
                                 receiptBtn.textContent = "Receipt";
                                 const pdfLink = document.createElement("a");
                                 pdfLink.href = tx.receiptDownloadUrl;
+                                pdfLink.setAttribute("data-mdms-permission", "payments.receipt.download");
                                 pdfLink.className = "button button-ghost bills-action-btn";
                                 pdfLink.textContent = "Download PDF";
                                 actionsEl.append(receiptBtn, pdfLink);

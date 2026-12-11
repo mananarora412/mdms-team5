@@ -117,7 +117,7 @@ public sealed record ModalViewModel(
     string CancelLabel = "Cancel",
     string ConfirmVariant = "primary");
 
-public sealed record TabItemViewModel(string Key, string Label, string Url, bool IsActive = false);
+public sealed record TabItemViewModel(string Key, string Label, string Url, bool IsActive = false, string? PermissionKey = null);
 
 public sealed record TabsViewModel(string Label, IReadOnlyList<TabItemViewModel> Tabs);
 
