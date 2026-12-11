@@ -45,6 +45,7 @@ export default function ProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordFieldErrors, setPasswordFieldErrors] = useState<Record<string, string>>({});
 
   const [emailNotifications, setEmailNotifications] = useState(false);
   const [smsNotifications, setSmsNotifications] = useState(false);
@@ -117,8 +118,11 @@ export default function ProfilePage() {
   const savePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setPasswordError(null);
+    setPasswordFieldErrors({});
     if (newPassword !== confirmPassword) {
-      setPasswordError(t("profile.passwordMismatch"));
+      const mismatchMsg = t("profile.passwordMismatch");
+      setPasswordFieldErrors({ confirmpassword: mismatchMsg });
+      setPasswordError(mismatchMsg);
       return;
     }
     setPasswordSaving(true);
@@ -130,7 +134,23 @@ export default function ProfilePage() {
       setConfirmPassword("");
       toast.success(result.message || t("profile.passwordChanged"));
     } catch (error: unknown) {
-      setPasswordError(error instanceof Error ? error.message : t("profile.changePasswordError"));
+      if (isApiError(error)) {
+        const fieldErrors = Object.fromEntries(
+          Object.entries(error.fieldErrors).map(([key, messages]) => [
+            key.split(".").at(-1)?.toLowerCase() ?? key.toLowerCase(),
+            messages.join(" ") || error.message,
+          ]),
+        );
+        const detailedMessages = Array.from(
+          new Set(Object.values(error.fieldErrors).flat().filter(Boolean)),
+        );
+        setPasswordFieldErrors(fieldErrors);
+        setPasswordError(
+          detailedMessages.length > 0 ? detailedMessages.join(" ") : error.message,
+        );
+      } else {
+        setPasswordError(error instanceof Error ? error.message : t("profile.changePasswordError"));
+      }
     } finally {
       setPasswordSaving(false);
     }
@@ -183,9 +203,9 @@ export default function ProfilePage() {
           <div><h2 className="text-sm font-semibold text-foreground">{t("common.password")}</h2><p className="mt-1 text-xs text-muted-foreground">{t("profile.passwordDesc")}</p></div>
           {passwordError && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-sm text-destructive">{passwordError}</div>}
           <div className="space-y-4">
-            <Field id="current-password" label={t("profile.currentPassword")}><PasswordInput id="current-password" required autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></Field>
-            <Field id="new-password" label={t("auth.newPassword")}><PasswordInput id="new-password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></Field>
-            <Field id="confirm-password" label={t("profile.confirmNewPassword")}><PasswordInput id="confirm-password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></Field>
+            <Field id="current-password" label={t("profile.currentPassword")} error={passwordFieldErrors.currentpassword}><PasswordInput id="current-password" required autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} aria-invalid={Boolean(passwordFieldErrors.currentpassword)} /></Field>
+            <Field id="new-password" label={t("auth.newPassword")} error={passwordFieldErrors.newpassword}><PasswordInput id="new-password" required minLength={8} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} aria-invalid={Boolean(passwordFieldErrors.newpassword)} /></Field>
+            <Field id="confirm-password" label={t("profile.confirmNewPassword")} error={passwordFieldErrors.confirmpassword}><PasswordInput id="confirm-password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} aria-invalid={Boolean(passwordFieldErrors.confirmpassword)} /></Field>
           </div>
           <div className="flex justify-end border-t border-border pt-4"><Button type="submit" disabled={passwordSaving}>{passwordSaving ? t("profile.changing") : t("profile.changePassword")}</Button></div>
         </form>

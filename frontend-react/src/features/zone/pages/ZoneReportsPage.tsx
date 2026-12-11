@@ -472,7 +472,6 @@ export default function ZoneReportsPage() {
         >
           {isBusy ? <Skeleton className="h-[300px] w-full rounded-xl" /> : <ZoneUsageTrendChart
             data={data?.buckets ?? []}
-            granularity="daily"
             currentLabel={currentPeriodLabel ? `${t("common.current")} (${currentPeriodLabel})` : undefined}
             previousLabel={previousPeriodLabel ? `${t("common.previous")} (${previousPeriodLabel})` : undefined}
           />}
