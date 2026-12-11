@@ -11,11 +11,10 @@ import {
 import { ChartTooltipCard, EmptyState } from "../../../shared/components";
 import { formatLocalizedNumber } from "../../../shared/i18n/format";
 import { formatReportPeriodRange } from "../services/zoneReportsService";
-import type { ReportGranularity, ZoneReportBucket } from "../types/reports";
+import type { ZoneReportBucket } from "../types/reports";
 
 export interface ZoneUsageTrendChartProps {
   data: ZoneReportBucket[];
-  granularity: ReportGranularity;
   currentLabel?: string;
   previousLabel?: string;
 }
@@ -74,7 +73,6 @@ function ReportChartTooltip({
 
 export function ZoneUsageTrendChart({
   data,
-  granularity,
   currentLabel,
   previousLabel,
 }: ZoneUsageTrendChartProps) {
@@ -183,21 +181,6 @@ export function ZoneUsageTrendChart({
         </ResponsiveContainer>
       </div>
 
-      <div className="flex flex-wrap items-center gap-5 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-2">
-          <span
-            className="h-0.5 w-4 rounded-full"
-            style={{ background: "var(--chart-1)" }}
-          />
-          {t("zone.charts.energyConsumptionGranularity", {
-            granularity: t(`zone.charts.granularity.${granularity}`, { defaultValue: granularity }),
-          })}
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <span className="h-0.5 w-4 rounded-full border-t border-dashed border-chart-2" />
-          {t("endUser.meterData.previousPeriod")}
-        </span>
-      </div>
     </div>
   );
 }
