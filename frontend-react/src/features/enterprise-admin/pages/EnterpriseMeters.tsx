@@ -37,7 +37,7 @@ import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInv
 import { RealtimeEventTypes } from "../../../shared/types/realtime";
 import type { Meter, Zone, ConsumptionSeries } from "../types/EnterpriseMeters";
 import { getZoneConsumers, updateMeter, updateMeterStatus } from "../services/enterpriseManagementService";
-import { formatLocalizedNumber } from "../../../shared/i18n/format";
+import { formatLocalizedDateTime, formatLocalizedNumber } from "../../../shared/i18n/format";
 import { isApiError } from "../../../shared/types/api";
 
 
@@ -460,8 +460,8 @@ export default function EnterpriseMeters() {
             { key: "commandType", header: "Command", cell: (row: EnterpriseCommandBatch) => row.commandType === "PingMeter" ? "Ping meter" : "Request latest reading" },
             { key: "totalCount", header: "Meters", cell: (row: EnterpriseCommandBatch) => row.totalCount },
             { key: "status", header: "Status", cell: (row: EnterpriseCommandBatch) => <StatusBadge status={row.status} /> },
-            { key: "createdAtUtc", header: "Submitted", cell: (row: EnterpriseCommandBatch) => new Date(row.createdAtUtc).toLocaleString(i18n.language) },
-            { key: "completedAtUtc", header: "Completed", cell: (row: EnterpriseCommandBatch) => row.completedAtUtc ? new Date(row.completedAtUtc).toLocaleString(i18n.language) : "—" },
+            { key: "createdAtUtc", header: "Submitted", cell: (row: EnterpriseCommandBatch) => formatLocalizedDateTime(row.createdAtUtc, undefined, i18n.language) },
+            { key: "completedAtUtc", header: "Completed", cell: (row: EnterpriseCommandBatch) => row.completedAtUtc ? formatLocalizedDateTime(row.completedAtUtc, undefined, i18n.language) : "—" },
             { key: "open", header: "", cell: (row: EnterpriseCommandBatch) => <Button variant="outline" size="sm" onClick={() => { setCommandSummary(null); setCommandResults([]); setCommandResultsLoading(true); setCommandRequestId(row.requestId); setCommandResultsPage(1); }}>View details</Button> },
           ]}
           rows={commandHistory}
@@ -503,7 +503,7 @@ export default function EnterpriseMeters() {
             { key: "resultSummary", header: "Outcome", cell: (row: EnterpriseMeterCommand) => <span title={row.resultPayloadJson ?? undefined}>{row.resultSummary ?? "—"}</span> },
             { key: "errorMessage", header: "Error", cell: (row: EnterpriseMeterCommand) => row.errorMessage ?? "—" },
             { key: "attemptCount", header: "Attempts", cell: (row: EnterpriseMeterCommand) => row.attemptCount },
-            { key: "completedAtUtc", header: "Completed", cell: (row: EnterpriseMeterCommand) => row.completedAtUtc ? new Date(row.completedAtUtc).toLocaleString(i18n.language) : "—" },
+            { key: "completedAtUtc", header: "Completed", cell: (row: EnterpriseMeterCommand) => row.completedAtUtc ? formatLocalizedDateTime(row.completedAtUtc, undefined, i18n.language) : "—" },
           ]}
           rows={commandResults}
           getRowKey={(row) => String(row.commandId)}

@@ -17,7 +17,7 @@ formatLocalizedCurrency(amount);          // enterprise currency, display only
 formatLocalizedCurrency(bill.totalAmount, bill.currency); // preserve bill currency snapshot
 ```
 
-The supported date formats are `dd/MM/yyyy`, `MM/dd/yyyy` and `yyyy-MM-dd`; missing/invalid time zones use `Asia/Kolkata`, missing currency uses `INR`, and missing date format uses `dd/MM/yyyy`. API timestamps remain ISO UTC; never persist localized strings or convert currency in a frontend.
+The supported date formats are `dd/MM/yyyy`, `MM/dd/yyyy` and `yyyy-MM-dd`; missing/invalid time zones use `Asia/Kolkata`, missing currency uses `INR`, and missing date format uses `dd/MM/yyyy`. Use `formatLocalizedDateTime` for displayed API instants (including command history and account creation dates); browser-default date formatting bypasses enterprise settings. API timestamps remain ISO UTC; never persist localized strings or convert currency in a frontend.
 ```tsx
 import {
   Button,

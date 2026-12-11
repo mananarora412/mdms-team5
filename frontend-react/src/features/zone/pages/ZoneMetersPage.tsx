@@ -43,6 +43,7 @@ import { BulkDeactivationResultModal } from "../components/BulkDeactivationResul
 import { extractFormApiError, getApiErrorMessage } from "../utils/apiErrorHelpers";
 import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
 import { RealtimeEventTypes } from "../../../shared/types/realtime";
+import { formatLocalizedDateTime } from "../../../shared/i18n/format";
 import {
   getZoneMeterCommandHistory,
   getZoneMeterCommandResults,
@@ -846,7 +847,7 @@ export default function ZoneMetersPage() {
                   <td className="py-2 pr-3">{batch.commandType === "PingMeter" ? "Ping" : "Latest reading"}</td>
                   <td className="py-2 pr-3">{batch.totalCount}</td>
                   <td className="py-2 pr-3"><StatusBadge status={batch.status} /></td>
-                  <td className="py-2 pr-3">{new Date(batch.createdAtUtc).toLocaleString()}</td>
+                  <td className="py-2 pr-3">{formatLocalizedDateTime(batch.createdAtUtc)}</td>
                   <td className="py-2"><Button variant="link" size="sm" onClick={() => { setCommandSummary(null); setCommandResults([]); setCommandResultsPage(1); setCommandDetailsId(null); setCommandDetailsError(null); setCommandResultsLoading(true); setFocusedCommandId(batch.requestId); }}>View details</Button></td>
                 </tr>
               ))}</tbody>
@@ -883,7 +884,7 @@ export default function ZoneMetersPage() {
               { key: "status", header: "Status", cell: (result: MeterCommandResult) => <StatusBadge status={result.status} /> },
               { key: "resultSummary", header: "Outcome", cell: (result: MeterCommandResult) => <span title={result.resultPayloadJson ?? undefined}>{result.resultSummary ?? "—"}</span> },
               { key: "errorMessage", header: "Error", cell: (result: MeterCommandResult) => result.errorMessage ?? "—" },
-              { key: "completedAtUtc", header: "Completed", cell: (result: MeterCommandResult) => result.completedAtUtc ? new Date(result.completedAtUtc).toLocaleString() : "—" },
+              { key: "completedAtUtc", header: "Completed", cell: (result: MeterCommandResult) => result.completedAtUtc ? formatLocalizedDateTime(result.completedAtUtc) : "—" },
             ]}
             rows={commandResults}
             getRowKey={(result) => String(result.commandId)}
