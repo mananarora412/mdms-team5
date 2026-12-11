@@ -9,6 +9,7 @@ export const RealtimeEventTypes = {
   PaymentFailed: "PaymentFailed",
   NotificationCreated: "NotificationCreated",
   NotificationUpdated: "NotificationUpdated",
+  PermissionsChanged: "PermissionsChanged",
 } as const;
 
 export type RealtimeEventType =

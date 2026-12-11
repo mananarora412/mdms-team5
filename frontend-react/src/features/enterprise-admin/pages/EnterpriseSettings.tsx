@@ -5,6 +5,7 @@ import {
   Button,
   ChartCard,
   Checkbox,
+  ConfirmDialog,
   Input,
   Label,
   PageHeader,
@@ -14,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
+  StatusBadge,
   StatCard,
   Switch,
   toast,
@@ -24,10 +26,13 @@ import {
   getEnterpriseSettings,
   updateEnterpriseSettings,
   updateEnterpriseTariff,
+  runEnterpriseRetention,
+  type RetentionRunResult,
 } from "../services/enterpriseSettingsService";
 import { getRolePermissionMatrix, updateRolePermissionMatrix, type RolePermissionMatrix } from "../services/enterprisePermissionsService";
 import type { EnterpriseSettingsData, SettingsErrors } from "../types/EnterpriseSettings";
 import { isApiError } from "../../../shared/types/api";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 
 
 
@@ -72,6 +77,10 @@ export default function EnterpriseSettings() {
   const [permissionLoading, setPermissionLoading] = useState(true);
   const [permissionSaving, setPermissionSaving] = useState(false);
   const [permissionError, setPermissionError] = useState<string | null>(null);
+  const [retentionResult, setRetentionResult] = useState<RetentionRunResult | null>(null);
+  const [retentionLoading, setRetentionLoading] = useState(false);
+  const [retentionError, setRetentionError] = useState<string | null>(null);
+  const [retentionConfirmOpen, setRetentionConfirmOpen] = useState(false);
   const permissionDirty = Boolean(permissionMatrix?.permissions.some((item) => item.isEditable && permissionDraft[`${item.roleName}:${item.permissionKey}`] !== item.isGranted));
 
   useEffect(() => {
@@ -112,6 +121,10 @@ export default function EnterpriseSettings() {
     field: keyof EnterpriseSettingsData,
     value: string | number | boolean,
   ) => {
+    if (field === "dataRetentionPeriod" || field === "auditLogRetention") {
+      setRetentionResult(null);
+      setRetentionError(null);
+    }
     setSettings((previous) => ({
       ...previous,
       [field]: value,
@@ -183,6 +196,7 @@ export default function EnterpriseSettings() {
         smsNotifications: settings.smsNotifications,
       });
       setSettings({ ...defaultSettings, ...updated });
+      setRetentionResult(null);
       const tariff = { tariffMode: updated.tariffMode, fixedTariffRate: updated.fixedTariffRate };
       setTariffDraft(tariff);
       setTariffSaved(tariff);
@@ -204,6 +218,42 @@ export default function EnterpriseSettings() {
       toast.error(message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const previewRetention = async () => {
+    if (retentionLoading) return;
+    setRetentionLoading(true);
+    setRetentionError(null);
+    try {
+      const result = await runEnterpriseRetention(true);
+      setRetentionResult(result);
+      toast.success("Retention preview completed. No records were changed.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to preview retention cleanup.";
+      setRetentionError(message);
+      toast.error(message);
+    } finally {
+      setRetentionLoading(false);
+    }
+  };
+
+  const executeRetention = async () => {
+    if (retentionLoading) return;
+    setRetentionLoading(true);
+    setRetentionError(null);
+    try {
+      const result = await runEnterpriseRetention(false);
+      setRetentionResult(result);
+      setSettings((current) => ({ ...current, lastRetentionRunAtUtc: result.executedAtUtc, lastRetentionSummary: result.summary }));
+      setRetentionConfirmOpen(false);
+      toast.success(result.summary);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to run retention cleanup.";
+      setRetentionError(message);
+      toast.error(message);
+    } finally {
+      setRetentionLoading(false);
     }
   };
 
@@ -575,7 +625,7 @@ export default function EnterpriseSettings() {
           </div> : null}
           <p className="text-xs text-muted-foreground">{t("enterprise.settings.tariffHistoryNote")}</p>
           {tariffError && <p role="alert" className="text-sm text-destructive">{tariffError}</p>}
-          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={!tariffDirty || tariffSaving} onClick={() => { setTariffDraft(tariffSaved); setTariffError(null); }}>{t("common.cancel")}</Button><Button type="button" disabled={!tariffDirty || tariffSaving} onClick={() => void saveTariff()}>{tariffSaving ? t("common.saving") : t("common.saveChanges")}</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={!tariffDirty || tariffSaving} onClick={() => { setTariffDraft(tariffSaved); setTariffError(null); }}>{t("common.cancel")}</Button><PermissionButton permission="billing.tariff.manage" type="button" disabled={!tariffDirty || tariffSaving} onClick={() => void saveTariff()}>{tariffSaving ? t("common.saving") : t("common.saveChanges")}</PermissionButton></div>
         </div>
       </ChartCard>
 
@@ -603,20 +653,50 @@ export default function EnterpriseSettings() {
                 </Fragment>)}</tbody>
               </table>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2"><Button type="button" variant="outline" disabled={!permissionDirty || permissionSaving} onClick={() => { setPermissionDraft(Object.fromEntries(permissionMatrix.permissions.map((item) => [`${item.roleName}:${item.permissionKey}`, item.isGranted]))); setPermissionError(null); }}>{t("common.cancel")}</Button><Button type="button" disabled={!permissionDirty || permissionSaving} onClick={() => void savePermissions()}>{permissionSaving ? t("common.saving") : t("common.saveChanges")}</Button></div>
+            <div className="flex flex-wrap items-center justify-end gap-2"><Button type="button" variant="outline" disabled={!permissionDirty || permissionSaving} onClick={() => { setPermissionDraft(Object.fromEntries(permissionMatrix.permissions.map((item) => [`${item.roleName}:${item.permissionKey}`, item.isGranted]))); setPermissionError(null); }}>{t("common.cancel")}</Button><PermissionButton permission="permissions.manage" type="button" disabled={!permissionDirty || permissionSaving} onClick={() => void savePermissions()}>{permissionSaving ? t("common.saving") : t("common.saveChanges")}</PermissionButton></div>
           </div>}
       </ChartCard>
 
       <ChartCard title={t("enterprise.settings.retentionOperationsTitle")} description={t("enterprise.settings.retentionOperationsDescription")}>
-        <p className="text-sm text-muted-foreground">{settings.lastRetentionSummary ?? t("enterprise.settings.retentionOperationsUnavailable")}</p>
+        <p className="text-sm text-muted-foreground">Retention runs use the saved data-retention and audit-log-retention periods above. Preview is read-only. Cleanup permanently deletes eligible old meter readings and audit logs; financial records, unbilled periods, billing boundaries, and required latest readings are preserved.</p>
+        {settings.lastRetentionSummary && <p className="mt-3 rounded-lg bg-muted/40 p-3 text-sm" role="status">{settings.lastRetentionSummary}</p>}
         {settings.lastRetentionRunAtUtc && <p className="mt-2 text-xs text-muted-foreground">{t("enterprise.settings.lastRetentionRun", { date: formatLocalizedDateTime(settings.lastRetentionRunAtUtc, { dateStyle: "medium", timeStyle: "short" }, i18n.language) })}</p>}
+        {retentionError && <p className="mt-3 text-sm text-destructive" role="alert">{retentionError}</p>}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <PermissionButton permission="retention.execute" type="button" variant="outline" disabled={retentionLoading} onClick={() => void previewRetention()}>{retentionLoading ? "Working…" : "Preview cleanup"}</PermissionButton>
+          {retentionResult?.dryRun && <PermissionButton permission="retention.execute" type="button" variant="destructive" disabled={retentionLoading} onClick={() => setRetentionConfirmOpen(true)}>Run cleanup</PermissionButton>}
+        </div>
+        {retentionResult && <div className="mt-4 space-y-3 rounded-lg border border-border p-4" role="status" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">{retentionResult.dryRun ? "Read-only cleanup preview" : "Cleanup completed"}</h3><StatusBadge status={retentionResult.dryRun ? "Preview" : "Completed"} tone={retentionResult.dryRun ? "warning" : "success"} /></div>
+          <p className="text-sm text-muted-foreground">{retentionResult.summary}</p>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+            <div><dt className="text-xs text-muted-foreground">Eligible meter readings</dt><dd className="font-medium">{formatLocalizedNumber(retentionResult.readingsAffected, undefined, i18n.language)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Eligible audit logs</dt><dd className="font-medium">{formatLocalizedNumber(retentionResult.auditLogsAffected, undefined, i18n.language)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Readings preserved for billing</dt><dd className="font-medium">{formatLocalizedNumber(retentionResult.readingsPreservedForBilling, undefined, i18n.language)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Retention periods</dt><dd className="font-medium">Data {retentionResult.dataRetentionDays ?? settings.dataRetentionPeriod} days · Audit {retentionResult.auditLogRetentionDays ?? settings.auditLogRetention} days</dd></div>
+            {retentionResult.dataRetentionCutoffUtc && <div><dt className="text-xs text-muted-foreground">Meter data cutoff (UTC)</dt><dd className="font-medium">{formatLocalizedDateTime(retentionResult.dataRetentionCutoffUtc, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }, i18n.language)}</dd></div>}
+            {retentionResult.auditLogRetentionCutoffUtc && <div><dt className="text-xs text-muted-foreground">Audit log cutoff (UTC)</dt><dd className="font-medium">{formatLocalizedDateTime(retentionResult.auditLogRetentionCutoffUtc, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }, i18n.language)}</dd></div>}
+            <div><dt className="text-xs text-muted-foreground">{retentionResult.dryRun ? "Previewed" : "Executed"}</dt><dd className="font-medium">{formatLocalizedDateTime(retentionResult.executedAtUtc, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }, i18n.language)}</dd></div>
+          </dl>
+        </div>}
       </ChartCard>
 
+      <ConfirmDialog
+        open={retentionConfirmOpen}
+        onOpenChange={(open) => { if (!retentionLoading) setRetentionConfirmOpen(open); }}
+        title="Run retention cleanup?"
+        description={retentionResult ? `This permanently deletes up to ${retentionResult.readingsAffected} eligible meter readings and ${retentionResult.auditLogsAffected} eligible audit logs, based on the saved retention settings. Financial records and protected billing readings are preserved. This action cannot be undone.` : "This permanently deletes eligible old meter readings and audit logs. This action cannot be undone."}
+        confirmText={retentionLoading ? "Running cleanup…" : "Delete eligible records"}
+        variant="destructive"
+        loading={retentionLoading}
+        onConfirm={() => void executeRetention()}
+      />
+
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <Button type="submit" disabled={saving}>
+        <PermissionButton permission="policies.manage" type="submit" disabled={saving}>
           <Save className="mr-1.5 size-3.5" />
           {saving ? t("common.saving") : t("common.saveSettings")}
-        </Button>
+        </PermissionButton>
       </div>
     </form>
   );

@@ -237,6 +237,62 @@ public class M10RolePermissionsIntegrationTests(M10WebAppFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task RevokedEditablePermissions_DenyTheirProtectedApiOperations()
+    {
+        var enterpriseAdmin = await GetSeededUserByRoleAsync(MdmsRoles.EnterpriseAdmin);
+        var zoneAdmin = await GetSeededUserByRoleAsync(MdmsRoles.ZoneAdmin);
+        var consumer = await GetSeededUserByRoleAsync(MdmsRoles.Consumer);
+        var enterpriseToken = await LoginAndGetTokenAsync(enterpriseAdmin.Email!, M03AuthWebAppFixture.SeedPassword);
+        var zoneToken = await LoginAndGetTokenAsync(zoneAdmin.Email!, M03AuthWebAppFixture.SeedPassword);
+        var consumerToken = await LoginAndGetTokenAsync(consumer.Email!, M03AuthWebAppFixture.SeedPassword);
+
+        var editablePermissions = new[]
+        {
+            new RolePermissionItemUpdate(MdmsRoles.EnterpriseAdmin, RolePermissionKeys.BillingGenerate, false),
+            new RolePermissionItemUpdate(MdmsRoles.EnterpriseAdmin, RolePermissionKeys.BillingTariffManage, false),
+            new RolePermissionItemUpdate(MdmsRoles.EnterpriseAdmin, RolePermissionKeys.RetentionExecute, false),
+            new RolePermissionItemUpdate(MdmsRoles.EnterpriseAdmin, RolePermissionKeys.ReportsExport, false),
+            new RolePermissionItemUpdate(MdmsRoles.ZoneAdmin, RolePermissionKeys.CommandsBulkSubmit, false),
+            new RolePermissionItemUpdate(MdmsRoles.ZoneAdmin, RolePermissionKeys.AlertsAcknowledge, false),
+            new RolePermissionItemUpdate(MdmsRoles.ZoneAdmin, RolePermissionKeys.AlertsResolve, false),
+            new RolePermissionItemUpdate(MdmsRoles.Consumer, RolePermissionKeys.PaymentsPay, false),
+            new RolePermissionItemUpdate(MdmsRoles.Consumer, RolePermissionKeys.PaymentsHistoryView, false),
+            new RolePermissionItemUpdate(MdmsRoles.Consumer, RolePermissionKeys.PaymentsReceiptDownload, false)
+        };
+        using (var update = CreateAuthorizedRequest(HttpMethod.Put, "/api/enterprisesettings/permissions", enterpriseToken))
+        {
+            update.Content = JsonContent.Create(new UpdateRolePermissionsRequest(editablePermissions));
+            Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(update)).StatusCode);
+        }
+
+        await AssertForbiddenAsync(HttpMethod.Post, "/api/billing/generate", enterpriseToken,
+            new GenerateBillsRequest("2026-11", DryRun: true));
+        await AssertForbiddenAsync(HttpMethod.Put, "/api/enterprisesettings/current", enterpriseToken,
+            new UpdateEnterpriseSettingRequest(TariffMode: "Fixed", FixedTariffRate: 5m));
+        await AssertForbiddenAsync(HttpMethod.Post, "/api/meter-commands/bulk", zoneToken,
+            new SubmitBulkCommandRequest("PingMeter", [1]));
+        await AssertForbiddenAsync(HttpMethod.Patch, "/api/alerts/999999/acknowledge", zoneToken,
+            new UpdateAlertStatusRequest("Acknowledged"));
+        await AssertForbiddenAsync(HttpMethod.Patch, "/api/alerts/999999/resolve", zoneToken,
+            new UpdateAlertStatusRequest("Resolved"));
+        await AssertForbiddenAsync(HttpMethod.Post, "/api/enterprisesettings/retention/run", enterpriseToken,
+            new RetentionRunRequest(DryRun: true));
+        using (var export = CreateAuthorizedRequest(HttpMethod.Get, "/api/reports/zone-comparison/export?timeRange=Month&format=csv", enterpriseToken))
+            Assert.Equal(HttpStatusCode.Forbidden, (await fixture.Client.SendAsync(export)).StatusCode);
+        await AssertForbiddenAsync(HttpMethod.Post, "/api/bills/999999/payments/order", consumerToken,
+            new CreatePaymentOrderRequest("Mock", "UPI", "permission-test-order-123"));
+        using (var history = CreateAuthorizedRequest(HttpMethod.Get, "/api/payments/paged?page=1&pageSize=10", consumerToken))
+            Assert.Equal(HttpStatusCode.Forbidden, (await fixture.Client.SendAsync(history)).StatusCode);
+        using (var receipt = CreateAuthorizedRequest(HttpMethod.Get, "/api/payments/999999/receipt", consumerToken))
+            Assert.Equal(HttpStatusCode.Forbidden, (await fixture.Client.SendAsync(receipt)).StatusCode);
+
+        using var restore = CreateAuthorizedRequest(HttpMethod.Put, "/api/enterprisesettings/permissions", enterpriseToken);
+        restore.Content = JsonContent.Create(new UpdateRolePermissionsRequest(editablePermissions
+            .Select(item => item with { IsGranted = true }).ToArray()));
+        Assert.Equal(HttpStatusCode.OK, (await fixture.Client.SendAsync(restore)).StatusCode);
+    }
+
     private async Task<User> GetSeededUserByRoleAsync(string roleName)
     {
         using var scope = fixture.Factory.Services.CreateScope();
@@ -264,5 +320,12 @@ public class M10RolePermissionsIntegrationTests(M10WebAppFixture fixture)
         var request = new HttpRequestMessage(method, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return request;
+    }
+
+    private async Task AssertForbiddenAsync<TRequest>(HttpMethod method, string url, string token, TRequest payload)
+    {
+        using var request = CreateAuthorizedRequest(method, url, token);
+        request.Content = JsonContent.Create(payload);
+        Assert.Equal(HttpStatusCode.Forbidden, (await fixture.Client.SendAsync(request)).StatusCode);
     }
 }

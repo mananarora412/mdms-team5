@@ -959,4 +959,5 @@
   <data name="EndUser_ReceiptNumber" xml:space="preserve"><value>Receipt Number</value></data>
   <data name="EndUser_GatewayRef" xml:space="preserve"><value>Gateway Reference</value></data>
   <data name="EndUser_PaidAt" xml:space="preserve"><value>Completed At</value></data>
+  <data name="Permission_Denied" xml:space="preserve"><value>You do not have permission to perform this action.</value></data>
 </root>

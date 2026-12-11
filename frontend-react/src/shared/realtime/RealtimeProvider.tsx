@@ -19,6 +19,8 @@ import type {
   RealtimeConnectionState,
   SignalRInvalidationMessage,
 } from "../types/realtime";
+import { RealtimeEventTypes } from "../types/realtime";
+import { useRealtimeInvalidation } from "./useRealtimeInvalidation";
 import {
   RealtimeContext,
   type RealtimeContextValue,
@@ -50,6 +52,31 @@ interface SubscriptionEntry {
 
 export interface RealtimeProviderProps {
   children: ReactNode;
+}
+
+function PermissionRefreshBridge({ children }: RealtimeProviderProps) {
+  const { user, refreshSession } = useAuth();
+  const userId = user?.userId;
+  const { connectionState } = useRealtimeInvalidation({
+    eventTypes: [RealtimeEventTypes.PermissionsChanged],
+    onInvalidate: async () => { await refreshSession(); },
+    enabled: user !== null,
+    debounceMs: 100,
+    pollIntervalMs: 30_000,
+  });
+  useEffect(() => {
+    if (userId === undefined) return;
+    const refresh = () => { void refreshSession(); };
+    window.addEventListener("focus", refresh);
+    const timer = connectionState === "connected"
+      ? window.setInterval(refresh, 30_000)
+      : null;
+    return () => {
+      if (timer !== null) window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [userId, refreshSession, connectionState]);
+  return <>{children}</>;
 }
 
 export function RealtimeProvider({ children }: RealtimeProviderProps) {
@@ -268,7 +295,7 @@ export function RealtimeProvider({ children }: RealtimeProviderProps) {
 
   return (
     <RealtimeContext.Provider value={value}>
-      {children}
+      <PermissionRefreshBridge>{children}</PermissionRefreshBridge>
     </RealtimeContext.Provider>
   );
 }

@@ -17,6 +17,7 @@ import {
   type Column,
 } from "../../../shared/components";
 import { Button } from "../../../shared/components/ui/button";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import {
   Select,
   SelectContent,
@@ -90,6 +91,7 @@ function translatePaymentStatusLabel(
 export default function BillsPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const canViewPaymentHistory = user?.effectivePermissions?.["payments.history.view"] === true;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -153,14 +155,14 @@ export default function BillsPage() {
   );
 
   useEffect(() => {
-    if (activeTab !== "history") return;
+    if (activeTab !== "history" || !canViewPaymentHistory) return;
     const trimmed = searchInput.trim();
     if (trimmed === historySearch) return;
     const handle = window.setTimeout(() => {
       updateParams({ search: trimmed || null, historyPage: 1 });
     }, 300);
     return () => window.clearTimeout(handle);
-  }, [activeTab, historySearch, searchInput, updateParams]);
+  }, [activeTab, canViewPaymentHistory, historySearch, searchInput, updateParams]);
 
   const loadBills = useCallback(() => {
     let cancelled = false;
@@ -234,9 +236,10 @@ export default function BillsPage() {
 
   useEffect(() => {
     if (activeTab !== "history") return;
+    if (!canViewPaymentHistory) return;
     const cleanup = loadHistory();
     return cleanup;
-  }, [activeTab, loadHistory]);
+  }, [activeTab, canViewPaymentHistory, historyQueryKey, loadHistory]);
 
   const refreshBillsSilently = useCallback(async () => {
     const billsPromise = getBillsPaged({
@@ -252,7 +255,7 @@ export default function BillsPage() {
       setLoadedQuery(queryKey);
     });
 
-    if (activeTab === "history") {
+    if (activeTab === "history" && canViewPaymentHistory) {
       await Promise.all([
         billsPromise,
         getPaymentsPaged({
@@ -287,6 +290,7 @@ export default function BillsPage() {
     historySortBy,
     historySortDir,
     historyQueryKey,
+    canViewPaymentHistory,
   ]);
 
   useRealtimeInvalidation({
@@ -532,14 +536,14 @@ export default function BillsPage() {
           </Button>
           {tx.status === "Succeeded" && (
             <>
-              <Button
+              <PermissionButton permission="payments.receipt.download"
                 size="sm"
                 variant="outline"
                 onClick={() => setReceiptTransactionId(tx.paymentTransactionId)}
               >
                 <Receipt /> {t("endUser.payments.viewReceipt")}
-              </Button>
-              <Button
+              </PermissionButton>
+              <PermissionButton permission="payments.receipt.download"
                 size="sm"
                 variant="ghost"
                 disabled={downloadingReceiptId === tx.paymentTransactionId}
@@ -547,7 +551,7 @@ export default function BillsPage() {
                 aria-label={t("endUser.payments.downloadReceipt")}
               >
                 <Download />
-              </Button>
+              </PermissionButton>
             </>
           )}
         </div>
@@ -571,7 +575,9 @@ export default function BillsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
             <TabsTrigger value="bills">{t("endUser.payments.tabBills")}</TabsTrigger>
-            <TabsTrigger value="history">{t("endUser.payments.tabHistory")}</TabsTrigger>
+        <span title={canViewPaymentHistory ? undefined : t("common.permissionDenied")} tabIndex={canViewPaymentHistory ? undefined : 0}>
+          <TabsTrigger value="history" disabled={user?.effectivePermissions?.["payments.history.view"] !== true}>{t("endUser.payments.tabHistory")}</TabsTrigger>
+        </span>
           </TabsList>
 
           {activeTab === "bills" && (
@@ -643,6 +649,7 @@ export default function BillsPage() {
         </TabsContent>
 
         <TabsContent value="history" className="space-y-4">
+          { !canViewPaymentHistory ? <p role="status" className="rounded-lg border border-border p-4 text-sm text-muted-foreground">{t("common.permissionDenied")}</p> : <>
           <div className="panel flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="relative min-w-[220px] flex-1">
               <Search
@@ -756,6 +763,7 @@ export default function BillsPage() {
               }
             />
           )}
+          </>}
         </TabsContent>
       </Tabs>
 

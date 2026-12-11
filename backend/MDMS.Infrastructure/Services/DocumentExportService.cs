@@ -18,15 +18,13 @@ public sealed class DocumentExportService(
     IBillReadService billReadService,
     IAuditLogReadService auditLogReadService,
     IPaymentReadService paymentReadService,
-    ICurrentUserService? currentUserService = null,
-    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IDocumentExportService
+    ICurrentUserService currentUserService,
+    IRolePermissionEvaluator rolePermissionEvaluator) : IDocumentExportService
 {
     private async Task EnsureExportPermissionAsync(CancellationToken cancellationToken)
     {
-        if (currentUserService?.CurrentUser is { } actor && rolePermissionEvaluator is not null)
-        {
-            await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.ReportsExport, cancellationToken);
-        }
+        var actor = currentUserService.GetRequiredUser();
+        await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.ReportsExport, cancellationToken);
     }
     static DocumentExportService()
     {

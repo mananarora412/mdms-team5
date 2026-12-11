@@ -17,7 +17,7 @@ formatLocalizedCurrency(amount);          // enterprise currency, display only
 formatLocalizedCurrency(bill.totalAmount, bill.currency); // preserve bill currency snapshot
 ```
 
-The supported date formats are `dd/MM/yyyy`, `MM/dd/yyyy` and `yyyy-MM-dd`; missing/invalid time zones use `Asia/Kolkata`, missing currency uses `INR`, and missing date format uses `dd/MM/yyyy`. API timestamps remain ISO UTC; never persist localized strings or convert currency in a frontend.
+The supported date formats are `dd/MM/yyyy`, `MM/dd/yyyy` and `yyyy-MM-dd`; missing/invalid time zones use `Asia/Kolkata`, missing currency uses `INR`, and missing date format uses `dd/MM/yyyy`. Use `formatLocalizedDateTime` for displayed API instants (including command history and account creation dates); browser-default date formatting bypasses enterprise settings. API timestamps remain ISO UTC; never persist localized strings or convert currency in a frontend.
 ```tsx
 import {
   Button,
@@ -636,3 +636,9 @@ export function MeterManagementTable() {
     debounceMs: 500,
   });
   ```
+
+### Permission-aware controls
+
+- **React:** `src/shared/components/PermissionButton.tsx` accepts one of the 12 existing permission keys and reads `AuthProvider`'s `/api/auth/me`-backed `effectivePermissions`. Missing/loading grants fail closed. It keeps the control visible, uses native `disabled`, and provides the localized `common.permissionDenied` tooltip on hover and keyboard focus via a focusable wrapper.
+- **Razor:** `wwwroot/js/mdms-permissions.js` applies `data-mdms-permission="<key>"` to rendered and asynchronously inserted controls. Denied native controls are disabled and wrapped for keyboard-accessible tooltip behavior; denied links and form submissions are blocked in capture phase. It does not replace server authorization.
+- **Propagation:** `PermissionsChanged` carries invalidation only. React refetches `/api/auth/me` on the event and reconnect, and every 30 seconds/on focus as a missed-event fallback. Razor refetches `/permissions/current` on the event/reconnect, every 15 seconds, and on focus; its observer applies changes to async table content. Both obtain effective permissions from the backend rather than trusting event payloads.

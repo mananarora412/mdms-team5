@@ -959,4 +959,5 @@
   <data name="EndUser_ReceiptNumber" xml:space="preserve"><value>रसीद संख्या</value></data>
   <data name="EndUser_GatewayRef" xml:space="preserve"><value>गेटवे संदर्भ</value></data>
   <data name="EndUser_PaidAt" xml:space="preserve"><value>पूर्ण समय</value></data>
+  <data name="Permission_Denied" xml:space="preserve"><value>आपको यह कार्य करने की अनुमति नहीं है।</value></data>
 </root>

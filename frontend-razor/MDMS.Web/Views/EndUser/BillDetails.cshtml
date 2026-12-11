@@ -74,6 +74,7 @@
                     </button>
                     <a asp-controller="EndUser"
                        asp-action="DownloadBillPdf"
+                       data-mdms-permission="reports.export"
                        asp-route-billId="@Model.BillId"
                        class="button button-secondary bill-toolbar-btn">
                         <svg class="bill-btn-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -292,10 +293,10 @@
                                 <div class="bills-row-actions">
                                     <button type="button"
                                             class="button button-secondary bills-action-btn"
-                                            data-view-receipt-id="@tx.PaymentTransactionId">
+                                            data-view-receipt-id="@tx.PaymentTransactionId" data-mdms-permission="payments.receipt.download">
                                         @L["EndUser_ViewReceipt"]
                                     </button>
-                                    <a href="@tx.ReceiptDownloadUrl" class="button button-ghost bills-action-btn">
+                                    <a href="@tx.ReceiptDownloadUrl" class="button button-ghost bills-action-btn" data-mdms-permission="payments.receipt.download">
                                         @L["Common_DownloadPdf"]
                                     </a>
                                 </div>

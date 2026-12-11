@@ -1,4 +1,4 @@
 @model TabsViewModel
 <nav class="tabs" aria-label="@Model.Label" role="tablist">
-    @foreach (var tab in Model.Tabs) { <a class="tab-link @(tab.IsActive ? "is-active" : "")" role="tab" aria-selected="@(tab.IsActive ? "true" : "false")" href="@tab.Url">@tab.Label</a> }
+    @foreach (var tab in Model.Tabs) { <a class="tab-link @(tab.IsActive ? "is-active" : "")" role="tab" aria-selected="@(tab.IsActive ? "true" : "false")" href="@tab.Url" @if (tab.PermissionKey is not null) { <text>data-mdms-permission="@tab.PermissionKey"</text> }>@tab.Label</a> }
 </nav>

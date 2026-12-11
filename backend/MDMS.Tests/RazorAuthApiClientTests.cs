@@ -13,12 +13,33 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using RazorAccountController = RazorWeb::MDMS.Web.Controllers.AccountController;
 using RazorAuthApiClient = RazorWeb::MDMS.Web.Services.ApiClient.AuthApiClient;
+using RazorAuthUserApiResponse = RazorWeb::MDMS.Web.Services.ApiClient.AuthUserApiResponse;
 using RazorLogoutApiResponse = RazorWeb::MDMS.Web.Services.ApiClient.LogoutApiResponse;
+using RazorMdmsAuthTicketHelper = RazorWeb::MDMS.Web.Services.Auth.MdmsAuthTicketHelper;
 
 namespace MDMS.Tests;
 
 public sealed class RazorAuthApiClientTests
 {
+    [Fact]
+    public void AuthTicket_CarriesOnlyGrantedEffectivePermissions()
+    {
+        var principal = RazorMdmsAuthTicketHelper.BuildPrincipal(new RazorAuthUserApiResponse(
+            42, "Consumer", "consumer@test.local", "Consumer", null, null, "Active",
+            EffectivePermissions: new Dictionary<string, bool>
+            {
+                ["payments.receipt.download"] = true,
+                ["payments.history.view"] = false,
+            }));
+
+        var permissions = principal.Claims
+            .Where(claim => claim.Type == RazorWeb::MDMS.Web.Services.Auth.MdmsClaimTypes.EffectivePermission)
+            .Select(claim => claim.Value)
+            .ToArray();
+
+        Assert.Equal(["payments.receipt.download"], permissions);
+    }
+
     [Fact]
     public async Task LogoutAsync_ForwardsOptionalBearerTokenOnlyInAuthorizationHeader()
     {

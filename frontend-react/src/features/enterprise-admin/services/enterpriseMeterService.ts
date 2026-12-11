@@ -53,13 +53,67 @@ export interface BulkCommandSubmission {
   createdAtUtc: string;
 }
 
+export interface EnterpriseCommandBatch {
+  requestId: number;
+  correlationId: string;
+  requestedByName: string;
+  requestedByRole: string;
+  commandType: string;
+  totalCount: number;
+  status: string;
+  createdAtUtc: string;
+  completedAtUtc: string | null;
+}
+
+export interface EnterpriseCommandSummary {
+  requestId: number;
+  correlationId: string;
+  commandType: string;
+  status: string;
+  totalCount: number;
+  pendingCount: number;
+  queuedCount: number;
+  processingCount: number;
+  succeededCount: number;
+  failedCount: number;
+  createdAtUtc: string;
+  completedAtUtc: string | null;
+}
+
+export interface EnterpriseMeterCommand {
+  commandId: number;
+  requestId: number;
+  meterId: number;
+  meterNumber: string;
+  zoneId: number;
+  commandType: string;
+  status: string;
+  attemptCount: number;
+  resultSummary: string | null;
+  resultPayloadJson: string | null;
+  errorMessage: string | null;
+  queuedAtUtc: string | null;
+  claimedAtUtc: string | null;
+  completedAtUtc: string | null;
+}
+
 export async function submitEnterpriseMeterCommand(commandType: "PingMeter" | "RequestLatestReading", meterIds: number[]) {
   const { data } = await apiClient.post<BulkCommandSubmission>("/api/meter-commands/bulk", { commandType, meterIds });
   return data;
 }
 
 export async function getEnterpriseCommandSummary(requestId: number) {
-  const { data } = await apiClient.get<{ requestId: number; commandType: string; status: string; totalCount: number; pendingCount: number; queuedCount: number; processingCount: number; succeededCount: number; failedCount: number }>(`/api/meter-commands/${requestId}`);
+  const { data } = await apiClient.get<EnterpriseCommandSummary>(`/api/meter-commands/${requestId}`);
+  return data;
+}
+
+export async function getEnterpriseCommandHistory(query: { page: number; pageSize: number }) {
+  const { data } = await apiClient.get<PagedResult<EnterpriseCommandBatch>>("/api/meter-commands/paged", { params: query });
+  return data;
+}
+
+export async function getEnterpriseCommandResults(requestId: number, query: { page: number; pageSize: number }) {
+  const { data } = await apiClient.get<PagedResult<EnterpriseMeterCommand>>(`/api/meter-commands/${requestId}/commands`, { params: query });
   return data;
 }
 

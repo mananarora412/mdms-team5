@@ -244,3 +244,10 @@ Inside `[data-async-table-content]`, `mdms-data-table.js` delegates clicks on `a
       onInvalidate: () => window.mdmsRefreshAsyncTables?.(),
   });
   ```
+
+### Permission-aware controls and refresh
+
+- Mark each matrix-controlled action with `data-mdms-permission="<existing-key>"`. `wwwroot/js/mdms-permissions.js`, loaded for authenticated layouts, reads the effective permissions rendered from `/api/auth/me`; missing grants fail closed. It also observes the document so async table rows receive the same treatment.
+- Shared `TabItemViewModel` has an optional `PermissionKey`; `_Tabs.cshtml` emits it as `data-mdms-permission` for a restricted tab. Consumers must also check the grant before loading that tab's data and return a permission-denied state for direct navigation.
+- Denied buttons and inputs remain visible and disabled; a keyboard-focusable wrapper exposes the localized permission-denied tooltip. Denied anchors are marked unavailable and blocked in the document capture handler. Form submissions containing a denied action are blocked. These behaviors only improve the UI; backend authorization remains authoritative.
+- Matrix updates publish `PermissionsChanged` invalidation without grants. Each request validates the protected cookie ticket against backend `/api/auth/me`; `GET /permissions/current` returns those refreshed permission claims without another API round trip. The page calls it on the event/reconnect, every 15 seconds, and on focus. The response is no-store. This bounded fallback updates already-open pages after missed events or disconnection.

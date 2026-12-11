@@ -1,4 +1,5 @@
 // Core UI Primitives
+export { PermissionButton, type MdmsPermissionKey } from "./PermissionButton";
 export * from "./ui/button";
 export * from "./ui/label";
 export * from "./ui/input";

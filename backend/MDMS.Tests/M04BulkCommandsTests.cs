@@ -60,6 +60,8 @@ public sealed class M04BulkCommandsTests : IAsyncLifetime
         };
         _testConnectionString = builder.ConnectionString;
 
+        await CreateTestDatabaseAsync(baseConnectionString, _testDatabaseName);
+
         _currentUserService = new TestCurrentUserService();
         _fakePublisher = new FakeBulkCommandPublisher();
         _fakePingSimulator = new FakeMeterPingSimulator();
@@ -94,6 +96,9 @@ public sealed class M04BulkCommandsTests : IAsyncLifetime
 
         services.RemoveAll<IBulkCommandPublisher>();
         services.AddSingleton<IBulkCommandPublisher>(_fakePublisher);
+
+        services.RemoveAll<IRealtimeNotifier>();
+        services.AddSingleton<IRealtimeNotifier, NoopRealtimeNotifier>();
 
         services.RemoveAll<IMeterPingSimulator>();
         services.AddSingleton<IMeterPingSimulator>(_fakePingSimulator);
@@ -170,6 +175,8 @@ public sealed class M04BulkCommandsTests : IAsyncLifetime
         using var scope = _serviceProvider.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IMeterCommandService>();
         var dbContext = scope.ServiceProvider.GetRequiredService<MdmsDbContext>();
+        var initialBulkRequestCount = await dbContext.BulkCommandRequests.CountAsync();
+        var initialMeterCommandCount = await dbContext.MeterCommands.CountAsync();
 
         // 1. Consumer denied
         SetCurrentUser(_consumerUserId, MdmsRoles.Consumer, 1);
@@ -219,8 +226,8 @@ public sealed class M04BulkCommandsTests : IAsyncLifetime
         Assert.False(inactiveMeter.Succeeded);
         Assert.Equal("ineligible_meters", inactiveMeter.Error!.ErrorCode);
 
-        Assert.Equal(0, await dbContext.BulkCommandRequests.CountAsync());
-        Assert.Equal(0, await dbContext.MeterCommands.CountAsync());
+        Assert.Equal(initialBulkRequestCount, await dbContext.BulkCommandRequests.CountAsync());
+        Assert.Equal(initialMeterCommandCount, await dbContext.MeterCommands.CountAsync());
     }
 
     [Fact]
@@ -873,6 +880,19 @@ public sealed class M04BulkCommandsTests : IAsyncLifetime
         await dropCmd.ExecuteNonQueryAsync();
     }
 
+    private static async Task CreateTestDatabaseAsync(string baseConnectionString, string dbName)
+    {
+        var adminBuilder = new NpgsqlConnectionStringBuilder(baseConnectionString)
+        {
+            Database = "postgres",
+            Pooling = false
+        };
+        await using var connection = new NpgsqlConnection(adminBuilder.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand($"CREATE DATABASE \"{dbName}\";", connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
     private static string ResolveBaseConnectionString()
     {
         var envConn = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
@@ -893,6 +913,12 @@ public sealed class M04BulkCommandsTests : IAsyncLifetime
 
         public CurrentUserContext GetRequiredUser() =>
             CurrentUser ?? throw new UnauthorizedAccessException("No authenticated user in test context.");
+    }
+
+    private sealed class NoopRealtimeNotifier : IRealtimeNotifier
+    {
+        public Task PublishInvalidationAsync(RealtimeInvalidationEvent invalidation, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
     }
 
     private sealed class FakeBulkCommandPublisher : IBulkCommandPublisher

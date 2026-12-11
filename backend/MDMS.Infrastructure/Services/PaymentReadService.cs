@@ -14,7 +14,7 @@ namespace MDMS.Infrastructure.Services;
 public sealed class PaymentReadService(
     MdmsDbContext context,
     ICurrentUserService currentUserService,
-    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IPaymentReadService
+    IRolePermissionEvaluator rolePermissionEvaluator) : IPaymentReadService
 {
     public async Task<ScopedReadResult<PagedResult<PaymentTransactionDto>>> GetPagedAsync(
         PaymentPagedQuery query,
@@ -27,10 +27,7 @@ public sealed class PaymentReadService(
 
         if (currentUser is { IsConsumer: true })
         {
-            if (rolePermissionEvaluator is not null)
-            {
-                await rolePermissionEvaluator.EnsureGrantedAsync(currentUser, RolePermissionKeys.PaymentsHistoryView, cancellationToken);
-            }
+            await rolePermissionEvaluator.EnsureGrantedAsync(currentUser, RolePermissionKeys.PaymentsHistoryView, cancellationToken);
 
             effectiveUserId = AuthorizationScopeHelper.RequireAuthorizedUserId(currentUser, query.UserId);
             AuthorizationScopeHelper.RejectForeignZoneParameter(currentUser, query.ZoneId);
@@ -208,7 +205,7 @@ public sealed class PaymentReadService(
         }
 
         var currentUser = AuthorizationScopeHelper.ResolveScopeUser(currentUserService);
-        if (currentUser.IsConsumer && rolePermissionEvaluator is not null)
+        if (currentUser.IsConsumer)
         {
             await rolePermissionEvaluator.EnsureGrantedAsync(currentUser, RolePermissionKeys.PaymentsReceiptDownload, cancellationToken);
         }

@@ -93,7 +93,9 @@ public sealed class CurrentUserAccessor(IHttpContextAccessor httpContextAccessor
             Status ?? "Active",
             AutoLogoutMinutes,
             PreferredTheme,
-            PreferredLanguage);
+            PreferredLanguage,
+            Principal!.Claims.Where(c => c.Type == MdmsClaimTypes.EffectivePermission)
+                .ToDictionary(c => c.Value, _ => true, StringComparer.Ordinal));
     }
 
     public UserApiResponse? ToUserApiResponse()

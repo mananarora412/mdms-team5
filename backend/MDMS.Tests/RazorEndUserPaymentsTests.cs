@@ -302,6 +302,27 @@ public sealed class RazorEndUserPaymentsTests
     }
 
     [Fact]
+    public async Task EndUserController_BillsHistoryDenied_DoesNotRequestPaymentHistory()
+    {
+        var paymentRequestMade = false;
+        var handler = new RoutingStubHandler((req, _) =>
+        {
+            if (req.RequestUri?.AbsolutePath.TrimStart('/') == "api/payments/paged")
+                paymentRequestMade = true;
+            return Task.FromResult(JsonOk(new { }));
+        });
+
+        var controller = CreateController(handler, authenticatedUserId: 2, historyPermissionGranted: false);
+        var result = await controller.Bills(tab: "history");
+
+        var viewResult = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<RazorEndUserBillsViewModel>(viewResult.Model);
+        Assert.True(vm.HistoryPermissionDenied);
+        Assert.False(paymentRequestMade);
+        Assert.Equal("payments.history.view", vm.Tabs!.Tabs.Single(t => t.Key == "history").PermissionKey);
+    }
+
+    [Fact]
     public async Task EndUserController_Dashboard_LastPaymentCardLinksToHistoryTab()
     {
         var handler = new RoutingStubHandler((req, _) =>
@@ -424,11 +445,14 @@ public sealed class RazorEndUserPaymentsTests
         Assert.Equal(StatusCodes.Status409Conflict, conflict.StatusCode);
     }
 
-    private static RazorEndUserController CreateController(RoutingStubHandler handler, int? authenticatedUserId)
+    private static RazorEndUserController CreateController(
+        RoutingStubHandler handler,
+        int? authenticatedUserId,
+        bool historyPermissionGranted = true)
     {
         var http = new HttpClient(handler) { BaseAddress = new Uri("https://mdms-api.test/") };
         var apiClient = new RazorMdmsApiClient(http);
-        var accessor = new StubCurrentUserAccessor(authenticatedUserId);
+        var accessor = new StubCurrentUserAccessor(authenticatedUserId, historyPermissionGranted);
         var formatting = new RazorEnterpriseFormatting(accessor);
         var httpContext = new DefaultHttpContext();
 
@@ -469,7 +493,7 @@ public sealed class RazorEndUserPaymentsTests
         }
     }
 
-    private sealed class StubCurrentUserAccessor(int? userId) : RazorICurrentUserAccessor
+    private sealed class StubCurrentUserAccessor(int? userId, bool historyPermissionGranted) : RazorICurrentUserAccessor
     {
         public bool IsAuthenticated => userId.HasValue;
         public int? UserId => userId;
@@ -489,7 +513,21 @@ public sealed class RazorEndUserPaymentsTests
 
         public RazorAuthUserApiResponse? GetCurrentUser() =>
             userId.HasValue
-                ? new RazorAuthUserApiResponse(userId.Value, "Ananya Shenoy", "ananya.shenoy@example.com", "Consumer", 1, "Mangalore", "Active")
+                ? new RazorAuthUserApiResponse(
+                    userId.Value,
+                    "Ananya Shenoy",
+                    "ananya.shenoy@example.com",
+                    "Consumer",
+                    1,
+                    "Mangalore",
+                    "Active",
+                    EffectivePermissions: new Dictionary<string, bool>
+                    {
+                        ["payments.history.view"] = historyPermissionGranted,
+                        ["payments.pay"] = true,
+                        ["payments.receipt.download"] = true,
+                        ["reports.export"] = true,
+                    })
                 : null;
 
         public RazorUserApiResponse? ToUserApiResponse() =>

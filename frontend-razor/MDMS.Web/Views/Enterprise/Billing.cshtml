@@ -42,7 +42,7 @@
             <h2>Bills</h2>
             <p class="stat-hint">Search, filter and review stored bills and tariff snapshots.</p>
         </div>
-        <button class="button button-primary" type="button" data-open-generation>Generate Monthly Bills</button>
+        <button class="button button-primary" type="button" data-open-generation data-mdms-permission="billing.generate">Generate Monthly Bills</button>
     </div>
     <form method="get" asp-action="Billing" class="filter-toolbar" role="search" data-async-table-form>
         <label class="filter-field filter-field-search">Search<input class="form-control" name="search" value="@Model.Search" placeholder="Meter, consumer or zone" /></label>
@@ -79,7 +79,7 @@
         </div>
         <div class="mdms-dialog-footer">
             <input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="status" value="@Model.Status" /><input type="hidden" name="from" value="@Model.From" /><input type="hidden" name="to" value="@Model.To" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" />
-            <button class="button button-secondary" type="button" data-close-generation>Cancel</button><button class="button button-primary" type="submit" data-generation-submit>Preview bills</button>
+            <button class="button button-secondary" type="button" data-close-generation>Cancel</button><button class="button button-primary" type="submit" data-generation-submit data-mdms-permission="billing.generate">Preview bills</button>
         </div>
     </form>
 
@@ -109,7 +109,7 @@
             <div class="mdms-dialog-footer">
                 <input type="hidden" name="BillingMonth" value="@Model.GenerationPreview.BillingMonth" /><input type="hidden" name="GenerationScope" value="@Model.GenerationForm.GenerationScope" /><input type="hidden" name="MeterIds" value="@Model.GenerationForm.MeterIds" />
                 <input type="hidden" name="search" value="@Model.Search" /><input type="hidden" name="status" value="@Model.Status" /><input type="hidden" name="from" value="@Model.From" /><input type="hidden" name="to" value="@Model.To" /><input type="hidden" name="sortBy" value="@Model.SortBy" /><input type="hidden" name="sortDir" value="@Model.SortDir" /><input type="hidden" name="page" value="@Model.Page" /><input type="hidden" name="pageSize" value="@Model.PageSize" />
-                <button class="button button-secondary" type="button" data-back-to-edit>Back</button><button class="button button-primary" type="submit" data-generation-submit @(Model.GenerationPreview.GeneratedCount == 0 ? "disabled" : "")>Generate bills</button>
+                <button class="button button-secondary" type="button" data-back-to-edit>Back</button><button class="button button-primary" type="submit" data-generation-submit data-mdms-permission="billing.generate" @(Model.GenerationPreview.GeneratedCount == 0 ? "disabled" : "")>Generate bills</button>
             </div>
         </form>
     }

@@ -15,7 +15,7 @@ public sealed class SettingsWriteService(
     MdmsDbContext dbContext,
     ICurrentUserService currentUserService,
     IAuditWriter auditWriter,
-    IRolePermissionEvaluator? rolePermissionEvaluator = null) : ISettingsWriteService
+    IRolePermissionEvaluator rolePermissionEvaluator) : ISettingsWriteService
 {
     public async Task<MutationResult<ZoneSettingDto>> UpdateZoneSettingAsync(
         int zoneId,
@@ -169,14 +169,9 @@ public sealed class SettingsWriteService(
             throw new ForbiddenAccessException();
         }
 
-        if (rolePermissionEvaluator is not null)
-        {
-            await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.PoliciesManage, cancellationToken);
-            if (request.TariffMode is not null || request.FixedTariffRate.HasValue)
-            {
-                await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.BillingTariffManage, cancellationToken);
-            }
-        }
+        await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.PoliciesManage, cancellationToken);
+        if (request.TariffMode is not null || request.FixedTariffRate.HasValue)
+            await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.BillingTariffManage, cancellationToken);
 
         var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
 

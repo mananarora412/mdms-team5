@@ -1,4 +1,18 @@
 services:
+  react:
+    build:
+      context: .
+      dockerfile: frontend-react/Dockerfile
+      args:
+        VITE_API_BASE_URL: /
+    ports:
+      - "${REACT_PORT:-5173}:80"
+    depends_on:
+      api:
+        condition: service_started
+    networks:
+      - mdms
+
   web:
     build:
       context: .
@@ -41,7 +55,8 @@ services:
       Sms__DefaultCountryCode: ${SMS_DEFAULT_COUNTRY_CODE}
       Sms__RequestTimeoutSeconds: ${SMS_REQUEST_TIMEOUT_SECONDS}
       Cors__AllowedOrigins__0: http://localhost:${WEB_PORT}
-      FrontendUrls__ReactBaseUrl: http://localhost:5173
+      Cors__AllowedOrigins__1: http://localhost:${REACT_PORT:-5173}
+      FrontendUrls__ReactBaseUrl: http://localhost:${REACT_PORT:-5173}
       FrontendUrls__RazorBaseUrl: http://localhost:${WEB_PORT}
       FrontendUrls__DefaultClient: Razor
       SignalR__HubPath: /hubs/mdms

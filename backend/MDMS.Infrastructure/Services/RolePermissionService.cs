@@ -1,10 +1,12 @@
 using MDMS.Application.DTOs;
 using MDMS.Application.Exceptions;
+using MDMS.Application.Events;
 using MDMS.Application.Interfaces;
 using MDMS.Application.Security;
 using MDMS.Domain.Entities;
 using MDMS.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace MDMS.Infrastructure.Services;
 
@@ -16,7 +18,9 @@ public sealed class RolePermissionService(
     MdmsDbContext dbContext,
     ICurrentUserService currentUserService,
     IAuditWriter auditWriter,
-    TimeProvider timeProvider) : IRolePermissionEvaluator, IRolePermissionManagementService
+    TimeProvider timeProvider,
+    IRealtimeNotifier realtimeNotifier,
+    ILogger<RolePermissionService> logger) : IRolePermissionEvaluator, IRolePermissionManagementService
 {
     public async Task<bool> IsGrantedAsync(
         string roleName,
@@ -211,6 +215,24 @@ public sealed class RolePermissionService(
             details.Length <= 500 ? details : details[..500]));
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (changeSummaries.Count > 0)
+        {
+            try
+            {
+                await realtimeNotifier.PublishInvalidationAsync(new RealtimeInvalidationEvent(
+                    RealtimeConstants.EventTypes.PermissionsChanged,
+                    RealtimeConstants.Scopes.Enterprise,
+                    null,
+                    null,
+                    nowUtc,
+                    Guid.NewGuid()), cancellationToken);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Role permissions were saved but the live invalidation could not be published; clients will refresh through their bounded fallback.");
+            }
+        }
 
         return MutationResult<RolePermissionMatrixDto>.Ok(await BuildMatrixAsync(cancellationToken));
     }

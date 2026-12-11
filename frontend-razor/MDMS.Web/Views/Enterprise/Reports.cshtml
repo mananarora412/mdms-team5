@@ -110,8 +110,8 @@ else
                     }
                 </nav>
                 <div class="d-flex gap-2">
-                    <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportZoneComparisonReport" asp-route-timeRange="@Model.SelectedTimeRange" asp-route-zoneId="@Model.ZoneId" asp-route-format="csv">@L["Common_ExportCsv"]</a>
-                    <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportZoneComparisonReport" asp-route-timeRange="@Model.SelectedTimeRange" asp-route-zoneId="@Model.ZoneId" asp-route-format="pdf">@L["Common_ExportPdf"]</a>
+                    <a class="button button-secondary" data-mdms-permission="reports.export" asp-controller="Enterprise" asp-action="ExportZoneComparisonReport" asp-route-timeRange="@Model.SelectedTimeRange" asp-route-zoneId="@Model.ZoneId" asp-route-format="csv">@L["Common_ExportCsv"]</a>
+                    <a class="button button-secondary" data-mdms-permission="reports.export" asp-controller="Enterprise" asp-action="ExportZoneComparisonReport" asp-route-timeRange="@Model.SelectedTimeRange" asp-route-zoneId="@Model.ZoneId" asp-route-format="pdf">@L["Common_ExportPdf"]</a>
                 </div>
             </div>
 

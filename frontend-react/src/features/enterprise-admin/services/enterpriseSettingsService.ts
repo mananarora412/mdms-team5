@@ -19,6 +19,20 @@ interface EnterpriseSettingDto {
   lastRetentionSummary?: string | null;
 }
 
+export interface RetentionRunResult {
+  dryRun: boolean;
+  readingsAffected: number;
+  auditLogsAffected: number;
+  readingsPreservedForBilling: number;
+  executedAtUtc: string;
+  summary: string;
+  dataRetentionCutoffUtc: string | null;
+  auditLogRetentionCutoffUtc: string | null;
+  dataRetentionDays: number | null;
+  auditLogRetentionDays: number | null;
+  actorUserId: number | null;
+}
+
 export interface UpdateEnterpriseSettingsRequest {
   dataRetentionPeriod: number;
   autoLogoutTimer: number;
@@ -71,4 +85,10 @@ export async function updateEnterpriseSettings(
 export async function updateEnterpriseTariff(request: { tariffMode: "Slab" | "Fixed"; fixedTariffRate: number }): Promise<EnterpriseSettingsData> {
   const { data } = await apiClient.put<EnterpriseSettingDto>("/api/enterprisesettings", request);
   return toSettings(data);
+}
+
+/** Previews eligible retention records or executes the explicitly requested cleanup. */
+export async function runEnterpriseRetention(dryRun: boolean): Promise<RetentionRunResult> {
+  const { data } = await apiClient.post<RetentionRunResult>("/api/enterprisesettings/retention/run", { dryRun });
+  return data;
 }

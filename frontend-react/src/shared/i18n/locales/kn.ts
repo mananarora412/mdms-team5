@@ -1,5 +1,6 @@
 export const knTranslations = {
   common: {
+    permissionDenied: "ಈ ಕ್ರಿಯೆಯನ್ನು ಮಾಡಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ.",
     brand: "MDMS",
     loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
     noData: "ಯಾವುದೇ ಡೇಟಾ ಲಭ್ಯವಿಲ್ಲ",

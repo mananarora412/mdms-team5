@@ -20,6 +20,7 @@ import {
   type BadgeTone,
   type Column,
 } from "../../../shared/components";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { formatLocalizedDateTime, translateStatusLabel } from "../../../shared/i18n/format";
 import { useZone } from "../context/zoneContext";
 import { useRealtimeInvalidation } from "../../../shared/realtime/useRealtimeInvalidation";
@@ -459,7 +460,7 @@ export default function ZoneAlertsPage() {
           return (
             <div className="flex items-center justify-end gap-1.5">
               {isOpen && (
-                <Button
+                <PermissionButton permission="alerts.acknowledge"
                   type="button"
                   variant="outline"
                   size="sm"
@@ -468,9 +469,9 @@ export default function ZoneAlertsPage() {
                 >
                   <Check className="mr-1 size-3.5" />
                   {t("zone.alerts.acknowledge")}
-                </Button>
+                </PermissionButton>
               )}
-              <Button
+                <PermissionButton permission="alerts.resolve"
                 type="button"
                 variant={isOpen ? "secondary" : "outline"}
                 size="sm"
@@ -479,7 +480,7 @@ export default function ZoneAlertsPage() {
               >
                 <CheckCheck className="mr-1 size-3.5" />
                 {t("zone.alerts.resolve")}
-              </Button>
+                </PermissionButton>
             </div>
           );
         },

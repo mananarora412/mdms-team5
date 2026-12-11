@@ -29,6 +29,7 @@ export interface MeterCommandResult {
   commandType: MeterCommandKind;
   status: string;
   resultSummary: string | null;
+  resultPayloadJson: string | null;
   errorMessage: string | null;
   queuedAtUtc: string | null;
   completedAtUtc: string | null;
@@ -55,10 +56,10 @@ export async function getZoneMeterCommandSummary(requestId: number) {
   return data;
 }
 
-export async function getZoneMeterCommandResults(requestId: number) {
+export async function getZoneMeterCommandResults(requestId: number, page = 1, pageSize = 10) {
   const { data } = await apiClient.get<PagedResult<MeterCommandResult>>(
     `/api/meter-commands/${requestId}/commands`,
-    { params: { page: 1, pageSize: 100, sortBy: "meterNumber", sortDir: "asc" } },
+    { params: { page, pageSize, sortBy: "meterNumber", sortDir: "asc" } },
   );
   return data;
 }

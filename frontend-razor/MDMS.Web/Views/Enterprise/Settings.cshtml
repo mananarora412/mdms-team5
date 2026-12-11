@@ -209,7 +209,7 @@ else
 
             <div class="settings-actions">
                 <a class="button button-secondary" href="@Model.ResetUrl">@L["Common_Reset"]</a>
-                <button class="button button-primary" type="submit" data-settings-submit>@L["Common_SaveChanges"]</button>
+                <button class="button button-primary" type="submit" data-settings-submit data-mdms-permission="policies.manage">@L["Common_SaveChanges"]</button>
             </div>
         </form>
     }
@@ -220,7 +220,7 @@ else
             @Html.AntiForgeryToken()
             <div class="form-field"><label class="form-label" for="tariffMode">Tariff mode</label><select class="form-select" id="tariffMode" name="tariffMode" data-original="@Model.TariffMode"><option value="Slab" selected="@(Model.TariffMode == "Slab")">Slab</option><option value="Fixed" selected="@(Model.TariffMode == "Fixed")">Fixed</option></select><small class="stat-hint">Active mode: @Model.TariffMode</small></div>
             <div class="form-field" data-fixed-rate><label class="form-label" for="fixedTariffRate">Fixed per-unit rate</label><input class="form-control" type="number" min="0.01" max="1000" step="0.01" id="fixedTariffRate" name="fixedTariffRate" value="@Model.FixedTariffRate" data-original="@Model.FixedTariffRate" /></div>
-            <div class="settings-actions" style="grid-column:1/-1"><button class="button button-secondary" type="button" data-tariff-cancel>Cancel</button><button class="button button-primary" type="submit" data-tariff-save disabled>Save tariff</button></div>
+            <div class="settings-actions" style="grid-column:1/-1"><button class="button button-secondary" type="button" data-tariff-cancel>Cancel</button><button class="button button-primary" type="submit" data-tariff-save data-mdms-permission="billing.tariff.manage" disabled>Save tariff</button></div>
         </form>
         <div class="mt-3 rounded border p-3" data-slab-details><strong>Configured Slab structure</strong><p class="stat-hint">0–100 kWh: ₹3.50/unit · 101–300 kWh: ₹5.50/unit · 301–500 kWh: ₹7.50/unit · above 500 kWh: ₹9.00/unit. Fixed charge ₹75, GST 5%, due date 15 days after generation; late fee rules are applied by the backend.</p></div>
     </section>
@@ -259,7 +259,7 @@ else
                                                 var index = matrix.Permissions.Where(p => p.IsEditable).TakeWhile(p => p != item).Count();
                                                 <input type="hidden" name="permissions[@index].RoleName" value="@role" />
                                                 <input type="hidden" name="permissions[@index].PermissionKey" value="@definition.PermissionKey" />
-                                                <input type="checkbox" name="permissions[@index].IsGranted" value="true" checked="@item.IsGranted" data-permission-original="@(item.IsGranted ? "true" : "false")" style="accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer;" />
+                                                <input type="checkbox" name="permissions[@index].IsGranted" value="true" checked="@item.IsGranted" data-permission-original="@(item.IsGranted ? "true" : "false")" data-mdms-permission="permissions.manage" style="accent-color: var(--primary); width: 16px; height: 16px; cursor: pointer;" />
                                                 <input type="hidden" name="permissions[@index].IsGranted" value="false" />
                                             }
                                             else if (item is not null)
@@ -281,7 +281,7 @@ else
                         </tbody>
                     </table>
                 </div>
-                <div class="settings-actions mt-3"><button type="button" class="button button-secondary" data-permission-cancel disabled>Cancel</button><button type="submit" class="button button-primary" data-permission-save disabled>Save permissions</button></div>
+                <div class="settings-actions mt-3"><button type="button" class="button button-secondary" data-permission-cancel disabled>Cancel</button><button type="submit" class="button button-primary" data-permission-save data-mdms-permission="permissions.manage" disabled>Save permissions</button></div>
             </form>
         }
     </section>

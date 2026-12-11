@@ -182,7 +182,7 @@ else
             </div>
             <div class="mdms-dialog-footer">
                 <button class="button button-secondary" type="button" data-close-alert-modal>@L["Common_Cancel"]</button>
-                <button class="button button-primary" type="submit" id="zone-alert-action-submit">@L["Common_Confirm"]</button>
+                <button class="button button-primary" type="submit" id="zone-alert-action-submit" data-mdms-permission="alerts.resolve">@L["Common_Confirm"]</button>
             </div>
         </form>
     </dialog>
@@ -224,6 +224,7 @@ else
                     summaryEl.textContent = summaryTpl.replace("__ID__", alertId).replace("__TITLE__", alertTitle);
                 }
                 if (submitBtn) {
+                    submitBtn.setAttribute("data-mdms-permission", isAck ? "alerts.acknowledge" : "alerts.resolve");
                     submitBtn.textContent = isAck ? @Html.Raw(JsonSerializer.Serialize(L["Zone_ConfirmAcknowledge"].Value)) : @Html.Raw(JsonSerializer.Serialize(L["Zone_ConfirmResolve"].Value));
                 }
             });

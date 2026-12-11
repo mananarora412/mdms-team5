@@ -77,8 +77,8 @@
                     <button type="button" class="button button-secondary" data-checkout-refetch hidden>@L["EndUser_RefetchStatus"]</button>
                     <button type="button" class="button button-secondary" data-checkout-switch-mock hidden>@L["EndUser_SwitchToMock"]</button>
                     <button type="button" class="button button-secondary" data-checkout-retry hidden>@L["EndUser_TryAgain"]</button>
-                    <button type="button" class="button button-secondary" data-checkout-view-receipt hidden>@L["EndUser_ViewReceipt"]</button>
-                    <a href="#" class="button button-primary" data-checkout-download-receipt hidden>@L["EndUser_DownloadReceiptPdf"]</a>
+                    <button type="button" class="button button-secondary" data-checkout-view-receipt data-mdms-permission="payments.receipt.download" hidden>@L["EndUser_ViewReceipt"]</button>
+                    <a href="#" class="button button-primary" data-checkout-download-receipt data-mdms-permission="payments.receipt.download" hidden>@L["EndUser_DownloadReceiptPdf"]</a>
                 </div>
             </div>
 
@@ -124,7 +124,7 @@
 
         <div class="mdms-dialog-footer mdms-payment-footer">
             <span class="mdms-payment-security-note" data-checkout-note>@L["EndUser_RazorpayNote"]</span>
-            <button type="button" class="button button-primary" data-checkout-submit>@L["EndUser_ProceedToPay"]</button>
+            <button type="button" class="button button-primary" data-checkout-submit data-mdms-permission="payments.pay">@L["EndUser_ProceedToPay"]</button>
         </div>
     </div>
 </dialog>
@@ -192,7 +192,7 @@
 
         <div class="mdms-dialog-footer print-hidden">
             <button type="button" class="button button-secondary" data-receipt-print>@L["Common_Print"]</button>
-            <a href="#" class="button button-primary" data-receipt-download>@L["EndUser_DownloadReceiptPdf"]</a>
+            <a href="#" class="button button-primary" data-receipt-download data-mdms-permission="payments.receipt.download">@L["EndUser_DownloadReceiptPdf"]</a>
         </div>
     </div>
 </dialog>

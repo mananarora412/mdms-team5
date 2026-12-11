@@ -28,6 +28,17 @@ public sealed class SignalRRealtimeNotifier(
         }
 
         var targetGroups = ResolveTargetGroups(invalidation);
+        if (string.Equals(invalidation.EventType, RealtimeConstants.EventTypes.PermissionsChanged, StringComparison.OrdinalIgnoreCase))
+        {
+            // This payload contains no grants. All clients refetch their own effective grants from /api/auth/me.
+            await hubContext.Clients.All.Invalidate(new SignalRInvalidationMessage(
+                invalidation.EventType,
+                invalidation.ScopeType,
+                null,
+                null,
+                invalidation.OccurredAtUtc));
+            return;
+        }
         if (targetGroups.Count == 0)
         {
             logger.LogWarning(

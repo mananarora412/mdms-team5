@@ -14,7 +14,8 @@ public sealed record AuthUserApiResponse(
     string Status,
     int? AutoLogoutMinutes = null,
     string? PreferredTheme = null,
-    string? PreferredLanguage = null);
+    string? PreferredLanguage = null,
+    IReadOnlyDictionary<string, bool>? EffectivePermissions = null);
 
 public sealed record SessionActivityApiResponse(
     DateTime LastActivityAtUtc,

@@ -22,8 +22,8 @@ public sealed class MeterCommandService(
     TimeProvider timeProvider,
     IOptions<BulkCommandOptions> bulkCommandOptions,
     ILogger<MeterCommandService> logger,
-    IRealtimeNotifier? realtimeNotifier = null,
-    IRolePermissionEvaluator? rolePermissionEvaluator = null) : IMeterCommandService
+    IRealtimeNotifier realtimeNotifier,
+    IRolePermissionEvaluator rolePermissionEvaluator) : IMeterCommandService
 {
     private readonly BulkCommandOptions _options = bulkCommandOptions.Value;
 
@@ -46,10 +46,7 @@ public sealed class MeterCommandService(
                 "zone_assignment_missing");
         }
 
-        if (rolePermissionEvaluator is not null)
-        {
-            await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.CommandsBulkSubmit, cancellationToken);
-        }
+        await rolePermissionEvaluator.EnsureGrantedAsync(actor, RolePermissionKeys.CommandsBulkSubmit, cancellationToken);
 
         if (!TryParseCommandType(request.CommandType, out var parsedCommandType))
         {

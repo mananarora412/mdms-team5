@@ -114,7 +114,7 @@ else
                         <option value="RequestLatestReading">Request latest reading</option>
                     </select>
                     <button class="button button-secondary" type="button" id="enterprise-meters-clear-selection-btn" disabled>Clear selection</button>
-                    <button class="button button-primary" type="button" id="enterprise-meter-command-open-btn">Send command</button>
+                    <button class="button button-primary" type="button" id="enterprise-meter-command-open-btn" data-mdms-permission="commands.bulk.submit">Send command</button>
                 </div>
             </div>
             @if (Model.CommandSummary is { } summary)
@@ -256,7 +256,7 @@ else
                 <div class="mdms-dialog-body"><p class="stat-hint mb-0" id="enterprise-command-confirm-text">Submit this command to the selected meters?</p></div>
                 <div class="mdms-dialog-footer">
                     <button class="button button-secondary" type="button" id="enterprise-command-confirm-cancel">Cancel</button>
-                    <button class="button button-primary" type="submit" data-enterprise-command-submit disabled>Send command</button>
+                    <button class="button button-primary" type="submit" data-enterprise-command-submit data-mdms-permission="commands.bulk.submit" disabled>Send command</button>
                 </div>
             </form>
         </dialog>

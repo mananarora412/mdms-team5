@@ -287,12 +287,12 @@ else
             </form>
 
             <div class="d-flex flex-wrap justify-content-end gap-2 mb-3" aria-label="@L["Enterprise_AuditExportsAria"]">
-                <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs"
+                <a class="button button-secondary" data-mdms-permission="reports.export" asp-controller="Enterprise" asp-action="ExportAuditLogs"
                     asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId"
                     asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter"
                     asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To"
                     asp-route-sortBy="@Model.SortBy" asp-route-sortDir="@Model.SortDir" asp-route-format="csv">@L["Common_ExportCsv"]</a>
-                <a class="button button-secondary" asp-controller="Enterprise" asp-action="ExportAuditLogs"
+                <a class="button button-secondary" data-mdms-permission="reports.export" asp-controller="Enterprise" asp-action="ExportAuditLogs"
                     asp-route-search="@Model.Search" asp-route-filterUserId="@Model.FilterUserId"
                     asp-route-status="@Model.Status" asp-route-actionFilter="@Model.ActionFilter"
                     asp-route-resourceFilter="@Model.Resource" asp-route-from="@Model.From" asp-route-to="@Model.To"

@@ -2586,3 +2586,9 @@ nav.pagination .page-summary {
     letter-spacing: 0.04em;
     text-transform: uppercase;
 }
+.mdms-permission-tooltip-wrapper { display: inline-flex; position: relative; }
+.mdms-permission-tooltip-wrapper:hover::after,
+.mdms-permission-tooltip-wrapper:focus-visible::after,
+.mdms-permission-denied:is(a):hover::after,
+.mdms-permission-denied:is(a):focus-visible::after { content: attr(title); position: absolute; z-index: 1000; top: calc(100% + .5rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 16rem; padding: .4rem .65rem; border-radius: .4rem; color: var(--background); background: var(--foreground); font-size: .75rem; line-height: 1.25rem; box-shadow: 0 4px 14px rgb(0 0 0 / .18); pointer-events: none; }
+.mdms-permission-denied:is(a, button, input, select, textarea) { position: relative; cursor: not-allowed !important; opacity: .58; }

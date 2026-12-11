@@ -1,6 +1,9 @@
 import { apiClient } from "../../../services/http";
 import type { PagedResult } from "../../../shared/types/api";
 import type { UserRow, Zone } from "../types/EnterpriseUsers";
+import { formatLocalizedDateTime } from "../../../shared/i18n/format";
+import { getIntlLocale } from "../../../shared/i18n/i18n";
+import { resolveEnterpriseTimeZone } from "../../../shared/i18n/enterpriseConfig";
 
 export type EnterpriseUserRole = "EnterpriseAdmin" | "ZoneAdmin" | "Consumer";
 
@@ -60,7 +63,12 @@ export async function getEnterpriseUsersData(query: EnterpriseUserQuery) {
   ]);
 
   const rows: UserRow[] = users.data.items.map((user) => {
-    const joinedYear = user.createdAt ? String(new Date(user.createdAt).getFullYear()) : "—";
+    const joinedYear = user.createdAt
+      ? new Intl.DateTimeFormat(getIntlLocale(), {
+        year: "numeric",
+        timeZone: resolveEnterpriseTimeZone(),
+      }).format(new Date(user.createdAt))
+      : "—";
     return {
       id: String(user.userId),
       userId: user.userId,
@@ -70,7 +78,9 @@ export async function getEnterpriseUsersData(query: EnterpriseUserQuery) {
       role: user.role,
       zoneName: user.zoneName ?? "Enterprise",
       status: user.status,
-      createdAt: user.createdAt ? new Date(user.createdAt).toLocaleDateString("en-IN") : "—",
+      createdAt: user.createdAt
+        ? formatLocalizedDateTime(user.createdAt, { day: "2-digit", month: "2-digit", year: "numeric" })
+        : "—",
       joinedYear,
     };
   });

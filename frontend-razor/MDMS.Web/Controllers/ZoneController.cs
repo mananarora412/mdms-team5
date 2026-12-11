@@ -2411,6 +2411,7 @@ public sealed class ZoneController(
                             ["alert-id"] = a.AlertId.ToString(CultureInfo.InvariantCulture),
                             ["alert-title"] = a.Title,
                             ["alert-action"] = "Acknowledged",
+                            ["mdms-permission"] = "alerts.acknowledge",
                         }));
                     rowActions.Add(new DataTableActionViewModel(
                         L["Zone_Resolve"].Value,
@@ -2422,6 +2423,7 @@ public sealed class ZoneController(
                             ["alert-id"] = a.AlertId.ToString(CultureInfo.InvariantCulture),
                             ["alert-title"] = a.Title,
                             ["alert-action"] = "Resolved",
+                            ["mdms-permission"] = "alerts.resolve",
                         }));
                 }
                 else if (string.Equals(a.Status, "Acknowledged", StringComparison.OrdinalIgnoreCase))
@@ -2436,6 +2438,7 @@ public sealed class ZoneController(
                             ["alert-id"] = a.AlertId.ToString(CultureInfo.InvariantCulture),
                             ["alert-title"] = a.Title,
                             ["alert-action"] = "Resolved",
+                            ["mdms-permission"] = "alerts.resolve",
                         }));
                 }
 

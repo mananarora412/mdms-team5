@@ -22,6 +22,7 @@ public static class MdmsPolicies
 
 public static class MdmsClaimTypes
 {
+    public const string EffectivePermission = "mdms:permission";
     public const string ZoneId = "mdms:zone_id";
     public const string ZoneName = "mdms:zone_name";
     public const string Status = "mdms:status";
